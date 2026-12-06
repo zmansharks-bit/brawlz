@@ -1,8 +1,8 @@
 {
   "name": "Stick Brawl",
   "short_name": "Stick Brawl",
-  "description": "삼국지 영웅들의 실시간 P2P 스틱맨 격투 게임",
-  "lang": "ko",
+  "description": "Real-time 1v1 stickman fighting game with Three Kingdoms heroes",
+  "lang": "en",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

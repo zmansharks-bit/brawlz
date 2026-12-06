@@ -1,10 +1,11 @@
 <!DOCTYPE html>
-<html lang="ko">
+<!-- Modified fork of github.com/meetrick/stick_brawl (Apache-2.0): English text. See LICENSE and NOTICE. -->
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>Stick Brawl - 스틱 브롤</title>
-  <meta name="description" content="삼국지 영웅들의 실시간 P2P 스틱맨 격투 게임">
+  <title>Stick Brawl</title>
+  <meta name="description" content="Real-time 1v1 stickman fighting game with Three Kingdoms heroes">
 
   <!-- PWA -->
   <link rel="manifest" href="manifest.json">
@@ -18,7 +19,7 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='96' fill='%23e6ddc5'/%3E%3Ccircle cx='380' cy='130' r='60' fill='%23b8322a' opacity='.85'/%3E%3Cpath d='M300 250 L440 90' stroke='%238a9099' stroke-width='16' stroke-linecap='round'/%3E%3Cg stroke='%231f1a17' stroke-width='24' stroke-linecap='round' fill='none'%3E%3Ccircle cx='230' cy='140' r='42' fill='%23f3ead2'/%3E%3Cpath d='M230 182 L220 300 M220 300 L170 410 M220 300 L280 405 M226 215 L300 250 M226 215 L160 260'/%3E%3C/g%3E%3C/svg%3E">
   <link rel="apple-touch-icon" id="appleIcon" href="">
 
-  <link rel="stylesheet" href="style.css?v=27">
+  <link rel="stylesheet" href="style.css?v=30">
   <script src="https://unpkg.com/peerjs@1.5.1/dist/peerjs.min.js"></script>
 </head>
 <body>
@@ -33,21 +34,21 @@
         <div class="stick-knob" id="stickKnob"></div>
       </div>
       <div class="cluster right">
-        <div class="btn sp" id="spBtn" data-k="s">필살</div>
-        <div class="btn dash" data-k="d">대시</div>
-        <div class="btn jump" data-k="j">점프</div>
-        <div class="btn body" data-k="u">체술</div>
-        <div class="btn atk" data-k="a">무기</div>
+        <div class="btn sp" id="spBtn" data-k="s">Special</div>
+        <div class="btn dash" data-k="d">Dash</div>
+        <div class="btn jump" data-k="j">Jump</div>
+        <div class="btn body" data-k="u">Strike</div>
+        <div class="btn atk" data-k="a">Weapon</div>
       </div>
     </div>
-    <button id="exitBtn" class="hidden" type="button">나가기</button>
+    <button id="exitBtn" class="hidden" type="button">Exit</button>
 
     <!-- 시작 화면 -->
     <section id="menu" class="screen">
       <header class="title">
-        <h1>Stick Brawl <span>스틱 브롤</span></h1>
-        <p class="sub">三國 一騎討ち · 영웅을 선택하라</p>
-        <button id="installBtn" class="pill hidden" type="button">전체화면으로 하려면?</button>
+        <h1>Stick Brawl <span>三國</span></h1>
+        <p class="sub">One-on-one duels · Choose your hero</p>
+        <button id="installBtn" class="pill hidden" type="button">Play fullscreen?</button>
       </header>
 
       <div id="charList"></div>
@@ -63,21 +64,21 @@
       </div>
 
       <div class="actions">
-        <button id="hostBtn" class="primary" type="button">방 만들기</button>
+        <button id="hostBtn" class="primary" type="button">Create Room</button>
         <div class="join">
-          <input id="codeInput" type="text" maxlength="4" placeholder="코드 4자리" autocomplete="off" autocapitalize="characters" spellcheck="false">
-          <button id="joinBtn" type="button">참여</button>
+          <input id="codeInput" type="text" maxlength="4" placeholder="CODE" autocomplete="off" autocapitalize="characters" spellcheck="false">
+          <button id="joinBtn" type="button">Join</button>
         </div>
-        <button id="practiceBtn" type="button">연습 (CPU)</button>
-        <button id="storyBtn" class="primary story" type="button">스토리</button>
-        <button id="survivalBtn" class="primary survival" type="button">서바이벌</button>
-        <button id="rankBtn" type="button">랭킹</button>
+        <button id="practiceBtn" type="button">vs CPU</button>
+        <button id="storyBtn" class="primary story" type="button">Story</button>
+        <button id="survivalBtn" class="primary survival" type="button">Survival</button>
+        <button id="rankBtn" type="button">Rankings</button>
       </div>
 
       <div class="options">
-        <label><input type="checkbox" id="handicap"> 동생 핸디캡 모드 <small>(참여자 HP 1.5배 · 사거리 +30% · 피격범위 -20%)</small></label>
-        <label><input type="checkbox" id="soundOpt" checked> 효과음</label>
-        <label><input type="checkbox" id="hitboxOpt"> 판정 보기</label>
+        <label><input type="checkbox" id="handicap"> Handicap mode <small>(joiner gets 1.5× HP · +30% reach · 20% smaller hurtbox)</small></label>
+        <label><input type="checkbox" id="soundOpt" checked> Sound</label>
+        <label><input type="checkbox" id="hitboxOpt"> Show hitboxes</label>
       </div>
       <p id="menuMsg"></p>
     </section>
@@ -85,13 +86,13 @@
     <!-- 대기실 -->
     <section id="lobby" class="screen hidden">
       <div class="lobby-card">
-        <h2 id="lobbyTitle">방 만들기</h2>
+        <h2 id="lobbyTitle">Create Room</h2>
         <div id="roomCode">----</div>
-        <p id="lobbyMsg">서버에 연결하는 중...</p>
+        <p id="lobbyMsg">Connecting to server...</p>
         <p id="netInfo"></p>
         <div class="lobby-actions">
-          <button id="copyBtn" type="button" class="hidden">초대 링크 복사</button>
-          <button id="cancelBtn" type="button">취소</button>
+          <button id="copyBtn" type="button" class="hidden">Copy invite link</button>
+          <button id="cancelBtn" type="button">Cancel</button>
         </div>
       </div>
     </section>
@@ -99,28 +100,28 @@
     <!-- 스토리 모드 -->
     <section id="storyScreen" class="screen hidden">
       <div class="story-head">
-        <button id="storyBack" type="button">← 메뉴</button>
+        <button id="storyBack" type="button">← Menu</button>
         <h2 id="storyTitle"></h2>
       </div>
       <div id="storyTabs"></div>
       <div id="stageList"></div>
-      <p class="story-tip">병졸을 쓸어버리고 적장을 쓰러뜨려라! 궁병의 화살은 막거나, 점프로 피하거나, 무기로 쳐낼 수 있어요.</p>
+      <p class="story-tip">Sweep away the soldiers and take down the enemy general! Archer arrows can be blocked, jumped over, or knocked away with your weapon.</p>
     </section>
 
     <!-- 서바이벌 랭킹 -->
     <section id="rankScreen" class="screen hidden">
       <div class="story-head">
-        <button id="rankBack" type="button">← 메뉴</button>
-        <h2>서바이벌 랭킹</h2>
+        <button id="rankBack" type="button">← Menu</button>
+        <h2>Survival Rankings</h2>
         <div class="rank-scope">
-          <button id="rankLocal" class="story-tab" type="button">이 기기</button>
-          <button id="rankGlobal" class="story-tab" type="button">전체</button>
+          <button id="rankLocal" class="story-tab" type="button">This device</button>
+          <button id="rankGlobal" class="story-tab" type="button">Global</button>
         </div>
       </div>
       <div id="rankTabs"></div>
       <div class="rank-wrap">
         <table class="rank-table">
-          <thead><tr><th>순위</th><th>이름</th><th>점수</th><th>격파</th><th>웨이브</th><th>생존</th><th>기록 일시</th></tr></thead>
+          <thead><tr><th>Rank</th><th>Name</th><th>Score</th><th>Kills</th><th>Wave</th><th>Survived</th><th>Date</th></tr></thead>
           <tbody id="rankBody"></tbody>
         </table>
         <p id="rankNote"></p>
@@ -133,14 +134,14 @@
         <p id="survSub"></p>
         <div id="survStats" class="result-stats"></div>
         <div class="surv-name">
-          <input id="survName" type="text" maxlength="10" placeholder="이름 (최대 10자)" autocomplete="off" spellcheck="false">
-          <button id="survSave" class="primary" type="button">기록 남기기</button>
+          <input id="survName" type="text" maxlength="10" placeholder="Name (max 10)" autocomplete="off" spellcheck="false">
+          <button id="survSave" class="primary" type="button">Save Score</button>
         </div>
         <p id="survMsg"></p>
         <div class="result-actions">
-          <button id="survRetry" class="primary" type="button">다시 도전</button>
-          <button id="survRanking" type="button">랭킹 보기</button>
-          <button id="survMenu" type="button">메뉴</button>
+          <button id="survRetry" class="primary" type="button">Retry</button>
+          <button id="survRanking" type="button">Rankings</button>
+          <button id="survMenu" type="button">Menu</button>
         </div>
       </div>
     </div>
@@ -149,7 +150,7 @@
       <div class="talk-box">
         <div id="talkName"></div>
         <div id="talkText"></div>
-        <div class="talk-next" id="talkNext">터치해서 계속 ▶</div>
+        <div class="talk-next" id="talkNext">Tap to continue ▶</div>
       </div>
     </div>
 
@@ -159,9 +160,9 @@
         <p id="resultSub"></p>
         <div id="resultStats"></div>
         <div class="result-actions">
-          <button id="resultNext" class="primary" type="button">다음 장</button>
-          <button id="resultRetry" type="button">다시 하기</button>
-          <button id="resultMenu" type="button">스토리 목록</button>
+          <button id="resultNext" class="primary" type="button">Next Chapter</button>
+          <button id="resultRetry" type="button">Retry</button>
+          <button id="resultMenu" type="button">Story List</button>
         </div>
       </div>
     </div>
@@ -169,29 +170,29 @@
     <!-- iOS 홈 화면 추가 안내 -->
     <div id="installGuide" class="hidden">
       <div class="guide-card">
-        <h3>홈 화면에 추가하면 전체화면!</h3>
-        <p class="guide-sub">Safari에서는 주소창과 탭 때문에 화면 아래가 가려져요.</p>
+        <h3>Add to Home Screen for fullscreen!</h3>
+        <p class="guide-sub">In Safari, the address bar and tabs cover the bottom of the screen.</p>
         <ol>
           <li>
-            <b>공유</b> 버튼
+            Tap the <b>Share</b> button
             <svg class="share-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 10H6a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-            을 누르세요 <small>(안 보이면 주소창의 <b>···</b> 메뉴 안에 있어요)</small>
+            <small>(if you can't see it, look in the <b>···</b> menu in the address bar)</small>
           </li>
-          <li><b>홈 화면에 추가</b>를 누르세요</li>
-          <li>홈 화면의 <b>Stick Brawl</b> 아이콘으로 실행하면 주소창·탭 없이 꽉 찬 화면으로 열려요</li>
+          <li>Tap <b>Add to Home Screen</b></li>
+          <li>Open the game from the <b>Stick Brawl</b> icon on your Home Screen and it fills the screen, with no address bar or tabs</li>
         </ol>
-        <button id="guideClose" class="primary" type="button">알겠어요</button>
+        <button id="guideClose" class="primary" type="button">Got it</button>
       </div>
     </div>
 
     <div id="rotate">
       <div>
         <div class="rotate-icon">⟳</div>
-        화면을 가로로 돌려주세요
+        Please rotate your screen to landscape
       </div>
     </div>
   </div>
 
-  <script src="script.js?v=27"></script>
+  <script src="script.js?v=29"></script>
 </body>
 </html>

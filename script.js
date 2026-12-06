@@ -2,13 +2,15 @@
 
 /* =========================================================================
  * Stick Brawl (스틱 브롤) — 삼국지 실시간 P2P 스틱맨 격투
+ * Modified fork of github.com/meetrick/stick_brawl (Apache-2.0): user-facing text translated
+ * to English, separate room prefix, global ranking upload disabled.
  * 모든 그래픽은 Canvas API로, 모든 효과음은 Web Audio로 코드에서 생성한다.
  * ========================================================================= */
 
 /* ----------------------------- 상수 ----------------------------- */
 const W = 960, H = 540, GROUND = 462;
 const TICK_MS = 1000 / 60;
-const PEER_PREFIX = 'stickbrawl-v5-';
+const PEER_PREFIX = 'sb-duel-k7q2-';
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const BASE_HP = 100;
 const GRAVITY = 0.8, MOVE_SPEED = 4.6, JUMP_V = 15.5;
@@ -55,10 +57,10 @@ const WEAPONS = {
 /* 키프레임: [frame, handX, handY, weaponAngle] (어깨 기준, 오른쪽을 바라볼 때 좌표) */
 const CHARACTERS = [
   {
-    id: 'liubei', name: '유비', hanja: '劉備', weapon: 'twin', weaponName: '쌍고검 (雙股劍)',
-    desc: '빠른 기동과 공속 · 한 번 공격에 두 번 베는 쌍검',
+    id: 'liubei', name: 'Liu Bei', hanja: '劉備', weapon: 'twin', weaponName: 'Twin Swords (雙股劍)',
+    desc: 'Fast movement and attack speed · twin swords cut twice per attack',
     hp: 1.05, speed: 1.18, jump: 1.06, body: '#e0b422', accent: '#2e8b3d', fx: '#3aa655',
-    stats: { 체력: 3, 속도: 4, 공격력: 2, 공속: 5, 사거리: 2 },
+    stats: { HP: 3, Speed: 4, Power: 2, 'Atk Spd': 5, Reach: 2 },
     idle: { main: [18, 14, -0.9], off: [10, 18, -0.4], lean: 0 },
     guard: { main: [16, -4, -1.2], off: [12, 2, -1.9], lean: -0.12 },
     attack: {
@@ -72,7 +74,7 @@ const CHARACTERS = [
       ],
     },
     special: {
-      name: '쌍룡난무', hanja: '雙龍亂舞', desc: '앞으로 파고들며 양손 검으로 다섯 번 몰아친다',
+      name: 'Twin Dragon Dance', hanja: '雙龍亂舞', desc: 'Drives forward and slashes five times with both swords',
       total: 40, lunge: [[5, 5], [15, 4], [25, 4]],
       main: [[3, -6, -30, -2.4], [7, 34, 16, 0.9], [13, -6, -28, -2.3], [17, 36, 10, 0.7], [24, -4, -32, -2.5], [30, 38, 6, 0.4], [34, 32, 14, 0.8]],
       off: [[5, 10, 18, -0.4], [8, -10, -26, -2.3], [12, 36, 6, 0.5], [19, -10, -24, -2.2], [23, 36, 4, 0.4], [27, 20, 18, 0.2]],
@@ -87,10 +89,10 @@ const CHARACTERS = [
     },
   },
   {
-    id: 'guanyu', name: '관우', hanja: '關羽', weapon: 'glaive', weaponName: '청룡언월도 (靑龍偃月刀)',
-    desc: '중간 그립의 언월도 · 묵직한 베기 + 쓸 만한 기동 · 휘두르는 동안 경직 무시',
+    id: 'guanyu', name: 'Guan Yu', hanja: '關羽', weapon: 'glaive', weaponName: 'Green Dragon Crescent Blade (靑龍偃月刀)',
+    desc: 'Mid-grip crescent blade · heavy slashes, decent mobility · can\'t be staggered mid-swing',
     hp: 1.12, speed: 1.02, jump: 1.0, body: '#1f5e33', accent: '#2f8a4d', fx: '#1f9e7a',
-    stats: { 체력: 4, 속도: 3, 공격력: 5, 공속: 3, 사거리: 3 },
+    stats: { HP: 4, Speed: 3, Power: 5, 'Atk Spd': 3, Reach: 3 },
     idle: { main: [14, 8, -1.15], off: [0, 0, 0], lean: 0 },
     guard: { main: [12, -6, -1.4], lean: -0.12 },
     attack: {
@@ -100,7 +102,7 @@ const CHARACTERS = [
       hits: [{ from: 11, to: 19, arm: 'main', dmg: 16, kb: 10, up: 5 }],
     },
     special: {
-      name: '청룡승천', hanja: '靑龍昇天', desc: '언월도를 한 바퀴 크게 휘둘러 앞뒤를 베고 내려찍는다 (경직 무시)',
+      name: 'Rising Green Dragon', hanja: '靑龍昇天', desc: 'Swings the blade in a full circle to cut front and back, then chops down (can\'t be staggered)',
       total: 48, lunge: [[14, 4], [32, 5.5]], armor: [4, 40],
       main: [[8, -12, -26, -2.5], [14, 32, -2, 0.1], [18, 26, 16, 1.1], [22, -4, 22, 2.3], [26, -28, 0, 3.14], [30, -12, -28, 4.0], [34, 12, -32, 4.7], [38, 30, 10, 7.0], [44, 30, 10, 7.0]],
       lean: [[8, -0.18], [14, 0.2], [22, 0], [30, -0.12], [38, 0.28], [44, 0.28]],
@@ -111,10 +113,10 @@ const CHARACTERS = [
     },
   },
   {
-    id: 'zhangfei', name: '장비', hanja: '張飛', weapon: 'serpent', weaponName: '장팔사모 (丈八蛇矛)',
-    desc: '빠른 발 · 앞으로 뛰어들며 찌르는 긴 사거리의 강력한 찌르기',
+    id: 'zhangfei', name: 'Zhang Fei', hanja: '張飛', weapon: 'serpent', weaponName: 'Serpent Spear (丈八蛇矛)',
+    desc: 'Quick feet · powerful long-range thrusts that lunge forward',
     hp: 0.92, speed: 1.12, jump: 1.05, body: '#151515', accent: '#c0392b', fx: '#d0392b',
-    stats: { 체력: 2, 속도: 4, 공격력: 4, 공속: 3, 사거리: 5 },
+    stats: { HP: 2, Speed: 4, Power: 4, 'Atk Spd': 3, Reach: 5 },
     idle: { main: [14, 8, -0.25], off: [0, 0, 0], lean: 0 },
     guard: { main: [14, -6, -1.45], lean: -0.12 },
     attack: {
@@ -124,7 +126,7 @@ const CHARACTERS = [
       hits: [{ from: 10, to: 15, arm: 'main', dmg: 14, kb: 9, up: 4 }],
     },
     special: {
-      name: '장판교의 포효', hanja: '長坂橋', desc: '천지를 울리는 고함으로 가까운 적을 기절시킨다 (막기 불가)',
+      name: 'Roar of Changban Bridge', hanja: '長坂橋', desc: 'An earth-shaking roar that stuns nearby enemies (unblockable)',
       total: 46, armor: [4, 14], roar: { f: 14, range: 240, stun: 58, dmg: 4 },
       main: [[8, -4, -20, -1.9], [14, 20, -24, -1.2], [30, 20, -24, -1.2]],
       lean: [[8, -0.25], [14, 0.15], [30, 0.15]],
@@ -132,11 +134,11 @@ const CHARACTERS = [
     },
   },
   {
-    id: 'drunkfei', name: '술취한 장비', hanja: '醉張飛', weapon: 'serpent', weaponName: '장팔사모 · 취중',
-    desc: '둔하고 비틀거리지만 취기만큼 강타 · 맞을수록 더 거칠어진다',
+    id: 'drunkfei', name: 'Drunk Zhang Fei', hanja: '醉張飛', weapon: 'serpent', weaponName: 'Serpent Spear · Drunk',
+    desc: 'Slow and staggering, but hits harder the drunker he is · gets wilder with every hit taken',
     drunk: true, storyOf: 'zhangfei',
     hp: 1.18, speed: 0.86, jump: 0.92, body: '#151515', accent: '#c0392b', fx: '#e07028',
-    stats: { 체력: 4, 속도: 2, 공격력: 5, 공속: 2, 사거리: 4 },
+    stats: { HP: 4, Speed: 2, Power: 5, 'Atk Spd': 2, Reach: 4 },
     idle: { main: [16, 10, -0.55], off: [0, 0, 0], lean: 0.06 },
     guard: { main: [12, -2, -1.2], lean: -0.08 },
     attack: {
@@ -146,7 +148,7 @@ const CHARACTERS = [
       hits: [{ from: 14, to: 26, arm: 'main', dmg: 17, kb: 12, up: 5 }],
     },
     special: {
-      name: '만취난무', hanja: '醉中狂舞', desc: '취기를 폭발시켜 전방위를 휩쓸고, 포효로 근처를 기절시킨다',
+      name: 'Drunken Rampage', hanja: '醉中狂舞', desc: 'Unleashes his drunkenness to sweep all around, then stuns nearby enemies with a roar',
       total: 58, armor: [4, 44], noWeak: true, drive: [8, 38, 3.4],
       roar: { f: 44, range: 300, stun: 52, dmg: 6 },
       main: [
@@ -164,10 +166,10 @@ const CHARACTERS = [
     },
   },
   {
-    id: 'caocao', name: '조조', hanja: '曹操', weapon: 'sevenstar', weaponName: '칠성보도 (七星寶刀)',
-    desc: '기본 베기에도 검기가 나가는 운영형 · 짧은 쿨타임',
+    id: 'caocao', name: 'Cao Cao', hanja: '曹操', weapon: 'sevenstar', weaponName: 'Seven Star Blade (七星寶刀)',
+    desc: 'Tactical fighter whose basic slashes fire sword waves · short cooldowns',
     hp: 1.0, speed: 1.06, jump: 1.0, body: '#6a2c8f', accent: '#b22222', fx: '#8a44c8',
-    stats: { 체력: 3, 속도: 3, 공격력: 3, 공속: 4, 사거리: 4 },
+    stats: { HP: 3, Speed: 3, Power: 3, 'Atk Spd': 4, Reach: 4 },
     idle: { main: [18, 12, -1.0], off: [-10, 26, 0], lean: 0 },
     guard: { main: [14, -4, -1.35], off: [-6, 10, 0], lean: -0.12 },
     attack: {
@@ -177,7 +179,7 @@ const CHARACTERS = [
       hits: [{ from: 5, to: 11, arm: 'main', dmg: 10, kb: 5.5, up: 3 }],
     },
     special: {
-      name: '간웅의 반격', hanja: '奸雄反擊', desc: '받아치기 자세. 자세 중에 공격받으면 흘려내고 즉시 강하게 반격한다',
+      name: 'Schemer\'s Counter', hanja: '奸雄反擊', desc: 'Counter stance. If attacked during it, deflects the blow and strikes back hard',
       total: 40, counter: [3, 30], counterHit: { dmg: 22, kb: 12, up: 6 },
       main: [[4, 4, 2, -0.2], [30, 4, 2, -0.2]],
       lean: [[4, -0.15], [30, -0.15]],
@@ -185,10 +187,10 @@ const CHARACTERS = [
     },
   },
   {
-    id: 'zhaoyun', name: '조자룡', hanja: '趙子龍', weapon: 'spear', weaponName: '애각창 (涯角槍)',
-    desc: '최고의 기동력과 점프력 · 딜레이 없는 연속 찌르기',
+    id: 'zhaoyun', name: 'Zhao Yun', hanja: '趙子龍', weapon: 'spear', weaponName: 'Yajiao Spear (涯角槍)',
+    desc: 'Best mobility and jump height · rapid thrusts with no delay',
     hp: 0.82, speed: 1.28, jump: 1.2, body: '#f7f5ef', accent: '#2f6fd6', fx: '#3d7fe0',
-    stats: { 체력: 1, 속도: 5, 공격력: 2, 공속: 5, 사거리: 4 },
+    stats: { HP: 1, Speed: 5, Power: 2, 'Atk Spd': 5, Reach: 4 },
     idle: { main: [14, 6, -0.2], off: [0, 0, 0], lean: 0 },
     guard: { main: [14, -6, -1.45], lean: -0.12 },
     attack: {
@@ -198,7 +200,7 @@ const CHARACTERS = [
       hits: [{ from: 4, to: 8, arm: 'main', dmg: 8, kb: 4, up: 2 }],
     },
     special: {
-      name: '칠진칠출', hanja: '七進七出', desc: '무적 상태로 돌진하며 세 번 연속으로 꿰뚫는다',
+      name: 'Seven Charges', hanja: '七進七出', desc: 'Dashes forward while invincible and pierces three times in a row',
       total: 34, drive: [3, 20, 7.5], inv: 12,
       main: [[3, 2, 8, -0.08], [6, 40, -2, -0.05], [9, 4, 8, -0.05], [12, 40, 8, 0.05], [15, 4, 6, 0], [19, 42, 2, 0], [26, 40, 4, 0]],
       lean: [[3, 0.1], [6, 0.35], [12, 0.35], [19, 0.4], [26, 0.3]],
@@ -210,10 +212,10 @@ const CHARACTERS = [
     },
   },
   {
-    id: 'lubu', name: '여포', hanja: '呂布', weapon: 'halberd', weaponName: '방천화극 (方天畫戟)',
-    desc: '천하무쌍의 맹장 · 긴 사거리와 강한 베기, 고른 능력치',
+    id: 'lubu', name: 'Lu Bu', hanja: '呂布', weapon: 'halberd', weaponName: 'Sky Piercer Halberd (方天畫戟)',
+    desc: 'The unrivaled warrior · long reach, strong slashes, balanced stats',
     hp: 1.08, speed: 1.08, jump: 1.04, body: '#8b1a1a', accent: '#c9a227', fx: '#d4892a',
-    stats: { 체력: 4, 속도: 3, 공격력: 4, 공속: 3, 사거리: 4 },
+    stats: { HP: 4, Speed: 3, Power: 4, 'Atk Spd': 3, Reach: 4 },
     idle: { main: [16, 8, -0.7], off: [0, 0, 0], lean: 0 },
     guard: { main: [14, -6, -1.45], lean: -0.12 },
     attack: {
@@ -223,7 +225,7 @@ const CHARACTERS = [
       hits: [{ from: 9, to: 15, arm: 'main', dmg: 13, kb: 8, up: 3 }],
     },
     special: {
-      name: '천하무쌍', hanja: '天下無雙', desc: '방천화극을 쉴 새 없이 돌리며 돌진해 앞뒤의 적을 모두 휩쓴다 (경직 무시)',
+      name: 'Unrivaled Under Heaven', hanja: '天下無雙', desc: 'Charges while spinning the halberd nonstop, sweeping enemies front and back (can\'t be staggered)',
       total: 62, armor: [0, 50], drive: [6, 44, 4.5], noWeak: true,
       main: [[6, 20, 0, -1.57, 30], [12, 20, 2, 1.57, 30], [18, 20, 2, 4.71, 30], [24, 20, 2, 7.85, 30], [30, 20, 2, 11.0, 30], [36, 20, 2, 14.1, 30], [42, 20, 2, 17.3, 30], [48, 34, 8, 19.4, 0], [54, 34, 8, 19.4, 0]],
       lean: [[6, 0.1], [44, 0.1], [48, 0.35]],
@@ -239,10 +241,10 @@ const CHARACTERS = [
     },
   },
   {
-    id: 'huangzhong', name: '황충', hanja: '黃忠', weapon: 'longbow', weaponName: '한왕궁 (寒王弓)',
-    desc: '멀리서는 화살 · 가까이서는 활대로 내려친다. 노장의 백발백중',
+    id: 'huangzhong', name: 'Huang Zhong', hanja: '黃忠', weapon: 'longbow', weaponName: 'Hanwang Bow (寒王弓)',
+    desc: 'Arrows from afar · strikes with the bow up close. The veteran never misses',
     hp: 0.95, speed: 0.98, jump: 0.94, body: '#5a4630', accent: '#c9a227', fx: '#d4a017',
-    stats: { 체력: 3, 속도: 3, 공격력: 4, 공속: 3, 사거리: 5 },
+    stats: { HP: 3, Speed: 3, Power: 4, 'Atk Spd': 3, Reach: 5 },
     idle: { main: [22, 4, -0.2], off: [8, 14, 0], lean: 0 },
     guard: { main: [16, -4, -0.55], off: [6, 8, 0], lean: -0.1 },
     attack: {
@@ -252,7 +254,7 @@ const CHARACTERS = [
       hits: [{ from: 7, to: 14, arm: 'main', dmg: 11, kb: 7, up: 3 }],
     },
     special: {
-      name: '백발백중', hanja: '百發百中', desc: '연속으로 세 발을 쏘아 전방의 적을 꿰뚫는다',
+      name: 'Never Miss', hanja: '百發百中', desc: 'Fires three arrows in a row that pierce enemies ahead',
       total: 52, armor: [4, 40],
       fire: [14, 26, 38], arrow: { dmg: 8, speed: 13, life: 170, vy: -0.2 },
       main: [[6, 36, -8, 0], [14, 36, -8, 0], [18, 34, -4, 0], [26, 36, -8, 0], [30, 34, -4, 0], [38, 36, -8, 0], [44, 32, -2, 0]],
@@ -268,7 +270,7 @@ const SABER_IDLE = { main: [18, 12, -1.0], off: [-10, 26, 0], lean: 0 };
 const SABER_GUARD = { main: [14, -4, -1.35], off: [-6, 10, 0], lean: -0.12 };
 const SOLDIERS = [
   {
-    id: 'sword', name: '도병', hanja: '刀兵', weapon: 'saber', hp: 0.28, speed: 0.78, jump: 0.8, chain: 99,
+    id: 'sword', name: 'Swordsman', hanja: '刀兵', weapon: 'saber', hp: 0.28, speed: 0.78, jump: 0.8, chain: 99,
     soldier: true, body: '#6b5a45', accent: '#a8322a',
     idle: SABER_IDLE, guard: SABER_GUARD,
     attack: {
@@ -279,7 +281,7 @@ const SOLDIERS = [
     },
   },
   {
-    id: 'pike', name: '창병', hanja: '槍兵', weapon: 'pike', hp: 0.32, speed: 0.72, jump: 0.8, chain: 99,
+    id: 'pike', name: 'Pikeman', hanja: '槍兵', weapon: 'pike', hp: 0.32, speed: 0.72, jump: 0.8, chain: 99,
     soldier: true, body: '#6b5a45', accent: '#a8322a',
     idle: { main: [14, 8, -0.25], off: [0, 0, 0], lean: 0 }, guard: { main: [14, -6, -1.45], lean: -0.12 },
     attack: {
@@ -290,7 +292,7 @@ const SOLDIERS = [
     },
   },
   {
-    id: 'archer', name: '궁병', hanja: '弓兵', weapon: 'bow', hp: 0.2, speed: 0.8, jump: 0.8, chain: 99,
+    id: 'archer', name: 'Archer', hanja: '弓兵', weapon: 'bow', hp: 0.2, speed: 0.8, jump: 0.8, chain: 99,
     soldier: true, body: '#6b5a45', accent: '#a8322a',
     idle: { main: [20, 6, -0.3], off: [6, 16, 0], lean: 0 }, guard: { main: [16, -2, -0.4], off: [6, 10, 0], lean: -0.1 },
     attack: {
@@ -302,7 +304,7 @@ const SOLDIERS = [
     },
   },
   {
-    id: 'elite', name: '적장', hanja: '敵將', weapon: 'saber', hp: 1.0, speed: 0.95, jump: 0.95, chain: 2,
+    id: 'elite', name: 'Enemy General', hanja: '敵將', weapon: 'saber', hp: 1.0, speed: 0.95, jump: 0.95, chain: 2,
     soldier: true, elite: true, body: '#6b5a45', accent: '#a8322a',
     idle: SABER_IDLE, guard: SABER_GUARD,
     attack: {
@@ -316,11 +318,11 @@ const SOLDIERS = [
 for (const s of SOLDIERS) s.special = { ...s.attack, name: s.name, hanja: s.hanja, desc: '' };
 
 const FACTIONS = {
-  yellow: { name: '황건적', body: '#b8962a', band: '#e8c547' },
-  dong:   { name: '동탁군', body: '#6b2a1e', helm: '#2b2b2b' },
-  yuan:   { name: '원소군', body: '#7d6e48', helm: '#9a7a2a' },
-  wei:    { name: '조조군', body: '#2f4f8f', helm: '#1f1f2a' },
-  shu:    { name: '유비군', body: '#2e7d3a', helm: '#5a3a22' },
+  yellow: { name: 'Yellow Turbans', body: '#b8962a', band: '#e8c547' },
+  dong:   { name: 'Dong Zhuo\'s Army', body: '#6b2a1e', helm: '#2b2b2b' },
+  yuan:   { name: 'Yuan Shao\'s Army', body: '#7d6e48', helm: '#9a7a2a' },
+  wei:    { name: 'Cao Cao\'s Army', body: '#2f4f8f', helm: '#1f1f2a' },
+  shu:    { name: 'Liu Bei\'s Army', body: '#2e7d3a', helm: '#5a3a22' },
 };
 
 /* 영웅별 3단 콤보의 2타·3타. 1타는 각 캐릭터의 attack.
@@ -328,7 +330,7 @@ const FACTIONS = {
 const COMBOS = {
   liubei: [
     {
-      name: '쌍검 회전베기', total: 28, lunge: [[4, 3], [12, 3]],
+      name: 'Twin Sword Spin Slash', total: 28, lunge: [[4, 3], [12, 3]],
       main: [[3, -30, -7, -2.8], [7, -1, -28, -1.6], [11, 31, -2, -0.2], [15, 12, 34, 1.2], [19, -27, 21, 2.6]],
       off: [[3, 30, 15, 0.34], [7, 1, 36, 1.54], [11, -31, 10, 2.94], [15, -12, -26, 4.34], [19, 27, -12, 5.74]],
       lean: [[3, -0.1], [11, 0.15], [19, 0.05]],
@@ -339,7 +341,7 @@ const COMBOS = {
       ],
     },
     {
-      name: '쌍룡 돌격', total: 32, fin: true, lunge: [[10, 10]],
+      name: 'Twin Dragon Charge', total: 32, fin: true, lunge: [[10, 10]],
       main: [[6, -8, 12, 0.35], [11, 42, -6, -0.06], [17, 40, -6, -0.06]],
       off: [[6, -12, 16, 0.45], [11, 40, 4, 0.08], [17, 38, 4, 0.08]],
       lean: [[6, -0.2], [11, 0.45], [17, 0.4]],
@@ -351,13 +353,13 @@ const COMBOS = {
   ],
   guanyu: [
     {
-      name: '횡소천군', total: 30, armor: [6, 16], lunge: [[10, 4.5]],
+      name: 'Army Sweeper', total: 30, armor: [6, 16], lunge: [[10, 4.5]],
       main: [[6, -22, 2, 3.0], [10, 4, 28, 1.55], [14, 34, 8, 0.2], [20, 24, 0, -0.55], [24, 22, 2, -0.65]],
       lean: [[6, -0.18], [14, 0.24], [20, 0.12]],
       hits: [{ from: 9, to: 16, arm: 'main', dmg: 13, kb: 9, up: 4 }],
     },
     {
-      name: '청룡 도약참', total: 42, fin: true, hop: [6, 9, 4], armor: [4, 24],
+      name: 'Green Dragon Leaping Slash', total: 42, fin: true, hop: [6, 9, 4], armor: [4, 24],
       main: [[6, -6, -28, -2.0], [12, -14, -24, -2.8], [16, 8, -32, -1.4], [20, 32, -2, 0.15], [24, 30, 10, 0.9], [34, 30, 10, 0.9]],
       lean: [[6, -0.18], [12, -0.3], [18, 0.2], [24, 0.35], [34, 0.3]],
       hits: [{ from: 16, to: 26, arm: 'main', dmg: 15, kb: 11, up: 6 }],
@@ -365,7 +367,7 @@ const COMBOS = {
   ],
   zhangfei: [
     {
-      name: '사모 회전', total: 34, noWeak: true, lunge: [[6, 3]],
+      name: 'Spear Spin', total: 34, noWeak: true, lunge: [[6, 3]],
       main: [[4, 18, 0, -1.57, 30], [9, 20, 2, 1.57, 30], [14, 20, 2, 4.71, 30], [19, 20, 2, 7.85, 30], [24, 18, 0, 11.0, 30]],
       lean: [[4, 0], [14, 0.1], [24, 0]],
       hits: [
@@ -376,7 +378,7 @@ const COMBOS = {
       ],
     },
     {
-      name: '맹호 도약찌르기', total: 42, fin: true, hop: [5, 8, 8],
+      name: 'Tiger Leaping Thrust', total: 42, fin: true, hop: [5, 8, 8],
       main: [[5, -10, 4, -0.3], [11, 40, 14, 0.45], [24, 40, 14, 0.45]],
       lean: [[5, -0.2], [11, 0.35], [24, 0.3]],
       hits: [{ from: 10, to: 24, arm: 'main', dmg: 14, kb: 11, up: 6 }],
@@ -384,7 +386,7 @@ const COMBOS = {
   ],
   drunkfei: [
     {
-      name: '취중 횡소', total: 36, noWeak: true, lunge: [[8, 3]],
+      name: 'Drunken Sweep', total: 36, noWeak: true, lunge: [[8, 3]],
       main: [[5, -8, -24, -2.1], [12, 30, 4, 0.2], [18, 34, 18, 1.15], [26, 28, 10, 0.7]],
       lean: [[5, -0.2], [12, 0.25], [18, 0.4], [26, 0.25]],
       hits: [
@@ -393,7 +395,7 @@ const COMBOS = {
       ],
     },
     {
-      name: '항아리 내려찍기', total: 46, fin: true, hop: [6, 7, 5], armor: [6, 28],
+      name: 'Wine Jar Smash', total: 46, fin: true, hop: [6, 7, 5], armor: [6, 28],
       main: [[6, -12, -18, -2.0], [14, -18, -10, -2.6], [20, 10, -28, -1.2], [26, 40, 8, 0.5], [34, 36, 12, 0.8]],
       lean: [[6, -0.2], [14, -0.35], [26, 0.4], [34, 0.3]],
       hits: [{ from: 18, to: 32, arm: 'main', dmg: 18, kb: 14, up: 8 }],
@@ -401,13 +403,13 @@ const COMBOS = {
   ],
   caocao: [
     {
-      name: '역베기', total: 22, lunge: [[3, 3]],
+      name: 'Reverse Slash', total: 22, lunge: [[3, 3]],
       main: [[3, 22, 22, 1.5], [7, 34, -10, -0.9], [10, 24, -30, -1.6], [14, 22, -28, -1.5]],
       lean: [[3, 0.2], [7, 0], [10, -0.15]],
       hits: [{ from: 4, to: 10, arm: 'main', dmg: 9, kb: 4, up: 9 }],
     },
     {
-      name: '칠성 검기', total: 32, fin: true, lunge: [[9, 5]], wave: { f: 12, speed: 11, dmg: 7, life: 34 },
+      name: 'Seven Star Wave', total: 32, fin: true, lunge: [[9, 5]], wave: { f: 12, speed: 11, dmg: 7, life: 34 },
       main: [[8, -10, -28, -2.7], [12, 38, -2, -0.1], [15, 30, 20, 1.2], [22, 28, 20, 1.2]],
       lean: [[8, -0.15], [12, 0.3], [15, 0.3]],
       hits: [{ from: 9, to: 15, arm: 'main', dmg: 8, kb: 8, up: 4 }],
@@ -415,7 +417,7 @@ const COMBOS = {
   ],
   zhaoyun: [
     {
-      name: '창 돌리기', total: 28, noWeak: true, lunge: [[5, 4]],
+      name: 'Spear Twirl', total: 28, noWeak: true, lunge: [[5, 4]],
       main: [[3, 18, 0, -1.57, 26], [7, 20, 2, 1.57, 26], [11, 20, 2, 4.71, 26], [15, 20, 2, 7.85, 26], [19, 18, 0, 10.2, 26]],
       lean: [[3, 0], [11, 0.1], [19, 0]],
       hits: [
@@ -426,7 +428,7 @@ const COMBOS = {
       ],
     },
     {
-      name: '용 승천', total: 36, fin: true, hop: [5, 12, 3], rot: [[5, 0], [20, -TAU]],
+      name: 'Rising Dragon', total: 36, fin: true, hop: [5, 12, 3], rot: [[5, 0], [20, -TAU]],
       main: [[5, 20, 18, 1.2], [10, 38, -6, -0.4], [16, 30, -26, -1.3], [26, 30, -20, -1.0]],
       lean: [[5, 0.1], [10, 0.2]],
       hits: [{ from: 7, to: 16, arm: 'main', dmg: 8, kb: 3, up: 13 }],
@@ -434,7 +436,7 @@ const COMBOS = {
   ],
   lubu: [
     {
-      name: '방천 회전', total: 32, noWeak: true, lunge: [[6, 3]],
+      name: 'Halberd Spin', total: 32, noWeak: true, lunge: [[6, 3]],
       main: [[4, 18, 0, -1.57, 30], [9, 20, 2, 1.57, 30], [14, 20, 2, 4.71, 30], [19, 18, 0, 7.6, 30]],
       lean: [[4, 0], [14, 0.1], [19, 0.05]],
       hits: [
@@ -444,7 +446,7 @@ const COMBOS = {
       ],
     },
     {
-      name: '비장 일격', total: 48, fin: true, hop: [7, 9, 6], armor: [6, 26],
+      name: 'Flying General Strike', total: 48, fin: true, hop: [7, 9, 6], armor: [6, 26],
       main: [[7, -8, -28, -2.2], [14, -14, -26, -2.9], [19, 12, -32, -1.4], [24, 36, 0, 0.3], [28, 32, 14, 1.0], [38, 32, 14, 1.0]],
       lean: [[7, -0.15], [14, -0.3], [22, 0.2], [28, 0.4], [38, 0.35]],
       hits: [{ from: 19, to: 30, arm: 'main', dmg: 16, kb: 12, up: 7 }],
@@ -452,14 +454,14 @@ const COMBOS = {
   ],
   huangzhong: [
     {
-      name: '시위 당기기', total: 34, fire: 22, arrow: { dmg: 9, speed: 11.5, life: 155, vy: -0.35 },
+      name: 'Drawn Bow', total: 34, fire: 22, arrow: { dmg: 9, speed: 11.5, life: 155, vy: -0.35 },
       main: [[4, 34, -8, 0], [22, 34, -8, 0], [26, 32, -4, 0]],
       off: [[4, 30, -6, 0], [18, 2, -10, 0], [22, 2, -10, 0], [26, 22, -4, 0]],
       lean: [[4, -0.08], [22, -0.12], [26, -0.04]],
       hits: [],
     },
     {
-      name: '강궁 내려찍기', total: 40, fin: true, hop: [5, 8, 5], armor: [6, 24],
+      name: 'Heavy Bow Smash', total: 40, fin: true, hop: [5, 8, 5], armor: [6, 24],
       main: [[5, 8, -22, -1.8], [12, -6, -18, -2.4], [18, 28, 8, 0.5], [24, 38, 16, 1.0], [32, 34, 12, 0.7]],
       lean: [[5, -0.2], [12, -0.28], [18, 0.3], [24, 0.38], [32, 0.25]],
       hits: [{ from: 16, to: 28, arm: 'main', dmg: 16, kb: 11, up: 6 }],
@@ -1358,198 +1360,198 @@ function updateAI(ai, me, opp, inp) {
  */
 const STORIES = {
   liubei: {
-    title: '인의의 길', hanja: '仁義之道', stages: [
+    title: 'The Path of Benevolence', hanja: '仁義之道', stages: [
       {
-        name: '황건적 토벌', hanja: '黃巾討伐', faction: 'yellow', max: 4,
+        name: 'Yellow Turban Suppression', hanja: '黃巾討伐', faction: 'yellow', max: 4,
         waves: [[['sword', 5]], [['sword', 3], ['pike', 3]]],
         boss: { c: 'zhangfei', hp: 1.8, with: [['sword', 2]] },
-        intro: [['유비', '황건적이 마을을 어지럽히고 있다. 백성을 지키러 가자!']],
-        bossTalk: [['장비', '하하하! 네가 그 소문난 유비냐? 내 장팔사모부터 받아라!'], ['유비', '좋다! 실력으로 보여주마!']],
-        outro: [['장비', '졌소! 오늘부터 형님으로 모시겠소!'], ['유비', '함께 천하의 백성을 구하자, 익덕!']],
+        intro: [['Liu Bei', 'The Yellow Turbans are ravaging the villages. Let us go protect the people!']],
+        bossTalk: [['Zhang Fei', 'Hahaha! So you\'re the famous Liu Bei? Taste my Serpent Spear first!'], ['Liu Bei', 'Very well! I\'ll let my skill speak!']],
+        outro: [['Zhang Fei', 'I lost! From today I\'ll call you elder brother!'], ['Liu Bei', 'Let us save the people of the realm together, Yide!']],
       },
       {
-        name: '호뢰관 전투', hanja: '虎牢關', faction: 'dong', max: 5,
+        name: 'Battle of Hulao Pass', hanja: '虎牢關', faction: 'dong', max: 5,
         waves: [[['sword', 4], ['archer', 2]], [['pike', 4], ['archer', 2], ['sword', 2]]],
         boss: { c: 'lubu', hp: 1.6, with: [['pike', 2], ['archer', 1]] },
-        intro: [['유비', '동탁의 군대가 호뢰관을 막고 있다. 화살을 조심하라!']],
-        bossTalk: [['여포', '사람 중엔 여포, 말 중엔 적토! 누가 감히 내 앞에 서느냐!'], ['유비', '천하무쌍이라 해도 물러설 수는 없다!']],
-        outro: [['여포', '흥, 오늘은 이쯤 해 두지.'], ['유비', '관문이 열렸다! 연합군이여, 진격하라!']],
+        intro: [['Liu Bei', 'Dong Zhuo\'s army is holding Hulao Pass. Watch out for arrows!']],
+        bossTalk: [['Lu Bu', 'Among men, Lu Bu; among horses, Red Hare! Who dares stand before me!'], ['Liu Bei', 'Unrivaled or not, I cannot back down!']],
+        outro: [['Lu Bu', 'Hmph, that\'s enough for today.'], ['Liu Bei', 'The pass is open! Coalition, advance!']],
       },
       {
-        name: '서주 혈전', hanja: '徐州血戰', faction: 'wei', max: 6,
+        name: 'Bloody Battle of Xu Province', hanja: '徐州血戰', faction: 'wei', max: 6,
         waves: [[['sword', 4], ['pike', 3]], [['archer', 3], ['sword', 3], ['pike', 2]], [['pike', 4], ['archer', 3]]],
         boss: { c: 'caocao', hp: 2.2, with: [['sword', 2], ['archer', 2]] },
-        intro: [['유비', '조조의 대군이 서주로 몰려온다. 물러설 수 없다!']],
-        bossTalk: [['조조', '유비, 천하의 영웅은 그대와 나뿐이오. 내 밑으로 오시오!'], ['유비', '백성을 버리는 패도는 따를 수 없소!']],
-        outro: [['조조', '흥, 오늘은 물러나 주지. 하지만 다음엔 다를 것이오.'], ['유비', '인의로 세상을 바로 세우리라!']],
+        intro: [['Liu Bei', 'Cao Cao\'s great army is marching on Xu Province. We cannot retreat!']],
+        bossTalk: [['Cao Cao', 'Liu Bei, the only heroes in this realm are you and I. Come serve under me!'], ['Liu Bei', 'I cannot follow a path of conquest that abandons the people!']],
+        outro: [['Cao Cao', 'Hmph, I\'ll withdraw today. Next time will be different.'], ['Liu Bei', 'With benevolence, I will set the world right!']],
       },
     ],
   },
   guanyu: {
-    title: '의리의 길', hanja: '忠義之道', stages: [
+    title: 'The Path of Loyalty', hanja: '忠義之道', stages: [
       {
-        name: '사수관', hanja: '汜水關', faction: 'dong', max: 4,
+        name: 'Sishui Pass', hanja: '汜水關', faction: 'dong', max: 4,
         waves: [[['sword', 4], ['pike', 2]], [['pike', 3], ['archer', 2], ['sword', 2]]],
-        boss: { c: 'elite', name: '화웅', hanja: '華雄', hp: 1.6, with: [['sword', 2]] },
-        intro: [['관우', '술이 식기 전에 돌아오겠소.']],
-        bossTalk: [['화웅', '이름 없는 궁수 따위가 감히!'], ['관우', '내 청룡언월도가 대답하리라.']],
-        outro: [['관우', '술이 아직 따뜻하군.']],
+        boss: { c: 'elite', name: 'Hua Xiong', hanja: '華雄', hp: 1.6, with: [['sword', 2]] },
+        intro: [['Guan Yu', 'I\'ll be back before the wine cools.']],
+        bossTalk: [['Hua Xiong', 'A nameless archer dares to face me!'], ['Guan Yu', 'My Green Dragon Blade will answer you.']],
+        outro: [['Guan Yu', 'The wine is still warm.']],
       },
       {
-        name: '백마 전투', hanja: '白馬', faction: 'yuan', max: 5,
+        name: 'Battle of Baima', hanja: '白馬', faction: 'yuan', max: 5,
         waves: [[['sword', 3], ['archer', 3]], [['pike', 4], ['sword', 3]]],
-        boss: { c: 'elite', name: '안량', hanja: '顔良', hp: 1.8, with: [['pike', 2], ['archer', 1]] },
-        intro: [['관우', '원소의 맹장 안량이 백마를 포위했다. 단숨에 베어 버리겠다.']],
-        bossTalk: [['안량', '누가 감히 내 앞을 막느냐!']],
-        outro: [['관우', '조조에게 진 빚은 이것으로 갚았다.']],
+        boss: { c: 'elite', name: 'Yan Liang', hanja: '顔良', hp: 1.8, with: [['pike', 2], ['archer', 1]] },
+        intro: [['Guan Yu', 'Yuan Shao\'s fierce general Yan Liang has besieged Baima. I\'ll cut him down in one stroke.']],
+        bossTalk: [['Yan Liang', 'Who dares block my way!']],
+        outro: [['Guan Yu', 'With this, my debt to Cao Cao is repaid.']],
       },
       {
-        name: '오관돌파', hanja: '五關斬將', faction: 'wei', max: 6,
+        name: 'Breaking the Five Passes', hanja: '五關斬將', faction: 'wei', max: 6,
         waves: [[['pike', 4], ['sword', 2]], [['archer', 4], ['sword', 3]], [['sword', 3], ['pike', 3], ['archer', 2]]],
         boss: { c: 'caocao', hp: 2.2, with: [['sword', 2], ['archer', 2]] },
-        intro: [['관우', '형님께 돌아가는 길, 다섯 관문이 막아서도 멈추지 않으리.']],
-        bossTalk: [['조조', '운장, 정말 떠나겠소? 그렇다면 실력으로 보여주시오!'], ['관우', '승상의 은혜는 잊지 않겠소. 허나 의리를 저버릴 수는 없소!']],
-        outro: [['조조', '…가시오. 그대 같은 의인을 막을 수는 없구려.'], ['관우', '형님, 지금 갑니다!']],
+        intro: [['Guan Yu', 'On the road back to my brother, not even five passes will stop me.']],
+        bossTalk: [['Cao Cao', 'Yunchang, will you truly leave? Then prove it with your blade!'], ['Guan Yu', 'I won\'t forget your kindness, Chancellor. But I cannot betray my oath!']],
+        outro: [['Cao Cao', '...Go. I cannot stop a man as righteous as you.'], ['Guan Yu', 'Brother, I\'m on my way!']],
       },
     ],
   },
   zhangfei: {
-    title: '호걸의 길', hanja: '豪傑之道', stages: [
+    title: 'The Path of the Hero', hanja: '豪傑之道', stages: [
       {
-        name: '탁현의 들판', hanja: '涿縣', faction: 'yellow', max: 4,
+        name: 'Fields of Zhuo County', hanja: '涿縣', faction: 'yellow', max: 4,
         waves: [[['sword', 5]], [['pike', 3], ['sword', 3]]],
         boss: { c: 'guanyu', hp: 1.7, with: [['sword', 2]] },
-        intro: [['장비', '황건적 놈들! 이 장비 님이 상대해 주마!']],
-        bossTalk: [['관우', '힘만 믿고 날뛰는 자로군. 한 수 겨뤄 보겠소?'], ['장비', '좋소! 수염 긴 양반, 각오하시오!']],
-        outro: [['관우', '대단한 힘이오. 유비 형님께 함께 가지 않겠소?'], ['장비', '하하! 좋소, 오늘부터 형제요!']],
+        intro: [['Zhang Fei', 'Yellow Turban scum! The great Zhang Fei will take you on!']],
+        bossTalk: [['Guan Yu', 'A man who relies on brute strength alone. Shall we test each other?'], ['Zhang Fei', 'Fine! Brace yourself, long-beard!']],
+        outro: [['Guan Yu', 'What tremendous strength. Will you come with me to brother Liu Bei?'], ['Zhang Fei', 'Haha! Fine, from today we\'re brothers!']],
       },
       {
-        name: '서주성 수비', hanja: '徐州城', faction: 'yuan', max: 5,
+        name: 'Defense of Xu Castle', hanja: '徐州城', faction: 'yuan', max: 5,
         waves: [[['sword', 4], ['archer', 2]], [['pike', 3], ['archer', 3], ['sword', 2]]],
-        boss: { c: 'elite', name: '문추', hanja: '文醜', hp: 1.8, with: [['sword', 2], ['archer', 1]] },
-        intro: [['장비', '성을 지키라 하셨으니, 한 놈도 못 들어온다!']],
-        bossTalk: [['문추', '장비라는 놈이 네놈이냐!'], ['장비', '그래, 내가 장익덕이다!']],
-        outro: [['장비', '하하하! 다음은 누구냐!']],
+        boss: { c: 'elite', name: 'Wen Chou', hanja: '文醜', hp: 1.8, with: [['sword', 2], ['archer', 1]] },
+        intro: [['Zhang Fei', 'I was told to hold this castle, so not one of you gets in!']],
+        bossTalk: [['Wen Chou', 'So you\'re the one called Zhang Fei!'], ['Zhang Fei', 'That\'s right, I am Zhang Yide!']],
+        outro: [['Zhang Fei', 'Hahaha! Who\'s next!']],
       },
       {
-        name: '장판교', hanja: '長坂橋', faction: 'wei', max: 6,
+        name: 'Changban Bridge', hanja: '長坂橋', faction: 'wei', max: 6,
         waves: [[['sword', 4], ['pike', 3]], [['pike', 4], ['archer', 3]], [['sword', 4], ['archer', 3], ['pike', 2]]],
         boss: { c: 'caocao', hp: 2.2, with: [['pike', 2], ['archer', 2]] },
-        intro: [['장비', '나는 연인 장익덕이다! 누가 나와 죽기로 싸우겠느냐!']],
-        bossTalk: [['조조', '저 고함 소리… 장비로구나. 내가 직접 상대하마!']],
-        outro: [['조조', '물러나라! 장비의 함정일지도 모른다!'], ['장비', '하하하! 조조가 꽁무니를 빼는구나!']],
+        intro: [['Zhang Fei', 'I am Zhang Yide of Yan! Who will fight me to the death!']],
+        bossTalk: [['Cao Cao', 'That roar... it\'s Zhang Fei. I\'ll face him myself!']],
+        outro: [['Cao Cao', 'Fall back! It may be one of Zhang Fei\'s traps!'], ['Zhang Fei', 'Hahaha! Cao Cao is turning tail!']],
       },
     ],
   },
   caocao: {
-    title: '패왕의 길', hanja: '霸王之道', stages: [
+    title: 'The Path of the Conqueror', hanja: '霸王之道', stages: [
       {
-        name: '영천 토벌', hanja: '潁川', faction: 'yellow', max: 4,
+        name: 'Yingchuan Suppression', hanja: '潁川', faction: 'yellow', max: 4,
         waves: [[['sword', 4], ['pike', 2]], [['sword', 3], ['pike', 2], ['archer', 2]]],
-        boss: { c: 'elite', name: '장각', hanja: '張角', hp: 1.6, with: [['sword', 2]] },
-        intro: [['조조', '난세를 끝낼 자는 바로 나다. 황건적부터 쓸어버려라!']],
-        bossTalk: [['장각', '푸른 하늘은 이미 죽었다!'], ['조조', '하늘의 뜻은 내가 정한다.']],
-        outro: [['조조', '난세의 간웅이라… 좋은 칭호로군.']],
+        boss: { c: 'elite', name: 'Zhang Jue', hanja: '張角', hp: 1.6, with: [['sword', 2]] },
+        intro: [['Cao Cao', 'I am the one who will end this age of chaos. Sweep away the Yellow Turbans first!']],
+        bossTalk: [['Zhang Jue', 'The blue sky is already dead!'], ['Cao Cao', 'I decide the will of heaven.']],
+        outro: [['Cao Cao', 'A schemer for an age of chaos... a fine title.']],
       },
       {
-        name: '서주 공략', hanja: '徐州攻略', faction: 'shu', max: 5,
+        name: 'Assault on Xu Province', hanja: '徐州攻略', faction: 'shu', max: 5,
         waves: [[['sword', 4], ['pike', 2]], [['archer', 3], ['pike', 3], ['sword', 2]]],
         boss: { c: 'zhangfei', hp: 1.9, with: [['sword', 2], ['archer', 1]] },
-        intro: [['조조', '유비가 서주를 차지했다. 기회를 주지 않겠다.']],
-        bossTalk: [['장비', '조조 이놈! 형님의 성에 발을 들이다니!'], ['조조', '용맹하구나. 그 용맹, 내 아래에서 쓰지 않겠느냐?']],
-        outro: [['장비', '큭… 다음엔 반드시 이긴다!'], ['조조', '유비에겐 아까운 장수로군.']],
+        intro: [['Cao Cao', 'Liu Bei has taken Xu Province. I won\'t give him a chance.']],
+        bossTalk: [['Zhang Fei', 'Cao Cao, you dog! You dare set foot in my brother\'s castle!'], ['Cao Cao', 'How brave. Won\'t you put that bravery to use under me?']],
+        outro: [['Zhang Fei', 'Ugh... next time I\'ll win for sure!'], ['Cao Cao', 'A general too good for Liu Bei.']],
       },
       {
-        name: '장판 추격', hanja: '長坂追擊', faction: 'shu', max: 6,
+        name: 'Pursuit at Changban', hanja: '長坂追擊', faction: 'shu', max: 6,
         waves: [[['sword', 4], ['pike', 3]], [['archer', 3], ['sword', 4]], [['pike', 4], ['archer', 3], ['sword', 2]]],
         boss: { c: 'zhaoyun', hp: 2.0, with: [['sword', 2], ['pike', 1]] },
-        intro: [['조조', '유비의 백성들 사이로 홀로 달리는 장수가 있다고?']],
-        bossTalk: [['조자룡', '나는 상산의 조자룡이다! 길을 비켜라!'], ['조조', '저토록 뛰어난 장수를… 꼭 내 사람으로 만들고 싶구나!']],
-        outro: [['조조', '놓쳤구나. 허나 저런 장수를 보았으니 그것으로 족하다.']],
+        intro: [['Cao Cao', 'A lone general is riding through Liu Bei\'s people, you say?']],
+        bossTalk: [['Zhao Yun', 'I am Zhao Zilong of Changshan! Clear the way!'], ['Cao Cao', 'Such a magnificent general... I must make him mine!']],
+        outro: [['Cao Cao', 'He got away. But having seen such a general is enough.']],
       },
     ],
   },
   zhaoyun: {
-    title: '충의의 길', hanja: '忠勇之道', stages: [
+    title: 'The Path of Devotion', hanja: '忠勇之道', stages: [
       {
-        name: '반하 전투', hanja: '磐河', faction: 'yuan', max: 4,
+        name: 'Battle of Pan River', hanja: '磐河', faction: 'yuan', max: 4,
         waves: [[['sword', 4], ['archer', 2]], [['pike', 3], ['sword', 3]]],
-        boss: { c: 'elite', name: '문추', hanja: '文醜', hp: 1.6, with: [['sword', 2]] },
-        intro: [['조자룡', '공손찬 장군을 구해야 한다!']],
-        bossTalk: [['문추', '애송이가 감히!'], ['조자룡', '상산의 조자룡, 여기 있다!']],
-        outro: [['조자룡', '장군, 무사하십니까!']],
+        boss: { c: 'elite', name: 'Wen Chou', hanja: '文醜', hp: 1.6, with: [['sword', 2]] },
+        intro: [['Zhao Yun', 'I must save General Gongsun Zan!']],
+        bossTalk: [['Wen Chou', 'How dare you, whelp!'], ['Zhao Yun', 'Zhao Zilong of Changshan is here!']],
+        outro: [['Zhao Yun', 'General, are you unharmed!']],
       },
       {
-        name: '장판파 단기돌파', hanja: '長坂坡', faction: 'wei', max: 6,
+        name: 'Lone Rider at Changban', hanja: '長坂坡', faction: 'wei', max: 6,
         waves: [[['sword', 5], ['pike', 2]], [['pike', 4], ['archer', 3]], [['sword', 4], ['archer', 2], ['pike', 3]]],
-        boss: { c: 'elite', name: '하후은', hanja: '夏侯恩', hp: 1.7, with: [['pike', 2], ['archer', 1]] },
-        intro: [['조자룡', '주공의 아드님을 찾아야 한다. 백만 대군이라도 뚫고 가겠다!']],
-        bossTalk: [['하후은', '이 청강검 앞에 무릎 꿇어라!']],
-        outro: [['조자룡', '아두 공자님을 찾았다! 이제 돌아간다!']],
+        boss: { c: 'elite', name: 'Xiahou En', hanja: '夏侯恩', hp: 1.7, with: [['pike', 2], ['archer', 1]] },
+        intro: [['Zhao Yun', 'I must find my lord\'s son. I\'ll break through an army of a million if I have to!']],
+        bossTalk: [['Xiahou En', 'Kneel before the Qinggang Sword!']],
+        outro: [['Zhao Yun', 'I\'ve found young master A Dou! Now we head back!']],
       },
       {
-        name: '장판파 탈출', hanja: '七進七出', faction: 'wei', max: 6,
+        name: 'Escape from Changban', hanja: '七進七出', faction: 'wei', max: 6,
         waves: [[['pike', 4], ['sword', 3]], [['archer', 4], ['sword', 4]]],
         boss: { c: 'caocao', hp: 2.2, with: [['sword', 2], ['archer', 2]] },
-        intro: [['조자룡', '공자님을 품에 안고… 반드시 주공께 돌아간다!']],
-        bossTalk: [['조조', '과연 명불허전! 내가 직접 시험해 보마!'], ['조자룡', '누구도 이 길을 막을 수 없다!']],
-        outro: [['조조', '칠진칠출… 저런 장수가 유비에게 있다니.'], ['조자룡', '주공! 공자님은 무사하십니다!']],
+        intro: [['Zhao Yun', 'With the young master in my arms... I will make it back to my lord!']],
+        bossTalk: [['Cao Cao', 'Your reputation is well earned! I\'ll test you myself!'], ['Zhao Yun', 'No one can block this road!']],
+        outro: [['Cao Cao', 'Seven charges in and out... to think Liu Bei has such a general.'], ['Zhao Yun', 'My lord! The young master is safe!']],
       },
     ],
   },
   huangzhong: {
-    title: '노장의 길', hanja: '老將之道', stages: [
+    title: 'The Path of the Veteran', hanja: '老將之道', stages: [
       {
-        name: '한중 출진', hanja: '漢中', faction: 'wei', max: 4,
+        name: 'March on Hanzhong', hanja: '漢中', faction: 'wei', max: 4,
         waves: [[['sword', 4], ['archer', 2]], [['pike', 3], ['archer', 3]]],
-        boss: { c: 'elite', name: '장합', hanja: '張郃', hp: 1.7, with: [['pike', 2], ['archer', 1]] },
-        intro: [['황충', '이 늙은이가 아직 활시위를 당길 수 있음을 보여주마!']],
-        bossTalk: [['장합', '백발의 노장이 감히!'], ['황충', '백발백중, 받아라!']],
-        outro: [['황충', '나이는 숫자에 불과하다. 다음이다!']],
+        boss: { c: 'elite', name: 'Zhang He', hanja: '張郃', hp: 1.7, with: [['pike', 2], ['archer', 1]] },
+        intro: [['Huang Zhong', 'I\'ll show you this old man can still draw a bow!']],
+        bossTalk: [['Zhang He', 'A white-haired old general dares!'], ['Huang Zhong', 'I never miss. Take this!']],
+        outro: [['Huang Zhong', 'Age is just a number. Next!']],
       },
       {
-        name: '정군산', hanja: '定軍山', faction: 'wei', max: 5,
+        name: 'Mount Dingjun', hanja: '定軍山', faction: 'wei', max: 5,
         waves: [[['sword', 4], ['pike', 2]], [['archer', 3], ['pike', 3], ['sword', 2]], [['pike', 4], ['archer', 2]]],
-        boss: { c: 'elite', name: '하후연', hanja: '夏侯淵', hp: 1.85, with: [['sword', 2], ['archer', 1]] },
-        intro: [['황충', '정군산의 하후연… 오늘 네 목을 베어 한중을 열겠다!']],
-        bossTalk: [['하후연', '노장 따위가 내 앞에!'], ['황충', '한 발로 충분하다!']],
-        outro: [['황충', '정군산이 열렸다. 주공의 대업이 가까워졌다!']],
+        boss: { c: 'elite', name: 'Xiahou Yuan', hanja: '夏侯淵', hp: 1.85, with: [['sword', 2], ['archer', 1]] },
+        intro: [['Huang Zhong', 'Xiahou Yuan of Mount Dingjun... today I take your head and open the way to Hanzhong!']],
+        bossTalk: [['Xiahou Yuan', 'An old relic stands before me!'], ['Huang Zhong', 'One arrow is enough!']],
+        outro: [['Huang Zhong', 'Mount Dingjun is ours. My lord\'s great cause draws near!']],
       },
       {
-        name: '한수 결전', hanja: '漢水', faction: 'wei', max: 6,
+        name: 'Showdown at the Han River', hanja: '漢水', faction: 'wei', max: 6,
         waves: [[['pike', 4], ['sword', 3]], [['archer', 4], ['sword', 3]], [['sword', 4], ['pike', 3], ['archer', 2]]],
         boss: { c: 'caocao', hp: 2.2, with: [['sword', 2], ['archer', 2]] },
-        intro: [['황충', '조조의 대군이 한수를 막는다. 이 활로 길을 열리라!']],
-        bossTalk: [['조조', '과연 노익장이로다. 직접 시험해 보마!'], ['황충', '주군을 위해, 물러서지 않는다!']],
-        outro: [['조조', '저 활… 천하의 명궁이로다.'], ['황충', '노장이 아직 죽지 않았음을 알렸다!']],
+        intro: [['Huang Zhong', 'Cao Cao\'s great army blocks the Han River. This bow will open the way!']],
+        bossTalk: [['Cao Cao', 'Vigorous indeed for your age. I\'ll test you myself!'], ['Huang Zhong', 'For my lord, I will not back down!']],
+        outro: [['Cao Cao', 'That bow... the finest archer in the realm.'], ['Huang Zhong', 'Let it be known the old general isn\'t finished yet!']],
       },
     ],
   },
   lubu: {
-    title: '무쌍의 길', hanja: '無雙之道', stages: [
+    title: 'The Path of the Unrivaled', hanja: '無雙之道', stages: [
       {
-        name: '호뢰관 삼영전', hanja: '虎牢關', faction: 'yuan', max: 5,
+        name: 'Three Heroes at Hulao Pass', hanja: '虎牢關', faction: 'yuan', max: 5,
         waves: [[['sword', 4], ['pike', 2]], [['pike', 3], ['archer', 2], ['sword', 3]]],
         boss: { c: 'zhangfei', hp: 1.8, with: [['sword', 2]] },
-        intro: [['여포', '연합군 따위가 몰려와 봐야 소용없다. 이 방천화극을 받아라!']],
-        bossTalk: [['장비', '세 성을 섬긴 종놈아! 이 장익덕이 상대해 주마!'], ['여포', '시끄러운 놈이로군. 덤벼라!']],
-        outro: [['장비', '큭… 형님들이 오기 전에 쓰러질 순 없는데!'], ['여포', '천하에 나를 당할 자는 없다!']],
+        intro: [['Lu Bu', 'A mere coalition changes nothing. Taste my halberd!']],
+        bossTalk: [['Zhang Fei', 'You three-surnamed lackey! Zhang Yide will take you on!'], ['Lu Bu', 'What a noisy one. Come at me!']],
+        outro: [['Zhang Fei', 'Ugh... I can\'t fall before my brothers get here!'], ['Lu Bu', 'No one under heaven can match me!']],
       },
       {
-        name: '서주 탈취', hanja: '徐州', faction: 'shu', max: 5,
+        name: 'Seizing Xu Province', hanja: '徐州', faction: 'shu', max: 5,
         waves: [[['sword', 4], ['archer', 2]], [['pike', 4], ['sword', 3]], [['archer', 3], ['pike', 3], ['sword', 2]]],
         boss: { c: 'liubei', hp: 1.9, with: [['sword', 2], ['archer', 1]] },
-        intro: [['여포', '유비가 성을 비운 틈이다. 서주는 내가 차지한다!']],
-        bossTalk: [['유비', '은혜를 원수로 갚는구려, 여포!'], ['여포', '난세에 은혜 따위가 무슨 소용이냐!']],
-        outro: [['유비', '…오늘은 물러나지만, 백성은 그대를 따르지 않을 것이오.'], ['여포', '서주는 이제 내 것이다!']],
+        intro: [['Lu Bu', 'Liu Bei has left the castle unguarded. Xu Province is mine!']],
+        bossTalk: [['Liu Bei', 'You repay kindness with betrayal, Lu Bu!'], ['Lu Bu', 'What use is kindness in an age of chaos!']],
+        outro: [['Liu Bei', '...I withdraw today, but the people will never follow you.'], ['Lu Bu', 'Xu Province is mine now!']],
       },
       {
-        name: '하비성 결전', hanja: '下邳', faction: 'wei', max: 6,
+        name: 'Showdown at Xiapi', hanja: '下邳', faction: 'wei', max: 6,
         waves: [[['pike', 4], ['sword', 3]], [['archer', 4], ['sword', 3]], [['sword', 4], ['pike', 3], ['archer', 2]]],
         boss: { c: 'caocao', hp: 2.2, with: [['sword', 2], ['archer', 2]] },
-        intro: [['여포', '조조의 대군이 하비성을 에워쌌다. 끝까지 싸운다!']],
-        bossTalk: [['조조', '여포, 그대의 무용은 아깝지만 여기까지다.'], ['여포', '천하무쌍 여포가 쉽게 쓰러질 것 같으냐!']],
-        outro: [['조조', '…저 무용, 과연 천하무쌍이로다.'], ['여포', '하비성은 무너지지 않는다!']],
+        intro: [['Lu Bu', 'Cao Cao\'s great army has surrounded Xiapi. I fight to the end!']],
+        bossTalk: [['Cao Cao', 'Lu Bu, your valor is a waste, but this is the end.'], ['Lu Bu', 'You think the unrivaled Lu Bu falls so easily!']],
+        outro: [['Cao Cao', '...Such valor. Truly unrivaled under heaven.'], ['Lu Bu', 'Xiapi will not fall!']],
       },
     ],
   },
@@ -1606,10 +1608,10 @@ const SURV_FACTIONS = ['yellow', 'dong', 'yuan', 'wei', 'shu'];
 const COMBO_KEEP = 150;
 const SURV_HP_MUL = 2.5;
 const JOURNEY_THEMES = [
-  { id: 'dusk', title: '황혼 들판', hanja: '黃昏', sky: ['#efe7d0', '#e0c9a0'], sun: [0.78, 130, 50, 'rgba(178,48,38,0.55)'], ground: ['#cfc3a0', '#d6c9a6', '#bca97c'], mark: ['天', '下', '路', '上'] },
-  { id: 'gate', title: '성문 앞', hanja: '城門', sky: ['#e8e0cc', '#c8bda0'], sun: [0.22, 105, 38, 'rgba(120,90,60,0.4)'], ground: ['#c4b896', '#bbae88', '#a89870'], mark: ['城', '門', '前', '夜'] },
-  { id: 'market', title: '장마당', hanja: '市井', sky: ['#f0e6d0', '#e2d2b0'], sun: [0.86, 95, 42, 'rgba(200,120,40,0.42)'], ground: ['#d2c4a0', '#c8b890', '#b5a478'], mark: ['市', '井', '喧', '囂'] },
-  { id: 'night', title: '야전', hanja: '夜戰', sky: ['#d8d0c0', '#b0a898'], sun: [0.55, 78, 30, 'rgba(70,55,90,0.4)'], ground: ['#b8ac90', '#a89c80', '#968870'], mark: ['夜', '戰', '不', '休'] },
+  { id: 'dusk', title: 'Dusk Fields', hanja: '黃昏', sky: ['#efe7d0', '#e0c9a0'], sun: [0.78, 130, 50, 'rgba(178,48,38,0.55)'], ground: ['#cfc3a0', '#d6c9a6', '#bca97c'], mark: ['天', '下', '路', '上'] },
+  { id: 'gate', title: 'Castle Gate', hanja: '城門', sky: ['#e8e0cc', '#c8bda0'], sun: [0.22, 105, 38, 'rgba(120,90,60,0.4)'], ground: ['#c4b896', '#bbae88', '#a89870'], mark: ['城', '門', '前', '夜'] },
+  { id: 'market', title: 'Marketplace', hanja: '市井', sky: ['#f0e6d0', '#e2d2b0'], sun: [0.86, 95, 42, 'rgba(200,120,40,0.42)'], ground: ['#d2c4a0', '#c8b890', '#b5a478'], mark: ['市', '井', '喧', '囂'] },
+  { id: 'night', title: 'Night Battle', hanja: '夜戰', sky: ['#d8d0c0', '#b0a898'], sun: [0.55, 78, 30, 'rgba(70,55,90,0.4)'], ground: ['#b8ac90', '#a89c80', '#968870'], mark: ['夜', '戰', '不', '休'] },
 ];
 let bgThemeId = 'dusk';
 const bgThemeCanvases = Object.create(null);
@@ -1623,7 +1625,7 @@ function startSurvival(charId) {
     inputs: [newInput()], pending: [], lastF: -1, seen: new Set(), ai: null, lastRecv: performance.now(),
     projs: [], items: [],
     story: {
-      survival: true, c: charId, idx: 0, st: { name: '서바이벌', hanja: '無雙', faction: 'yellow', max: 4, waves: [] },
+      survival: true, c: charId, idx: 0, st: { name: 'Survival', hanja: '無雙', faction: 'yellow', max: 4, waves: [] },
       wave: -1, queue: [], spawnT: 0, side: 1, kills: 0, time: 0, dmgTaken: 0,
       phase: 'fight', phaseT: 0, talk: null, nextIdx: 1, boss: null, bossSpawned: false, banner: null, engaged: new Set(),
       score: 0, combo: 0, comboT: 0, maxCombo: 0, hpMul: 1, dmgMul: 1, maxEngaged: MAX_ENGAGED,
@@ -1697,10 +1699,10 @@ function nextSurvivalWave() {
     e.mp = 30; e.grunt = false; e.noGuard = false;
     S.boss = e;
     S.queue = queue.slice(0, Math.ceil(queue.length / 2));
-    storyBanner(`제 ${n} 웨이브 · 적장 출현!`, `${CHAR[c].hanja} ${CHAR[c].name}`, '#e0463a');
+    storyBanner(`Wave ${n} · Enemy general appears!`, `${CHAR[c].hanja} ${CHAR[c].name}`, '#e0463a');
   } else {
     const th = JOURNEY_THEMES[S.theme || 0];
-    storyBanner(`제 ${n}구간`, S.survival ? `${th.title} · ${FACTIONS[S.st.faction].name} ${total}명` : `${FACTIONS[S.st.faction].name} ${total}명`);
+    storyBanner(`Stage ${n}`, S.survival ? `${th.title} · ${FACTIONS[S.st.faction].name} ×${total}` : `${FACTIONS[S.st.faction].name} ×${total}`);
   }
 }
 
@@ -1719,11 +1721,11 @@ function survivalComboHit() {
 }
 
 /* 랭킹: 이 기기(localStorage)는 항상 저장한다. RANK_DB_URL에 Firebase Realtime Database 주소를 넣으면 전체 랭킹도 함께 쓴다. */
-const RANK_DB_URL = 'https://stick-brawl-14e05-default-rtdb.asia-southeast1.firebasedatabase.app';
+const RANK_DB_URL = '';
 const RANK_KEY = 'sb_rank_v1';
 const RANK_SIZE = 10;
 
-const cleanName = s => (String(s || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 10) || '무명');
+const cleanName = s => (String(s || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 10) || 'Nameless');
 const validRec = r => r && typeof r.name === 'string' && Number.isFinite(r.score) && Number.isFinite(r.ts);
 
 const Rank = {
@@ -1771,7 +1773,7 @@ function nextWave() {
   S.queue = queue; S.spawnT = 30;
   const me = g.players[0];
   if (S.wave > 0) storyHeal(0.2);
-  storyBanner(`第${hanNum(S.wave + 1)}陣`, `제 ${S.wave + 1}진 · ${FACTIONS[S.st.faction].name}`);
+  storyBanner(`第${hanNum(S.wave + 1)}陣`, `Wave ${S.wave + 1} · ${FACTIONS[S.st.faction].name}`);
 }
 
 function storyHeal(frac) {
@@ -1816,7 +1818,7 @@ function spawnBoss() {
   for (const [type, n] of b.with || []) for (let i = 0; i < n; i++) queue.push(type);
   S.queue = queue; S.spawnT = 120;
   const name = fighterName(e);
-  storyBanner('적장 출현!', `${name.hanja} ${name.name}`, '#e0463a');
+  storyBanner('Enemy general appears!', `${name.hanja} ${name.name}`, '#e0463a');
 }
 
 function fighterName(p) {
@@ -2070,7 +2072,7 @@ function distToSeg(x, y, s) {
 
 /* ----------------------------- 서바이벌 루팅: 만두/당근/무기/말 ----------------------------- */
 const HORSE_STAM = 100;
-const LOOT_LABEL = { saber: '칼', pike: '창', spear: '창' };
+const LOOT_LABEL = { saber: 'Saber', pike: 'Pike', spear: 'Spear' };
 
 function spawnLoot(kind, x, z, extra = {}) {
   if (!game || !game.items) return;
@@ -2148,7 +2150,7 @@ function dropLootWeapon(p) {
   const wep = p.lootWep;
   p.lootWep = null;
   spawnLoot('weapon', clamp(p.x - p.f * 28, 40, W - 40), p.z || 0, { wep, life: 900 });
-  emit({ k: 'loot_drop', x: r1(p.x), y: r1(p.y - 70), d: LOOT_LABEL[wep] || '무기' });
+  emit({ k: 'loot_drop', x: r1(p.x), y: r1(p.y - 70), d: LOOT_LABEL[wep] || 'Weapon' });
   return true;
 }
 
@@ -2158,7 +2160,7 @@ function tryPickupWeapon(p) {
   it.dead = true;
   if (p.lootWep) spawnLoot('weapon', clamp(p.x - p.f * 24, 40, W - 40), p.z || 0, { wep: p.lootWep, life: 900 });
   p.lootWep = it.wep || 'saber';
-  emit({ k: 'loot', x: r1(it.x), y: r1(it.y - 40), d: LOOT_LABEL[p.lootWep] || '무기' });
+  emit({ k: 'loot', x: r1(it.x), y: r1(it.y - 40), d: LOOT_LABEL[p.lootWep] || 'Weapon' });
   return true;
 }
 
@@ -2210,20 +2212,20 @@ function showStoryResult(win) {
   const sid = S.sid || storyIdOf(S.c);
   const total = STORIES[sid].stages.length;
   if (win) saveStoryClear(sid, S.idx, { time: secs, kills: S.kills });
-  $('resultTitle').textContent = win ? `${S.st.name} 승리!` : '패배…';
+  $('resultTitle').textContent = win ? `${S.st.name}: Victory!` : 'Defeat...';
   $('resultStats').innerHTML = [
-    ['격파', `${S.kills}명`],
-    ['시간', `${Math.floor(secs / 60)}분 ${secs % 60}초`],
-    ['남은 체력', win ? `${Math.ceil(me.hp)} / ${me.maxHp}` : '-'],
+    ['Kills', `${S.kills}`],
+    ['Time', `${Math.floor(secs / 60)}m ${secs % 60}s`],
+    ['HP Left', win ? `${Math.ceil(me.hp)} / ${me.maxHp}` : '-'],
   ].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
   $('resultNext').classList.toggle('hidden', !win || S.idx + 1 >= total);
   $('resultSub').textContent = win
-    ? (S.idx + 1 >= total ? `「${STORIES[sid].title}」 완결! 천하에 이름을 떨쳤다.` : '다음 전장으로 나아가자.')
-    : '다시 도전해 보세요. 막기와 발차기를 섞어 보세요!';
+    ? (S.idx + 1 >= total ? `"${STORIES[sid].title}" complete! Your name echoes across the realm.` : 'Onward to the next battlefield.')
+    : 'Try again. Mix in blocks and kicks!';
   $('storyResult').classList.remove('hidden');
 }
 
-const fmtSecs = s => `${Math.floor(s / 60)}분 ${String(s % 60).padStart(2, '0')}초`;
+const fmtSecs = s => `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s`;
 const fmtDate = ts => {
   const d = new Date(ts), z = n => String(n).padStart(2, '0');
   return `${d.getFullYear()}.${z(d.getMonth() + 1)}.${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`;
@@ -2237,20 +2239,20 @@ function showSurvivalResult() {
   S.record = { name: '', score: S.score, kills: S.kills, wave: S.wave + 1, time: secs, combo: S.maxCombo, ts: Date.now(), c: S.c };
   const best = Rank.local(S.c)[0];
   const ch = CHAR[S.c];
-  $('survTitle').textContent = `${ch.hanja} ${ch.name} 전사…`;
-  $('survSub').textContent = !best || S.score > best.score ? '이 기기 최고 기록!' : `이 기기 최고 기록 ${best.score.toLocaleString()}점`;
+  $('survTitle').textContent = `${ch.hanja} ${ch.name} has fallen...`;
+  $('survSub').textContent = !best || S.score > best.score ? 'New best on this device!' : `Best on this device: ${best.score.toLocaleString()} pts`;
   $('survStats').innerHTML = [
-    ['점수', S.score.toLocaleString()],
-    ['격파', `${S.kills}명`],
-    ['웨이브', `${S.wave + 1}`],
-    ['생존', fmtSecs(secs)],
-    ['최대 콤보', `${S.maxCombo}`],
+    ['Score', S.score.toLocaleString()],
+    ['Kills', `${S.kills}`],
+    ['Wave', `${S.wave + 1}`],
+    ['Survived', fmtSecs(secs)],
+    ['Max Combo', `${S.maxCombo}`],
   ].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
   $('survName').value = localStorage.getItem('sb_name') || '';
   $('survName').disabled = false;
   $('survSave').disabled = S.score <= 0;
-  $('survSave').textContent = '기록 남기기';
-  $('survMsg').textContent = S.score > 0 ? '이름을 남기면 랭킹에 기록돼요.' : '';
+  $('survSave').textContent = 'Save Score';
+  $('survMsg').textContent = S.score > 0 ? 'Enter a name to save your score to the rankings.' : '';
   $('survResult').classList.remove('hidden');
 }
 
@@ -2263,13 +2265,13 @@ async function saveSurvivalRecord() {
   S.recordSaved = true;
   $('survSave').disabled = true; $('survName').disabled = true;
   const pos = Rank.addLocal(S.c, rec);
-  let msg = pos ? `이 기기 랭킹 ${pos}위에 기록됐어요!` : '이 기기 랭킹 10위 안에는 들지 못했어요.';
-  $('survMsg').textContent = msg + (RANK_DB_URL ? ' 전체 랭킹에 올리는 중…' : '');
+  let msg = pos ? `Saved at #${pos} on this device!` : 'Not in the top 10 on this device.';
+  $('survMsg').textContent = msg + (RANK_DB_URL ? ' Uploading to global rankings...' : '');
   if (RANK_DB_URL) {
     const ok = await Rank.push(S.c, rec);
-    $('survMsg').textContent = msg + (ok ? ' 전체 랭킹에도 올라갔어요.' : ' (전체 랭킹 전송 실패)');
+    $('survMsg').textContent = msg + (ok ? ' Also added to the global rankings.' : ' (global upload failed)');
   }
-  $('survSave').textContent = '기록 완료';
+  $('survSave').textContent = 'Saved';
 }
 
 let rankChar = null, rankScope = 'local';
@@ -2295,17 +2297,17 @@ async function buildRankScreen() {
   if (rankScope === 'global') {
     if (!RANK_DB_URL) {
       body.innerHTML = '';
-      note.textContent = '전체 랭킹은 아직 설정되지 않았어요. (README의 "전체 랭킹 설정" 참고)';
+      note.textContent = 'Global rankings are not set up in this version.';
       return;
     }
-    note.textContent = '불러오는 중…';
+    note.textContent = 'Loading...';
     list = await Rank.global(c);
     if (rankChar !== c || rankScope !== 'global') return;
-    if (!list) { body.innerHTML = ''; note.textContent = '전체 랭킹을 불러오지 못했어요.'; return; }
+    if (!list) { body.innerHTML = ''; note.textContent = 'Could not load the global rankings.'; return; }
   } else {
     list = Rank.local(c);
   }
-  note.textContent = list.length ? '' : '아직 기록이 없어요. 서바이벌에 도전해 보세요!';
+  note.textContent = list.length ? '' : 'No scores yet. Try Survival mode!';
   body.innerHTML = list.map((r, i) => `<tr${i < 3 ? ` class="top${i + 1}"` : ''}>
     <td>${i + 1}</td><td class="nm">${escHtml(cleanName(r.name))}</td><td class="sc">${Math.round(r.score).toLocaleString()}</td>
     <td>${r.kills | 0}</td><td>${r.wave | 0}</td><td>${fmtSecs(r.time | 0)}</td><td class="dt">${fmtDate(r.ts)}</td></tr>`).join('');
@@ -2356,24 +2358,24 @@ function probeNat() {
   });
 }
 
-function natText(r, who = '내') {
+function natText(r, who = 'Your') {
   if (!r || r.kind === 'unknown') return '';
-  const v6 = r.v6 ? ' · IPv6 지원' : '';
-  if (r.kind === 'open') return `${who} 네트워크: 직접 연결 가능성 좋음${v6}`;
-  if (r.kind === 'symmetric') return `${who} 네트워크: 직접 연결 가능성 낮음 (바깥 포트가 매번 바뀜)${v6}`;
-  return `${who} 네트워크: 직접 연결 가능성 낮음 (UDP 통신이 막힘)${v6}`;
+  const v6 = r.v6 ? ' · IPv6 supported' : '';
+  if (r.kind === 'open') return `${who} network: direct connection likely${v6}`;
+  if (r.kind === 'symmetric') return `${who} network: direct connection unlikely (outside port keeps changing)${v6}`;
+  return `${who} network: direct connection unlikely (UDP is blocked)${v6}`;
 }
 
 function p2pFailMsg(mine, theirs) {
-  if (isBadNat(mine) && isBadNat(theirs)) return '두 기기 모두 직접 연결이 어려운 네트워크예요. 한 기기의 핫스팟에 다른 기기를 연결하거나 같은 Wi-Fi에서 시도해 보세요.';
-  if (isBadNat(mine)) return '이 기기의 네트워크가 직접 연결을 막고 있어요. Wi-Fi로 바꾸거나 상대 기기의 핫스팟에 연결해 보세요.';
-  if (isBadNat(theirs)) return '상대 기기의 네트워크가 직접 연결을 막고 있어요. 상대가 Wi-Fi로 바꾸거나 이 기기의 핫스팟에 연결해 보세요.';
-  return '기기끼리 직접 연결하지 못했어요. 한쪽이 Wi-Fi로 바꾸거나, 한 기기의 핫스팟에 다른 기기를 연결해 보세요.';
+  if (isBadNat(mine) && isBadNat(theirs)) return 'Both devices are on networks that make a direct connection difficult. Connect one device to the other\'s hotspot, or try the same Wi-Fi.';
+  if (isBadNat(mine)) return 'This device\'s network is blocking direct connections. Switch to Wi-Fi or connect to the other device\'s hotspot.';
+  if (isBadNat(theirs)) return 'The other device\'s network is blocking direct connections. Ask them to switch to Wi-Fi or connect to this device\'s hotspot.';
+  return 'The devices could not connect directly. Have one side switch to Wi-Fi, or connect one device to the other\'s hotspot.';
 }
 
 function startNatProbe() {
   net.nat = null;
-  netInfo('내 네트워크 확인 중...');
+  netInfo('Checking your network...');
   const role = net.role, code = net.code;
   const pr = probeNat().then(r => {
     if (net.role === role && net.code === code) { net.nat = r; netInfo(natText(r)); }
@@ -2397,11 +2399,11 @@ async function updateLinkInfo() {
     const types = [l.candidateType, r.candidateType];
     const v6 = String(l.address || l.ip || '').includes(':');
     let path;
-    if (types.includes('relay')) path = '중계 서버';
-    else if (types.every(t => t === 'host')) path = v6 ? 'IPv6 직접 연결' : '같은 네트워크 직접 연결';
-    else path = '홀 펀칭 직접 연결' + (v6 ? ' · IPv6' : '');
+    if (types.includes('relay')) path = 'relay server';
+    else if (types.every(t => t === 'host')) path = v6 ? 'IPv6 direct' : 'same-network direct';
+    else path = 'hole-punched direct' + (v6 ? ' · IPv6' : '');
     const rtt = pair.currentRoundTripTime;
-    game.link = `연결: ${path}${rtt != null ? ` · ${Math.round(rtt * 1000)}ms` : ''}`;
+    game.link = `Link: ${path}${rtt != null ? ` · ${Math.round(rtt * 1000)}ms` : ''}`;
   } catch (e) { /* 통계 미지원 브라우저 */ }
 }
 
@@ -2431,7 +2433,7 @@ function netClose() {
 
 function peerAvailable() {
   if (typeof Peer === 'undefined') {
-    menuMsg('PeerJS를 불러오지 못했어요. 인터넷 연결을 확인하세요. (연습 모드는 가능)');
+    menuMsg('Could not load PeerJS. Check your internet connection. (Practice mode still works)');
     return false;
   }
   return true;
@@ -2442,11 +2444,11 @@ function hostRoom(retry) {
   if (!retry) net.hostTries = 0;
   const code = genCode();
   net.role = 'host'; net.code = code;
-  showLobby('방 만들기', code, '서버에 연결하는 중...', false);
+  showLobby('Create Room', code, 'Connecting to server...', false);
   startNatProbe();
   const peer = new Peer(PEER_PREFIX + code, { debug: 1, config: { iceServers: ICE_SERVERS } });
   net.peer = peer;
-  const waitingMsg = '친구에게 방 코드를 알려주세요. 상대를 기다리는 중...';
+  const waitingMsg = 'Share the room code with your friend. Waiting for opponent...';
   peer.on('open', () => {
     if (net.peer !== peer) return;
     lobbyMsg(waitingMsg);
@@ -2461,8 +2463,8 @@ function hostRoom(retry) {
     if (net.conn) { try { net.conn.close(); } catch (e) { /* ignore */ } }
     net.conn = conn;
     const theirs = conn.metadata && conn.metadata.nat;
-    lobbyMsg('상대가 들어오는 중... 기기끼리 직접 연결하는 중이에요.');
-    if (theirs) netInfo([natText(net.nat), natText({ kind: theirs, v6: !!conn.metadata.v6 }, '상대')].filter(Boolean).join('\n'));
+    lobbyMsg('Opponent is joining... connecting the devices directly.');
+    if (theirs) netInfo([natText(net.nat), natText({ kind: theirs, v6: !!conn.metadata.v6 }, 'Opponent')].filter(Boolean).join('\n'));
     conn.on('data', onHostData);
     const lost = (msg, lobbyText) => {
       if (net.conn !== conn) return;
@@ -2471,11 +2473,11 @@ function hostRoom(retry) {
       try { conn.close(); } catch (e) { /* ignore */ }
       lobbyMsg(lobbyText);
     };
-    conn.on('close', () => lost('상대가 나갔어요.', '상대의 연결이 끊겼어요. 방은 열려 있으니 다시 참여하면 돼요.'));
-    conn.on('error', err => lost('연결 오류가 발생했어요.',
+    conn.on('close', () => lost('Opponent left.', 'Opponent disconnected. The room is still open, so they can rejoin.'));
+    conn.on('error', err => lost('A connection error occurred.',
       err && err.type === 'negotiation-failed'
-        ? p2pFailMsg(net.nat && net.nat.kind, theirs) + ' 방은 그대로 열려 있어요.'
-        : '연결 오류가 발생했어요. 방은 열려 있으니 다시 참여하면 돼요.'));
+        ? p2pFailMsg(net.nat && net.nat.kind, theirs) + ' The room is still open.'
+        : 'A connection error occurred. The room is still open, so they can rejoin.'));
   });
   peer.on('error', err => {
     if (net.peer !== peer) return;
@@ -2487,7 +2489,7 @@ function hostRoom(retry) {
     if (game) return;
     netClose();
     showScreen('menu');
-    menuMsg('방을 만들지 못했어요: ' + (err.type || err.message));
+    menuMsg('Could not create the room: ' + (err.type || err.message));
   });
 }
 
@@ -2513,8 +2515,8 @@ function onHostData(d) {
       }
       break;
     case 'bye':
-      if (game) onDisconnect('상대가 나갔어요.');
-      else { net.conn = null; lobbyMsg('상대가 접속을 취소했어요. 계속 기다리는 중...'); }
+      if (game) onDisconnect('Opponent left.');
+      else { net.conn = null; lobbyMsg('Opponent cancelled. Still waiting...'); }
       break;
   }
 }
@@ -2522,9 +2524,9 @@ function onHostData(d) {
 function joinRoom() {
   if (!peerAvailable()) return;
   const code = $('codeInput').value.toUpperCase().replace(/[^A-Z0-9]/g, '');
-  if (code.length !== 4) { menuMsg('방 코드 4자리를 입력하세요.'); return; }
+  if (code.length !== 4) { menuMsg('Enter the 4-character room code.'); return; }
   net.role = 'client'; net.code = code;
-  showLobby('방 참여', code, '서버에 연결하는 중...', false);
+  showLobby('Join Room', code, 'Connecting to server...', false);
   const natReady = startNatProbe();
   const peer = new Peer({ debug: 1, config: { iceServers: ICE_SERVERS } });
   net.peer = peer;
@@ -2536,7 +2538,7 @@ function joinRoom() {
   };
   peer.on('open', async () => {
     if (net.peer !== peer) return;
-    lobbyMsg('방을 찾는 중...');
+    lobbyMsg('Looking for the room...');
     const nat = await Promise.race([natReady, new Promise(r => setTimeout(() => r(null), 2500))]);
     if (net.peer !== peer) return;
     const conn = peer.connect(PEER_PREFIX + code, {
@@ -2545,19 +2547,19 @@ function joinRoom() {
     });
     net.conn = conn;
     conn.on('iceStateChanged', st => {
-      if (!game && net.conn === conn && st === 'checking') lobbyMsg('방을 찾았어요! 기기끼리 직접 연결하는 중...');
+      if (!game && net.conn === conn && st === 'checking') lobbyMsg('Room found! Connecting the devices directly...');
     });
     conn.on('open', () => {
-      lobbyMsg('연결됨! 캐릭터 정보를 교환하는 중...');
+      lobbyMsg('Connected! Exchanging character info...');
       conn.send({ t: 'hello', c: selectedChar, v: 1 });
     });
     conn.on('data', onClientData);
-    conn.on('close', () => { if (net.conn === conn) { if (game) onDisconnect('방장과 연결이 끊어졌어요.'); else fail('연결이 끊어졌어요. 다시 [참여]를 눌러 보세요.'); } });
-    conn.on('error', err => fail(err && err.type === 'negotiation-failed' ? p2pFailMsg(net.nat && net.nat.kind) : '연결 오류가 발생했어요. 다시 [참여]를 눌러 보세요.'));
+    conn.on('close', () => { if (net.conn === conn) { if (game) onDisconnect('Lost connection to the host.'); else fail('Connection lost. Press [Join] again.'); } });
+    conn.on('error', err => fail(err && err.type === 'negotiation-failed' ? p2pFailMsg(net.nat && net.nat.kind) : 'A connection error occurred. Press [Join] again.'));
   });
   peer.on('error', err => {
-    if (err.type === 'peer-unavailable') fail('방을 찾을 수 없어요. 코드를 확인하세요.');
-    else fail('연결 오류: ' + (err.type || err.message));
+    if (err.type === 'peer-unavailable') fail('Room not found. Check the code.');
+    else fail('Connection error: ' + (err.type || err.message));
   });
   net.joinTimer = setTimeout(() => fail(p2pFailMsg(net.nat && net.nat.kind)), 30000);
 }
@@ -2577,10 +2579,10 @@ function onClientData(d) {
       if (game) applyState(d);
       break;
     case 'full':
-      netClose(); showScreen('menu'); menuMsg('이미 대전 중인 방이에요.');
+      netClose(); showScreen('menu'); menuMsg('That room is already in a match.');
       break;
     case 'bye':
-      onDisconnect('방장이 나갔어요.');
+      onDisconnect('The host left.');
       break;
   }
 }
@@ -2947,7 +2949,7 @@ function handleEvent(ev) {
       }
       fx.slashes.push({ x: ev.x, y: ev.y, a: -0.6 + Math.random() * 1.2, len: ev.hv || ev.fin ? 90 : 55, life: 16, max: 16 });
       impact(ev.x, ev.y, rgbOf((CHAR[ev.c] && CHAR[ev.c].fx) || '#a8322a'), !!ev.fin);
-      if (ev.w) popText(ev.x, ev.y - 20, `-${ev.d} 자루`, 18, '#6b625a');
+      if (ev.w) popText(ev.x, ev.y - 20, `-${ev.d} shaft`, 18, '#6b625a');
       else popText(ev.x, ev.y - 20, (ev.a ? '' : '-') + ev.d, ev.fin ? 38 : ev.hv ? 34 : 24, RED);
       fx.shake = Math.max(fx.shake, ev.fin ? 10 : ev.g ? 3 : ev.hv ? 12 : 5);
       if (ev.hv && !ev.g) fx.flash = 0.35;
@@ -2960,7 +2962,7 @@ function handleEvent(ev) {
       fx.shake = Math.max(fx.shake, 6);
       break;
     case 'score':
-      popText(ev.x, ev.y, `+${ev.d}${ev.wave ? ' 웨이브 보너스' : ''}`, ev.wave ? 22 : 18, '#c98a12', 45);
+      popText(ev.x, ev.y, `+${ev.d}${ev.wave ? ' wave bonus' : ''}`, ev.wave ? 22 : 18, '#c98a12', 45);
       break;
     case 'heal':
       Sound.tone(660, 990, 0.18, 'triangle', 0.2);
@@ -2968,28 +2970,28 @@ function handleEvent(ev) {
       break;
     case 'carrot':
       Sound.tone(520, 780, 0.14, 'triangle', 0.18);
-      popText(ev.x, ev.y, `말 +${ev.d}`, 20, '#e07028', 40);
+      popText(ev.x, ev.y, `Horse +${ev.d}`, 20, '#e07028', 40);
       break;
     case 'loot':
       Sound.tone(400, 700, 0.12, 'square', 0.12);
-      popText(ev.x, ev.y, `${ev.d} 획득!`, 18, '#3d5a80', 40);
-      popText(ev.x, ev.y - 22, '제자리 체술 · 고유무기', 12, '#6b7a90', 55);
+      popText(ev.x, ev.y, `Got ${ev.d}!`, 18, '#3d5a80', 40);
+      popText(ev.x, ev.y - 22, 'Strike in place: own weapon', 12, '#6b7a90', 55);
       break;
     case 'loot_drop':
       Sound.tone(320, 220, 0.1, 'triangle', 0.12);
-      popText(ev.x, ev.y, `${ev.d} 버림 · 고유 무기`, 16, '#3d5a80', 42);
+      popText(ev.x, ev.y, `Dropped ${ev.d} · own weapon`, 16, '#3d5a80', 42);
       break;
     case 'mount':
       Sound.tone(280, 420, 0.16, 'triangle', 0.2);
-      popText(ev.x, ev.y, '기마!', 22, '#6b5a45', 42);
-      popText(ev.x, ev.y - 28, '점프×2 하마', 14, '#8a7355', 70);
+      popText(ev.x, ev.y, 'Mounted!', 22, '#6b5a45', 42);
+      popText(ev.x, ev.y - 28, 'Jump ×2 to dismount', 14, '#8a7355', 70);
       break;
     case 'dismount':
     case 'dismount_force':
-      popText(ev.x, ev.y, ev.k === 'dismount_force' ? '말 지침!' : '하마', 18, '#6b5a45', 36);
+      popText(ev.x, ev.y, ev.k === 'dismount_force' ? 'Horse tired!' : 'Dismount', 18, '#6b5a45', 36);
       break;
     case 'horse':
-      popText(ev.x, ev.y, `말 -${ev.d}`, 16, '#8a7355', 28);
+      popText(ev.x, ev.y, `Horse -${ev.d}`, 16, '#8a7355', 28);
       break;
     case 'shoot':
       Sound.tone(520, 180, 0.12, 'triangle', 0.15);
@@ -3012,26 +3014,26 @@ function handleEvent(ev) {
     case 'deflect':
       Sound.block();
       sparks(ev.x, ev.y, 8, 'rgba(232,197,71,', 4);
-      popText(ev.x, ev.y - 18, '쳐냄!', 18, '#3d5a80', 34);
+      popText(ev.x, ev.y - 18, 'Deflected!', 18, '#3d5a80', 34);
       break;
     case 'block':
       Sound.block();
       sparks(ev.x, ev.y, 10, 'rgba(225,230,238,', 4);
       sparks(ev.x, ev.y, 4, 'rgba(232,197,71,', 3);
-      popText(ev.x, ev.y - 22, ev.d ? `막음 -${ev.d}` : '막음', 18, '#3d5a80', 36);
+      popText(ev.x, ev.y - 22, ev.d ? `Block -${ev.d}` : 'Block', 18, '#3d5a80', 36);
       fx.shake = Math.max(fx.shake, 2);
       break;
     case 'parry':
       Sound.parry();
       sparks(ev.x, ev.y, 18, 'rgba(240,200,60,', 6);
       fx.rings.push({ x: ev.x, y: ev.y, r: 8, grow: 4, life: 20, max: 20, col: '232,176,74', w: 4 });
-      popText(ev.x, ev.y - 28, '튕겨냄!', 30, '#c98a12', 60);
+      popText(ev.x, ev.y - 28, 'Parry!', 30, '#c98a12', 60);
       fx.flash = Math.max(fx.flash, 0.25);
       fx.shake = Math.max(fx.shake, 6);
       break;
     case 'gbreak':
       Sound.gbreak();
-      popText(ev.x, ev.y, '가드 브레이크!', 28, RED, 70);
+      popText(ev.x, ev.y, 'Guard Break!', 28, RED, 70);
       sparks(ev.x, ev.y + 60, 20, 'rgba(225,230,238,', 7);
       fx.shake = Math.max(fx.shake, 10);
       break;
@@ -3043,7 +3045,7 @@ function handleEvent(ev) {
       break;
     case 'counter':
       Sound.counter();
-      popText(ev.x, ev.y, '반격!', 34, '#6a2c8f', 55);
+      popText(ev.x, ev.y, 'Counter!', 34, '#6a2c8f', 55);
       fx.flash = Math.max(fx.flash, 0.4);
       break;
     case 'sp': {
@@ -3704,8 +3706,8 @@ function drawHUD(c) {
   c.font = `900 22px ${SERIF}`;
   c.fillText(`第${hanNum(g.round)}合`, W / 2, 80);
   c.font = '700 12px sans-serif'; c.fillStyle = 'rgba(31,26,23,0.55)';
-  if (g.code) c.fillText(`방 ${g.code}`, W / 2, 98);
-  if (g.mode === 'practice') c.fillText('연습 모드 · vs CPU', W / 2, 98);
+  if (g.code) c.fillText(`Room ${g.code}`, W / 2, 98);
+  if (g.mode === 'practice') c.fillText('Practice · vs CPU', W / 2, 98);
   if (g.link) { c.font = '700 11px sans-serif'; c.fillText(g.link, W / 2, 114); }
 }
 
@@ -3714,7 +3716,7 @@ function drawStoryHUD(c) {
   drawPlayerBar(c, me, true, true);
   c.textAlign = 'left'; c.textBaseline = 'alphabetic';
   c.font = `900 16px ${SERIF}`; c.fillStyle = RED;
-  c.fillText(`격파 ${S.kills}`, 26, 104);
+  c.fillText(`Kills ${S.kills}`, 26, 104);
   if (S.boss) {
     drawPlayerBar(c, S.boss, false, false);
   } else {
@@ -3722,18 +3724,18 @@ function drawStoryHUD(c) {
     c.textAlign = 'right'; c.font = `900 18px ${SERIF}`; c.fillStyle = INK;
     c.fillText(FACTIONS[S.st.faction].name, W - 26, 30);
     c.font = '700 13px sans-serif'; c.fillStyle = 'rgba(31,26,23,0.7)';
-    c.fillText(`남은 적 ${left}`, W - 26, 50);
+    c.fillText(`Enemies left ${left}`, W - 26, 50);
   }
   c.textAlign = 'center'; c.fillStyle = INK;
   if (S.survival) {
     c.font = `900 26px ${SERIF}`; c.fillStyle = RED;
-    c.fillText(`${S.score.toLocaleString()}점`, W / 2, 82);
+    c.fillText(`${S.score.toLocaleString()} pts`, W / 2, 82);
     c.font = '700 12px sans-serif'; c.fillStyle = 'rgba(31,26,23,0.65)';
     const th = JOURNEY_THEMES[S.theme || 0];
-    c.fillText(`서바이벌 · ${th.title} · 제 ${Math.max(1, S.wave + 1)}구간`, W / 2, 100);
+    c.fillText(`Survival · ${th.title} · Stage ${Math.max(1, S.wave + 1)}`, W / 2, 100);
     if (me.mount) {
       c.font = '700 12px sans-serif'; c.fillStyle = 'rgba(107,90,69,0.9)';
-      c.fillText('기마 · 대시돌격 · 점프×2 하마', W / 2, 134);
+      c.fillText('Mounted · Dash to charge · Jump ×2 to dismount', W / 2, 134);
     }
     if (S.combo >= 3) {
       const mult = 1 + Math.min(1, S.combo / 50);
@@ -3745,7 +3747,7 @@ function drawStoryHUD(c) {
       c.strokeText(`${S.combo} HITS`, 0, 0);
       c.fillStyle = S.combo >= 50 ? '#c98a12' : RED; c.fillText(`${S.combo} HITS`, 0, 0);
       c.font = '900 14px sans-serif'; c.fillStyle = INK;
-      c.fillText(`점수 ×${mult.toFixed(1)}`, 0, 20);
+      c.fillText(`Score ×${mult.toFixed(1)}`, 0, 20);
       const bar = S.comboT / COMBO_KEEP;
       c.fillStyle = 'rgba(31,26,23,0.15)'; c.fillRect(-50, 28, 100, 4);
       c.fillStyle = RED; c.fillRect(-50, 28, 100 * bar, 4);
@@ -3756,7 +3758,7 @@ function drawStoryHUD(c) {
   c.font = `900 22px ${SERIF}`;
   c.fillText(S.st.hanja, W / 2, 80);
   c.font = '700 12px sans-serif'; c.fillStyle = 'rgba(31,26,23,0.6)';
-  const wave = S.bossSpawned ? '적장전' : `제 ${Math.max(1, S.wave + 1)}진 / ${S.st.waves.length}`;
+  const wave = S.bossSpawned ? 'Boss Fight' : `Wave ${Math.max(1, S.wave + 1)} / ${S.st.waves.length}`;
   c.fillText(`${S.st.name} · ${wave}`, W / 2, 98);
 }
 
@@ -3780,10 +3782,10 @@ function drawPlayerBar(c, p, left, isMe) {
       c.textAlign = left ? 'left' : 'right';
       tx += (left ? 1 : -1) * (tw + 4);
     };
-    if (isMe) tag('나', RED);
-    if (p.hc) tag('핸디캡', '#2f6fd6');
-    if (p.isBoss) tag('적장', '#6a2c8f');
-    if (CHAR[p.c] && CHAR[p.c].drunk) tag('취중', '#e07028');
+    if (isMe) tag('YOU', RED);
+    if (p.hc) tag('HANDICAP', '#2f6fd6');
+    if (p.isBoss) tag('BOSS', '#6a2c8f');
+    if (CHAR[p.c] && CHAR[p.c].drunk) tag('DRUNK', '#e07028');
 
     const frac = clamp(p.hp / p.maxHp, 0, 1), lag = clamp(p.hpLag / p.maxHp, 0, 1);
     c.fillStyle = 'rgba(31,26,23,0.15)'; c.fillRect(bx, by, bw, bh);
@@ -3803,7 +3805,7 @@ function drawPlayerBar(c, p, left, isMe) {
     c.strokeStyle = INK; c.lineWidth = 1.2; c.strokeRect(bx, my, bw, mh);
     if (full) {
       c.font = `900 13px ${SERIF}`; c.fillStyle = '#b07a0c'; c.textAlign = left ? 'right' : 'left';
-      c.fillText('필살 준비!', left ? bx + bw : bx, my + mh + 14);
+      c.fillText('Special ready!', left ? bx + bw : bx, my + mh + 14);
     }
     if (p.gd < GUARD_MAX) {
       const gf = clamp(p.gd / GUARD_MAX, 0, 1);
@@ -3823,7 +3825,7 @@ function drawPlayerBar(c, p, left, isMe) {
       c.strokeStyle = INK; c.lineWidth = 1; c.strokeRect(bx, dy, bw, 5);
       c.font = '700 10px sans-serif'; c.fillStyle = hot ? '#b05a10' : '#8a2a22';
       c.textAlign = left ? 'left' : 'right';
-      c.fillText(df >= 1 ? '만취!' : '취기', left ? bx : bx + bw, dy + 14);
+      c.fillText(df >= 1 ? 'Wasted!' : 'Drunk', left ? bx : bx + bw, dy + 14);
       extraY += 18;
     }
     if (p.mount) {
@@ -3834,18 +3836,18 @@ function drawPlayerBar(c, p, left, isMe) {
       c.fillRect(left ? bx : bx + bw * (1 - hf), hy, bw * hf, 5);
       c.strokeStyle = INK; c.lineWidth = 1; c.strokeRect(bx, hy, bw, 5);
       c.font = '700 10px sans-serif'; c.fillStyle = INK; c.textAlign = left ? 'left' : 'right';
-      c.fillText(p.lootWep ? `기마 · ${LOOT_LABEL[p.lootWep] || p.lootWep}` : '기마', left ? bx : bx + bw, hy + 14);
+      c.fillText(p.lootWep ? `Mounted · ${LOOT_LABEL[p.lootWep] || p.lootWep}` : 'Mounted', left ? bx : bx + bw, hy + 14);
       if (isMe && (p.mountTip > 0 || p.jTap > 0)) {
         c.font = '700 12px sans-serif'; c.fillStyle = RED; c.textAlign = 'center';
-        c.fillText(p.jTap > 0 ? '점프 한 번 더 → 하마' : '점프 연속 2번 = 하마 · 대시 = 돌격', W / 2, H - 56);
+        c.fillText(p.jTap > 0 ? 'Jump once more → dismount' : 'Double jump = dismount · Dash = charge', W / 2, H - 56);
       }
       extraY += 18;
     } else if (p.lootWep) {
       c.font = '700 11px sans-serif'; c.fillStyle = '#3d5a80'; c.textAlign = left ? 'left' : 'right';
-      c.fillText(`루팅: ${LOOT_LABEL[p.lootWep] || p.lootWep}`, left ? bx : bx + bw, extraY + 10);
+      c.fillText(`Loot: ${LOOT_LABEL[p.lootWep] || p.lootWep}`, left ? bx : bx + bw, extraY + 10);
       if (isMe) {
         c.font = '700 11px sans-serif'; c.fillStyle = 'rgba(61,90,128,0.9)'; c.textAlign = 'center';
-        c.fillText('제자리 체술 · 고유 무기로 (루팅 버림)', W / 2, H - 56);
+        c.fillText('Strike in place: back to own weapon (drops loot)', W / 2, H - 56);
       }
       extraY += 16;
     }
@@ -3868,8 +3870,8 @@ function drawPhaseBanner(c) {
   const g = game, P = g.players;
   if (g.mode === 'story') {
     const S = g.story;
-    if (S.phase === 'clear') drawBanner(c, '승리!', `${S.st.name} 평정`, 76, '#e8b04a', S.phaseT / 10);
-    else if (S.phase === 'fail') drawBanner(c, S.survival ? '전사…' : '패배…', S.survival ? `${S.score.toLocaleString()}점 · ${S.kills}명 격파` : '다시 일어서라', 70, '#e0463a', S.phaseT / 10);
+    if (S.phase === 'clear') drawBanner(c, 'Victory!', `${S.st.name} pacified`, 76, '#e8b04a', S.phaseT / 10);
+    else if (S.phase === 'fail') drawBanner(c, S.survival ? 'Fallen...' : 'Defeat...', S.survival ? `${S.score.toLocaleString()} pts · ${S.kills} kills` : 'Rise again', 70, '#e0463a', S.phaseT / 10);
     else if (S.banner && g.frame - S.banner.t0 < 90) {
       const t = g.frame - S.banner.t0;
       drawBanner(c, S.banner.text, S.banner.sub, 60, S.banner.col, t / 10);
@@ -3879,19 +3881,19 @@ function drawPhaseBanner(c) {
   if (g.phase === PHASE.INTRO) {
     if (g.round === 1 && g.pt < 55) {
       const a = CHAR[P[0].c], b = CHAR[P[1].c];
-      drawBanner(c, `${a.hanja}  VS  ${b.hanja}`, `${a.name} 대 ${b.name}`, 54, PAPER_LIGHT, g.pt / 12);
+      drawBanner(c, `${a.hanja}  VS  ${b.hanja}`, `${a.name} vs ${b.name}`, 54, PAPER_LIGHT, g.pt / 12);
     } else {
       const t = g.round === 1 ? g.pt - 55 : g.pt;
-      drawBanner(c, `第${hanNum(g.round)}合`, `제 ${g.round} 합 · 준비`, 64, PAPER_LIGHT, t / 12);
+      drawBanner(c, `第${hanNum(g.round)}合`, `Round ${g.round} · Ready`, 64, PAPER_LIGHT, t / 12);
     }
     if (g.round <= 2) drawControlsHint(c);
   } else if (g.phase === PHASE.FIGHT && g.pt < FIGHT_BANNER) {
-    drawBanner(c, '싸워라!', null, 70, '#e8b04a', g.pt / 8);
+    drawBanner(c, 'Fight!', null, 70, '#e8b04a', g.pt / 8);
   } else if (g.phase === PHASE.KO) {
     if (g.pt < 80) drawBanner(c, 'K.O.', null, 86, '#e0463a', g.pt / 10);
     else {
-      const txt = g.winner < 0 ? '무승부' : `${CHAR[P[g.winner].c].name} 승리!`;
-      const sub = g.winner < 0 ? '' : g.winner === g.me ? '천하무쌍! 이겼다!' : '다음 합을 노려라…';
+      const txt = g.winner < 0 ? 'Draw' : `${CHAR[P[g.winner].c].name} wins!`;
+      const sub = g.winner < 0 ? '' : g.winner === g.me ? 'Unrivaled! You win!' : 'Get them next round...';
       drawBanner(c, txt, sub, 56, '#e8b04a', (g.pt - 80) / 10);
     }
   }
@@ -3899,9 +3901,9 @@ function drawPhaseBanner(c) {
 
 function drawControlsHint(c) {
   const lines = [
-    'WASD/방향키 4방향 이동 · Space 점프 · 상대 반대쪽이면 막기/튕겨내기',
-    '[무기] 콤보 · [체술] 주먹 · 앞+[체술] 발차기 · 공중 [체술] 날아차기',
-    '장무기는 가운데를 쥐어 원·근거리 모두 가능 · 게이지가 차면 [필살]',
+    'WASD/Arrows move · Space jump · hold away from your opponent to block/parry',
+    'J [Weapon] combo · I [Strike] punch · Forward+I kick · I in the air: flying kick · K dash',
+    'Polearms are gripped mid-shaft for long and close range · L [Special] when the gauge is full',
   ];
   c.save();
   c.font = '700 14px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
@@ -4120,7 +4122,7 @@ function drawItem(c, it, now) {
     const me = game && game.players[game.me];
     if (me && Math.abs(me.x - it.x) < LOOT_PICK_XZ && Math.abs((me.z || 0) - (it.z || 0)) < Z_HIT) {
       c.font = '700 12px sans-serif'; c.fillStyle = RED; c.textAlign = 'center';
-      c.fillText('무기/체술 · 줍기', x, y - 28);
+      c.fillText('Weapon/Strike · pick up', x, y - 28);
     }
   } else if (kind === 'horse') {
     c.save();
@@ -4368,7 +4370,7 @@ function render(now, k) {
 
   if (g.mode === 'client' && performance.now() - g.lastRecv > 1500) {
     ctx.textAlign = 'center'; ctx.font = '700 16px sans-serif'; ctx.fillStyle = RED;
-    ctx.fillText('연결이 불안정해요...', W / 2, 120);
+    ctx.fillText('Connection unstable...', W / 2, 120);
   }
 
   if (fx.flash > 0) {
@@ -4393,10 +4395,10 @@ function gameTick() {
       simStep();
       if (g.mode === 'host') broadcastState();
       else g.pending.length = 0;
-      if (g.mode === 'host' && performance.now() - g.lastRecv > NET_TIMEOUT) onDisconnect('상대의 응답이 없어 연결을 종료했어요.');
+      if (g.mode === 'host' && performance.now() - g.lastRecv > NET_TIMEOUT) onDisconnect('No response from opponent. Connection closed.');
     } else {
       netSend({ t: 'i', ...localInput });
-      if (performance.now() - g.lastRecv > NET_TIMEOUT) onDisconnect('방장의 응답이 없어 연결을 종료했어요.');
+      if (performance.now() - g.lastRecv > NET_TIMEOUT) onDisconnect('No response from host. Connection closed.');
     }
   } catch (err) {
     console.error('[StickBrawl]', err);
@@ -4503,7 +4505,7 @@ function buildStoryScreen() {
     b.addEventListener('click', () => { storyChar = h.id; buildStoryScreen(); });
     tabs.appendChild(b);
   }
-  const storyNote = ch.storyOf ? ` · ${CHAR[sid].name} 이야기` : '';
+  const storyNote = ch.storyOf ? ` · ${CHAR[sid].name}'s story` : '';
   $('storyTitle').textContent = `${ch.hanja} ${ch.name}${storyNote} · 「${story.title}」`;
   const list = $('stageList');
   list.innerHTML = '';
@@ -4519,8 +4521,8 @@ function buildStoryScreen() {
     card.innerHTML = `
       <div class="stage-no">第${hanNum(i + 1)}章</div>
       <div class="stage-name">${st.name}<small>${st.hanja}</small></div>
-      <div class="stage-meta">${FACTIONS[st.faction].name} · 적장 ${boss}</div>
-      <div class="stage-state">${locked ? '잠김' : cleared ? `클리어${best ? ` · ${best.time}초` : ''}` : '도전!'}</div>
+      <div class="stage-meta">${FACTIONS[st.faction].name} · Boss: ${boss}</div>
+      <div class="stage-state">${locked ? 'Locked' : cleared ? `Cleared${best ? ` · ${best.time}s` : ''}` : 'Play!'}</div>
       <canvas class="stage-boss"></canvas>`;
     card.addEventListener('click', () => { Sound.init(); goFullscreen(); startStory(c, i); });
     list.appendChild(card);
@@ -4610,7 +4612,7 @@ function buildMenu() {
   $('resultMenu').addEventListener('click', () => { storyChar = game.story.c; leaveGame('story'); });
   $('copyBtn').addEventListener('click', async () => {
     const url = `${location.origin}${location.pathname}?room=${net.code}`;
-    try { await navigator.clipboard.writeText(url); lobbyMsg('초대 링크를 복사했어요! 상대를 기다리는 중...'); }
+    try { await navigator.clipboard.writeText(url); lobbyMsg('Invite link copied! Waiting for opponent...'); }
     catch (e) { lobbyMsg(url); }
   });
   $('exitBtn').addEventListener('click', () => {
@@ -4626,7 +4628,7 @@ function buildMenu() {
   $('soundOpt').checked = Sound.enabled;
 
   const room = new URLSearchParams(location.search).get('room');
-  if (room) { $('codeInput').value = room.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4); menuMsg('초대받은 방 코드가 입력됐어요. 캐릭터를 고르고 [참여]를 누르세요.'); }
+  if (room) { $('codeInput').value = room.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4); menuMsg('Invite code filled in. Pick a character and press [Join].'); }
 
   setupInstallGuide();
 }
@@ -4656,9 +4658,9 @@ function selectChar(id) {
     pv.t = 0; pv.step = 0; pv.p.af = -1; pv.p.mv = 'n'; pv.p.trails = {}; pv.p.trailAf = -1;
   }
   $('infoName').textContent = `${ch.hanja} ${ch.name}`;
-  $('infoWeapon').textContent = `무기: ${ch.weaponName}`;
+  $('infoWeapon').textContent = `Weapon: ${ch.weaponName}`;
   $('infoDesc').textContent = ch.desc;
-  $('infoSpecial').textContent = `필살기 · ${ch.special.name}(${ch.special.hanja}): ${ch.special.desc}`;
+  $('infoSpecial').textContent = `Special · ${ch.special.name}(${ch.special.hanja}): ${ch.special.desc}`;
   const stats = $('infoStats');
   stats.innerHTML = '';
   for (const [label, v] of Object.entries(ch.stats)) {
