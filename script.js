@@ -21,6 +21,7 @@ const toScreen = (x, y, z) => ({ sx: x, sy: y + z * DEPTH });
 const groundSy = z => GROUND + z * DEPTH;
 const DASH_SPEED = 13, DASH_FRAMES = 12, DASH_INV = 10, DASH_CD = 40;
 const INTRO_FRAMES = 100, KO_FRAMES = 180, FIGHT_BANNER = 45;
+const KO_SLOW = 30; /* the first sim frames after a knockout run at half speed (slow-motion finish) */
 const HURT_W = 36, HURT_H = 114;
 const NET_TIMEOUT = 8000;
 const PHASE = { INTRO: 0, FIGHT: 1, KO: 2 };
@@ -28,7 +29,7 @@ const ST = { IDLE: 0, WALK: 1, AIR: 2, ATK: 3, HIT: 4, DASH: 5, KO: 6, GUARD: 7,
 const METER_MAX = 100, GUARD_MAX = 100, PARRY_WINDOW = 7, GUARD_RANGE = 280;
 const SK = { hip: 52, torso: 40, neck: 5, headR: 11, upper: 22, fore: 22, thigh: 28, shin: 27 };
 const INK = '#1f1a17', PAPER = '#e6ddc5', PAPER_LIGHT = '#f3ead2', RED = '#a8322a';
-const SERIF = '"Noto Serif KR","Nanum Myeongjo","AppleMyungjo","Batang","Songti SC",serif';
+const SERIF = '"Luminari","Palatino Linotype","Palatino","Book Antiqua",Georgia,serif';
 const TAU = Math.PI * 2;
 const HAN_NUM = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
 
@@ -57,7 +58,7 @@ const WEAPONS = {
 /* 키프레임: [frame, handX, handY, weaponAngle] (어깨 기준, 오른쪽을 바라볼 때 좌표) */
 const CHARACTERS = [
   {
-    id: 'liubei', name: 'Twinblade', hanja: '劉備', weapon: 'twin', weaponName: 'Twin Swords (雙股劍)',
+    id: 'liubei', name: 'Twinblade', hanja: '劉備', weapon: 'twin', weaponName: 'Twin Shortswords',
     desc: 'Fast movement and attack speed · twin swords cut twice per attack',
     hp: 1.05, speed: 1.18, jump: 1.06, body: '#e0b422', accent: '#2e8b3d', fx: '#3aa655',
     stats: { HP: 3, Speed: 4, Power: 2, 'Atk Spd': 5, Reach: 2 },
@@ -74,7 +75,7 @@ const CHARACTERS = [
       ],
     },
     special: {
-      name: 'Twin Dragon Dance', hanja: '雙龍亂舞', desc: 'Drives forward and slashes five times with both swords',
+      name: 'Blade Flurry', hanja: '雙龍亂舞', desc: 'Drives forward and slashes five times with both swords',
       total: 40, lunge: [[5, 5], [15, 4], [25, 4]],
       main: [[3, -6, -30, -2.4], [7, 34, 16, 0.9], [13, -6, -28, -2.3], [17, 36, 10, 0.7], [24, -4, -32, -2.5], [30, 38, 6, 0.4], [34, 32, 14, 0.8]],
       off: [[5, 10, 18, -0.4], [8, -10, -26, -2.3], [12, 36, 6, 0.5], [19, -10, -24, -2.2], [23, 36, 4, 0.4], [27, 20, 18, 0.2]],
@@ -89,8 +90,8 @@ const CHARACTERS = [
     },
   },
   {
-    id: 'guanyu', name: 'Reaver', hanja: '關羽', weapon: 'glaive', weaponName: 'Green Dragon Crescent Blade (靑龍偃月刀)',
-    desc: 'Mid-grip crescent blade · heavy slashes, decent mobility · can\'t be staggered mid-swing',
+    id: 'guanyu', name: 'Reaver', hanja: '關羽', weapon: 'glaive', weaponName: 'War Glaive',
+    desc: 'Mid-grip war glaive · heavy slashes, decent mobility · can\'t be staggered mid-swing',
     hp: 1.12, speed: 1.02, jump: 1.0, body: '#1f5e33', accent: '#2f8a4d', fx: '#1f9e7a',
     stats: { HP: 4, Speed: 3, Power: 5, 'Atk Spd': 3, Reach: 3 },
     idle: { main: [14, 8, -1.15], off: [0, 0, 0], lean: 0 },
@@ -102,7 +103,7 @@ const CHARACTERS = [
       hits: [{ from: 11, to: 19, arm: 'main', dmg: 16, kb: 10, up: 5 }],
     },
     special: {
-      name: 'Rising Green Dragon', hanja: '靑龍昇天', desc: 'Swings the blade in a full circle to cut front and back, then chops down (can\'t be staggered)',
+      name: 'Reaping Circle', hanja: '靑龍昇天', desc: 'Swings the blade in a full circle to cut front and back, then chops down (can\'t be staggered)',
       total: 48, lunge: [[14, 4], [32, 5.5]], armor: [4, 40],
       main: [[8, -12, -26, -2.5], [14, 32, -2, 0.1], [18, 26, 16, 1.1], [22, -4, 22, 2.3], [26, -28, 0, 3.14], [30, -12, -28, 4.0], [34, 12, -32, 4.7], [38, 30, 10, 7.0], [44, 30, 10, 7.0]],
       lean: [[8, -0.18], [14, 0.2], [22, 0], [30, -0.12], [38, 0.28], [44, 0.28]],
@@ -113,7 +114,7 @@ const CHARACTERS = [
     },
   },
   {
-    id: 'zhangfei', name: 'Howler', hanja: '張飛', weapon: 'serpent', weaponName: 'Serpent Spear (丈八蛇矛)',
+    id: 'zhangfei', name: 'Howler', hanja: '張飛', weapon: 'serpent', weaponName: 'Serpent Pike',
     desc: 'Quick feet · powerful long-range thrusts that lunge forward',
     hp: 0.92, speed: 1.12, jump: 1.05, body: '#151515', accent: '#c0392b', fx: '#d0392b',
     stats: { HP: 2, Speed: 4, Power: 4, 'Atk Spd': 3, Reach: 5 },
@@ -126,7 +127,7 @@ const CHARACTERS = [
       hits: [{ from: 10, to: 15, arm: 'main', dmg: 14, kb: 9, up: 4 }],
     },
     special: {
-      name: 'Roar of Changban Bridge', hanja: '長坂橋', desc: 'An earth-shaking roar that stuns nearby enemies (unblockable)',
+      name: 'War Cry', hanja: '長坂橋', desc: 'An earth-shaking roar that stuns nearby enemies (unblockable)',
       total: 46, armor: [4, 14], roar: { f: 14, range: 240, stun: 58, dmg: 4 },
       main: [[8, -4, -20, -1.9], [14, 20, -24, -1.2], [30, 20, -24, -1.2]],
       lean: [[8, -0.25], [14, 0.15], [30, 0.15]],
@@ -134,7 +135,7 @@ const CHARACTERS = [
     },
   },
   {
-    id: 'drunkfei', name: 'Drunkard', hanja: '醉張飛', weapon: 'serpent', weaponName: 'Serpent Spear · Drunk',
+    id: 'drunkfei', name: 'Drunkard', hanja: '醉張飛', weapon: 'serpent', weaponName: 'Serpent Pike · Drunk',
     desc: 'Slow and staggering, but hits harder the drunker he is · gets wilder with every hit taken',
     drunk: true, storyOf: 'zhangfei',
     hp: 1.18, speed: 0.86, jump: 0.92, body: '#151515', accent: '#c0392b', fx: '#e07028',
@@ -166,7 +167,7 @@ const CHARACTERS = [
     },
   },
   {
-    id: 'caocao', name: 'Tactician', hanja: '曹操', weapon: 'sevenstar', weaponName: 'Seven Star Blade (七星寶刀)',
+    id: 'caocao', name: 'Tactician', hanja: '曹操', weapon: 'sevenstar', weaponName: 'Arming Sword',
     desc: 'Tactical fighter whose basic slashes fire sword waves · short cooldowns',
     hp: 1.0, speed: 1.06, jump: 1.0, body: '#6a2c8f', accent: '#b22222', fx: '#8a44c8',
     stats: { HP: 3, Speed: 3, Power: 3, 'Atk Spd': 4, Reach: 4 },
@@ -179,7 +180,7 @@ const CHARACTERS = [
       hits: [{ from: 5, to: 11, arm: 'main', dmg: 10, kb: 5.5, up: 3 }],
     },
     special: {
-      name: 'Schemer\'s Counter', hanja: '奸雄反擊', desc: 'Counter stance. If attacked during it, deflects the blow and strikes back hard',
+      name: 'Riposte', hanja: '奸雄反擊', desc: 'Counter stance. If attacked during it, deflects the blow and strikes back hard',
       total: 40, counter: [3, 30], counterHit: { dmg: 22, kb: 12, up: 6 },
       main: [[4, 4, 2, -0.2], [30, 4, 2, -0.2]],
       lean: [[4, -0.15], [30, -0.15]],
@@ -187,7 +188,7 @@ const CHARACTERS = [
     },
   },
   {
-    id: 'zhaoyun', name: 'Windlancer', hanja: '趙子龍', weapon: 'spear', weaponName: 'Yajiao Spear (涯角槍)',
+    id: 'zhaoyun', name: 'Windlancer', hanja: '趙子龍', weapon: 'spear', weaponName: 'Lance',
     desc: 'Best mobility and jump height · rapid thrusts with no delay',
     hp: 0.82, speed: 1.28, jump: 1.2, body: '#f7f5ef', accent: '#2f6fd6', fx: '#3d7fe0',
     stats: { HP: 1, Speed: 5, Power: 2, 'Atk Spd': 5, Reach: 4 },
@@ -200,7 +201,7 @@ const CHARACTERS = [
       hits: [{ from: 4, to: 8, arm: 'main', dmg: 8, kb: 4, up: 2 }],
     },
     special: {
-      name: 'Seven Charges', hanja: '七進七出', desc: 'Dashes forward while invincible and pierces three times in a row',
+      name: 'Lance Rush', hanja: '七進七出', desc: 'Dashes forward while invincible and pierces three times in a row',
       total: 34, drive: [3, 20, 7.5], inv: 12,
       main: [[3, 2, 8, -0.08], [6, 40, -2, -0.05], [9, 4, 8, -0.05], [12, 40, 8, 0.05], [15, 4, 6, 0], [19, 42, 2, 0], [26, 40, 4, 0]],
       lean: [[3, 0.1], [6, 0.35], [12, 0.35], [19, 0.4], [26, 0.3]],
@@ -212,7 +213,7 @@ const CHARACTERS = [
     },
   },
   {
-    id: 'lubu', name: 'Juggernaut', hanja: '呂布', weapon: 'halberd', weaponName: 'Sky Piercer Halberd (方天畫戟)',
+    id: 'lubu', name: 'Juggernaut', hanja: '呂布', weapon: 'halberd', weaponName: 'Halberd',
     desc: 'The unrivaled warrior · long reach, strong slashes, balanced stats',
     hp: 1.08, speed: 1.08, jump: 1.04, body: '#8b1a1a', accent: '#c9a227', fx: '#d4892a',
     stats: { HP: 4, Speed: 3, Power: 4, 'Atk Spd': 3, Reach: 4 },
@@ -225,7 +226,7 @@ const CHARACTERS = [
       hits: [{ from: 9, to: 15, arm: 'main', dmg: 13, kb: 8, up: 3 }],
     },
     special: {
-      name: 'Unrivaled Under Heaven', hanja: '天下無雙', desc: 'Charges while spinning the halberd nonstop, sweeping enemies front and back (can\'t be staggered)',
+      name: 'Whirlwind Charge', hanja: '天下無雙', desc: 'Charges while spinning the halberd nonstop, sweeping enemies front and back (can\'t be staggered)',
       total: 62, armor: [0, 50], drive: [6, 44, 4.5], noWeak: true,
       main: [[6, 20, 0, -1.57, 30], [12, 20, 2, 1.57, 30], [18, 20, 2, 4.71, 30], [24, 20, 2, 7.85, 30], [30, 20, 2, 11.0, 30], [36, 20, 2, 14.1, 30], [42, 20, 2, 17.3, 30], [48, 34, 8, 19.4, 0], [54, 34, 8, 19.4, 0]],
       lean: [[6, 0.1], [44, 0.1], [48, 0.35]],
@@ -241,7 +242,7 @@ const CHARACTERS = [
     },
   },
   {
-    id: 'huangzhong', name: 'Deadeye', hanja: '黃忠', weapon: 'longbow', weaponName: 'Hanwang Bow (寒王弓)',
+    id: 'huangzhong', name: 'Deadeye', hanja: '黃忠', weapon: 'longbow', weaponName: 'Longbow',
     desc: 'Arrows from afar · strikes with the bow up close. The veteran never misses',
     hp: 0.95, speed: 0.98, jump: 0.94, body: '#5a4630', accent: '#c9a227', fx: '#d4a017',
     stats: { HP: 3, Speed: 3, Power: 4, 'Atk Spd': 3, Reach: 5 },
@@ -254,7 +255,7 @@ const CHARACTERS = [
       hits: [{ from: 7, to: 14, arm: 'main', dmg: 11, kb: 7, up: 3 }],
     },
     special: {
-      name: 'Never Miss', hanja: '百發百中', desc: 'Fires three arrows in a row that pierce enemies ahead',
+      name: 'Triple Shot', hanja: '百發百中', desc: 'Fires three arrows in a row that pierce enemies ahead',
       total: 52, armor: [4, 40],
       fire: [14, 26, 38], arrow: { dmg: 8, speed: 13, life: 170, vy: -0.2 },
       main: [[6, 36, -8, 0], [14, 36, -8, 0], [18, 34, -4, 0], [26, 36, -8, 0], [30, 34, -4, 0], [38, 36, -8, 0], [44, 32, -2, 0]],
@@ -304,7 +305,7 @@ const SOLDIERS = [
     },
   },
   {
-    id: 'elite', name: 'Enemy General', hanja: '敵將', weapon: 'saber', hp: 1.0, speed: 0.95, jump: 0.95, chain: 2,
+    id: 'elite', name: 'Enemy Captain', hanja: '敵將', weapon: 'saber', hp: 1.0, speed: 0.95, jump: 0.95, chain: 2,
     soldier: true, elite: true, body: '#6b5a45', accent: '#a8322a',
     idle: SABER_IDLE, guard: SABER_GUARD,
     attack: {
@@ -318,11 +319,11 @@ const SOLDIERS = [
 for (const s of SOLDIERS) s.special = { ...s.attack, name: s.name, hanja: s.hanja, desc: '' };
 
 const FACTIONS = {
-  yellow: { name: 'Yellow Turbans', body: '#b8962a', band: '#e8c547' },
-  dong:   { name: 'Dong Zhuo\'s Army', body: '#6b2a1e', helm: '#2b2b2b' },
-  yuan:   { name: 'Yuan Shao\'s Army', body: '#7d6e48', helm: '#9a7a2a' },
-  wei:    { name: 'Cao Cao\'s Army', body: '#2f4f8f', helm: '#1f1f2a' },
-  shu:    { name: 'Liu Bei\'s Army', body: '#2e7d3a', helm: '#5a3a22' },
+  yellow: { name: 'Bandits', body: '#b8962a', band: '#e8c547' },
+  dong:   { name: 'Black Legion', body: '#6b2a1e', helm: '#2b2b2b' },
+  yuan:   { name: 'Golden Host', body: '#7d6e48', helm: '#9a7a2a' },
+  wei:    { name: 'Royal Army', body: '#2f4f8f', helm: '#1f1f2a' },
+  shu:    { name: 'Forest Rebels', body: '#2e7d3a', helm: '#5a3a22' },
 };
 
 /* 영웅별 3단 콤보의 2타·3타. 1타는 각 캐릭터의 attack.
@@ -341,7 +342,7 @@ const COMBOS = {
       ],
     },
     {
-      name: 'Twin Dragon Charge', total: 32, fin: true, lunge: [[10, 10]],
+      name: 'Twin Fang Charge', total: 32, fin: true, lunge: [[10, 10]],
       main: [[6, -8, 12, 0.35], [11, 42, -6, -0.06], [17, 40, -6, -0.06]],
       off: [[6, -12, 16, 0.45], [11, 40, 4, 0.08], [17, 38, 4, 0.08]],
       lean: [[6, -0.2], [11, 0.45], [17, 0.4]],
@@ -359,7 +360,7 @@ const COMBOS = {
       hits: [{ from: 9, to: 16, arm: 'main', dmg: 13, kb: 9, up: 4 }],
     },
     {
-      name: 'Green Dragon Leaping Slash', total: 42, fin: true, hop: [6, 9, 4], armor: [4, 24],
+      name: 'Leaping Cleave', total: 42, fin: true, hop: [6, 9, 4], armor: [4, 24],
       main: [[6, -6, -28, -2.0], [12, -14, -24, -2.8], [16, 8, -32, -1.4], [20, 32, -2, 0.15], [24, 30, 10, 0.9], [34, 30, 10, 0.9]],
       lean: [[6, -0.18], [12, -0.3], [18, 0.2], [24, 0.35], [34, 0.3]],
       hits: [{ from: 16, to: 26, arm: 'main', dmg: 15, kb: 11, up: 6 }],
@@ -409,7 +410,7 @@ const COMBOS = {
       hits: [{ from: 4, to: 10, arm: 'main', dmg: 9, kb: 4, up: 9 }],
     },
     {
-      name: 'Seven Star Wave', total: 32, fin: true, lunge: [[9, 5]], wave: { f: 12, speed: 11, dmg: 7, life: 34 },
+      name: 'Sword Wave', total: 32, fin: true, lunge: [[9, 5]], wave: { f: 12, speed: 11, dmg: 7, life: 34 },
       main: [[8, -10, -28, -2.7], [12, 38, -2, -0.1], [15, 30, 20, 1.2], [22, 28, 20, 1.2]],
       lean: [[8, -0.15], [12, 0.3], [15, 0.3]],
       hits: [{ from: 9, to: 15, arm: 'main', dmg: 8, kb: 8, up: 4 }],
@@ -428,7 +429,7 @@ const COMBOS = {
       ],
     },
     {
-      name: 'Rising Dragon', total: 36, fin: true, hop: [5, 12, 3], rot: [[5, 0], [20, -TAU]],
+      name: 'Rising Lance', total: 36, fin: true, hop: [5, 12, 3], rot: [[5, 0], [20, -TAU]],
       main: [[5, 20, 18, 1.2], [10, 38, -6, -0.4], [16, 30, -26, -1.3], [26, 30, -20, -1.0]],
       lean: [[5, 0.1], [10, 0.2]],
       hits: [{ from: 7, to: 16, arm: 'main', dmg: 8, kb: 3, up: 13 }],
@@ -446,7 +447,7 @@ const COMBOS = {
       ],
     },
     {
-      name: 'Flying General Strike', total: 48, fin: true, hop: [7, 9, 6], armor: [6, 26],
+      name: 'Skybreaker', total: 48, fin: true, hop: [7, 9, 6], armor: [6, 26],
       main: [[7, -8, -28, -2.2], [14, -14, -26, -2.9], [19, 12, -32, -1.4], [24, 36, 0, 0.3], [28, 32, 14, 1.0], [38, 32, 14, 1.0]],
       lean: [[7, -0.15], [14, -0.3], [22, 0.2], [28, 0.4], [38, 0.35]],
       hits: [{ from: 19, to: 30, arm: 'main', dmg: 16, kb: 12, up: 7 }],
@@ -847,7 +848,7 @@ function resetPlayer(p) {
   p.mv = 'n'; p.gd = GUARD_MAX; p.bs = 0; p.dz = 0; p.backT = 0; p.cs = 0; p.cw = 0; p.ak = false;
   p.ad = false; p.bj = p.ba = p.bd = p.bsp = p.bu = 0; p.prevSeg = null; p.trails = {}; p.trailAf = -1; p.ghosts.length = 0;
   p.mount = null; p.lootWep = null; p.jTap = 0; p.mountHit = null; p.mountTip = 0;
-  p.drunk = 0; p.drunkRage = 0;
+  p.drunk = 0; p.drunkRage = 0; p.bnc = 0; p.spin = 0;
 }
 
 function newInput() {
@@ -880,6 +881,7 @@ function simStep() {
   const g = game;
   g.frame++;
   if (g.hitstop > 0) { g.hitstop--; return; }
+  if (g.phase === PHASE.KO && g.pt < KO_SLOW && (g.frame & 1)) return;
   g.pt++;
   if (g.phase === PHASE.INTRO && g.pt >= INTRO_FRAMES) { g.phase = PHASE.FIGHT; g.pt = 0; }
 
@@ -1084,7 +1086,11 @@ function updatePlayer(p, inp, opp, ctrl) {
   p.x += p.vx; p.y += p.vy; p.z += p.vz;
   if (p.z < Z_MIN) { p.z = Z_MIN; if (p.vz < 0) p.vz = 0; }
   if (p.z > Z_MAX) { p.z = Z_MAX; if (p.vz > 0) p.vz = 0; }
-  if (p.y >= GROUND) {
+  if (p.y >= GROUND && p.st === ST.KO && !p.g && !p.bnc && p.vy > 5) {
+    /* a knocked-out body bounces once before it settles */
+    p.y = GROUND; p.bnc = 1; p.vy = -p.vy * 0.5; p.vx *= 0.75;
+    emit({ k: 'thud', x: r1(p.x), y: GROUND, z: r1(p.z) });
+  } else if (p.y >= GROUND) {
     p.y = GROUND;
     const fallV = p.vy;
     if (p.vy > 0) p.vy = 0;
@@ -1233,12 +1239,12 @@ function damage(att, def, h, pt) {
   emit({ k: 'hit', x: r1(pt.x), y: r1(pt.y), d: dmg, t: def.idx, hv: dmg >= 18 ? 1 : 0, a: armored ? 1 : 0, w: h.weak ? 1 : 0, g: def.grunt ? 1 : 0, fin, c: att.c });
 
   if (def.hp <= 0 && g.mode === 'story') {
-    def.st = ST.KO; def.af = -1; def.mv = 'n'; def.df = 0; def.hit = 0; def.kt = 0; def.dz = 0;
+    def.st = ST.KO; def.af = -1; def.mv = 'n'; def.df = 0; def.hit = 0; def.kt = 0; def.dz = 0; def.bnc = 0;
     def.vx = dir * (def.grunt ? 9 : 11); def.vy = def.grunt ? -8 : -11; def.g = false;
     onStoryKO(def, att);
   } else if (def.hp <= 0) {
-    def.st = ST.KO; def.af = -1; def.mv = 'n'; def.df = 0; def.hit = 0; def.kt = 0; def.dz = 0;
-    def.vx = dir * 11; def.vy = -11; def.g = false;
+    def.st = ST.KO; def.af = -1; def.mv = 'n'; def.df = 0; def.hit = 0; def.kt = 0; def.dz = 0; def.bnc = 0;
+    def.vx = dir * 12.5; def.vy = -12; def.g = false;
     att.wins++;
     g.phase = PHASE.KO; g.pt = 0; g.hitstop = 18;
     g.winner = att.st === ST.KO ? -1 : att.idx;
@@ -1362,196 +1368,196 @@ const STORIES = {
   liubei: {
     title: 'The Path of Benevolence', hanja: '仁義之道', stages: [
       {
-        name: 'Yellow Turban Suppression', hanja: '黃巾討伐', faction: 'yellow', max: 4,
+        name: 'Bandit Hunt', hanja: '黃巾討伐', faction: 'yellow', max: 4,
         waves: [[['sword', 5]], [['sword', 3], ['pike', 3]]],
         boss: { c: 'zhangfei', hp: 1.8, with: [['sword', 2]] },
-        intro: [['Liu Bei', 'The Yellow Turbans are ravaging the villages. Let us go protect the people!']],
-        bossTalk: [['Zhang Fei', 'Hahaha! So you\'re the famous Liu Bei? Taste my Serpent Spear first!'], ['Liu Bei', 'Very well! I\'ll let my skill speak!']],
-        outro: [['Zhang Fei', 'I lost! From today I\'ll call you elder brother!'], ['Liu Bei', 'Let us save the people of the realm together, Yide!']],
+        intro: [['Twinblade', 'Bandits are ravaging the villages. Let us go protect the people!']],
+        bossTalk: [['Howler', 'Hahaha! So you\'re the famous Twinblade? Taste my Serpent Pike first!'], ['Twinblade', 'Very well! I\'ll let my skill speak!']],
+        outro: [['Howler', 'I lost! From today I\'ll call you elder brother!'], ['Twinblade', 'Let us save the people of the realm together, Howler!']],
       },
       {
-        name: 'Battle of Hulao Pass', hanja: '虎牢關', faction: 'dong', max: 5,
+        name: 'Battle of Iron Pass', hanja: '虎牢關', faction: 'dong', max: 5,
         waves: [[['sword', 4], ['archer', 2]], [['pike', 4], ['archer', 2], ['sword', 2]]],
         boss: { c: 'lubu', hp: 1.6, with: [['pike', 2], ['archer', 1]] },
-        intro: [['Liu Bei', 'Dong Zhuo\'s army is holding Hulao Pass. Watch out for arrows!']],
-        bossTalk: [['Lu Bu', 'Among men, Lu Bu; among horses, Red Hare! Who dares stand before me!'], ['Liu Bei', 'Unrivaled or not, I cannot back down!']],
-        outro: [['Lu Bu', 'Hmph, that\'s enough for today.'], ['Liu Bei', 'The pass is open! Coalition, advance!']],
+        intro: [['Twinblade', 'The Black Legion is holding Iron Pass. Watch out for arrows!']],
+        bossTalk: [['Juggernaut', 'No knight alive can match me, and no horse can match Shadowmane! Who dares stand before me!'], ['Twinblade', 'Unrivaled or not, I cannot back down!']],
+        outro: [['Juggernaut', 'Hmph, that\'s enough for today.'], ['Twinblade', 'The pass is open! Allies, advance!']],
       },
       {
-        name: 'Bloody Battle of Xu Province', hanja: '徐州血戰', faction: 'wei', max: 6,
+        name: 'Bloody Battle of Ashford', hanja: '徐州血戰', faction: 'wei', max: 6,
         waves: [[['sword', 4], ['pike', 3]], [['archer', 3], ['sword', 3], ['pike', 2]], [['pike', 4], ['archer', 3]]],
         boss: { c: 'caocao', hp: 2.2, with: [['sword', 2], ['archer', 2]] },
-        intro: [['Liu Bei', 'Cao Cao\'s great army is marching on Xu Province. We cannot retreat!']],
-        bossTalk: [['Cao Cao', 'Liu Bei, the only heroes in this realm are you and I. Come serve under me!'], ['Liu Bei', 'I cannot follow a path of conquest that abandons the people!']],
-        outro: [['Cao Cao', 'Hmph, I\'ll withdraw today. Next time will be different.'], ['Liu Bei', 'With benevolence, I will set the world right!']],
+        intro: [['Twinblade', 'The Royal Army is marching on Ashford. We cannot retreat!']],
+        bossTalk: [['Tactician', 'Twinblade, the only heroes in this realm are you and I. Come serve under me!'], ['Twinblade', 'I cannot follow a path of conquest that abandons the people!']],
+        outro: [['Tactician', 'Hmph, I\'ll withdraw today. Next time will be different.'], ['Twinblade', 'With benevolence, I will set the world right!']],
       },
     ],
   },
   guanyu: {
     title: 'The Path of Loyalty', hanja: '忠義之道', stages: [
       {
-        name: 'Sishui Pass', hanja: '汜水關', faction: 'dong', max: 4,
+        name: 'Raven Pass', hanja: '汜水關', faction: 'dong', max: 4,
         waves: [[['sword', 4], ['pike', 2]], [['pike', 3], ['archer', 2], ['sword', 2]]],
-        boss: { c: 'elite', name: 'Hua Xiong', hanja: '華雄', hp: 1.6, with: [['sword', 2]] },
-        intro: [['Guan Yu', 'I\'ll be back before the wine cools.']],
-        bossTalk: [['Hua Xiong', 'A nameless archer dares to face me!'], ['Guan Yu', 'My Green Dragon Blade will answer you.']],
-        outro: [['Guan Yu', 'The wine is still warm.']],
+        boss: { c: 'elite', name: 'Sir Garrick', hanja: '華雄', hp: 1.6, with: [['sword', 2]] },
+        intro: [['Reaver', 'I\'ll be back before the wine cools.']],
+        bossTalk: [['Sir Garrick', 'A nameless archer dares to face me!'], ['Reaver', 'My war glaive will answer you.']],
+        outro: [['Reaver', 'The wine is still warm.']],
       },
       {
-        name: 'Battle of Baima', hanja: '白馬', faction: 'yuan', max: 5,
+        name: 'Battle of Whitehorse', hanja: '白馬', faction: 'yuan', max: 5,
         waves: [[['sword', 3], ['archer', 3]], [['pike', 4], ['sword', 3]]],
-        boss: { c: 'elite', name: 'Yan Liang', hanja: '顔良', hp: 1.8, with: [['pike', 2], ['archer', 1]] },
-        intro: [['Guan Yu', 'Yuan Shao\'s fierce general Yan Liang has besieged Baima. I\'ll cut him down in one stroke.']],
-        bossTalk: [['Yan Liang', 'Who dares block my way!']],
-        outro: [['Guan Yu', 'With this, my debt to Cao Cao is repaid.']],
+        boss: { c: 'elite', name: 'Baron Voss', hanja: '顔良', hp: 1.8, with: [['pike', 2], ['archer', 1]] },
+        intro: [['Reaver', 'The Golden Host\'s fierce Baron Voss has besieged Whitehorse. I\'ll cut him down in one stroke.']],
+        bossTalk: [['Baron Voss', 'Who dares block my way!']],
+        outro: [['Reaver', 'With this, my debt to Tactician is repaid.']],
       },
       {
         name: 'Breaking the Five Passes', hanja: '五關斬將', faction: 'wei', max: 6,
         waves: [[['pike', 4], ['sword', 2]], [['archer', 4], ['sword', 3]], [['sword', 3], ['pike', 3], ['archer', 2]]],
         boss: { c: 'caocao', hp: 2.2, with: [['sword', 2], ['archer', 2]] },
-        intro: [['Guan Yu', 'On the road back to my brother, not even five passes will stop me.']],
-        bossTalk: [['Cao Cao', 'Yunchang, will you truly leave? Then prove it with your blade!'], ['Guan Yu', 'I won\'t forget your kindness, Chancellor. But I cannot betray my oath!']],
-        outro: [['Cao Cao', '...Go. I cannot stop a man as righteous as you.'], ['Guan Yu', 'Brother, I\'m on my way!']],
+        intro: [['Reaver', 'On the road back to my brother, not even five passes will stop me.']],
+        bossTalk: [['Tactician', 'Reaver, will you truly leave? Then prove it with your blade!'], ['Reaver', 'I won\'t forget your kindness, my lord. But I cannot betray my oath!']],
+        outro: [['Tactician', '...Go. I cannot stop a man as righteous as you.'], ['Reaver', 'Brother, I\'m on my way!']],
       },
     ],
   },
   zhangfei: {
     title: 'The Path of the Hero', hanja: '豪傑之道', stages: [
       {
-        name: 'Fields of Zhuo County', hanja: '涿縣', faction: 'yellow', max: 4,
+        name: 'Elmfield Meadows', hanja: '涿縣', faction: 'yellow', max: 4,
         waves: [[['sword', 5]], [['pike', 3], ['sword', 3]]],
         boss: { c: 'guanyu', hp: 1.7, with: [['sword', 2]] },
-        intro: [['Zhang Fei', 'Yellow Turban scum! The great Zhang Fei will take you on!']],
-        bossTalk: [['Guan Yu', 'A man who relies on brute strength alone. Shall we test each other?'], ['Zhang Fei', 'Fine! Brace yourself, long-beard!']],
-        outro: [['Guan Yu', 'What tremendous strength. Will you come with me to brother Liu Bei?'], ['Zhang Fei', 'Haha! Fine, from today we\'re brothers!']],
+        intro: [['Howler', 'Bandit scum! The great Howler will take you on!']],
+        bossTalk: [['Reaver', 'A man who relies on brute strength alone. Shall we test each other?'], ['Howler', 'Fine! Brace yourself, long-beard!']],
+        outro: [['Reaver', 'What tremendous strength. Will you come with me to brother Twinblade?'], ['Howler', 'Haha! Fine, from today we\'re brothers!']],
       },
       {
-        name: 'Defense of Xu Castle', hanja: '徐州城', faction: 'yuan', max: 5,
+        name: 'Defense of Ashford Castle', hanja: '徐州城', faction: 'yuan', max: 5,
         waves: [[['sword', 4], ['archer', 2]], [['pike', 3], ['archer', 3], ['sword', 2]]],
-        boss: { c: 'elite', name: 'Wen Chou', hanja: '文醜', hp: 1.8, with: [['sword', 2], ['archer', 1]] },
-        intro: [['Zhang Fei', 'I was told to hold this castle, so not one of you gets in!']],
-        bossTalk: [['Wen Chou', 'So you\'re the one called Zhang Fei!'], ['Zhang Fei', 'That\'s right, I am Zhang Yide!']],
-        outro: [['Zhang Fei', 'Hahaha! Who\'s next!']],
+        boss: { c: 'elite', name: 'Sir Aldric', hanja: '文醜', hp: 1.8, with: [['sword', 2], ['archer', 1]] },
+        intro: [['Howler', 'I was told to hold this castle, so not one of you gets in!']],
+        bossTalk: [['Sir Aldric', 'So you\'re the one called Howler!'], ['Howler', 'That\'s right, I am Howler!']],
+        outro: [['Howler', 'Hahaha! Who\'s next!']],
       },
       {
-        name: 'Changban Bridge', hanja: '長坂橋', faction: 'wei', max: 6,
+        name: 'Stonebridge', hanja: '長坂橋', faction: 'wei', max: 6,
         waves: [[['sword', 4], ['pike', 3]], [['pike', 4], ['archer', 3]], [['sword', 4], ['archer', 3], ['pike', 2]]],
         boss: { c: 'caocao', hp: 2.2, with: [['pike', 2], ['archer', 2]] },
-        intro: [['Zhang Fei', 'I am Zhang Yide of Yan! Who will fight me to the death!']],
-        bossTalk: [['Cao Cao', 'That roar... it\'s Zhang Fei. I\'ll face him myself!']],
-        outro: [['Cao Cao', 'Fall back! It may be one of Zhang Fei\'s traps!'], ['Zhang Fei', 'Hahaha! Cao Cao is turning tail!']],
+        intro: [['Howler', 'I am Howler of the North! Who will fight me to the death!']],
+        bossTalk: [['Tactician', 'That roar... it\'s Howler. I\'ll face him myself!']],
+        outro: [['Tactician', 'Fall back! It may be one of Howler\'s traps!'], ['Howler', 'Hahaha! Tactician is turning tail!']],
       },
     ],
   },
   caocao: {
     title: 'The Path of the Conqueror', hanja: '霸王之道', stages: [
       {
-        name: 'Yingchuan Suppression', hanja: '潁川', faction: 'yellow', max: 4,
+        name: 'Thornwood Purge', hanja: '潁川', faction: 'yellow', max: 4,
         waves: [[['sword', 4], ['pike', 2]], [['sword', 3], ['pike', 2], ['archer', 2]]],
-        boss: { c: 'elite', name: 'Zhang Jue', hanja: '張角', hp: 1.6, with: [['sword', 2]] },
-        intro: [['Cao Cao', 'I am the one who will end this age of chaos. Sweep away the Yellow Turbans first!']],
-        bossTalk: [['Zhang Jue', 'The blue sky is already dead!'], ['Cao Cao', 'I decide the will of heaven.']],
-        outro: [['Cao Cao', 'A schemer for an age of chaos... a fine title.']],
+        boss: { c: 'elite', name: 'Bandit King', hanja: '張角', hp: 1.6, with: [['sword', 2]] },
+        intro: [['Tactician', 'I am the one who will end this age of chaos. Sweep away the bandits first!']],
+        bossTalk: [['Bandit King', 'The old kingdom is already dead!'], ['Tactician', 'I decide the will of heaven.']],
+        outro: [['Tactician', 'A schemer for an age of chaos... a fine title.']],
       },
       {
-        name: 'Assault on Xu Province', hanja: '徐州攻略', faction: 'shu', max: 5,
+        name: 'Assault on Ashford', hanja: '徐州攻略', faction: 'shu', max: 5,
         waves: [[['sword', 4], ['pike', 2]], [['archer', 3], ['pike', 3], ['sword', 2]]],
         boss: { c: 'zhangfei', hp: 1.9, with: [['sword', 2], ['archer', 1]] },
-        intro: [['Cao Cao', 'Liu Bei has taken Xu Province. I won\'t give him a chance.']],
-        bossTalk: [['Zhang Fei', 'Cao Cao, you dog! You dare set foot in my brother\'s castle!'], ['Cao Cao', 'How brave. Won\'t you put that bravery to use under me?']],
-        outro: [['Zhang Fei', 'Ugh... next time I\'ll win for sure!'], ['Cao Cao', 'A general too good for Liu Bei.']],
+        intro: [['Tactician', 'Twinblade has taken Ashford. I won\'t give him a chance.']],
+        bossTalk: [['Howler', 'Tactician, you dog! You dare set foot in my brother\'s castle!'], ['Tactician', 'How brave. Won\'t you put that bravery to use under me?']],
+        outro: [['Howler', 'Ugh... next time I\'ll win for sure!'], ['Tactician', 'A general too good for Twinblade.']],
       },
       {
-        name: 'Pursuit at Changban', hanja: '長坂追擊', faction: 'shu', max: 6,
+        name: 'Pursuit at Stonebridge', hanja: '長坂追擊', faction: 'shu', max: 6,
         waves: [[['sword', 4], ['pike', 3]], [['archer', 3], ['sword', 4]], [['pike', 4], ['archer', 3], ['sword', 2]]],
         boss: { c: 'zhaoyun', hp: 2.0, with: [['sword', 2], ['pike', 1]] },
-        intro: [['Cao Cao', 'A lone general is riding through Liu Bei\'s people, you say?']],
-        bossTalk: [['Zhao Yun', 'I am Zhao Zilong of Changshan! Clear the way!'], ['Cao Cao', 'Such a magnificent general... I must make him mine!']],
-        outro: [['Cao Cao', 'He got away. But having seen such a general is enough.']],
+        intro: [['Tactician', 'A lone general is riding through Twinblade\'s people, you say?']],
+        bossTalk: [['Windlancer', 'I am Windlancer of Highcrest! Clear the way!'], ['Tactician', 'Such a magnificent general... I must make him mine!']],
+        outro: [['Tactician', 'He got away. But having seen such a general is enough.']],
       },
     ],
   },
   zhaoyun: {
     title: 'The Path of Devotion', hanja: '忠勇之道', stages: [
       {
-        name: 'Battle of Pan River', hanja: '磐河', faction: 'yuan', max: 4,
+        name: 'Battle of Reed River', hanja: '磐河', faction: 'yuan', max: 4,
         waves: [[['sword', 4], ['archer', 2]], [['pike', 3], ['sword', 3]]],
-        boss: { c: 'elite', name: 'Wen Chou', hanja: '文醜', hp: 1.6, with: [['sword', 2]] },
-        intro: [['Zhao Yun', 'I must save General Gongsun Zan!']],
-        bossTalk: [['Wen Chou', 'How dare you, whelp!'], ['Zhao Yun', 'Zhao Zilong of Changshan is here!']],
-        outro: [['Zhao Yun', 'General, are you unharmed!']],
+        boss: { c: 'elite', name: 'Sir Aldric', hanja: '文醜', hp: 1.6, with: [['sword', 2]] },
+        intro: [['Windlancer', 'I must save Lord Edmund!']],
+        bossTalk: [['Sir Aldric', 'How dare you, whelp!'], ['Windlancer', 'Windlancer of Highcrest is here!']],
+        outro: [['Windlancer', 'General, are you unharmed!']],
       },
       {
-        name: 'Lone Rider at Changban', hanja: '長坂坡', faction: 'wei', max: 6,
+        name: 'Lone Rider at Stonebridge', hanja: '長坂坡', faction: 'wei', max: 6,
         waves: [[['sword', 5], ['pike', 2]], [['pike', 4], ['archer', 3]], [['sword', 4], ['archer', 2], ['pike', 3]]],
-        boss: { c: 'elite', name: 'Xiahou En', hanja: '夏侯恩', hp: 1.7, with: [['pike', 2], ['archer', 1]] },
-        intro: [['Zhao Yun', 'I must find my lord\'s son. I\'ll break through an army of a million if I have to!']],
-        bossTalk: [['Xiahou En', 'Kneel before the Qinggang Sword!']],
-        outro: [['Zhao Yun', 'I\'ve found young master A Dou! Now we head back!']],
+        boss: { c: 'elite', name: 'Sir Cedric', hanja: '夏侯恩', hp: 1.7, with: [['pike', 2], ['archer', 1]] },
+        intro: [['Windlancer', 'I must find my lord\'s son. I\'ll break through an army of a million if I have to!']],
+        bossTalk: [['Sir Cedric', 'Kneel before the Kingsblade!']],
+        outro: [['Windlancer', 'I\'ve found the young prince! Now we head back!']],
       },
       {
-        name: 'Escape from Changban', hanja: '七進七出', faction: 'wei', max: 6,
+        name: 'Escape from Stonebridge', hanja: '七進七出', faction: 'wei', max: 6,
         waves: [[['pike', 4], ['sword', 3]], [['archer', 4], ['sword', 4]]],
         boss: { c: 'caocao', hp: 2.2, with: [['sword', 2], ['archer', 2]] },
-        intro: [['Zhao Yun', 'With the young master in my arms... I will make it back to my lord!']],
-        bossTalk: [['Cao Cao', 'Your reputation is well earned! I\'ll test you myself!'], ['Zhao Yun', 'No one can block this road!']],
-        outro: [['Cao Cao', 'Seven charges in and out... to think Liu Bei has such a general.'], ['Zhao Yun', 'My lord! The young master is safe!']],
+        intro: [['Windlancer', 'With the young prince in my arms... I will make it back to my lord!']],
+        bossTalk: [['Tactician', 'Your reputation is well earned! I\'ll test you myself!'], ['Windlancer', 'No one can block this road!']],
+        outro: [['Tactician', 'Seven charges in and out... to think Twinblade has such a general.'], ['Windlancer', 'My lord! The young prince is safe!']],
       },
     ],
   },
   huangzhong: {
     title: 'The Path of the Veteran', hanja: '老將之道', stages: [
       {
-        name: 'March on Hanzhong', hanja: '漢中', faction: 'wei', max: 4,
+        name: 'March on the Highlands', hanja: '漢中', faction: 'wei', max: 4,
         waves: [[['sword', 4], ['archer', 2]], [['pike', 3], ['archer', 3]]],
-        boss: { c: 'elite', name: 'Zhang He', hanja: '張郃', hp: 1.7, with: [['pike', 2], ['archer', 1]] },
-        intro: [['Huang Zhong', 'I\'ll show you this old man can still draw a bow!']],
-        bossTalk: [['Zhang He', 'A white-haired old general dares!'], ['Huang Zhong', 'I never miss. Take this!']],
-        outro: [['Huang Zhong', 'Age is just a number. Next!']],
+        boss: { c: 'elite', name: 'Captain Rolf', hanja: '張郃', hp: 1.7, with: [['pike', 2], ['archer', 1]] },
+        intro: [['Deadeye', 'I\'ll show you this old man can still draw a bow!']],
+        bossTalk: [['Captain Rolf', 'A white-haired old general dares!'], ['Deadeye', 'I never miss. Take this!']],
+        outro: [['Deadeye', 'Age is just a number. Next!']],
       },
       {
-        name: 'Mount Dingjun', hanja: '定軍山', faction: 'wei', max: 5,
+        name: 'Mount Draken', hanja: '定軍山', faction: 'wei', max: 5,
         waves: [[['sword', 4], ['pike', 2]], [['archer', 3], ['pike', 3], ['sword', 2]], [['pike', 4], ['archer', 2]]],
-        boss: { c: 'elite', name: 'Xiahou Yuan', hanja: '夏侯淵', hp: 1.85, with: [['sword', 2], ['archer', 1]] },
-        intro: [['Huang Zhong', 'Xiahou Yuan of Mount Dingjun... today I take your head and open the way to Hanzhong!']],
-        bossTalk: [['Xiahou Yuan', 'An old relic stands before me!'], ['Huang Zhong', 'One arrow is enough!']],
-        outro: [['Huang Zhong', 'Mount Dingjun is ours. My lord\'s great cause draws near!']],
+        boss: { c: 'elite', name: 'Lord Hadrian', hanja: '夏侯淵', hp: 1.85, with: [['sword', 2], ['archer', 1]] },
+        intro: [['Deadeye', 'Lord Hadrian of Mount Draken... today I take your head and open the way to the Highlands!']],
+        bossTalk: [['Lord Hadrian', 'An old relic stands before me!'], ['Deadeye', 'One arrow is enough!']],
+        outro: [['Deadeye', 'Mount Draken is ours. My lord\'s great cause draws near!']],
       },
       {
-        name: 'Showdown at the Han River', hanja: '漢水', faction: 'wei', max: 6,
+        name: 'Showdown at the Grey River', hanja: '漢水', faction: 'wei', max: 6,
         waves: [[['pike', 4], ['sword', 3]], [['archer', 4], ['sword', 3]], [['sword', 4], ['pike', 3], ['archer', 2]]],
         boss: { c: 'caocao', hp: 2.2, with: [['sword', 2], ['archer', 2]] },
-        intro: [['Huang Zhong', 'Cao Cao\'s great army blocks the Han River. This bow will open the way!']],
-        bossTalk: [['Cao Cao', 'Vigorous indeed for your age. I\'ll test you myself!'], ['Huang Zhong', 'For my lord, I will not back down!']],
-        outro: [['Cao Cao', 'That bow... the finest archer in the realm.'], ['Huang Zhong', 'Let it be known the old general isn\'t finished yet!']],
+        intro: [['Deadeye', 'The Royal Army blocks the Grey River. This bow will open the way!']],
+        bossTalk: [['Tactician', 'Vigorous indeed for your age. I\'ll test you myself!'], ['Deadeye', 'For my lord, I will not back down!']],
+        outro: [['Tactician', 'That bow... the finest archer in the realm.'], ['Deadeye', 'Let it be known the old general isn\'t finished yet!']],
       },
     ],
   },
   lubu: {
     title: 'The Path of the Unrivaled', hanja: '無雙之道', stages: [
       {
-        name: 'Three Heroes at Hulao Pass', hanja: '虎牢關', faction: 'yuan', max: 5,
+        name: 'Three Heroes at Iron Pass', hanja: '虎牢關', faction: 'yuan', max: 5,
         waves: [[['sword', 4], ['pike', 2]], [['pike', 3], ['archer', 2], ['sword', 3]]],
         boss: { c: 'zhangfei', hp: 1.8, with: [['sword', 2]] },
-        intro: [['Lu Bu', 'A mere coalition changes nothing. Taste my halberd!']],
-        bossTalk: [['Zhang Fei', 'You three-surnamed lackey! Zhang Yide will take you on!'], ['Lu Bu', 'What a noisy one. Come at me!']],
-        outro: [['Zhang Fei', 'Ugh... I can\'t fall before my brothers get here!'], ['Lu Bu', 'No one under heaven can match me!']],
+        intro: [['Juggernaut', 'A mere alliance changes nothing. Taste my halberd!']],
+        bossTalk: [['Howler', 'You oath-breaking cur! Howler will take you on!'], ['Juggernaut', 'What a noisy one. Come at me!']],
+        outro: [['Howler', 'Ugh... I can\'t fall before my brothers get here!'], ['Juggernaut', 'No one under heaven can match me!']],
       },
       {
-        name: 'Seizing Xu Province', hanja: '徐州', faction: 'shu', max: 5,
+        name: 'Seizing Ashford', hanja: '徐州', faction: 'shu', max: 5,
         waves: [[['sword', 4], ['archer', 2]], [['pike', 4], ['sword', 3]], [['archer', 3], ['pike', 3], ['sword', 2]]],
         boss: { c: 'liubei', hp: 1.9, with: [['sword', 2], ['archer', 1]] },
-        intro: [['Lu Bu', 'Liu Bei has left the castle unguarded. Xu Province is mine!']],
-        bossTalk: [['Liu Bei', 'You repay kindness with betrayal, Lu Bu!'], ['Lu Bu', 'What use is kindness in an age of chaos!']],
-        outro: [['Liu Bei', '...I withdraw today, but the people will never follow you.'], ['Lu Bu', 'Xu Province is mine now!']],
+        intro: [['Juggernaut', 'Twinblade has left the castle unguarded. Ashford is mine!']],
+        bossTalk: [['Twinblade', 'You repay kindness with betrayal, Juggernaut!'], ['Juggernaut', 'What use is kindness in an age of chaos!']],
+        outro: [['Twinblade', '...I withdraw today, but the people will never follow you.'], ['Juggernaut', 'Ashford is mine now!']],
       },
       {
-        name: 'Showdown at Xiapi', hanja: '下邳', faction: 'wei', max: 6,
+        name: 'Showdown at Blackmoor Keep', hanja: '下邳', faction: 'wei', max: 6,
         waves: [[['pike', 4], ['sword', 3]], [['archer', 4], ['sword', 3]], [['sword', 4], ['pike', 3], ['archer', 2]]],
         boss: { c: 'caocao', hp: 2.2, with: [['sword', 2], ['archer', 2]] },
-        intro: [['Lu Bu', 'Cao Cao\'s great army has surrounded Xiapi. I fight to the end!']],
-        bossTalk: [['Cao Cao', 'Lu Bu, your valor is a waste, but this is the end.'], ['Lu Bu', 'You think the unrivaled Lu Bu falls so easily!']],
-        outro: [['Cao Cao', '...Such valor. Truly unrivaled under heaven.'], ['Lu Bu', 'Xiapi will not fall!']],
+        intro: [['Juggernaut', 'The Royal Army has surrounded Blackmoor Keep. I fight to the end!']],
+        bossTalk: [['Tactician', 'Juggernaut, your valor is a waste, but this is the end.'], ['Juggernaut', 'You think the unrivaled Juggernaut falls so easily!']],
+        outro: [['Tactician', '...Such valor. Truly unrivaled under heaven.'], ['Juggernaut', 'Blackmoor Keep will not fall!']],
       },
     ],
   },
@@ -1608,7 +1614,7 @@ const SURV_FACTIONS = ['yellow', 'dong', 'yuan', 'wei', 'shu'];
 const COMBO_KEEP = 150;
 const SURV_HP_MUL = 2.5;
 const JOURNEY_THEMES = [
-  { id: 'dusk', title: 'Dusk Fields', hanja: '黃昏', sky: ['#efe7d0', '#e0c9a0'], sun: [0.78, 130, 50, 'rgba(178,48,38,0.55)'], ground: ['#cfc3a0', '#d6c9a6', '#bca97c'], mark: ['天', '下', '路', '上'] },
+  { id: 'dusk', title: 'Dusk Fields', hanja: '黃昏', sky: ['#efe7d0', '#e0c9a0'], sun: [0.78, 130, 50, 'rgba(214,150,52,0.5)'], ground: ['#cfc3a0', '#d6c9a6', '#bca97c'], mark: ['天', '下', '路', '上'] },
   { id: 'gate', title: 'Castle Gate', hanja: '城門', sky: ['#e8e0cc', '#c8bda0'], sun: [0.22, 105, 38, 'rgba(120,90,60,0.4)'], ground: ['#c4b896', '#bbae88', '#a89870'], mark: ['城', '門', '前', '夜'] },
   { id: 'market', title: 'Marketplace', hanja: '市井', sky: ['#f0e6d0', '#e2d2b0'], sun: [0.86, 95, 42, 'rgba(200,120,40,0.42)'], ground: ['#d2c4a0', '#c8b890', '#b5a478'], mark: ['市', '井', '喧', '囂'] },
   { id: 'night', title: 'Night Battle', hanja: '夜戰', sky: ['#d8d0c0', '#b0a898'], sun: [0.55, 78, 30, 'rgba(70,55,90,0.4)'], ground: ['#b8ac90', '#a89c80', '#968870'], mark: ['夜', '戰', '不', '休'] },
@@ -1699,7 +1705,7 @@ function nextSurvivalWave() {
     e.mp = 30; e.grunt = false; e.noGuard = false;
     S.boss = e;
     S.queue = queue.slice(0, Math.ceil(queue.length / 2));
-    storyBanner(`Wave ${n} · Enemy general appears!`, `${CHAR[c].hanja} ${CHAR[c].name}`, '#e0463a');
+    storyBanner(`Wave ${n} · Enemy captain appears!`, CHAR[c].name, '#e0463a');
   } else {
     const th = JOURNEY_THEMES[S.theme || 0];
     storyBanner(`Stage ${n}`, S.survival ? `${th.title} · ${FACTIONS[S.st.faction].name} ×${total}` : `${FACTIONS[S.st.faction].name} ×${total}`);
@@ -1773,7 +1779,7 @@ function nextWave() {
   S.queue = queue; S.spawnT = 30;
   const me = g.players[0];
   if (S.wave > 0) storyHeal(0.2);
-  storyBanner(`第${hanNum(S.wave + 1)}陣`, `Wave ${S.wave + 1} · ${FACTIONS[S.st.faction].name}`);
+  storyBanner(`Wave ${S.wave + 1}`, FACTIONS[S.st.faction].name);
 }
 
 function storyHeal(frac) {
@@ -1818,7 +1824,7 @@ function spawnBoss() {
   for (const [type, n] of b.with || []) for (let i = 0; i < n; i++) queue.push(type);
   S.queue = queue; S.spawnT = 120;
   const name = fighterName(e);
-  storyBanner('Enemy general appears!', `${name.hanja} ${name.name}`, '#e0463a');
+  storyBanner('Enemy captain appears!', name.name, '#e0463a');
 }
 
 function fighterName(p) {
@@ -2239,7 +2245,7 @@ function showSurvivalResult() {
   S.record = { name: '', score: S.score, kills: S.kills, wave: S.wave + 1, time: secs, combo: S.maxCombo, ts: Date.now(), c: S.c };
   const best = Rank.local(S.c)[0];
   const ch = CHAR[S.c];
-  $('survTitle').textContent = `${ch.hanja} ${ch.name} has fallen...`;
+  $('survTitle').textContent = `${ch.name} has fallen...`;
   $('survSub').textContent = !best || S.score > best.score ? 'New best on this device!' : `Best on this device: ${best.score.toLocaleString()} pts`;
   $('survStats').innerHTML = [
     ['Score', S.score.toLocaleString()],
@@ -2824,8 +2830,10 @@ const KEYMAP = {
   ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r',
   ArrowUp: 'f', KeyW: 'f', ArrowDown: 'b', KeyS: 'b',
   Space: 'j',
-  KeyJ: 'a', KeyZ: 'a', KeyK: 'd', KeyX: 'd', ShiftLeft: 'd', ShiftRight: 'd',
-  KeyL: 's', KeyC: 's', KeyI: 'u', KeyV: 'u',
+  /* Laptop-friendly layout: the four actions sit in one order (Weapon, Strike, Dash, Special) on J K L I for WASD players
+   * and Z X C V for arrow-key players. No modifier keys: on a Mac, Cmd/Ctrl/Option trigger system shortcuts. */
+  KeyJ: 'a', KeyZ: 'a', KeyK: 'u', KeyX: 'u',
+  KeyL: 'd', KeyC: 'd', KeyI: 's', KeyV: 's',
 };
 
 window.addEventListener('keydown', e => {
@@ -2904,7 +2912,7 @@ const Sound = {
 };
 
 /* ----------------------------- 이펙트 ----------------------------- */
-const fx = { parts: [], slashes: [], texts: [], rings: [], bursts: [], streaks: [], cutin: null, shake: 0, flash: 0, zoom: 0, zx: W / 2, zy: H / 2 };
+const fx = { parts: [], slashes: [], texts: [], rings: [], bursts: [], streaks: [], cutin: null, shake: 0, flash: 0, zoom: 0, zx: W / 2, zy: H / 2, stains: [], combo: null, slow: 0, koT: -1 };
 
 function impact(x, y, col, big) {
   fx.bursts.push({ x, y, r: big ? 70 : 40, life: big ? 14 : 9, max: big ? 14 : 9, col });
@@ -2921,6 +2929,19 @@ function sparks(x, y, n, col, speed) {
     const a = Math.random() * Math.PI * 2, s = 1.5 + Math.random() * speed;
     fx.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 1.5, r: 1.2 + Math.random() * 2.2, life: 22, max: 22, col, g: 0.18 });
   }
+}
+
+/* Ink stains left on the ground by every clean hit; they build up over the match. */
+function addStains(ev) {
+  if (!game) return;
+  const p = game.players.find(q => q.idx === ev.t);
+  const gy = groundSy(p ? (p.rz || 0) : 0), big = ev.hv || ev.fin;
+  for (let i = 0, n = big ? 4 : 2; i < n; i++) {
+    const r = (big ? 10 : 5) + Math.random() * 12;
+    fx.stains.push({ x: ev.x + (Math.random() - 0.5) * 90, y: gy + 2 + Math.random() * 10, rx: r, ry: r * (0.22 + Math.random() * 0.1),
+      rot: (Math.random() - 0.5) * 0.5, a: 0.14 + Math.random() * 0.14, red: Math.random() < 0.35, life: 1500 });
+  }
+  if (fx.stains.length > 80) fx.stains.splice(0, fx.stains.length - 80);
 }
 
 function popText(x, y, txt, size, col, life = 50) {
@@ -2942,6 +2963,11 @@ function handleEvent(ev) {
     }
     case 'hit': {
       Sound.hit(ev.hv);
+      if (!ev.a) addStains(ev);
+      if (game && game.mode !== 'story' && !ev.g) {
+        const c0 = fx.combo;
+        fx.combo = { t: ev.t, n: c0 && c0.t === ev.t ? c0.n + 1 : 1, gap: 70, pop: 1 };
+      }
       const n = ev.hv ? 26 : 14;
       for (let i = 0; i < n; i++) {
         const a = Math.random() * Math.PI * 2, s = 2 + Math.random() * (ev.hv ? 8 : 5);
@@ -3057,6 +3083,14 @@ function handleEvent(ev) {
     case 'ko':
       Sound.ko();
       fx.shake = 20; fx.flash = 0.6;
+      fx.slow = 18 + KO_SLOW * 2; fx.koT = ev.t;
+      break;
+    case 'thud':
+      Sound.hit(false);
+      fx.shake = Math.max(fx.shake, 7);
+      for (let i = 0; i < 10; i++) {
+        fx.parts.push({ x: ev.x + (Math.random() - 0.5) * 30, y: ev.y - 2, vx: (Math.random() - 0.5) * 5, vy: -Math.random() * 2.2, r: 3 + Math.random() * 4, life: 26, max: 26, col: 'rgba(120,100,80,', g: -0.02 });
+      }
       break;
   }
 }
@@ -3078,6 +3112,15 @@ function updateEffects(k) {
   fx.shake = Math.max(0, fx.shake - 0.9 * k);
   fx.flash = Math.max(0, fx.flash - 0.03 * k);
   fx.zoom *= Math.pow(0.88, k);
+  for (const st of fx.stains) st.life -= k;
+  fx.stains = fx.stains.filter(st => st.life > 0);
+  if (fx.combo) { fx.combo.gap -= k; fx.combo.pop = Math.max(0, fx.combo.pop - 0.12 * k); if (fx.combo.gap <= 0) fx.combo = null; }
+  if (fx.slow > 0) {
+    /* slow-motion finish: the camera pushes in on whoever was knocked out */
+    fx.slow -= k;
+    const v = game && game.players.find(q => q.idx === fx.koT);
+    if (v) { fx.zoom = Math.max(fx.zoom, 0.2 * Math.min(1, fx.slow / 12)); fx.zx += (v.rx - fx.zx) * 0.2; fx.zy += (v.ry - 60 - fx.zy) * 0.2; }
+  }
 }
 
 /* ----------------------------- 캔버스 / 배경 ----------------------------- */
@@ -3193,6 +3236,8 @@ function paintThemeBackground(target) {
     c.lineTo(x1, GROUND); c.closePath(); c.fill();
   }
 
+  drawCastle(c, th.sun[0] > 0.5 ? W * 0.2 : W * 0.8, 338, 0.2);
+
   // 안개
   const mist = c.createLinearGradient(0, 360, 0, GROUND);
   mist.addColorStop(0, 'rgba(239,231,208,0)'); mist.addColorStop(1, 'rgba(239,231,208,0.7)');
@@ -3223,7 +3268,6 @@ function paintThemeBackground(target) {
   c.save();
   c.fillStyle = 'rgba(31,26,23,0.13)';
   c.font = `900 44px ${SERIF}`; c.textAlign = 'center';
-  (th.mark || ['天', '下', '三', '分']).forEach((ch, i) => c.fillText(ch, W - 46, 120 + i * 50));
   c.restore();
 
   c.setTransform(1, 0, 0, 1, 0, 0);
@@ -3398,6 +3442,27 @@ function drawBow(c, p, pose, ink) {
   c.beginPath(); c.moveTo(mh.x + 18, mh.y - 2.5); c.lineTo(mh.x + 26, mh.y); c.lineTo(mh.x + 18, mh.y + 2.5); c.closePath(); c.fill();
 }
 
+/* Castle silhouette on the far ridge: one path, one fill, so overlapping walls and towers stay a flat ink wash. */
+function drawCastle(c, cx, by, alpha) {
+  c.save(); c.translate(cx, by);
+  c.fillStyle = `rgba(40,36,32,${alpha})`;
+  c.beginPath();
+  const tower = (x, w, h, roof) => {
+    c.rect(x - w / 2, -h, w, h);
+    for (let i = -1; i <= 1; i++) c.rect(x + i * (w / 3) - w / 8, -h - 6, w / 4, 6);
+    if (roof) { c.moveTo(x - w / 2 - 3, -h - 6); c.lineTo(x, -h - 6 - roof); c.lineTo(x + w / 2 + 3, -h - 6); c.closePath(); }
+  };
+  c.rect(-74, -44, 148, 44);
+  for (let x = -70; x <= 62; x += 16) c.rect(x, -51, 9, 7);
+  tower(-80, 26, 76, 22); tower(80, 26, 68, 20); tower(4, 40, 102, 0); tower(-34, 18, 60, 16);
+  c.fill();
+  c.strokeStyle = `rgba(40,36,32,${alpha * 1.6})`; c.lineWidth = 1.5;
+  c.beginPath(); c.moveTo(4, -108); c.lineTo(4, -132); c.stroke();
+  c.fillStyle = `rgba(168,50,42,${Math.min(1, alpha * 2.4)})`;
+  c.beginPath(); c.moveTo(4, -132); c.lineTo(26, -126); c.lineTo(4, -120); c.closePath(); c.fill();
+  c.restore();
+}
+
 function drawSoldierHead(c, ch, p, hd, ink, now) {
   const R = SK.headR;
   if (p.band) {
@@ -3406,16 +3471,16 @@ function drawSoldierHead(c, ch, p, hd, ink, now) {
     c.strokeStyle = p.band; c.lineWidth = 2.5;
     c.beginPath(); c.moveTo(hd.x - 10, hd.y - 4); c.quadraticCurveTo(hd.x - 17, hd.y - 2 + fl, hd.x - 22, hd.y + 4 + fl); c.stroke();
   } else {
+    /* kettle helm: steel dome with a wide brim */
     c.fillStyle = p.helm || '#3a3a3a';
-    c.beginPath(); c.moveTo(hd.x - R - 2, hd.y - 2); c.lineTo(hd.x - 1, hd.y - R - 9); c.lineTo(hd.x + R + 2, hd.y - 2); c.closePath(); c.fill();
+    c.beginPath(); c.arc(hd.x, hd.y - 3, R + 1, Math.PI, 0); c.closePath(); c.fill();
     c.strokeStyle = ink; c.lineWidth = 1.2; c.stroke();
-    c.fillStyle = '#b22222';
-    c.beginPath(); c.arc(hd.x - 1, hd.y - R - 10, 2.4, 0, Math.PI * 2); c.fill();
+    strokeLine(c, hd.x - R - 5, hd.y - 3, hd.x + R + 5, hd.y - 3, ink, 2.6);
   }
   if (ch.elite) {
     const sway = Math.sin(now * 0.01 + p.idx) * 3 - clamp(p.vx * p.f, -5, 8);
     c.strokeStyle = '#c0392b'; c.lineWidth = 3;
-    c.beginPath(); c.moveTo(hd.x - 1, hd.y - R - 10); c.quadraticCurveTo(hd.x - 10 + sway, hd.y - R - 26, hd.x - 22 + sway, hd.y - R - 18); c.stroke();
+    c.beginPath(); c.moveTo(hd.x - 1, hd.y - R - 4); c.quadraticCurveTo(hd.x - 10 + sway, hd.y - R - 26, hd.x - 22 + sway, hd.y - R - 18); c.stroke();
     strokeLine(c, hd.x + 1, hd.y - 5.5, hd.x + 8.5, hd.y - 3, ink, 1.8);
   }
 }
@@ -3469,19 +3534,6 @@ function drawHead(c, ch, p, pose, now, ink) {
   if (ch.id === 'liubei') bandTails(ch.accent, false);
   if (ch.id === 'zhaoyun') bandTails(ch.accent, true);
 
-  if (ch.id === 'lubu') {
-    const sway = Math.sin(now * 0.008 + p.idx) * 4 - drag * 1.5 + (p.g ? 0 : clamp(p.vy, -8, 8));
-    for (const [ox, k, w] of [[-2, 1, 3.2], [2, 0.86, 2.4]]) {
-      c.strokeStyle = '#7a3b12'; c.lineWidth = w;
-      c.beginPath();
-      c.moveTo(hd.x + ox, hd.y - R - 3);
-      c.bezierCurveTo(hd.x + ox - 6, hd.y - R - 26 * k, hd.x - 30 * k + sway, hd.y - R - 46 * k, hd.x - 54 * k + sway * 1.5, hd.y - R - 32 * k);
-      c.stroke();
-      c.strokeStyle = '#e8c547'; c.lineWidth = 1;
-      c.setLineDash([3, 5]); c.stroke(); c.setLineDash([]);
-    }
-  }
-
   if (isFei(ch.id)) {
     c.strokeStyle = ink; c.lineWidth = 2.6;
     c.beginPath();
@@ -3501,39 +3553,50 @@ function drawHead(c, ch, p, pose, now, ink) {
   }
 
   c.beginPath(); c.arc(hd.x, hd.y, R, 0, Math.PI * 2);
-  c.fillStyle = ch.id === 'guanyu' ? '#a8382e' : PAPER_LIGHT;
+  c.fillStyle = PAPER_LIGHT;
   c.fill();
   c.strokeStyle = ink; c.lineWidth = 3; c.stroke();
   if (ch.soldier) drawSoldierHead(c, ch, p, hd, ink, now);
 
+  const steel = '#9aa1a9';
   if (ch.id === 'liubei') {
-    c.fillStyle = ink; c.beginPath(); c.arc(hd.x - 3, hd.y - R - 2, 4, 0, Math.PI * 2); c.fill();
     strokeLine(c, hd.x - 10.5, hd.y - 4, hd.x + 10.5, hd.y - 5, ch.accent, 3.6);
   } else if (ch.id === 'zhaoyun') {
     strokeLine(c, hd.x - 10.5, hd.y - 4, hd.x + 10.5, hd.y - 5, ch.accent, 3.8);
     c.fillStyle = '#c9a227'; c.beginPath(); c.arc(hd.x + 6, hd.y - 5, 1.8, 0, Math.PI * 2); c.fill();
   } else if (ch.id === 'guanyu') {
-    c.fillStyle = '#1f5e33';
-    c.beginPath(); c.moveTo(hd.x - 11.5, hd.y - 3); c.quadraticCurveTo(hd.x - 2, hd.y - 22, hd.x + 11.5, hd.y - 4); c.closePath(); c.fill();
+    /* open-faced nasal helm */
+    c.fillStyle = steel;
+    c.beginPath(); c.moveTo(hd.x - R - 1.5, hd.y - 3); c.quadraticCurveTo(hd.x, hd.y - R - 14, hd.x + R + 1.5, hd.y - 3); c.closePath(); c.fill();
     c.strokeStyle = ink; c.lineWidth = 1.5; c.stroke();
+    strokeLine(c, hd.x + R - 4, hd.y - 3, hd.x + R - 3, hd.y + 5, ink, 2.8);
   } else if (ch.id === 'caocao') {
-    c.fillStyle = ink;
-    c.beginPath(); c.moveTo(hd.x - 9, hd.y - 7); c.lineTo(hd.x - 6, hd.y - 19); c.lineTo(hd.x + 6, hd.y - 19); c.lineTo(hd.x + 9, hd.y - 7); c.closePath(); c.fill();
-    strokeLine(c, hd.x - 10, hd.y - 16, hd.x + 10, hd.y - 16, ink, 2);
-    c.fillStyle = '#c9a227'; c.beginPath(); c.arc(hd.x + 1, hd.y - 12, 2, 0, Math.PI * 2); c.fill();
-  } else if (ch.id === 'lubu') {
+    /* gold crown */
     c.fillStyle = '#c9a227';
     c.beginPath();
     c.moveTo(hd.x - 10, hd.y - 5); c.lineTo(hd.x - 8, hd.y - 15); c.lineTo(hd.x - 3, hd.y - 11);
     c.lineTo(hd.x + 1, hd.y - 18); c.lineTo(hd.x + 5, hd.y - 11); c.lineTo(hd.x + 10, hd.y - 15); c.lineTo(hd.x + 10, hd.y - 5);
     c.closePath(); c.fill();
     c.strokeStyle = ink; c.lineWidth = 1.2; c.stroke();
-    c.fillStyle = '#6a2c8f'; c.beginPath(); c.arc(hd.x + 1, hd.y - 9, 2.2, 0, TAU); c.fill();
+    c.fillStyle = '#b22222'; c.beginPath(); c.arc(hd.x + 1, hd.y - 9, 2.2, 0, TAU); c.fill();
+  } else if (ch.id === 'lubu') {
+    /* great helm with a red plume */
+    const sway = Math.sin(now * 0.01 + p.idx) * 3 - drag;
+    c.strokeStyle = '#b22222'; c.lineWidth = 5; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(hd.x, hd.y - R - 2); c.quadraticCurveTo(hd.x - 8 + sway, hd.y - R - 22, hd.x - 24 + sway, hd.y - R - 10); c.stroke();
+    c.fillStyle = steel;
+    c.beginPath(); c.moveTo(hd.x - R - 1.5, hd.y + R - 1); c.lineTo(hd.x - R - 1.5, hd.y - R - 2); c.lineTo(hd.x + R + 1.5, hd.y - R - 2); c.lineTo(hd.x + R + 2.5, hd.y + R - 1); c.closePath(); c.fill();
+    c.strokeStyle = ink; c.lineWidth = 2; c.stroke();
+    strokeLine(c, hd.x - 1, hd.y - 1, hd.x + R + 2, hd.y - 1, ink, 2.6);
+    strokeLine(c, hd.x + 5, hd.y - R - 2, hd.x + 5, hd.y + R - 1, ink, 1.2);
   } else if (ch.id === 'huangzhong') {
-    /* 노장의 백발·금테 관 */
-    c.fillStyle = '#e8e0d0';
-    c.beginPath(); c.arc(hd.x - 1, hd.y - R - 1, 5.5, Math.PI, 0); c.fill();
-    strokeLine(c, hd.x - 10.5, hd.y - 4, hd.x + 10.5, hd.y - 5, ch.accent, 3.2);
+    /* ranger's hood and a grey beard */
+    c.fillStyle = '#4a6140';
+    c.beginPath();
+    c.moveTo(hd.x + 9, hd.y - 6); c.quadraticCurveTo(hd.x + 2, hd.y - R - 10, hd.x - R - 3, hd.y - 4);
+    c.lineTo(hd.x - R - 6, hd.y + 9); c.quadraticCurveTo(hd.x - R + 3, hd.y + 2, hd.x - 5, hd.y - 5);
+    c.closePath(); c.fill();
+    c.strokeStyle = ink; c.lineWidth = 1.3; c.stroke();
     c.fillStyle = '#d8d0c0';
     c.beginPath();
     c.moveTo(hd.x - 6, hd.y + 6); c.quadraticCurveTo(hd.x - 2, hd.y + 14, hd.x + 2, hd.y + 8);
@@ -3548,7 +3611,7 @@ function drawHead(c, ch, p, pose, now, ink) {
     c.beginPath(); c.moveTo(hd.x + 3, hd.y - 3); c.lineTo(hd.x + 7, hd.y + 1); c.moveTo(hd.x + 7, hd.y - 3); c.lineTo(hd.x + 3, hd.y + 1); c.stroke();
   } else {
     c.fillStyle = ink; c.beginPath(); c.arc(hd.x + 5, hd.y - 0.5, 1.7, 0, Math.PI * 2); c.fill();
-    if (isFei(ch.id) || ch.id === 'guanyu' || ch.id === 'lubu' || ch.id === 'huangzhong') strokeLine(c, hd.x + 1.5, hd.y - 5.5, hd.x + 8.5, hd.y - 3, ink, 1.8);
+    if (isFei(ch.id) || ch.id === 'guanyu' || ch.id === 'huangzhong') strokeLine(c, hd.x + 1.5, hd.y - 5.5, hd.x + 8.5, hd.y - 3, ink, 1.8);
   }
 
   if (ch.drunk) {
@@ -3597,7 +3660,7 @@ function drawFighter(c, p, now, ox, oy, alpha) {
   c.save();
   c.translate(ox, oy);
   c.scale(p.f, 1);
-  if (p.st === ST.KO) c.rotate(-Math.min(1, p.kt / 22) * 1.42);
+  if (p.st === ST.KO) { const pv = p.piv || 0; c.translate(0, -pv); c.rotate(-(p.spin || Math.min(1, p.kt / 22) * 1.42)); c.translate(0, pv); }
   const flip = airFlip(p);
   if (flip) { c.translate(0, -SK.hip); c.rotate(flip); c.translate(0, SK.hip); }
   c.globalAlpha = alpha * (p.inv && p.st === ST.DASH ? 0.7 : 1);
@@ -3704,10 +3767,20 @@ function drawHUD(c) {
   for (let i = 0; i < 2; i++) drawPlayerBar(c, P[i], i === 0, i === g.me);
   c.textAlign = 'center'; c.fillStyle = INK;
   c.font = `900 22px ${SERIF}`;
-  c.fillText(`第${hanNum(g.round)}合`, W / 2, 80);
+  c.fillText(`Round ${g.round}`, W / 2, 80);
   c.font = '700 12px sans-serif'; c.fillStyle = 'rgba(31,26,23,0.55)';
   if (g.code) c.fillText(`Room ${g.code}`, W / 2, 98);
   if (g.mode === 'practice') c.fillText('Practice · vs CPU', W / 2, 98);
+  if (fx.combo && fx.combo.n >= 2) {
+    const cb = fx.combo, left = cb.t === 1; /* shown on the attacker's side */
+    c.save();
+    c.translate(left ? 64 : W - 64, 190); c.rotate(left ? -0.08 : 0.08);
+    const sc = 1 + cb.pop * 0.5; c.scale(sc, sc);
+    c.textAlign = 'center'; c.globalAlpha = clamp(cb.gap / 15, 0, 1);
+    c.font = `900 46px ${SERIF}`; c.fillStyle = RED; c.fillText(String(cb.n), 0, 0);
+    c.font = '900 14px sans-serif'; c.fillStyle = INK; c.fillText('HITS', 0, 18);
+    c.restore();
+  }
   if (g.link) { c.font = '700 11px sans-serif'; c.fillText(g.link, W / 2, 114); }
 }
 
@@ -3756,7 +3829,7 @@ function drawStoryHUD(c) {
     return;
   }
   c.font = `900 22px ${SERIF}`;
-  c.fillText(S.st.hanja, W / 2, 80);
+  c.fillText(S.st.name, W / 2, 80);
   c.font = '700 12px sans-serif'; c.fillStyle = 'rgba(31,26,23,0.6)';
   const wave = S.bossSpawned ? 'Boss Fight' : `Wave ${Math.max(1, S.wave + 1)} / ${S.st.waves.length}`;
   c.fillText(`${S.st.name} · ${wave}`, W / 2, 98);
@@ -3770,7 +3843,7 @@ function drawPlayerBar(c, p, left, isMe) {
     c.textAlign = left ? 'left' : 'right'; c.textBaseline = 'alphabetic';
     c.font = `900 19px ${SERIF}`; c.fillStyle = INK;
     const fn = fighterName(p);
-    const name = `${fn.hanja} ${fn.name}`;
+    const name = fn.name;
     c.fillText(name, ax, by - 8);
     let tx = ax + (left ? 1 : -1) * (c.measureText(name).width + 8);
     const tag = (label, col) => {
@@ -3857,7 +3930,7 @@ function drawPlayerBar(c, p, left, isMe) {
       const sx = left ? bx + wv * 22 : bx + bw - 18 - wv * 22;
       c.fillStyle = RED; c.fillRect(sx, sy, 18, 18);
       c.fillStyle = PAPER_LIGHT; c.font = `900 13px ${SERIF}`; c.textAlign = 'center';
-      c.fillText('勝', sx + 9, sy + 14);
+      c.fillText('W', sx + 9, sy + 14);
     }
     if (p.wins > 5) {
       c.fillStyle = RED; c.font = '900 14px sans-serif'; c.textAlign = left ? 'left' : 'right';
@@ -3881,10 +3954,10 @@ function drawPhaseBanner(c) {
   if (g.phase === PHASE.INTRO) {
     if (g.round === 1 && g.pt < 55) {
       const a = CHAR[P[0].c], b = CHAR[P[1].c];
-      drawBanner(c, `${a.hanja}  VS  ${b.hanja}`, `${a.name} vs ${b.name}`, 54, PAPER_LIGHT, g.pt / 12);
+      drawBanner(c, `${a.name}  VS  ${b.name}`, null, 44, PAPER_LIGHT, g.pt / 12);
     } else {
       const t = g.round === 1 ? g.pt - 55 : g.pt;
-      drawBanner(c, `第${hanNum(g.round)}合`, `Round ${g.round} · Ready`, 64, PAPER_LIGHT, t / 12);
+      drawBanner(c, `Round ${g.round}`, 'Ready', 64, PAPER_LIGHT, t / 12);
     }
     if (g.round <= 2) drawControlsHint(c);
   } else if (g.phase === PHASE.FIGHT && g.pt < FIGHT_BANNER) {
@@ -3901,9 +3974,9 @@ function drawPhaseBanner(c) {
 
 function drawControlsHint(c) {
   const lines = [
-    'WASD/Arrows move · Space jump · hold away from your opponent to block/parry',
-    'J [Weapon] combo · I [Strike] punch · Forward+I kick · I in the air: flying kick · K dash',
-    'Polearms are gripped mid-shaft for long and close range · L [Special] when the gauge is full',
+    'WASD or arrow keys: move · Space: jump · hold away from your opponent to block',
+    'J Weapon combo · K Strike (forward+K kicks, in the air: flying kick) · L Dash',
+    'I Special when the gauge is full · with arrow keys use Z X C V instead of J K L I',
   ];
   c.save();
   c.font = '700 14px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
@@ -3934,9 +4007,7 @@ function drawCutin(c) {
   c.fillStyle = '#e8b04a'; c.fillRect(0, 168, W, 3); c.fillRect(0, 247, W, 3);
   c.textAlign = 'center'; c.textBaseline = 'middle';
   c.font = `900 46px ${SERIF}`; c.fillStyle = PAPER_LIGHT;
-  c.fillText(`${ci.name}!`, W / 2, 196);
-  c.font = `700 20px ${SERIF}`; c.fillStyle = '#e8b04a';
-  c.fillText(ci.hanja, W / 2, 230);
+  c.fillText(`${ci.name}!`, W / 2, 203);
   c.restore();
 }
 
@@ -4240,6 +4311,13 @@ function render(now, k) {
     if (fast && renderFrame % 2 === 0) { p.ghosts.push([p.rx, p.ry, p.rz]); if (p.ghosts.length > 5) p.ghosts.shift(); }
     else if (!fast && p.ghosts.length && renderFrame % 2 === 0) p.ghosts.shift();
     updateTrails(p, now);
+    /* knockout tumble: the body spins with the distance it travels, then settles flat on the ground */
+    if (p.st === ST.KO) {
+      const s0 = p.spin || 0;
+      if (!p.g) { p.spin = s0 + 0.016 * Math.hypot(p.rx - (p.lrx ?? p.rx), p.ry - (p.lry ?? p.ry)); p.piv = SK.hip; }
+      else { p.spin = s0 + (nearAngle(1.42, s0) - s0) * Math.min(1, 0.3 * k); p.piv = (p.piv || 0) * Math.pow(0.7, k); }
+    } else { p.spin = 0; p.piv = 0; }
+    p.lrx = p.rx; p.lry = p.ry;
   }
 
   const shx = (Math.random() - 0.5) * fx.shake, shy = (Math.random() - 0.5) * fx.shake;
@@ -4247,6 +4325,11 @@ function render(now, k) {
   if (fx.zoom > 0.001) {
     const z = 1 + fx.zoom;
     ctx.translate(fx.zx, fx.zy); ctx.scale(z, z); ctx.translate(-fx.zx, -fx.zy);
+  }
+
+  for (const st of fx.stains) {
+    ctx.fillStyle = `rgba(${st.red ? '140,34,28' : '31,26,23'},${st.a * Math.min(1, st.life / 180)})`;
+    ctx.beginPath(); ctx.ellipse(st.x, st.y, st.rx, st.ry, st.rot, 0, TAU); ctx.fill();
   }
 
   // 그림자 (발 밑: 점프 높이와 z 깊이 반영)
@@ -4360,6 +4443,11 @@ function render(now, k) {
   }
 
   ctx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * ox, dpr * oy);
+  if (fx.slow > 0) {
+    const bh = 30 * clamp(Math.min(fx.slow / 10, (18 + KO_SLOW * 2 - fx.slow) / 8), 0, 1);
+    ctx.fillStyle = 'rgba(20,16,14,0.92)';
+    ctx.fillRect(-500, -500, W + 1000, 500 + bh); ctx.fillRect(-500, H - bh, W + 1000, 500 + bh);
+  }
   drawCutin(ctx);
   drawHUD(ctx);
   drawPhaseBanner(ctx);
@@ -4472,6 +4560,7 @@ function leaveGame(to = 'menu') {
   netClose();
   game = null;
   spReady = false;
+  fx.stains.length = 0; fx.combo = null; fx.slow = 0;
   bgThemeId = 'dusk';
   buildBackground();
   $('spBtn').classList.remove('ready');
@@ -4506,7 +4595,7 @@ function buildStoryScreen() {
     tabs.appendChild(b);
   }
   const storyNote = ch.storyOf ? ` · ${CHAR[sid].name}'s story` : '';
-  $('storyTitle').textContent = `${ch.hanja} ${ch.name}${storyNote} · 「${story.title}」`;
+  $('storyTitle').textContent = `${ch.name}${storyNote} · ${story.title}`;
   const list = $('stageList');
   list.innerHTML = '';
   story.stages.forEach((st, i) => {
@@ -4519,8 +4608,8 @@ function buildStoryScreen() {
     card.className = 'stage-card' + (locked ? ' locked' : '') + (cleared ? ' cleared' : '');
     card.disabled = locked;
     card.innerHTML = `
-      <div class="stage-no">第${hanNum(i + 1)}章</div>
-      <div class="stage-name">${st.name}<small>${st.hanja}</small></div>
+      <div class="stage-no">Chapter ${i + 1}</div>
+      <div class="stage-name">${st.name}</div>
       <div class="stage-meta">${FACTIONS[st.faction].name} · Boss: ${boss}</div>
       <div class="stage-state">${locked ? 'Locked' : cleared ? `Cleared${best ? ` · ${best.time}s` : ''}` : 'Play!'}</div>
       <canvas class="stage-boss"></canvas>`;
@@ -4571,7 +4660,7 @@ function buildMenu() {
     const cv = document.createElement('canvas');
     const label = document.createElement('div');
     label.className = 'label';
-    label.innerHTML = `${ch.name}<small>${ch.hanja}</small>`;
+    label.textContent = ch.name;
     card.append(cv, label);
     card.addEventListener('click', () => selectChar(ch.id));
     list.appendChild(card);
@@ -4657,10 +4746,10 @@ function selectChar(id) {
     pv.card.classList.toggle('selected', pv.p.c === id);
     pv.t = 0; pv.step = 0; pv.p.af = -1; pv.p.mv = 'n'; pv.p.trails = {}; pv.p.trailAf = -1;
   }
-  $('infoName').textContent = `${ch.hanja} ${ch.name}`;
+  $('infoName').textContent = ch.name;
   $('infoWeapon').textContent = `Weapon: ${ch.weaponName}`;
   $('infoDesc').textContent = ch.desc;
-  $('infoSpecial').textContent = `Special · ${ch.special.name}(${ch.special.hanja}): ${ch.special.desc}`;
+  $('infoSpecial').textContent = `Special · ${ch.special.name}: ${ch.special.desc}`;
   const stats = $('infoStats');
   stats.innerHTML = '';
   for (const [label, v] of Object.entries(ch.stats)) {
@@ -4762,6 +4851,14 @@ function makeAppleIcon() {
 function boot() {
   setupPad();
   buildMenu();
+  const cg = $('controlsGuide');
+  $('controlsBtn').addEventListener('click', () => cg.classList.remove('hidden'));
+  $('controlsClose').addEventListener('click', () => cg.classList.add('hidden'));
+  window.addEventListener('keydown', e => { if (e.code === 'Escape') cg.classList.add('hidden'); });
+  if (matchMedia('(hover: hover) and (pointer: fine)').matches && !localStorage.getItem('sb_controls_seen')) {
+    localStorage.setItem('sb_controls_seen', '1');
+    cg.classList.remove('hidden');
+  }
   resize();
   window.addEventListener('resize', resize);
   window.addEventListener('orientationchange', () => setTimeout(resize, 200));

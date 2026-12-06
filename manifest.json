@@ -1,7 +1,7 @@
 {
   "name": "Stick Brawl",
   "short_name": "Stick Brawl",
-  "description": "Real-time 1v1 stickman fighting game with Three Kingdoms heroes",
+  "description": "Real-time 1v1 medieval stickman fighting game",
   "lang": "en",
   "start_url": "./",
   "scope": "./",
