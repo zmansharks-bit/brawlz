@@ -25,7 +25,12 @@ const KO_SLOW = 30; /* the first sim frames after a knockout run at half speed (
 const HURT_W = 36, HURT_H = 114;
 const NET_TIMEOUT = 8000;
 const PHASE = { INTRO: 0, FIGHT: 1, KO: 2 };
-const ST = { IDLE: 0, WALK: 1, AIR: 2, ATK: 3, HIT: 4, DASH: 5, KO: 6, GUARD: 7, BLOCK: 8 };
+const ST = { IDLE: 0, WALK: 1, AIR: 2, ATK: 3, HIT: 4, DASH: 5, KO: 6, GUARD: 7, BLOCK: 8, GRAB: 9, HELD: 10, DOWN: 11 };
+/* Duel moves: grab phases. REACH = trying to grab, HOLD = got them (can be broken), FWD/BACK = throws,
+ * PUNISH = lift-and-slam on a dazed opponent, EXEC/EXEC2 = executions on a beaten opponent. */
+const GP = { REACH: 1, HOLD: 2, FWD: 3, BACK: 4, PUNISH: 5, EXEC: 6, EXEC2: 7 };
+const GRAB_FROM = 7, GRAB_TO = 11, GRAB_TOTAL = 28, GRAB_RANGE = 62, HOLD_FRAMES = 24, TECH_WINDOW = 18;
+const FWD_TOTAL = 30, BACK_TOTAL = 38, LIFT_TOTAL = 62, EXEC_TOTAL = 84, DOWN_FRAMES = 36, FINISH_FRAMES = 200;
 const METER_MAX = 100, GUARD_MAX = 100, PARRY_WINDOW = 7, GUARD_RANGE = 280;
 const SK = { hip: 52, torso: 40, neck: 5, headR: 11, upper: 22, fore: 22, thigh: 28, shin: 27 };
 const INK = '#1f1a17', PAPER = '#e6ddc5', PAPER_LIGHT = '#f3ead2', RED = '#a8322a';
@@ -529,6 +534,19 @@ const PUNCH_TWO_HANDED = {
   lean: [[4, -0.05], [8, 0.22], [11, 0.18]],
   hits: [{ from: 7, to: 10, arm: 'fist', dmg: 3, kb: 3, up: 1, gd: 10 }],
 };
+/* Crouching attacks (hold down): both hit LOW, so a standing block does not stop them. */
+const LOW_POKE = {
+  total: 18, crouch: true, noWeak: true, lunge: [4, 2.5],
+  main: [[3, -4, 30, 0.9], [6, 30, 40, 0.3], [10, 28, 40, 0.34]],
+  lean: [[3, 0.1], [6, 0.34], [10, 0.3]],
+  hits: [{ from: 5, to: 9, arm: 'main', dmg: 5, kb: 4, up: 1, lv: 'l' }],
+};
+const SWEEP = {
+  total: 26, crouch: true, guardArms: true, lunge: [5, 3], main: [],
+  lean: [[4, -0.15], [8, -0.5], [14, -0.45]],
+  legs: [[3, 10, -8], [8, 58, -3], [14, 56, -3]], legBase: [14, 0],
+  hits: [{ from: 7, to: 12, arm: 'foot', dmg: 7, kb: 5, up: 6, lv: 'l', trip: true }],
+};
 const COMBO_WINDOW = 18;
 
 for (const ch of [...CHARACTERS, ...SOLDIERS]) {
@@ -544,12 +562,19 @@ for (const ch of [...CHARACTERS, ...SOLDIERS]) {
   ch.kick = buildMoveKeys(ch, { ...KICK });
   ch.airKick = buildMoveKeys(ch, { ...AIR_KICK });
   ch.punch = buildMoveKeys(ch, WEAPONS[ch.weapon].grip2 !== null ? { ...PUNCH, ...PUNCH_TWO_HANDED } : { ...PUNCH });
+  ch.lowPoke = buildMoveKeys(ch, { ...LOW_POKE });
+  ch.sweep = buildMoveKeys(ch, { ...SWEEP });
+  /* hit height: h = high (ducked by crouching), m = mid, l = low (crouch-block only), o = overhead (stand-block only).
+   * hv marks heavy hits: a heavy that takes the last health sets up an execution instead of a plain knockout. */
+  const lvl = (mv, lv, hv) => { if (mv) for (const h of mv.hits) { if (!h.lv) h.lv = lv; if (hv) h.hv = true; } };
+  lvl(ch.attack, 'h'); lvl(ch.attack2, 'm'); lvl(ch.attack3, 'o', true); lvl(ch.special, 'm', true);
+  lvl(ch.kick, 'm'); lvl(ch.airKick, 'o'); lvl(ch.punch, 'h');
   if (!ch.guard.off) ch.guard.off = ch.idle.off;
   CHAR[ch.id] = ch;
 }
 
-const MOVES = { n: 'attack', n2: 'attack2', n3: 'attack3', s: 'special', k: 'kick', j: 'airKick', p: 'punch' };
-const MOVE_CODES = ['n', 's', 'k', 'j', 'p', 'n2', 'n3'];
+const MOVES = { n: 'attack', n2: 'attack2', n3: 'attack3', s: 'special', k: 'kick', j: 'airKick', p: 'punch', lp: 'lowPoke', sw: 'sweep' };
+const MOVE_CODES = ['n', 's', 'k', 'j', 'p', 'n2', 'n3', 'lp', 'sw'];
 const COMBO_MOVES = new Set(['n', 'n2', 'n3', 'k']);
 
 /* 루팅 무기: 비주얼만이 아니라 공격 모션·콤보도 무기 종류에 맞춤 */
@@ -692,6 +717,9 @@ function computePose(p, now) {
   } else if (p.st === ST.GUARD || p.st === ST.BLOCK) {
     m = style.guard.main.slice(); o = (style.guard.off || style.idle.off).slice(); lean = style.guard.lean;
     if (p.st === ST.BLOCK) { lean -= 0.14; m[0] -= 4; }
+  } else if (p.st === ST.GRAB) {
+    const ga = grabAnim(p, style);
+    m = ga.m; o = ga.o; lean = ga.lean;
   } else {
     m = style.idle.main.slice(); o = style.idle.off.slice(); lean = style.idle.lean;
     const br = Math.sin(now * 0.004 + p.idx * 2);
@@ -707,13 +735,27 @@ function computePose(p, now) {
   switch (p.st) {
     case ST.WALK: bob = -Math.abs(Math.sin(p.wp)) * 3; lean += 0.07 * Math.sign(p.vx * p.f); break;
     case ST.IDLE: bob = Math.sin(now * 0.004 + p.idx * 2) * 1.2; crouch = 2; break;
-    case ST.HIT: lean -= 0.4; m = [6, 24, 0.6]; o = [-18, 10, 0.3]; break;
+    case ST.HIT:
+      if (p.dz > 0 && p.g) {
+        /* dazed: swaying on the spot, arms hanging */
+        const sw = Math.sin(now * 0.007 + p.idx * 3);
+        lean = -0.12 + sw * 0.2; m = [8 + sw * 4, 30, 1.2]; o = [-8 + sw * 4, 30, 0.3]; crouch = 6 + Math.abs(sw) * 4;
+      } else { lean -= 0.4; m = [6, 24, 0.6]; o = [-18, 10, 0.3]; }
+      break;
     case ST.DASH: lean += 0.45; crouch = 8; break;
-    case ST.KO: lean -= 0.5; m = [10, 26, 0.9]; o = [-20, 6, 0.3]; break;
+    case ST.KO: case ST.DOWN: lean -= 0.5; m = [10, 26, 0.9]; o = [-20, 6, 0.3]; break;
+    case ST.HELD: {
+      const hp = heldPath(game && game.players[1 - p.idx]);
+      if (hp && hp.tag === 'kneel') { lean = 0.35 - hp.k * 0.25; crouch = 30 * hp.k; m = [6, 30, 1.3]; o = [-6, 30, 0.3]; }
+      else { lean = hp && hp.tag === 'gut' ? 0.5 : -0.25; m = [10, 28, 1.1]; o = [-14, 22, 0.3]; }
+      break;
+    }
     case ST.AIR: lean += 0.05; break;
     case ST.GUARD: crouch = 5; if (Math.abs(p.vx) > 0.6) bob = -Math.abs(Math.sin(p.wp)) * 2; break;
     case ST.BLOCK: crouch = 7; break;
   }
+  const low = (p.cr && p.st !== ST.HIT && p.st !== ST.KO) || (A && A.crouch);
+  if (low) { crouch += 24; lean += 0.1; }
 
   const hip = { x: 0, y: -SK.hip + crouch + bob };
   const sh = { x: hip.x + Math.sin(lean) * SK.torso, y: hip.y - Math.cos(lean) * SK.torso };
@@ -722,7 +764,7 @@ function computePose(p, now) {
   const mainArm = ik(sh.x, sh.y, sh.x + m[0], sh.y + m[1], SK.upper, SK.fore, 1);
   const w = m[2], grip = m[3] || 0;
   let offArm, ow;
-  if (wd.grip2 !== null && p.st !== ST.HIT && p.st !== ST.KO && !(A && A.offPunch)) {
+  if (wd.grip2 !== null && p.st !== ST.HIT && p.st !== ST.KO && p.st !== ST.DOWN && p.st !== ST.HELD && !(A && A.offPunch) && !(p.st === ST.GRAB && !(p.gp === GP.EXEC && p.gt >= 16))) {
     ow = w;
     const g2 = grip > 0 ? -14 : wd.grip2;
     offArm = ik(sh.x, sh.y, mainArm.hx + Math.cos(w) * g2, mainArm.hy + Math.sin(w) * g2, SK.upper, SK.fore, 1);
@@ -749,10 +791,13 @@ function computePose(p, now) {
   } else {
     ff = [14, 0]; fb = [-12, 0];
   }
+  if (low && !(A && A.legK)) { ff = [20, 0]; fb = [-20, 0]; }
   if (A && A.legK) {
     ff = sampleKeys(A.legK, p.af);
     fb = A.tuck ? A.tuck.slice() : [-16, 0];
   }
+  if (p.st === ST.GRAB) { const ga = grabAnim(p, style); if (ga.ff) { ff = ga.ff; fb = [-16, 0]; } }
+  if (p.st === ST.HELD) { ff = [8, 0]; fb = [-10, 0]; const hp = heldPath(game && game.players[1 - p.idx]); if (hp && hp.tag === 'kneel') { ff = [22, 0]; fb = [-24, 0]; } }
   const legF = ik(hip.x, hip.y, ff[0], ff[1], SK.thigh, SK.shin, -1);
   const legB = ik(hip.x, hip.y, fb[0], fb[1], SK.thigh, SK.shin, -1);
 
@@ -804,7 +849,8 @@ function bladeSeg(p, pose, arm, ox = p.x, oy = p.y) {
 }
 
 function hurtbox(p, ox = p.x, oy = p.y) {
-  const s = p.hs, w = HURT_W * s, h = HURT_H * s, cy = oy - HURT_H / 2;
+  const hh = HURT_H * (p.cr ? 0.62 : 1);
+  const s = p.hs, w = HURT_W * s, h = hh * s, cy = oy - hh / 2;
   return { x0: ox - w / 2, x1: ox + w / 2, y0: cy - h / 2, y1: cy + h / 2 };
 }
 
@@ -833,6 +879,7 @@ function makePlayer(idx, charId, handicapped) {
     wins: 0, ad: false, ljc: 0, lac: 0, ldc: 0, lsc: 0, luc: 0, bj: 0, ba: 0, bd: 0, bsp: 0, bu: 0, prevSeg: null,
     rx: 0, ry: GROUND, rz: 0, wp: 0, hpLag: maxHp, trails: {}, trailAf: -1, ghosts: [],
     mount: null, lootWep: null, jTap: 0, mountHit: null, mountTip: 0, drunk: 0, drunkRage: 0,
+    gp: 0, gt: 0, lgc: 0, bg: 0, cr: 0, thr: 0, fin: 0,
   };
   resetPlayer(p);
   return p;
@@ -841,7 +888,7 @@ function makePlayer(idx, charId, handicapped) {
 function resetPlayer(p) {
   p.x = p.rx = p.idx === 0 ? W * 0.3 : W * 0.7;
   p.y = p.ry = GROUND;
-  p.z = p.rz = (p.idx === 0 ? -12 : 12);
+  p.z = p.rz = 0; /* flat 2D arena: both fighters stand on one line */
   p.f = p.idx === 0 ? 1 : -1;
   p.vx = p.vy = p.vz = 0; p.g = true; p.hp = p.maxHp; p.hpLag = p.maxHp;
   p.st = ST.IDLE; p.af = -1; p.hm = {}; p.df = 0; p.dcd = 0; p.inv = 0; p.fl = 0; p.hit = 0; p.kt = 0;
@@ -849,10 +896,11 @@ function resetPlayer(p) {
   p.ad = false; p.bj = p.ba = p.bd = p.bsp = p.bu = 0; p.prevSeg = null; p.trails = {}; p.trailAf = -1; p.ghosts.length = 0;
   p.mount = null; p.lootWep = null; p.jTap = 0; p.mountHit = null; p.mountTip = 0;
   p.drunk = 0; p.drunkRage = 0; p.bnc = 0; p.spin = 0;
+  p.gp = 0; p.gt = 0; p.bg = 0; p.cr = 0; p.thr = 0; p.fin = 0; p.rag = null;
 }
 
 function newInput() {
-  return { l: false, r: false, f: false, b: false, j: false, a: false, d: false, s: false, u: false, jc: 0, ac: 0, dc: 0, sc: 0, uc: 0 };
+  return { l: false, r: false, f: false, b: false, j: false, a: false, d: false, s: false, u: false, g: false, jc: 0, ac: 0, dc: 0, sc: 0, uc: 0, gc: 0 };
 }
 
 /* ----------------------------- 게임 상태 ----------------------------- */
@@ -889,6 +937,14 @@ function simStep() {
   if (g.mode === 'practice') updateAI(g.ai, P[1], P[0], g.inputs[1]);
   updatePlayer(P[0], g.inputs[0], P[1], ctrl);
   updatePlayer(P[1], g.inputs[1], P[0], ctrl);
+  for (const p of P) {
+    /* safety net: nobody stays held unless the other fighter is really holding them */
+    const o = P[1 - p.idx];
+    if (p.st === ST.HELD && !(o.st === ST.GRAB && o.gp >= GP.HOLD)) {
+      p.st = ST.IDLE; p.y = Math.min(p.y, GROUND); p.g = false;
+      if (p.fin || p.hp <= 0) knockOut(o, p, -p.f * 2, -3);
+    }
+  }
   separate(P[0], P[1]);
 
   if (g.phase === PHASE.FIGHT) {
@@ -942,7 +998,8 @@ function updatePlayer(p, inp, opp, ctrl) {
   if (inp.dc !== p.ldc) { p.ldc = inp.dc; if (ctrl) p.bd = 6; }
   if ((inp.sc | 0) !== p.lsc) { p.lsc = inp.sc | 0; if (ctrl) p.bsp = 8; }
   if ((inp.uc | 0) !== p.luc) { p.luc = inp.uc | 0; if (ctrl) p.bu = 8; }
-  if (!ctrl) p.bj = p.ba = p.bd = p.bsp = p.bu = 0;
+  if ((inp.gc | 0) !== p.lgc) { p.lgc = inp.gc | 0; if (ctrl) p.bg = 8; }
+  if (!ctrl) p.bj = p.ba = p.bd = p.bsp = p.bu = p.bg = 0;
   if (p.dcd > 0) p.dcd--;
   if (p.inv > 0) p.inv--;
   if (p.fl > 0) p.fl--;
@@ -959,17 +1016,35 @@ function updatePlayer(p, inp, opp, ctrl) {
   }
 
   const dir = ctrl ? (inp.r ? 1 : 0) - (inp.l ? 1 : 0) : 0;
-  const zdir = ctrl ? (inp.b ? 1 : 0) - (inp.f ? 1 : 0) : 0;
+  const duel = !game.story; /* duels are flat 2D: no walking into the screen, down = crouch */
+  const zdir = ctrl && !duel ? (inp.b ? 1 : 0) - (inp.f ? 1 : 0) : 0;
+  const down = duel && ctrl && !!inp.b;
   const toward = opp.x >= p.x ? 1 : -1;
   const back = dir !== 0 && dir === -toward;
   p.backT = back ? p.backT + 1 : 0;
 
+  if (p.st === ST.HELD) {
+    /* held by the opponent: their grab code moves this fighter */
+    p.cr = 0; p.vx = p.vy = p.vz = 0;
+    if (p.bj > 0) p.bj--; if (p.ba > 0) p.ba--; if (p.bd > 0) p.bd--; if (p.bsp > 0) p.bsp--; if (p.bu > 0) p.bu--; if (p.bg > 0) p.bg--;
+    return;
+  }
   if (p.st === ST.KO) {
     if (p.g) p.kt++;
+  } else if (p.st === ST.DOWN) {
+    /* knocked down: lies there, cannot be hit, then gets back up */
+    p.inv = Math.max(p.inv, 2); p.cr = 0;
+    if (p.g) { p.kt++; if (p.kt >= DOWN_FRAMES) { p.st = ST.IDLE; p.kt = 0; p.inv = 12; p.thr = 0; } }
+  } else if (p.st === ST.GRAB) {
+    p.cr = 0;
+    updateGrab(p, inp, opp, dir, down);
   } else if (p.hit > 0) {
-    p.hit--;
+    p.hit--; p.cr = 0;
     p.st = ST.HIT;
-    if (p.hit === 0) p.st = p.g ? ST.IDLE : ST.AIR;
+    if (p.hit === 0) {
+      p.st = p.g ? ST.IDLE : ST.AIR;
+      if (p.fin) knockOut(opp, p, -p.f * 2.5, -4); /* nobody executed them in time: they simply collapse */
+    }
   } else if (p.bs > 0) {
     p.bs--;
     p.st = p.bs > 0 ? ST.BLOCK : ST.IDLE;
@@ -1025,18 +1100,20 @@ function updatePlayer(p, inp, opp, ctrl) {
       if (p.g && tryPickupWeapon(p)) { /* picked */ }
       else if (p.g && p.lootWep && dir === 0) dropLootWeapon(p);
       else {
-        const kind = !p.g ? (p.ak ? null : 'j') : dir === toward ? 'k' : 'p';
+        /* duel: K is the heavy attack (overhead), or a leg sweep (low) while crouching */
+        const kind = !p.g ? (p.ak ? null : 'j') : duel ? (down ? 'sw' : 'n3') : dir === toward ? 'k' : 'p';
         if (kind) {
           if (kind === 'j') p.ak = true;
+          if (kind === 'n3') { p.cs = CHAR[p.c].combo.length - 1; p.cw = 0; }
           startMove(p, kind);
-          emit({ k: 'sw', p: p.idx, c: p.c, kick: 1 });
+          emit({ k: 'sw', p: p.idx, c: p.c, kick: kind === 'n3' ? 0 : 1 });
         }
       }
     }
     if (p.af < 0 && free && ctrl && (p.ba > 0 || inp.a)) {
       if (p.g && p.ba > 0 && tryPickupWeapon(p)) { p.ba = 0; }
       else {
-        const kind = nextAttackKind(p);
+        const kind = down && p.g ? 'lp' : nextAttackKind(p);
         if (kind) {
           if (kind === 'j') p.ak = true;
           startMove(p, kind);
@@ -1055,6 +1132,7 @@ function updatePlayer(p, inp, opp, ctrl) {
       let target = dir * mspd;
       let zTarget = zdir * mspd * 0.92;
       if (p.af >= 0) { target *= 0.2; zTarget *= 0.2; }
+      else if (down && p.g) target = 0;
       else if (back && p.g) target *= 0.6;
       const blend = p.g ? (p.af >= 0 ? 0.15 : 0.35) : 0.12;
       p.vx += (target - p.vx) * blend;
@@ -1073,23 +1151,26 @@ function updatePlayer(p, inp, opp, ctrl) {
     const near = Math.hypot(opp.x - p.x, opp.z - p.z) < GUARD_RANGE;
     p.st = p.df > 0 ? ST.DASH : p.af >= 0 ? ST.ATK : !p.g ? ST.AIR
       : back && near ? ST.GUARD : (Math.abs(p.vx) > 0.6 || Math.abs(p.vz) > 0.6) ? ST.WALK : ST.IDLE;
+    p.cr = p.af >= 0 ? (moveOf(p).crouch ? 1 : 0) : (down && p.g && p.df <= 0 ? 1 : 0);
+    if (duel && ctrl && p.bg > 0 && p.g && p.af < 0 && p.df <= 0 && !p.mount) { p.bg = 0; startGrab(p, opp, down); }
   }
   if (p.bj > 0) p.bj--;
   if (p.ba > 0) p.ba--;
   if (p.bd > 0) p.bd--;
   if (p.bsp > 0) p.bsp--;
   if (p.bu > 0) p.bu--;
+  if (p.bg > 0) p.bg--;
   if (p.jTap > 0) p.jTap--;
 
-  if (p.st === ST.HIT || p.st === ST.KO || p.st === ST.BLOCK) { p.vx *= p.g ? 0.85 : 0.99; p.vz *= p.g ? 0.85 : 0.99; }
+  if (p.st === ST.HIT || p.st === ST.KO || p.st === ST.BLOCK || p.st === ST.DOWN) { p.vx *= p.g ? 0.85 : 0.99; p.vz *= p.g ? 0.85 : 0.99; }
   if (!(p.df > 0 && !p.g)) p.vy += GRAVITY;
   p.x += p.vx; p.y += p.vy; p.z += p.vz;
   if (p.z < Z_MIN) { p.z = Z_MIN; if (p.vz < 0) p.vz = 0; }
   if (p.z > Z_MAX) { p.z = Z_MAX; if (p.vz > 0) p.vz = 0; }
-  if (p.y >= GROUND && p.st === ST.KO && !p.g && !p.bnc && p.vy > 5) {
-    /* a knocked-out body bounces once before it settles */
+  if (p.y >= GROUND && (p.st === ST.KO || p.st === ST.DOWN) && !p.g && !p.bnc && p.vy > 5) {
+    /* a thrown or knocked-out body bounces once before it settles (in duels the knockout itself is a ragdoll on screen) */
     p.y = GROUND; p.bnc = 1; p.vy = -p.vy * 0.5; p.vx *= 0.75;
-    emit({ k: 'thud', x: r1(p.x), y: GROUND, z: r1(p.z) });
+    if (p.st === ST.DOWN || game.story) emit({ k: 'thud', x: r1(p.x), y: GROUND, z: r1(p.z) });
   } else if (p.y >= GROUND) {
     p.y = GROUND;
     const fallV = p.vy;
@@ -1102,6 +1183,12 @@ function updatePlayer(p, inp, opp, ctrl) {
     }
   } else {
     p.g = false;
+  }
+  if (p.st === ST.DOWN && p.thr && !p.g && (p.x <= 24 || p.x >= W - 24) && Math.abs(p.vx) > 5) {
+    /* thrown into the edge of the arena: wall splat, left dazed and open to a punish */
+    p.x = clamp(p.x, 24, W - 24);
+    p.st = ST.HIT; p.hit = 56; p.dz = 56; p.thr = 0; p.vx = 0; p.vy = Math.min(p.vy, 0);
+    emit({ k: 'wall', x: r1(p.x), y: r1(p.y - 70), t: p.idx });
   }
   if (p.x < 24) { p.x = 24; if (p.vx < 0) p.vx = 0; }
   if (p.x > W - 24) { p.x = W - 24; if (p.vx > 0) p.vx = 0; }
@@ -1122,6 +1209,7 @@ function updatePlayer(p, inp, opp, ctrl) {
 
 function separate(a, b) {
   if (a.st === ST.KO || b.st === ST.KO || a.df > 0 || b.df > 0) return;
+  if (a.st >= ST.GRAB || b.st >= ST.GRAB) return;
   if (Math.abs(a.y - b.y) >= 90) return;
   if (Math.abs((a.z || 0) - (b.z || 0)) >= Z_HIT) return;
   const dx = b.x - a.x, dz = (b.z || 0) - (a.z || 0), min = 34;
@@ -1142,7 +1230,7 @@ function storePrevSeg(p) {
 }
 
 function checkHits(att, def) {
-  if (att.af < 0 || att.st !== ST.ATK || def.st === ST.KO || def.inv > 0) return;
+  if (att.af < 0 || att.st !== ST.ATK || def.st === ST.KO || def.st === ST.DOWN || def.st === ST.HELD || def.inv > 0) return;
   if (Math.abs((att.z || 0) - (def.z || 0)) > Z_HIT) return;
   const hits = moveOf(att).hits;
   const wd = WEAPONS[weaponId(att)];
@@ -1179,11 +1267,15 @@ function applyHit(att, def, h, i, pt) {
   const dmv = def.af >= 0 ? moveOf(def) : null;
   if (dmv && dmv.counter && def.af >= dmv.counter[0] && def.af <= dmv.counter[1]) { triggerCounter(def, att); return; }
 
+  const lv = h.lv || 'm';
+  if (lv === 'h' && def.cr && def.g && def.hit <= 0) { emit({ k: 'duck', x: r1(def.x), y: r1(def.y - 92), t: def.idx }); return; }
   const fromFront = def.f === (att.x >= def.x ? 1 : -1);
   const guarding = !def.noGuard && def.g && def.af < 0 && def.df <= 0 && def.hit <= 0 && fromFront && (def.st === ST.BLOCK || def.backT > 0);
-  if (guarding && def.st !== ST.BLOCK && def.backT <= PARRY_WINDOW) { parry(att, def, pt); return; }
-  if (guarding) { block(att, def, h, pt); return; }
-  damage(att, def, h, pt);
+  /* lows must be blocked crouching, overheads standing */
+  const wrong = guarding && ((lv === 'l' && !def.cr) || (lv === 'o' && def.cr));
+  if (guarding && !wrong && def.st !== ST.BLOCK && def.backT <= PARRY_WINDOW) { parry(att, def, pt); return; }
+  if (guarding && !wrong) { block(att, def, h, pt); return; }
+  damage(att, def, wrong ? { ...h, mix: lv } : h, pt);
 }
 
 function damage(att, def, h, pt) {
@@ -1199,6 +1291,7 @@ function damage(att, def, h, pt) {
     };
   }
   const g = game, dmv = def.af >= 0 ? moveOf(def) : null;
+  if (def.st === ST.GRAB) dropGrab(def);
   if (g.story && g.story.survival) {
     if (att.idx === 0) survivalComboHit();
     else if (def.idx === 0) g.story.combo = 0;
@@ -1226,30 +1319,248 @@ function damage(att, def, h, pt) {
   if (armored) {
     def.vx += dir * 1.2;
   } else {
-    def.af = -1; def.mv = 'n'; def.df = 0; def.bs = 0;
+    def.af = -1; def.mv = 'n'; def.df = 0; def.bs = 0; def.cr = 0; def.gp = 0;
     def.hit = Math.round(10 + dmg * 0.5);
     def.vx = dir * h.kb;
     def.vy = -(h.up ?? 3);
     def.g = def.vy >= 0 && def.g;
     def.st = ST.HIT;
+    if (h.trip && def.hp > 0) knockDown(def, dir * 4, -6, false);
   }
   if (def.x <= 34 || def.x >= W - 34) att.vx -= dir * h.kb * 0.7;
   const fin = att.af >= 0 && (moveOf(att).fin || att.mv === 's') ? 1 : 0;
   g.hitstop = Math.max(g.hitstop, def.grunt ? (fin ? 5 : 2) : fin ? 9 : dmg >= 18 ? 8 : 4);
-  emit({ k: 'hit', x: r1(pt.x), y: r1(pt.y), d: dmg, t: def.idx, hv: dmg >= 18 ? 1 : 0, a: armored ? 1 : 0, w: h.weak ? 1 : 0, g: def.grunt ? 1 : 0, fin, c: att.c });
+  emit({ k: 'hit', x: r1(pt.x), y: r1(pt.y), d: dmg, t: def.idx, hv: dmg >= 18 ? 1 : 0, a: armored ? 1 : 0, w: h.weak ? 1 : 0, g: def.grunt ? 1 : 0, fin, c: att.c, m: h.mix || 0 });
 
   if (def.hp <= 0 && g.mode === 'story') {
     def.st = ST.KO; def.af = -1; def.mv = 'n'; def.df = 0; def.hit = 0; def.kt = 0; def.dz = 0; def.bnc = 0;
     def.vx = dir * (def.grunt ? 9 : 11); def.vy = def.grunt ? -8 : -11; def.g = false;
     onStoryKO(def, att);
   } else if (def.hp <= 0) {
-    def.st = ST.KO; def.af = -1; def.mv = 'n'; def.df = 0; def.hit = 0; def.kt = 0; def.dz = 0; def.bnc = 0;
-    def.vx = dir * 12.5; def.vy = -12; def.g = false;
-    att.wins++;
-    g.phase = PHASE.KO; g.pt = 0; g.hitstop = 18;
-    g.winner = att.st === ST.KO ? -1 : att.idx;
-    emit({ k: 'ko', t: def.idx });
+    if (h.hv && !def.fin && att.st !== ST.KO && att.idx !== def.idx) {
+      /* a heavy blow took the last health: the loser is left reeling, open to an execution */
+      def.fin = 1; def.st = ST.HIT; def.hit = def.dz = FINISH_FRAMES; def.af = -1; def.mv = 'n'; def.df = 0; def.cr = 0;
+      def.vx = dir * 3; def.vy = Math.max(def.vy, -3); def.inv = 22;
+      att.hm[def.idx] = 0xffff;
+      g.hitstop = 16;
+      emit({ k: 'finish', t: def.idx, a: att.idx, x: r1(def.x), y: r1(def.y - 120) });
+    } else knockOut(att, def, dir * 11, -13.5);
   }
+}
+
+function knockOut(att, def, vx, vy) {
+  const g = game;
+  def.hp = 0; def.fin = 0; def.st = ST.KO; def.af = -1; def.mv = 'n'; def.df = 0; def.hit = 0; def.kt = 0; def.dz = 0; def.bnc = 0; def.gp = 0; def.cr = 0;
+  def.vx = vx; def.vy = vy; def.g = false; def.y = Math.min(def.y, GROUND);
+  att.wins++;
+  g.phase = PHASE.KO; g.pt = 0; g.hitstop = 18;
+  g.winner = att.st === ST.KO ? -1 : att.idx;
+  emit({ k: 'ko', t: def.idx, vx: r1(vx), vy: r1(vy) });
+}
+
+function knockDown(def, vx, vy, thrown) {
+  def.st = ST.DOWN; def.hit = 0; def.kt = 0; def.bnc = 0; def.g = false; def.af = -1; def.mv = 'n'; def.df = 0; def.cr = 0; def.dz = 0; def.gp = 0;
+  def.vx = vx; def.vy = vy; def.thr = thrown ? 1 : 0; def.y = Math.min(def.y, GROUND - 1);
+}
+
+/* ----------------------------- grabs, throws, punishes and executions -----------------------------
+ * A grab beats blocking. The grabbed fighter can break free by pressing grab early in the hold.
+ * Forward throw sends them flying (into the arena edge = wall splat). Holding back throws them behind.
+ * Grabbing a dazed fighter is a lift-and-slam punish; grabbing a beaten ("finish") fighter is an execution. */
+function grabReach(p, opp) {
+  if (opp.st === ST.KO || opp.st === ST.DOWN || opp.st === ST.HELD || !opp.g || opp.mount) return false;
+  if (opp.inv > 0 && !opp.fin) return false;
+  const far = opp.fin || opp.dz > 0;
+  const dx = (opp.x - p.x) * p.f;
+  return dx > -10 && dx < GRAB_RANGE * p.ws * (far ? 1.45 : 1) && Math.abs(opp.y - p.y) < 30;
+}
+
+function startGrab(p, opp, down) {
+  const far = opp.fin || (opp.dz > 0 && opp.st === ST.HIT);
+  p.st = ST.GRAB; p.gp = GP.REACH; p.gt = 0; p.af = -1; p.mv = 'n'; p.df = 0; p.cr = 0;
+  p.f = opp.x >= p.x ? 1 : -1;
+  p.vx = p.f * (far ? 13 : 5.5); p.far = far ? 1 : 0; p.gdn = down ? 1 : 0; /* remember crouch at the moment of the press (picks the second execution) */
+  emit({ k: 'sw', p: p.idx, c: p.c, kick: 1 });
+}
+
+function endGrab(p) { p.gp = 0; p.gt = 0; p.st = p.g ? ST.IDLE : ST.AIR; }
+
+function dropGrab(p) {
+  /* the grabber got interrupted: whoever they were holding is let go */
+  const o = game.players[1 - p.idx];
+  if (o && o.st === ST.HELD) { o.st = ST.IDLE; o.y = Math.min(o.y, GROUND); o.g = false; }
+  p.gp = 0; p.gt = 0;
+}
+
+function techBreak(p, opp, clash) {
+  p.gp = 0; p.gt = 0; p.st = ST.HIT; p.hit = clash ? 14 : 20; p.vx = -p.f * 7;
+  opp.gp = 0; opp.gt = 0; opp.st = ST.HIT; opp.hit = clash ? 14 : 10; opp.vx = p.f * 7; opp.y = GROUND; opp.g = true; opp.bg = 0; opp.dz = 0;
+  game.hitstop = 6;
+  emit({ k: 'tech', x: r1((p.x + opp.x) / 2), y: r1(p.y - 84), t: opp.idx });
+}
+
+function connectGrab(p, opp, down) {
+  const dazed = opp.dz > 0 && opp.st === ST.HIT, fin = !!opp.fin;
+  opp.st = ST.HELD; opp.af = -1; opp.mv = 'n'; opp.df = 0; opp.hit = 0; opp.bs = 0; opp.dz = 0; opp.gp = 0; opp.bg = 0; opp.cr = 0;
+  opp.vx = opp.vy = opp.vz = 0; opp.f = -p.f;
+  p.gp = fin ? (down ? GP.EXEC2 : GP.EXEC) : dazed ? GP.PUNISH : GP.HOLD;
+  p.gt = 0; p.vx = 0;
+  game.hitstop = 5;
+  emit({ k: 'grab', p: p.idx, t: opp.idx, x: r1((p.x + opp.x) / 2), y: r1(p.y - 84), m: fin ? 2 : dazed ? 1 : 0 });
+  placeHeld(p, opp);
+}
+
+const ease01 = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+const mix = (a, b, t) => a + (b - a) * t;
+
+/* Where the held fighter is, relative to the grabber: cx = how far in front, cy = height of the body's middle,
+ * rot = body rotation, piv = height of the rotation point. Used by the simulation and by drawing, so they agree. */
+function heldPath(att) {
+  if (!att || att.st !== ST.GRAB) return null;
+  const t = att.gt;
+  switch (att.gp) {
+    case GP.HOLD: return { cx: 38, cy: 60, rot: 0, piv: 60, tag: 'held' };
+    case GP.FWD: { const s = ease01(t / 9); return { cx: 38 - 10 * s, cy: 60, rot: -0.12 * s, piv: 60, tag: 'held' }; }
+    case GP.BACK: {
+      const s = ease01((t - 3) / 17), th = s * Math.PI;
+      return { cx: Math.cos(th) * 39 - 1, cy: 60 + Math.sin(th) * 92 - s * 46, rot: -s * 1.5 * Math.PI, piv: 60 - s * 50, tag: 'held' };
+    }
+    case GP.PUNISH: case GP.EXEC2: {
+      if (t < 8) { const s = ease01(t / 8); return { cx: 38 - 12 * s, cy: 60, rot: 0, piv: 60, tag: 'gut' }; }
+      if (t < 26) { const s = ease01((t - 8) / 18); return { cx: mix(26, 2, s), cy: mix(60, 140, s), rot: mix(0, 1.571, s), piv: 60, tag: 'held' }; }
+      if (t < 36) return { cx: 2 + Math.sin(t * 1.7) * 1.5, cy: 140 + Math.sin(t * 2.3) * 1.5, rot: 1.571, piv: 60, tag: 'held' };
+      const s = clamp((t - 36) / 6, 0, 1), q = s * s;
+      return { cx: mix(2, 54, q), cy: mix(140, 10, q), rot: 1.571, piv: mix(60, 8, q), tag: 'held' };
+    }
+    case GP.EXEC: {
+      if (t < 8) { const s = ease01(t / 8); return { cx: 38 - 10 * s, cy: 60, rot: 0, piv: 60, tag: 'gut' }; }
+      const k = ease01((t - 8) / 14);
+      return { cx: mix(28, 40, k), cy: 60, rot: 0, piv: 60, tag: 'kneel', k };
+    }
+  }
+  return null;
+}
+
+function placeHeld(p, opp) {
+  const h = heldPath(p);
+  if (!h) return;
+  let x = p.x + p.f * h.cx;
+  if (x < 24) { p.x += 24 - x; x = 24; } else if (x > W - 24) { p.x -= x - (W - 24); x = W - 24; }
+  p.x = clamp(p.x, 24, W - 24);
+  opp.x = x; opp.z = p.z; opp.y = GROUND - (h.cy - h.piv); opp.vx = opp.vy = opp.vz = 0; opp.g = true;
+  opp.f = -p.f; opp.st = ST.HELD;
+  p.inv = Math.max(p.inv, 2); opp.inv = Math.max(opp.inv, 2);
+}
+
+/* a scripted blow inside a punish: hurts but never finishes the round on its own */
+function jab(att, def, dmg, x, y) {
+  def.hp = Math.max(1, def.hp - dmg); def.fl = 10;
+  att.mp = Math.min(METER_MAX, att.mp + dmg);
+  game.hitstop = Math.max(game.hitstop, 5);
+  emit({ k: 'hit', x: r1(x), y: r1(y), d: dmg, t: def.idx, hv: 0, a: 0, w: 0, g: 0, fin: 0, c: att.c, m: 0 });
+}
+
+function updateGrab(p, inp, opp, dir, down) {
+  const gp = p.gp;
+  p.gt++;
+  p.vx *= gp === GP.REACH && p.far ? 0.86 : 0.8; p.vz = 0;
+  const t = p.gt;
+  if (gp === GP.REACH) {
+    const from = p.far ? 3 : GRAB_FROM, to = p.far ? 16 : GRAB_TO;
+    if (t >= from && t <= to && grabReach(p, opp)) {
+      if (opp.st === ST.GRAB && opp.gp === GP.REACH && opp.gt >= 3) techBreak(p, opp, true); /* both grabbed at once */
+      else if (opp.st !== ST.GRAB) connectGrab(p, opp, down || p.gdn);
+      return;
+    }
+    if (t >= GRAB_TOTAL) endGrab(p);
+    return;
+  }
+  if (opp.st !== ST.HELD && opp.st !== ST.KO && opp.st !== ST.DOWN && opp.st !== ST.HIT) { endGrab(p); return; }
+  const front = { x: p.x + p.f * 30, y: p.y - 70 };
+  if (gp === GP.HOLD) {
+    placeHeld(p, opp);
+    if (t <= TECH_WINDOW && opp.bg > 0) { techBreak(p, opp, false); return; }
+    if (t >= HOLD_FRAMES) { p.gp = dir === -p.f ? GP.BACK : GP.FWD; p.gt = 0; emit({ k: 'sw', p: p.idx, c: p.c, kick: 1 }); }
+  } else if (gp === GP.FWD) {
+    if (t < 10) placeHeld(p, opp);
+    else if (t === 10) {
+      opp.y = GROUND; opp.st = ST.HIT;
+      damage(p, opp, { dmg: 9, kb: 13, up: 8 }, front);
+      if (opp.st !== ST.KO) knockDown(opp, p.f * 13, -8, true);
+    }
+    if (t >= FWD_TOTAL) endGrab(p);
+  } else if (gp === GP.BACK) {
+    if (t < 20) placeHeld(p, opp);
+    else if (t === 20) {
+      opp.y = GROUND - 4; opp.st = ST.HIT;
+      damage(p, opp, { dmg: 12, kb: 5, up: 0 }, { x: opp.x, y: GROUND - 14 });
+      if (opp.st !== ST.KO) knockDown(opp, -p.f * 5, 7, false);
+    }
+    if (t >= BACK_TOTAL) endGrab(p);
+  } else if (gp === GP.PUNISH) {
+    if (t < 42) placeHeld(p, opp);
+    if (t === 7) jab(p, opp, 5, front.x, front.y);
+    if (t === 42) {
+      opp.y = GROUND - 2; opp.st = ST.HIT;
+      damage(p, opp, { dmg: 14, kb: 3, up: 0 }, { x: opp.x, y: GROUND - 12 });
+      emit({ k: 'thud', x: r1(opp.x), y: GROUND, z: 0 });
+      if (opp.st !== ST.KO) knockDown(opp, p.f * 3, -5, false);
+    }
+    if (t >= LIFT_TOTAL) endGrab(p);
+  } else if (gp === GP.EXEC2) {
+    if (t < 42) placeHeld(p, opp);
+    if (t === 7) emit({ k: 'bam', x: r1(front.x), y: r1(front.y) });
+    if (t === 42) {
+      p.mp = Math.min(METER_MAX, p.mp + 50);
+      emit({ k: 'execd', x: r1(opp.x), y: GROUND - 10, c: p.c, a: p.idx });
+      knockOut(p, opp, p.f * 5, 10);
+    }
+    if (t >= LIFT_TOTAL + 10) endGrab(p);
+  } else if (gp === GP.EXEC) {
+    if (t < 38) placeHeld(p, opp);
+    if (t === 7) emit({ k: 'bam', x: r1(front.x), y: r1(front.y) });
+    if (t === 38) {
+      p.mp = Math.min(METER_MAX, p.mp + 50);
+      emit({ k: 'execd', x: r1(opp.x), y: r1(opp.y - 60), c: p.c, a: p.idx });
+      knockOut(p, opp, p.f * 10.5, -16);
+    }
+    if (t >= EXEC_TOTAL) endGrab(p);
+  }
+}
+
+/* arm, lean and leg keyframes of the grabber for each grab phase */
+const GRAB_ANIM = {
+  [GP.REACH]: { off: [[0, 10, 14, 0], [4, 0, 6, 0], [8, 42, -6, 0], [12, 40, -6, 0], [28, 10, 14, 0]], lean: [[0, 0], [4, -0.08], [8, 0.32], [12, 0.28], [28, 0]] },
+  [GP.HOLD]: { off: [[0, 40, -6, 0], [24, 38, -8, 0]], lean: [[0, 0.22], [24, 0.18]] },
+  [GP.FWD]: {
+    off: [[0, 38, -8, 0], [8, 22, -2, 0], [12, 6, 16, 0], [30, 10, 14, 0]],
+    lean: [[0, 0.18], [8, -0.12], [11, -0.34], [18, -0.2], [30, 0]],
+    legs: [[0, 14, 0], [7, 8, -24], [11, 52, -56], [16, 48, -50], [24, 14, 0], [30, 14, 0]],
+  },
+  [GP.BACK]: {
+    off: [[0, 38, -8, 0], [6, 30, -30, 0], [12, 0, -44, 0], [20, -34, -14, 0], [26, -20, 10, 0], [38, 10, 14, 0]],
+    lean: [[0, 0.18], [6, 0.05], [12, -0.3], [20, -0.6], [28, -0.25], [38, 0]],
+  },
+  lift: {
+    off: [[0, 38, -8, 0], [8, 30, 0, 0], [26, 8, -44, 0], [36, 8, -44, 0], [42, 40, 6, 0], [50, 30, 10, 0], [72, 10, 14, 0]],
+    lean: [[0, 0.18], [8, 0.3], [26, -0.12], [36, -0.15], [42, 0.55], [50, 0.3], [72, 0]],
+    legs: [[0, 14, 0], [4, 10, -18], [7, 30, -44], [11, 16, 0], [72, 14, 0]],
+  },
+  [GP.EXEC]: {
+    off: [[0, 38, -8, 0], [8, 30, 0, 0], [14, 14, 10, 0], [84, 10, 14, 0]],
+    lean: [[0, 0.18], [8, 0.3], [14, 0], [24, -0.22], [34, -0.28], [38, 0.35], [42, 0.45], [60, 0.35], [84, 0]],
+    legs: [[0, 14, 0], [4, 10, -18], [7, 30, -44], [11, 16, 0], [84, 14, 0]],
+    swing: [[24, -14, -34, -2.6], [34, -18, -32, -2.9], [38, 30, -8, -0.5], [42, 30, 22, 0.9], [62, 30, 22, 0.9]],
+  },
+};
+GRAB_ANIM[GP.PUNISH] = GRAB_ANIM.lift; GRAB_ANIM[GP.EXEC2] = GRAB_ANIM.lift;
+
+function grabAnim(p, style) {
+  const a = GRAB_ANIM[p.gp] || GRAB_ANIM[GP.HOLD], t = p.gt;
+  const g = style.guard.main, i = style.idle.main;
+  let m = g.slice(0, 3);
+  if (a.swing) m = sampleKeys([[0, g[0], g[1], g[2]], [14, g[0], g[1], g[2]], ...a.swing, [EXEC_TOTAL, i[0], i[1], nearAngle(i[2], 0.9)]], t);
+  return { m, o: sampleKeys(a.off, t), lean: sampleKeys(a.lean, t)[0], ff: a.legs ? sampleKeys(a.legs, t) : null };
 }
 
 function block(att, def, h, pt) {
@@ -1314,49 +1625,83 @@ function doRoar(p, opp) {
 function updateAI(ai, me, opp, inp) {
   inp.l = inp.r = inp.f = inp.b = inp.a = false;
   if (game.phase !== PHASE.FIGHT || me.st === ST.KO) return;
-  const dx = opp.x - me.x, dz = (opp.z || 0) - (me.z || 0);
-  const adx = Math.abs(dx), adz = Math.abs(dz), dir = dx >= 0 ? 1 : -1;
-  const dist = Math.hypot(dx, dz);
+  const dx = opp.x - me.x, adx = Math.abs(dx), dir = dx >= 0 ? 1 : -1, dist = adx;
   const range = AI_RANGE[me.c] * me.ws;
+
+  /* grabbed: sometimes breaks free in time */
+  if (me.st === ST.HELD) {
+    if (opp.gp === GP.HOLD) {
+      if (ai.tech == null) ai.tech = Math.random() < 0.45 ? 5 + ((Math.random() * 10) | 0) : -1;
+      if (opp.gt === ai.tech) inp.gc++;
+    }
+    return;
+  }
+  ai.tech = null;
+  if (me.st === ST.GRAB) {
+    if (me.gp === GP.HOLD) {
+      if (ai.thr == null) ai.thr = Math.random() < 0.35;
+      if (ai.thr) { inp.l = me.f > 0; inp.r = me.f < 0; }
+    } else if (me.gp === GP.REACH && opp.fin) inp.b = !!ai.exv;
+    return;
+  }
+  ai.thr = null;
+  /* a beaten or dazed opponent: walk in and grab for the execution / punish */
+  if (opp.fin || (opp.dz > 0 && opp.st === ST.HIT)) {
+    inp.l = dir < 0 && dist > 50; inp.r = dir > 0 && dist > 50;
+    if (opp.fin) {
+      if (!ai.exw) ai.exv = Math.random() < 0.5;
+      ai.exw = (ai.exw || 0) + 1;
+      if (ai.exw > 35 && dist < 170 && me.af < 0) inp.gc++;
+    } else if (dist < 120 && me.af < 0 && Math.random() < 0.3) inp.gc++;
+    return;
+  }
+  ai.exw = 0;
+
   if (--ai.t <= 0) {
     ai.t = 10 + (Math.random() * 22) | 0;
     const r = Math.random();
     ai.mode = dist > range ? (r < 0.85 ? 'approach' : 'wait') : (r < 0.22 ? 'retreat' : r < 0.42 ? 'wait' : 'approach');
     const gr = Math.random();
     ai.guard = gr < 0.3 ? 'hold' : gr < 0.38 ? 'parry' : null;
+    ai.low = Math.random() < 0.3;
   }
-  let mv = 0, mz = 0;
-  if (ai.mode === 'approach' && dist > range * 0.7) { mv = dir; mz = dz === 0 ? 0 : (dz > 0 ? 1 : -1); }
-  else if (ai.mode === 'retreat') { mv = -dir; mz = dz === 0 ? 0 : (dz > 0 ? -1 : 1); }
-  else if (adz > 18) mz = dz > 0 ? 1 : -1;
+  if (opp.an !== ai.oan) { ai.oan = opp.an; ai.read = Math.random() < 0.6; }
+  let mv = 0, crouch = false;
+  if (ai.mode === 'approach' && dist > range * 0.7) mv = dir;
+  else if (ai.mode === 'retreat') mv = -dir;
   if (me.af < 0 && dist < 220) {
-    if (ai.guard === 'hold' && (opp.af >= 0 || dist < AI_RANGE[opp.c] * 1.2)) mv = -dir;
-    else if (ai.guard === 'parry' && opp.af >= 2) mv = -dir;
+    const om = opp.af >= 0 ? moveOf(opp) : null, olv = om && om.hits.length ? om.hits[0].lv : null;
+    const stance = olv === 'l' ? ai.read : olv === 'o' ? !ai.read : ai.low; /* crouch-block lows, stand for overheads (when it reads them) */
+    if (ai.guard === 'hold' && (opp.af >= 0 || dist < AI_RANGE[opp.c] * 1.2)) { mv = -dir; crouch = stance; }
+    else if (ai.guard === 'parry' && opp.af >= 2) { mv = -dir; crouch = stance; }
   }
-  inp.l = mv < 0; inp.r = mv > 0;
-  inp.f = mz < 0; inp.b = mz > 0;
+  inp.l = mv < 0; inp.r = mv > 0; inp.b = crouch;
   if (me.mp >= METER_MAX && me.af < 0 && dist < AI_SP_RANGE[me.c] * me.ws && Math.random() < 0.05) {
     if (me.c !== 'caocao' || (opp.af >= 0 && opp.af < 8)) inp.sc++;
   }
+  const level = Math.abs(opp.y - me.y) < 80;
   if (me.c === 'huangzhong') {
-    /* 황충: 중거리 유지 · 멀면 사격 콤보, 붙으면 활대 */
+    /* archer: keeps mid distance, shoots from range, swings the bow up close */
     if (adx < 110) mv = -dir;
     else if (adx > 340) mv = dir;
     else if (adx > 200 && Math.random() < 0.35) mv = 0;
     inp.l = mv < 0; inp.r = mv > 0;
-    if (me.af < 0 && Math.abs(opp.y - me.y) < 90 && adz < Z_HIT + 10) {
-      if (dist < 95 && Math.random() < 0.14) inp.ac++;
+    if (me.af < 0 && level) {
+      if (dist < 95 && Math.random() < 0.14) { if (Math.random() < 0.3) { inp.b = true; inp.l = inp.r = false; } inp.ac++; }
       else if (dist >= 120 && dist < 420 && Math.random() < 0.13) inp.ac++;
     }
-  } else {
-    if (me.af < 0 && Math.abs(opp.y - me.y) < 80 && adz < Z_HIT) {
-      if ((opp.st === ST.GUARD || opp.st === ST.BLOCK) && dist < 85 && Math.random() < 0.1) { inp.l = dir < 0; inp.r = dir > 0; inp.uc++; }
-      else if (dist < 58 && Math.random() < 0.07) { inp.l = inp.r = false; inp.uc++; }
+  } else if (me.af < 0 && level) {
+    if ((opp.st === ST.GUARD || opp.st === ST.BLOCK) && dist < 66 && Math.random() < 0.09) inp.gc++;
+    else if (dist < range && Math.random() < 0.11) {
+      const r = Math.random();
+      if (r < 0.58) inp.ac++;
+      else if (r < 0.74) inp.uc++;
+      else if (r < 0.9 || dist > 68) { inp.b = true; inp.l = inp.r = false; inp.ac++; }
+      else { inp.b = true; inp.l = inp.r = false; inp.uc++; }
     }
-    if (dist < range && me.af < 0 && Math.abs(opp.y - me.y) < 80 && adz < Z_HIT && Math.random() < 0.11) inp.ac++;
   }
   if (opp.af >= 0 && opp.af < 10 && dist < 170 && me.dcd <= 0 && Math.random() < 0.05) {
-    inp.l = dir > 0; inp.r = dir < 0; inp.dc++;
+    inp.l = dir > 0; inp.r = dir < 0; inp.b = false; inp.dc++;
   }
   if (Math.random() < 0.006 || (opp.y < me.y - 60 && Math.random() < 0.03)) inp.jc++;
 }
@@ -2016,7 +2361,7 @@ function fireArrow(p, opts) {
 
 function spawnWave(p, W2) {
   if (!game.projs) return;
-  game.projs.push({ kind: 'wave', x: p.x + p.f * 46, y: p.y - 64, z: p.z || 0, vx: p.f * W2.speed, vy: 0, owner: p, dmg: W2.dmg, life: W2.life, hit: new Set() });
+  game.projs.push({ kind: 'wave', x: p.x + p.f * 46, y: p.y - 64, z: p.z || 0, vx: p.f * W2.speed, vy: 0, owner: p, dmg: W2.dmg, life: W2.life, hit: new Set(), lv: p.mv === 'n' ? 'h' : 'm' });
   emit({ k: 'wavefx', p: p.idx });
 }
 
@@ -2049,6 +2394,7 @@ function updateProjs() {
         }
       }
       if (t.inv > 0 || (a.hit && a.hit.has(t.idx))) continue;
+      if (a.lv === 'h' && t.cr && t.g) continue; /* a high sword wave passes over a crouching fighter */
       if (Math.abs((a.z || 0) - (t.z || 0)) > Z_HIT) continue;
       const hb = hurtbox(t), pad = a.kind === 'wave' ? 16 : 4;
       if (a.x < hb.x0 - pad || a.x > hb.x1 + pad || a.y < hb.y0 - pad || a.y > hb.y1) continue;
@@ -2517,7 +2863,7 @@ function onHostData(d) {
       if (game) {
         const inp = game.inputs[1];
         inp.l = !!d.l; inp.r = !!d.r; inp.f = !!d.f; inp.b = !!d.b; inp.j = !!d.j; inp.a = !!d.a; inp.d = !!d.d; inp.s = !!d.s; inp.u = !!d.u;
-        inp.jc = d.jc | 0; inp.ac = d.ac | 0; inp.dc = d.dc | 0; inp.sc = d.sc | 0; inp.uc = d.uc | 0;
+        inp.jc = d.jc | 0; inp.ac = d.ac | 0; inp.dc = d.dc | 0; inp.sc = d.sc | 0; inp.uc = d.uc | 0; inp.g = !!d.g; inp.gc = d.gc | 0;
       }
       break;
     case 'bye':
@@ -2596,12 +2942,13 @@ function onClientData(d) {
 function packPlayer(p) {
   return [r1(p.x), r1(p.y), r1(p.z || 0), r2(p.vx), r2(p.vy), r2(p.vz || 0), p.f, r1(p.hp), p.st, p.af, p.an, p.df, p.inv > 0 ? 1 : 0, p.fl, p.wins, p.g ? 1 : 0, p.kt,
     Math.max(0, MOVE_CODES.indexOf(p.mv)), Math.round(p.mp), Math.round(p.gd), p.dz,
-    Math.round(p.drunk || 0), p.drunkRage > 0 ? 1 : 0];
+    Math.round(p.drunk || 0), p.drunkRage > 0 ? 1 : 0, p.gp | 0, p.gt | 0, p.cr ? 1 : 0, p.fin ? 1 : 0];
 }
 
 function unpackPlayer(p, a) {
   let mv, drunkOn;
-  [p.x, p.y, p.z, p.vx, p.vy, p.vz, p.f, p.hp, p.st, p.af, p.an, p.df, p.inv, p.fl, p.wins, p.g, p.kt, mv, p.mp, p.gd, p.dz, p.drunk, drunkOn] = a;
+  [p.x, p.y, p.z, p.vx, p.vy, p.vz, p.f, p.hp, p.st, p.af, p.an, p.df, p.inv, p.fl, p.wins, p.g, p.kt, mv, p.mp, p.gd, p.dz, p.drunk, drunkOn, p.gp, p.gt, p.cr, p.fin] = a;
+  p.gp = p.gp | 0; p.gt = p.gt | 0; p.cr = p.cr | 0; p.fin = p.fin | 0;
   p.g = !!p.g;
   p.mv = MOVE_CODES[mv] || 'n';
   p.drunk = p.drunk || 0;
@@ -2642,7 +2989,7 @@ function onDisconnect(msg) {
 }
 
 /* ----------------------------- 입력 (가상 패드 + 키보드) ----------------------------- */
-const KEYS = ['l', 'r', 'f', 'b', 'j', 'a', 'd', 's', 'u'];
+const KEYS = ['l', 'r', 'f', 'b', 'j', 'a', 'd', 's', 'u', 'g'];
 const localInput = newInput();
 const noKeys = () => { const o = {}; for (const k of KEYS) o[k] = false; return o; };
 const padHeld = noKeys(), keyHeld = noKeys(), mouseHeld = noKeys();
@@ -2654,6 +3001,7 @@ function pressCounter(k) {
   else if (k === 'd') localInput.dc++;
   else if (k === 's') localInput.sc++;
   else if (k === 'u') localInput.uc++;
+  else if (k === 'g') localInput.gc++;
 }
 
 function refreshInput() {
@@ -2828,12 +3176,14 @@ function setupPad() {
 
 const KEYMAP = {
   ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r',
-  ArrowUp: 'f', KeyW: 'f', ArrowDown: 'b', KeyS: 'b',
+  /* flat 2D arena: up jumps, down crouches */
+  ArrowUp: 'j', KeyW: 'j', ArrowDown: 'b', KeyS: 'b',
   Space: 'j',
   /* Laptop-friendly layout: the four actions sit in one order (Weapon, Strike, Dash, Special) on J K L I for WASD players
    * and Z X C V for arrow-key players. No modifier keys: on a Mac, Cmd/Ctrl/Option trigger system shortcuts. */
   KeyJ: 'a', KeyZ: 'a', KeyK: 'u', KeyX: 'u',
   KeyL: 'd', KeyC: 'd', KeyI: 's', KeyV: 's',
+  KeyU: 'g', KeyB: 'g',
 };
 
 window.addEventListener('keydown', e => {
@@ -2909,10 +3259,11 @@ const Sound = {
   roar() { this.noise(0.8, 320, 110, 0.5, 0.8); this.tone(95, 60, 0.8, 'sawtooth', 0.22); },
   special() { this.tone(220, 440, 0.45, 'triangle', 0.3); this.tone(330, 660, 0.45, 'sine', 0.15); },
   counter() { this.tone(600, 1300, 0.15, 'square', 0.12); },
+  grab() { this.noise(0.1, 400, 1200, 1, 0.35); this.tone(150, 80, 0.14, 'sine', 0.4); },
 };
 
 /* ----------------------------- 이펙트 ----------------------------- */
-const fx = { parts: [], slashes: [], texts: [], rings: [], bursts: [], streaks: [], cutin: null, shake: 0, flash: 0, zoom: 0, zx: W / 2, zy: H / 2, stains: [], combo: null, slow: 0, koT: -1 };
+const fx = { parts: [], slashes: [], texts: [], rings: [], bursts: [], streaks: [], cutin: null, shake: 0, flash: 0, zoom: 0, zx: W / 2, zy: H / 2, stains: [], combo: null, slow: 0, koT: -1, cine: 0, bars: 0, exec: 0 };
 
 function impact(x, y, col, big) {
   fx.bursts.push({ x, y, r: big ? 70 : 40, life: big ? 14 : 9, max: big ? 14 : 9, col });
@@ -2977,6 +3328,7 @@ function handleEvent(ev) {
       impact(ev.x, ev.y, rgbOf((CHAR[ev.c] && CHAR[ev.c].fx) || '#a8322a'), !!ev.fin);
       if (ev.w) popText(ev.x, ev.y - 20, `-${ev.d} shaft`, 18, '#6b625a');
       else popText(ev.x, ev.y - 20, (ev.a ? '' : '-') + ev.d, ev.fin ? 38 : ev.hv ? 34 : 24, RED);
+      if (ev.m) popText(ev.x, ev.y - 50, ev.m === 'l' ? 'Low!' : 'Overhead!', 20, '#6a2c8f', 46);
       fx.shake = Math.max(fx.shake, ev.fin ? 10 : ev.g ? 3 : ev.hv ? 12 : 5);
       if (ev.hv && !ev.g) fx.flash = 0.35;
       if (game && ev.t === game.me && navigator.vibrate) { try { navigator.vibrate(ev.hv ? 60 : 25); } catch (e) { /* ignore */ } }
@@ -3080,10 +3432,61 @@ function handleEvent(ev) {
       fx.cutin = { name: sp.name, hanja: sp.hanja, idx: ev.p, life: 55, max: 55 };
       break;
     }
-    case 'ko':
+    case 'ko': {
       Sound.ko();
       fx.shake = 20; fx.flash = 0.6;
-      fx.slow = 18 + KO_SLOW * 2; fx.koT = ev.t;
+      fx.slow = 18 + KO_SLOW * 2; fx.koT = ev.t; fx.cine = 0;
+      /* duels: the loser's body becomes a ragdoll */
+      const v = game && !game.story ? game.players[ev.t] : null;
+      if (v) v.rag = makeRag(v, ev.vx ?? -v.f * 12, ev.vy ?? -12);
+      break;
+    }
+    case 'duck':
+      popText(ev.x, ev.y, 'Ducked', 18, '#3d5a80', 34);
+      break;
+    case 'grab':
+      Sound.grab();
+      sparks(ev.x, ev.y, 8, 'rgba(31,26,23,', 4);
+      fx.shake = Math.max(fx.shake, 5);
+      if (ev.m === 2) { popText(ev.x, ev.y - 44, 'Execution', 36, RED, 40); fx.cine = 130; Sound.special(); }
+      else if (ev.m === 1) { popText(ev.x, ev.y - 44, 'Punish!', 30, '#c98a12', 60); fx.cine = 70; }
+      else popText(ev.x, ev.y - 34, 'Grab!', 24, INK, 40);
+      break;
+    case 'tech':
+      Sound.parry();
+      sparks(ev.x, ev.y, 16, 'rgba(240,200,60,', 6);
+      fx.rings.push({ x: ev.x, y: ev.y, r: 8, grow: 4, life: 18, max: 18, col: '61,90,128', w: 4 });
+      popText(ev.x, ev.y - 30, 'Break!', 30, '#3d5a80', 55);
+      fx.shake = Math.max(fx.shake, 7);
+      break;
+    case 'wall':
+      Sound.hit(true);
+      popText(ev.x + (ev.x < W / 2 ? 60 : -60), ev.y - 20, 'Wall Splat!', 28, RED, 70);
+      sparks(ev.x, ev.y, 18, 'rgba(120,100,80,', 6);
+      fx.shake = Math.max(fx.shake, 13);
+      break;
+    case 'finish':
+      Sound.gbreak();
+      fx.flash = Math.max(fx.flash, 0.5); fx.shake = Math.max(fx.shake, 14);
+      popText(ev.x, ev.y - 30, 'Beaten!', 34, RED, 90);
+      break;
+    case 'bam':
+      Sound.hit(false);
+      impact(ev.x, ev.y, '168,40,32', false);
+      sparks(ev.x, ev.y, 10, 'rgba(31,26,23,', 5);
+      fx.shake = Math.max(fx.shake, 8);
+      break;
+    case 'execd':
+      Sound.hit(true);
+      fx.flash = 0.8;
+      impact(ev.x, ev.y, rgbOf((CHAR[ev.c] && CHAR[ev.c].fx) || '#a8322a'), true);
+      fx.slashes.push({ x: ev.x, y: ev.y, a: -0.5, len: 140, life: 20, max: 20 });
+      for (let i = 0; i < 3; i++) addStains({ x: ev.x + (Math.random() - 0.5) * 50, y: ev.y, d: 20, hv: 1 });
+      for (let i = 0; i < 30; i++) {
+        const a = Math.random() * TAU, s = 3 + Math.random() * 9;
+        fx.parts.push({ x: ev.x, y: ev.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 3, r: 1.5 + Math.random() * 4, life: 40, max: 40, col: Math.random() < 0.5 ? 'rgba(31,26,23,' : 'rgba(168,40,32,', g: 0.25 });
+      }
+      fx.exec = 260;
       break;
     case 'thud':
       Sound.hit(false);
@@ -3119,7 +3522,21 @@ function updateEffects(k) {
     /* slow-motion finish: the camera pushes in on whoever was knocked out */
     fx.slow -= k;
     const v = game && game.players.find(q => q.idx === fx.koT);
-    if (v) { fx.zoom = Math.max(fx.zoom, 0.2 * Math.min(1, fx.slow / 12)); fx.zx += (v.rx - fx.zx) * 0.2; fx.zy += (v.ry - 60 - fx.zy) * 0.2; }
+    if (v) {
+      const hip = v.rag ? v.rag.pts.hip : null;
+      fx.zoom = Math.max(fx.zoom, 0.2 * Math.min(1, fx.slow / 12));
+      fx.zx += ((hip ? hip.x : v.rx) - fx.zx) * 0.2; fx.zy += ((hip ? hip.y - 10 : v.ry - 60) - fx.zy) * 0.2;
+    }
+  }
+  if (fx.exec > 0) fx.exec -= k;
+  if (fx.cine > 0) {
+    /* punish / execution: cinematic bars and a push-in on the two fighters */
+    fx.cine -= k;
+    if (game && fx.slow <= 0) {
+      const a = game.players[0], b = game.players[1];
+      fx.zoom = Math.max(fx.zoom, 0.16 * Math.min(1, fx.cine / 10));
+      fx.zx += ((a.rx + b.rx) / 2 - fx.zx) * 0.15; fx.zy += (GROUND - 95 - fx.zy) * 0.15;
+    }
   }
 }
 
@@ -3643,6 +4060,121 @@ function drawHead(c, ch, p, pose, now, ink) {
 }
 
 /* 달리며 뛰면 체공 시간에 맞춰 한 바퀴 돈다(앞으로 달리면 앞구르기, 뒤로 뛰면 뒤구르기). 표시만 바뀌고 판정에는 영향 없음. */
+/* ----------------------------- knockout ragdoll -----------------------------
+ * Purely visual: every screen simulates the loser's body itself from the pose it had when the final blow landed.
+ * Joints are points held together by fixed-length bones; they fall, hit the floor and the arena edges. */
+const RAG_KEYS = ['hd', 'sh', 'hip', 'me', 'mh', 'oe', 'oh', 'kf', 'ff', 'kb', 'fb'];
+const RAG_BONES = [['hd', 'sh', SK.neck + SK.headR], ['sh', 'hip', SK.torso], ['sh', 'me', SK.upper], ['me', 'mh', SK.fore], ['sh', 'oe', SK.upper], ['oe', 'oh', SK.fore],
+  ['hip', 'kf', SK.thigh], ['kf', 'ff', SK.shin], ['hip', 'kb', SK.thigh], ['kb', 'fb', SK.shin]];
+/* keep-apart rules so the body does not fold through itself */
+const RAG_MIN = [['hd', 'hip', 46], ['hip', 'ff', 22], ['hip', 'fb', 22], ['sh', 'mh', 12], ['sh', 'oh', 12], ['hd', 'kf', 30], ['hd', 'kb', 30], ['kf', 'kb', 8]];
+
+function ragLink(a, b, len, minOnly) {
+  const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 0.001;
+  if (minOnly && d >= len) return;
+  const k = (d - len) / d * 0.5;
+  a.x += dx * k; a.y += dy * k; b.x -= dx * k; b.y -= dy * k;
+}
+
+function ragSolve(rag, all) {
+  for (const [a, b, len] of RAG_BONES) ragLink(rag.pts[a], rag.pts[b], len, false);
+  for (const [a, b, len] of RAG_MIN) ragLink(rag.pts[a], rag.pts[b], len, true);
+  if (rag.wep) ragLink(rag.wep.a, rag.wep.b, rag.wep.len, false);
+  for (const q of all) {
+    const fl = GROUND - q.r;
+    if (q.y > fl) { q.y = fl; q.hg = 1; }
+    if (q.x < 10) q.x = 10; else if (q.x > W - 10) q.x = W - 10;
+  }
+}
+
+function makeRag(p, vx, vy) {
+  const pose = p.lp && p.lp.hip ? p.lp : computePose(p, performance.now());
+  const spin = p.lps || 0, piv = p.lpv || 0, c = Math.cos(-spin), s = Math.sin(-spin);
+  const pts = {};
+  for (const k of RAG_KEYS) {
+    const lx = pose[k].x, ly = pose[k].y + piv;
+    pts[k] = { x: p.rx + p.f * (lx * c - ly * s), y: p.ry + lx * s + ly * c - piv, r: k === 'hd' ? SK.headR : 2.5 };
+  }
+  let wep = null;
+  const wid = weaponId(p);
+  if (wid !== 'bow' && wid !== 'longbow') {
+    /* the weapon leaves the hand and spins away on its own */
+    const wa = (pose.w || 0) - spin, ux = p.f * Math.cos(wa), uy = Math.sin(wa);
+    const a = { x: pts.mh.x, y: pts.mh.y, r: 3 }, b = { x: a.x + ux * 44, y: a.y + uy * 44, r: 3 };
+    const wv = (0.16 + Math.random() * 0.14) * (Math.random() < 0.5 ? -1 : 1) * 22;
+    a.vx = vx * 0.55 + uy * wv; a.vy = vy * 0.6 - 5 - ux * wv;
+    b.vx = vx * 0.55 - uy * wv; b.vy = vy * 0.6 - 5 + ux * wv;
+    wep = { a, b, len: 44, id: wid };
+  }
+  const rag = { pts, wep, thud: 0 };
+  const all = RAG_KEYS.map(k => pts[k]);
+  if (wep) all.push(wep.a, wep.b);
+  for (let i = 0; i < 8; i++) ragSolve(rag, all);
+  const hip = pts.hip, w = 0.085 * (Math.sign(vx) || -p.f) * (0.7 + Math.random() * 0.6);
+  for (const k of RAG_KEYS) {
+    const q = pts[k], dx = q.x - hip.x, dy = q.y - hip.y;
+    q.vx = vx - w * dy + (Math.random() - 0.5) * 3; q.vy = vy + w * dx + (Math.random() - 0.5) * 3;
+  }
+  return rag;
+}
+
+function stepRag(rag, dt) {
+  if (dt <= 0.2) return; /* impact freeze */
+  const all = RAG_KEYS.map(k => rag.pts[k]);
+  if (rag.wep) all.push(rag.wep.a, rag.wep.b);
+  const n = Math.max(1, Math.ceil(dt)), h = dt / n;
+  for (let s = 0; s < n; s++) {
+    for (const q of all) {
+      q.vy += GRAVITY * h; q.vx *= Math.pow(0.996, h);
+      q.vx = clamp(q.vx, -32, 32); q.vy = clamp(q.vy, -32, 32);
+      q.ox = q.x; q.oy = q.y; q.pvy = q.vy; q.hg = 0;
+      q.x += q.vx * h; q.y += q.vy * h;
+    }
+    for (let it = 0; it < 6; it++) ragSolve(rag, all);
+    for (const q of all) {
+      q.vx = (q.x - q.ox) / h; q.vy = (q.y - q.oy) / h;
+      if (q.hg) { q.vx *= Math.pow(0.8, h); if (q.pvy > 3.5) q.vy = -q.pvy * 0.3; }
+    }
+    const hip = rag.pts.hip;
+    if (rag.thud > 0) rag.thud -= h;
+    else if (hip.hg && hip.pvy > 6) {
+      rag.thud = 16;
+      Sound.hit(false);
+      fx.shake = Math.max(fx.shake, 8);
+      for (let i = 0; i < 10; i++) {
+        fx.parts.push({ x: hip.x + (Math.random() - 0.5) * 34, y: GROUND - 2, vx: (Math.random() - 0.5) * 5, vy: -Math.random() * 2.2, r: 3 + Math.random() * 4, life: 26, max: 26, col: 'rgba(120,100,80,', g: -0.02 });
+      }
+    }
+  }
+}
+
+/* the ragdoll's joints in the shape drawFighter expects (it mirrors x by the facing direction) */
+function ragPose(p) {
+  const P = p.rag.pts, o = {};
+  for (const k of RAG_KEYS) o[k] = { x: P[k].x * p.f, y: P[k].y };
+  o.lean = Math.atan2((P.hd.x - P.sh.x) * p.f, -(P.hd.y - P.sh.y));
+  o.w = Math.atan2(P.mh.y - P.me.y, (P.mh.x - P.me.x) * p.f);
+  o.ow = Math.atan2(P.oh.y - P.oe.y, (P.oh.x - P.oe.x) * p.f);
+  o.grip = 0;
+  return o;
+}
+
+const FINE_POINTER = !!(window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches);
+function drawPrompt(c, x, y, key, text, col, now, timer) {
+  c.save();
+  const pulse = 1 + Math.sin(now * 0.014) * 0.06;
+  c.translate(clamp(x, 90, W - 90), Math.max(60, y)); c.scale(pulse, pulse);
+  c.font = '900 15px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  const kw = c.measureText(key).width + 14, tw = c.measureText(text).width, w = kw + tw + 22;
+  c.fillStyle = 'rgba(243,234,210,0.94)'; c.strokeStyle = col; c.lineWidth = 2.5;
+  c.beginPath(); c.roundRect(-w / 2, -14, w, 28, 8); c.fill(); c.stroke();
+  c.fillStyle = col; c.beginPath(); c.roundRect(-w / 2 + 5, -10, kw, 20, 5); c.fill();
+  c.fillStyle = PAPER_LIGHT; c.fillText(key, -w / 2 + 5 + kw / 2, 1);
+  c.fillStyle = INK; c.fillText(text, -w / 2 + kw + 12 + tw / 2, 1);
+  if (timer != null) { c.fillStyle = col; c.fillRect(-w / 2 + 4, 17, (w - 8) * clamp(timer, 0, 1), 3); }
+  c.restore();
+}
+
 function airFlip(p) {
   if (p.st !== ST.AIR || p.g || Math.abs(p.vx) < 2.5 || CHAR[p.c].soldier) return 0;
   const v0 = JUMP_V * CHAR[p.c].jump;
@@ -3652,15 +4184,23 @@ function airFlip(p) {
 
 function drawFighter(c, p, now, ox, oy, alpha) {
   const ch = CHAR[p.c];
-  const pose = computePose(p, now);
+  const rag = p.st === ST.KO && p.rag ? p.rag : null;
+  const pose = rag ? ragPose(p) : computePose(p, now);
   const flash = p.fl > 0 && p.fl % 4 < 2;
   const ink = flash ? '#c0392b' : INK;
   const softInk = flash ? '#d0574b' : '#4a423b';
 
   c.save();
-  c.translate(ox, oy);
+  c.translate(rag ? 0 : ox, rag ? 0 : oy);
   c.scale(p.f, 1);
-  if (p.st === ST.KO) { const pv = p.piv || 0; c.translate(0, -pv); c.rotate(-(p.spin || Math.min(1, p.kt / 22) * 1.42)); c.translate(0, pv); }
+  if (!rag) {
+    let sp = 0, pv = 0;
+    if (p.st === ST.KO || p.st === ST.DOWN || p.st === ST.HELD) {
+      pv = p.piv || 0; sp = p.st === ST.KO ? (p.spin || Math.min(1, p.kt / 22) * 1.42) : (p.spin || 0);
+      c.translate(0, -pv); c.rotate(-sp); c.translate(0, pv);
+    }
+    p.lp = pose; p.lps = sp; p.lpv = pv;
+  }
   const flip = airFlip(p);
   if (flip) { c.translate(0, -SK.hip); c.rotate(flip); c.translate(0, SK.hip); }
   c.globalAlpha = alpha * (p.inv && p.st === ST.DASH ? 0.7 : 1);
@@ -3676,7 +4216,7 @@ function drawFighter(c, p, now, ox, oy, alpha) {
   if (ch.id === 'caocao') drawCape(c, p, pose, now);
 
   // 뒷팔 (+ 유비의 두 번째 검)
-  if (weaponId(p) === 'twin') drawWeapon(c, 'twin', pose.oh.x, pose.oh.y, pose.ow, p.ws, now, ink);
+  if (weaponId(p) === 'twin' && !rag) drawWeapon(c, 'twin', pose.oh.x, pose.oh.y, pose.ow, p.ws, now, ink);
   limb(c, pose.sh, pose.oe, pose.oh, softInk, 4.2);
 
   limb(c, pose.hip, pose.kb, pose.fb, softInk, 4.6);
@@ -3719,7 +4259,7 @@ function drawFighter(c, p, now, ox, oy, alpha) {
   // 주무기 + 앞팔
   const wid = weaponId(p);
   if (wid === 'bow' || wid === 'longbow') drawBow(c, p, pose, ink);
-  else drawWeapon(c, wid, pose.mh.x, pose.mh.y, pose.w, p.ws, now, ink, pose.grip);
+  else if (!rag) drawWeapon(c, wid, pose.mh.x, pose.mh.y, pose.w, p.ws, now, ink, pose.grip);
   limb(c, pose.sh, pose.me, pose.mh, ink, 4.6);
 
   c.fillStyle = isFei(ch.id) ? ch.accent : ink;
@@ -3963,7 +4503,7 @@ function drawPhaseBanner(c) {
   } else if (g.phase === PHASE.FIGHT && g.pt < FIGHT_BANNER) {
     drawBanner(c, 'Fight!', null, 70, '#e8b04a', g.pt / 8);
   } else if (g.phase === PHASE.KO) {
-    if (g.pt < 80) drawBanner(c, 'K.O.', null, 86, '#e0463a', g.pt / 10);
+    if (g.pt < 80) drawBanner(c, fx.exec > 0 ? 'EXECUTED' : 'K.O.', null, fx.exec > 0 ? 66 : 86, '#e0463a', g.pt / 10);
     else {
       const txt = g.winner < 0 ? 'Draw' : `${CHAR[P[g.winner].c].name} wins!`;
       const sub = g.winner < 0 ? '' : g.winner === g.me ? 'Unrivaled! You win!' : 'Get them next round...';
@@ -3974,9 +4514,9 @@ function drawPhaseBanner(c) {
 
 function drawControlsHint(c) {
   const lines = [
-    'WASD or arrow keys: move · Space: jump · hold away from your opponent to block',
-    'J Weapon combo · K Strike (forward+K kicks, in the air: flying kick) · L Dash',
-    'I Special when the gauge is full · with arrow keys use Z X C V instead of J K L I',
+    'A / D move · W jump · S crouch · hold away from your opponent to block',
+    'J Light combo · K Heavy (overhead) · S+J low poke · S+K sweep · L Dash · I Special',
+    'U Grab (beats blocking) · stand to block overheads, crouch to block lows',
   ];
   c.save();
   c.font = '700 14px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
@@ -4312,12 +4852,20 @@ function render(now, k) {
     else if (!fast && p.ghosts.length && renderFrame % 2 === 0) p.ghosts.shift();
     updateTrails(p, now);
     /* knockout tumble: the body spins with the distance it travels, then settles flat on the ground */
-    if (p.st === ST.KO) {
-      const s0 = p.spin || 0;
-      if (!p.g) { p.spin = s0 + 0.016 * Math.hypot(p.rx - (p.lrx ?? p.rx), p.ry - (p.lry ?? p.ry)); p.piv = SK.hip; }
-      else { p.spin = s0 + (nearAngle(1.42, s0) - s0) * Math.min(1, 0.3 * k); p.piv = (p.piv || 0) * Math.pow(0.7, k); }
+    const held = p.st === ST.HELD && g.players.length === 2 ? heldPath(g.players[1 - p.idx]) : null;
+    if (held) { p.spin = held.rot; p.piv = held.piv; }
+    else if (p.st === ST.KO || p.st === ST.DOWN) {
+      const s0 = p.spin || 0, pv = p.piv || 0;
+      if (!p.g) { p.spin = s0 + 0.016 * Math.hypot(p.rx - (p.lrx ?? p.rx), p.ry - (p.lry ?? p.ry)); p.piv = p.st === ST.KO ? SK.hip : pv + (SK.hip - pv) * Math.min(1, 0.25 * k); }
+      else if (p.st === ST.DOWN && p.kt > DOWN_FRAMES - 12) { p.spin = s0 + (nearAngle(0, s0) - s0) * Math.min(1, 0.3 * k); p.piv = pv * Math.pow(0.7, k); } /* getting back up */
+      else { p.spin = s0 + (nearAngle(1.42, s0) - s0) * Math.min(1, 0.3 * k); p.piv = pv * Math.pow(0.7, k); }
     } else { p.spin = 0; p.piv = 0; }
     p.lrx = p.rx; p.lry = p.ry;
+  }
+  {
+    /* ragdolls: frozen for the impact, then half speed during the slow-motion finish */
+    const ragK = fx.slow > 60 ? 0 : fx.slow > 0 ? k * 0.5 : k;
+    for (const p of g.players) { if (p.st !== ST.KO) p.rag = null; else if (p.rag) stepRag(p.rag, Math.min(ragK, 3)); }
   }
 
   const shx = (Math.random() - 0.5) * fx.shake, shy = (Math.random() - 0.5) * fx.shake;
@@ -4335,8 +4883,9 @@ function render(now, k) {
   // 그림자 (발 밑: 점프 높이와 z 깊이 반영)
   for (const p of g.players) {
     const gz = groundSy(p.rz || 0);
-    const hgt = gz - toScreen(p.rx, p.ry, p.rz || 0).sy, sc = clamp(1 - hgt / 320, 0.3, 1);
-    const scx = toScreen(p.rx, GROUND, p.rz || 0).sx;
+    const rg = p.st === ST.KO && p.rag ? p.rag.pts.hip : null;
+    const hgt = rg ? Math.max(0, gz - rg.y - 30) : Math.max(0, gz - toScreen(p.rx, p.ry, p.rz || 0).sy), sc = clamp(1 - hgt / 320, 0.3, 1);
+    const scx = rg ? rg.x : toScreen(p.rx, GROUND, p.rz || 0).sx;
     const mounted = !!p.mount;
     ctx.fillStyle = `rgba(31,26,23,${(mounted ? 0.28 : 0.22) * sc})`;
     ctx.beginPath(); ctx.ellipse(scx, gz + 3, (mounted ? 72 : 30) * sc, (mounted ? 14 : 7) * sc, 0, 0, Math.PI * 2); ctx.fill();
@@ -4390,7 +4939,24 @@ function render(now, k) {
     }
   }
 
+  for (const p of g.players) {
+    /* weapon knocked out of a ragdoll's hand */
+    if (p.st !== ST.KO || !p.rag || !p.rag.wep) continue;
+    const wp = p.rag.wep;
+    ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    drawWeapon(ctx, wp.id, wp.a.x, wp.a.y, Math.atan2(wp.b.y - wp.a.y, wp.b.x - wp.a.x), p.ws, now, INK, 0);
+    ctx.restore();
+  }
+
   if (g.projs) for (const a of g.projs) { if (a.kind === 'wave') drawWave(ctx, a); else drawArrow(ctx, a); }
+
+  if (g.mode !== 'story' && g.players.length === 2 && g.players[g.me]) {
+    /* duel prompts: break a grab, punish a dazed opponent, execute a beaten one */
+    const mine = g.players[g.me], foe = g.players[1 - g.me], key = FINE_POINTER ? 'U' : 'GRAB';
+    if (mine.st === ST.HELD && foe.gp === GP.HOLD && foe.gt <= TECH_WINDOW) drawPrompt(ctx, mine.rx, GROUND - 178, key, 'Break free!', '#3d5a80', now, 1 - foe.gt / TECH_WINDOW);
+    else if (foe.fin && foe.st === ST.HIT) drawPrompt(ctx, foe.rx, foe.ry - 160, key, 'EXECUTE', RED, now, foe.dz / FINISH_FRAMES);
+    else if (foe.dz > 0 && foe.st === ST.HIT && foe.g && g.phase === PHASE.FIGHT) drawPrompt(ctx, foe.rx, foe.ry - 160, key, 'Punish', '#c98a12', now);
+  }
 
   // 내 캐릭터 표시
   const me = g.players[g.me];
@@ -4443,8 +5009,9 @@ function render(now, k) {
   }
 
   ctx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * ox, dpr * oy);
-  if (fx.slow > 0) {
-    const bh = 30 * clamp(Math.min(fx.slow / 10, (18 + KO_SLOW * 2 - fx.slow) / 8), 0, 1);
+  fx.bars += ((fx.slow > 8 || fx.cine > 8 ? 30 : 0) - fx.bars) * Math.min(1, 0.22 * k);
+  if (fx.bars > 0.5) {
+    const bh = fx.bars;
     ctx.fillStyle = 'rgba(20,16,14,0.92)';
     ctx.fillRect(-500, -500, W + 1000, 500 + bh); ctx.fillRect(-500, H - bh, W + 1000, 500 + bh);
   }
@@ -4560,7 +5127,7 @@ function leaveGame(to = 'menu') {
   netClose();
   game = null;
   spReady = false;
-  fx.stains.length = 0; fx.combo = null; fx.slow = 0;
+  fx.stains.length = 0; fx.combo = null; fx.slow = 0; fx.cine = 0; fx.bars = 0; fx.exec = 0;
   bgThemeId = 'dusk';
   buildBackground();
   $('spBtn').classList.remove('ready');
@@ -4855,8 +5422,8 @@ function boot() {
   $('controlsBtn').addEventListener('click', () => cg.classList.remove('hidden'));
   $('controlsClose').addEventListener('click', () => cg.classList.add('hidden'));
   window.addEventListener('keydown', e => { if (e.code === 'Escape') cg.classList.add('hidden'); });
-  if (matchMedia('(hover: hover) and (pointer: fine)').matches && !localStorage.getItem('sb_controls_seen')) {
-    localStorage.setItem('sb_controls_seen', '1');
+  if (matchMedia('(hover: hover) and (pointer: fine)').matches && !localStorage.getItem('sb_controls_v2')) {
+    localStorage.setItem('sb_controls_v2', '1');
     cg.classList.remove('hidden');
   }
   resize();
