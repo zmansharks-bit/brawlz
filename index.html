@@ -19,7 +19,7 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='96' fill='%23e6ddc5'/%3E%3Ccircle cx='380' cy='130' r='60' fill='%23b8322a' opacity='.85'/%3E%3Cpath d='M300 250 L440 90' stroke='%238a9099' stroke-width='16' stroke-linecap='round'/%3E%3Cg stroke='%231f1a17' stroke-width='24' stroke-linecap='round' fill='none'%3E%3Ccircle cx='230' cy='140' r='42' fill='%23f3ead2'/%3E%3Cpath d='M230 182 L220 300 M220 300 L170 410 M220 300 L280 405 M226 215 L300 250 M226 215 L160 260'/%3E%3C/g%3E%3C/svg%3E">
   <link rel="apple-touch-icon" id="appleIcon" href="">
 
-  <link rel="stylesheet" href="style.css?v=39">
+  <link rel="stylesheet" href="style.css?v=40">
   <script src="https://unpkg.com/peerjs@1.5.1/dist/peerjs.min.js"></script>
 </head>
 <body>
@@ -35,14 +35,14 @@
       </div>
       <div class="cluster right">
         <div class="btn sp" id="spBtn" data-k="s" data-key="V">Special</div>
-        <div class="btn dash" data-k="d" data-key="C">Dash</div>
+        <div class="btn dash" data-k="d" data-key="←←">Dash</div>
         <div class="btn jump" data-k="j" data-key="↑">Jump</div>
-        <div class="btn grab" data-k="g" data-key="B">Grab</div>
+        <div class="btn grab" data-k="g" data-key="B">Grab / Feint</div>
         <div class="btn body" data-k="u" data-key="X">Heavy</div>
         <div class="btn atk" data-k="a" data-key="Z">Light</div>
       </div>
     </div>
-      <div id="keyHelp" aria-hidden="true"><kbd>←</kbd><kbd>→</kbd> move · <kbd>↑</kbd> jump · <kbd>↓</kbd> crouch · <kbd>Z</kbd> light · <kbd>X</kbd> heavy · <kbd>B</kbd> grab · <kbd>C</kbd> dash · <kbd>V</kbd> special</div>
+      <div id="keyHelp" aria-hidden="true"><kbd>←</kbd><kbd>→</kbd> move · tap twice to dash · <kbd>↑</kbd> jump · <kbd>↓</kbd> crouch · <kbd>Z</kbd> light · <kbd>X</kbd> heavy · <kbd>B</kbd> grab / feint · <kbd>V</kbd> special</div>
     <button id="exitBtn" class="hidden" type="button">Exit</button>
 
     <!-- 시작 화면 -->
@@ -194,16 +194,17 @@
         <h3>Keyboard controls</h3>
         <p class="guide-sub">Right hand moves on the arrow keys, left hand fights.</p>
         <table class="keys-table">
-          <tr><td><kbd>←</kbd><kbd>→</kbd></td><td>Walk · hold <b>away</b> from your opponent to block</td></tr>
-          <tr><td><kbd>↑</kbd></td><td>Jump <small>(or Space)</small></td></tr>
-          <tr><td><kbd>↓</kbd></td><td>Crouch <small>(ducks high attacks)</small></td></tr>
-          <tr><td><kbd>Z</kbd></td><td>Light combo <small>(high, mid, then a heavy overhead)</small></td></tr>
-          <tr><td><kbd>X</kbd></td><td>Heavy <small>(overhead: beats a crouching block)</small></td></tr>
+          <tr><td><kbd>←</kbd><kbd>→</kbd></td><td>Walk · hold <b>away</b> from your opponent to block · <b>tap twice</b> to dash</td></tr>
+          <tr><td><kbd>↑</kbd> · <kbd>↓</kbd></td><td>Jump · Crouch <small>(ducks high attacks)</small></td></tr>
+          <tr><td><kbd>Z</kbd></td><td>Light attack · press again to chain <small>(every fighter's chain is different)</small></td></tr>
+          <tr><td><kbd>X</kbd></td><td>Heavy <small>(slow and strong · press <kbd>B</kbd> during the wind-up to <b>feint</b>)</small></td></tr>
           <tr><td><kbd>↓</kbd>+<kbd>Z</kbd> / <kbd>X</kbd></td><td>Low poke / sweep <small>(beat a standing block)</small></td></tr>
+          <tr><td>back+<kbd>X</kbd></td><td>Projectile <small>(Tactician, Deadeye, Drunkard · slow to recover)</small></td></tr>
           <tr><td><kbd>B</kbd></td><td>Grab <small>(beats any block · hold back to throw behind · press B to break free)</small></td></tr>
-          <tr><td><kbd>C</kbd> · <kbd>V</kbd></td><td>Dash · Special <small>(when your gauge is full)</small></td></tr>
+          <tr><td><kbd>V</kbd></td><td>Special <small>(when your gauge is full)</small></td></tr>
         </table>
-        <p class="guide-sub"><b>Daze</b> an opponent (perfect block, broken guard, wall splat) and <kbd>B</kbd> punishes them. Win a round with a <b>heavy</b> and <kbd>B</kbd> executes them (<kbd>↓</kbd>+<kbd>B</kbd> for a second one).</p>
+        <p class="guide-sub">Every attack shows a marker while it winds up: <b>OVERHEAD</b> block standing · <b>LOW</b> block crouching · <b>HIGH</b> duck or block. The blue bar is <b>stamina</b>: attacks spend it, and an empty bar leaves you winded.</p>
+        <p class="guide-sub"><b>Daze</b> an opponent (block at the last moment, broken guard, wall splat) and <kbd>B</kbd> punishes them. Win a round with a <b>heavy</b> and <kbd>B</kbd> executes them (<kbd>↓</kbd>+<kbd>B</kbd> for a second one).</p>
         <button id="controlsClose" class="primary" type="button">Got it</button>
       </div>
     </div>
@@ -216,6 +217,6 @@
     </div>
   </div>
 
-  <script src="script.js?v=39"></script>
+  <script src="script.js?v=40"></script>
 </body>
 </html>
