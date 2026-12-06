@@ -1,9 +1,11 @@
 'use strict';
 
 /* =========================================================================
- * Stick Brawl (스틱 브롤) — 삼국지 실시간 P2P 스틱맨 격투
- * Modified fork of github.com/meetrick/stick_brawl (Apache-2.0): user-facing text translated
- * to English, separate room prefix, global ranking upload disabled.
+ * Brawlz — real-time 1v1 stickman duels in the Arena of Nations (browser, peer-to-peer).
+ * Based on "Stick Brawl (스틱 브롤)", Copyright 2025–2026 Hwangjae Lee (meetrick),
+ * github.com/meetrick/stick_brawl, licensed under Apache-2.0 (see LICENSE and NOTICE).
+ * Changes in this fork: renamed and restyled as Brawlz; English text; new heroes, arena, menus,
+ * story mode and duel mechanics; separate room prefix; global ranking upload disabled.
  * 모든 그래픽은 Canvas API로, 모든 효과음은 Web Audio로 코드에서 생성한다.
  * ========================================================================= */
 
@@ -12,9 +14,9 @@ const W = 960, H = 540, GROUND = 462;
 const TICK_MS = 1000 / 60;
 /* the fight runs a little slower than the screen refresh so moves are easier to read and react to */
 const GAME_SPEED = 0.8, SIM_MS = TICK_MS / GAME_SPEED;
-const PEER_PREFIX = 'sb-duel-k7q2-';
+const PEER_PREFIX = 'brawlz-duel-v2-';
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const BASE_HP = 110;
+const BASE_HP = 100;
 const GRAVITY = 0.8, MOVE_SPEED = 4.6, JUMP_V = 15.5;
 /* 2.5D 스테이지(4방향): x=좌우, z=전후(화면 위아래), y=점프 높이. 캐릭터는 정면으로 그리고 z로만 깊이감. */
 const Z_MIN = -70, Z_MAX = 70, Z_HIT = 40;
@@ -36,15 +38,16 @@ const PHASE = { INTRO: 0, FIGHT: 1, KO: 2 };
 const ST = { IDLE: 0, WALK: 1, AIR: 2, ATK: 3, HIT: 4, DASH: 5, KO: 6, GUARD: 7, BLOCK: 8, GRAB: 9, HELD: 10, DOWN: 11 };
 /* Duel moves: grab phases. REACH = trying to grab, HOLD = got them (can be broken), FWD/BACK = throws,
  * PUNISH = lift-and-slam on a dazed opponent, EXEC/EXEC2 = executions on a beaten opponent. */
-const GP = { REACH: 1, HOLD: 2, FWD: 3, BACK: 4, PUNISH: 5, EXEC: 6, EXEC2: 7 };
-const GRAB_FROM = 16, GRAB_TO = 21, GRAB_TOTAL = 46, GRAB_RANGE = 62, HOLD_FRAMES = 40, TECH_WINDOW = 30;
+const GP = { REACH: 1, HOLD: 2, FWD: 3, BACK: 4, PUNISH: 5, EXEC: 6, EXEC2: 7, STRIKE: 8 };
+/* a match is best of 5 (first to 3 rounds); a launched fighter can be juggled a few times before dropping */
+const WIN_ROUNDS = 3, MATCH_END_FRAMES = 150, JUGGLE_MAX = 4;
+const GRAB_FROM = 16, GRAB_TO = 21, GRAB_TOTAL = 46, GRAB_RANGE = 62, HOLD_FRAMES = 64, TECH_WINDOW = 24;
 const FWD_REL = 15, FWD_TOTAL = 42, BACK_REL = 30, BACK_TOTAL = 54, LIFT_TOTAL = 62, EXEC_TOTAL = 84, DOWN_FRAMES = 36, FINISH_FRAMES = 200;
 const METER_MAX = 100, GUARD_MAX = 100, PARRY_WINDOW = 10, GUARD_RANGE = 280;
 const SK = { hip: 52, torso: 40, neck: 5, headR: 11, upper: 22, fore: 22, thigh: 28, shin: 27 };
 const INK = '#1f1a17', PAPER = '#e6ddc5', PAPER_LIGHT = '#f3ead2', RED = '#a8322a';
-const SERIF = '"Luminari","Palatino Linotype","Palatino","Book Antiqua",Georgia,serif';
+const SERIF = '"Cinzel","Trajan Pro","Copperplate","Palatino Linotype","Palatino","Book Antiqua",Georgia,serif';
 const TAU = Math.PI * 2;
-const HAN_NUM = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
 
 /* ----------------------------- 무기 / 캐릭터 정의 -----------------------------
  * 무기 판정은 손 위치에서 무기 각도 방향으로 [from, to] 구간의 캡슐(반지름 r)로 계산.
@@ -62,6 +65,9 @@ const WEAPONS = {
   spear:     { from: -18, to: 80,  r: 9,  off: 0, grip2: -20, tip: 40, back: -36 },
   pike:      { from: -16, to: 74,  r: 7,  off: 0, grip2: -20, tip: 38, back: -34 },
   halberd:   { from: -20, to: 84, r: 11, off: 0, grip2: -20, tip: 42, back: -40 },
+  dory:      { from: -22, to: 86,  r: 8,  off: 0, grip2: -24, tip: 46, back: -42 },
+  /* hockey stick: `rest` is how far along the shaft the blade's heel is; while idle the stick tilts so that point stays on the ground */
+  stick:     { from: -18, to: 76,  r: 9,  off: -3, grip2: -20, tip: 0, back: -34, rest: 70 },
   saber:     { from: 4,  to: 48,  r: 9,  off: 1, grip2: null, tip: 0 },
   bow:       { from: 0,  to: 0,   r: 0,  off: 0, grip2: null, tip: 0 },
   /* 황충 장궁: 시위 사격 + 활대로 내려치는 근접 판정 */
@@ -71,10 +77,10 @@ const WEAPONS = {
 /* 키프레임: [frame, handX, handY, weaponAngle] (어깨 기준, 오른쪽을 바라볼 때 좌표) */
 const CHARACTERS = [
   {
-    id: 'liubei', name: 'Twinblade', hanja: '劉備', weapon: 'twin', weaponName: 'Twin Shortswords',
-    desc: 'Fast four-hit chain that ends in a lunge · attacks cost less stamina · short reach',
-    hp: 1.12, speed: 1.18, jump: 1.06, body: '#e0b422', accent: '#2e8b3d', fx: '#3aa655',
-    stats: { HP: 3, Speed: 4, Power: 2, 'Atk Spd': 5, Reach: 2 },
+    id: 'liubei', name: 'Shinobi', weapon: 'twin', weaponName: 'Twin Ninjato',
+    desc: 'Fast four-hit chain that ends in a lunge · quickest attacks in the arena · short reach',
+    hp: 1.12, speed: 1.18, jump: 1.06, body: '#27324a', accent: '#c0392b', fx: '#4a5fd0',
+    stats: { HP: 4, Speed: 4, Power: 2, 'Atk Spd': 5, Reach: 2 },
     idle: { main: [18, 14, -0.9], off: [10, 18, -0.4], lean: 0 },
     guard: { main: [16, -4, -1.2], off: [12, 2, -1.9], lean: -0.12 },
     attack: {
@@ -83,12 +89,12 @@ const CHARACTERS = [
       off: [[4, 10, 18, -0.4], [6, -10, -26, -2.3], [10, 36, 6, 0.5], [13, 30, 12, 0.7]],
       lean: [[5, 0.25], [10, 0.3], [13, 0.2]],
       hits: [
-        { from: 3, to: 6, arm: 'main', dmg: 8, kb: 4, up: 2 },
+        { from: 3, to: 6, arm: 'main', dmg: 9, kb: 4, up: 2 },
         { from: 7, to: 10, arm: 'off', dmg: 9, kb: 6.5, up: 3 },
       ],
     },
     special: {
-      name: 'Blade Flurry', hanja: '雙龍亂舞', desc: 'Drives forward and slashes five times with both swords',
+      name: 'Shadow Flurry', desc: 'Drives forward and slashes five times with both swords',
       total: 40, lunge: [[5, 5], [15, 4], [25, 4]],
       main: [[3, -6, -30, -2.4], [7, 34, 16, 0.9], [13, -6, -28, -2.3], [17, 36, 10, 0.7], [24, -4, -32, -2.5], [30, 38, 6, 0.4], [34, 32, 14, 0.8]],
       off: [[5, 10, 18, -0.4], [8, -10, -26, -2.3], [12, 36, 6, 0.5], [19, -10, -24, -2.2], [23, 36, 4, 0.4], [27, 20, 18, 0.2]],
@@ -103,20 +109,20 @@ const CHARACTERS = [
     },
   },
   {
-    id: 'guanyu', name: 'Reaver', hanja: '關羽', weapon: 'glaive', weaponName: 'War Glaive',
+    id: 'guanyu', name: 'Highlander', weapon: 'glaive', weaponName: 'Lochaber Axe',
     desc: 'Slow, heavy swings that can\'t be stopped once they start · big damage',
-    hp: 1.12, speed: 1.02, jump: 1.0, body: '#1f5e33', accent: '#2f8a4d', fx: '#1f9e7a',
-    stats: { HP: 4, Speed: 3, Power: 5, 'Atk Spd': 3, Reach: 3 },
+    hp: 1.01, speed: 1.02, jump: 1.0, body: '#1f5e33', accent: '#2f8a4d', fx: '#1f9e7a',
+    stats: { HP: 3, Speed: 3, Power: 5, 'Atk Spd': 3, Reach: 3 },
     idle: { main: [14, 8, -1.15], off: [0, 0, 0], lean: 0 },
     guard: { main: [12, -6, -1.4], lean: -0.12 },
     attack: {
       total: 34, lunge: [12, 4.5], armor: [8, 18],
       main: [[8, -12, -26, -2.5], [12, 8, -32, -1.4], [16, 32, -2, 0.1], [20, 30, 10, 0.85], [26, 28, 10, 0.85]],
       lean: [[8, -0.18], [16, 0.22], [20, 0.28], [26, 0.25]],
-      hits: [{ from: 11, to: 19, arm: 'main', dmg: 16, kb: 10, up: 5 }],
+      hits: [{ from: 11, to: 19, arm: 'main', dmg: 15, kb: 10, up: 5 }],
     },
     special: {
-      name: 'Reaping Circle', hanja: '靑龍昇天', desc: 'Swings the blade in a full circle to cut front and back, then chops down (can\'t be staggered)',
+      name: 'Highland Reel', desc: 'Swings the axe in a full circle to cut front and back, then chops down (can\'t be staggered)',
       total: 48, lunge: [[14, 4], [32, 5.5]], armor: [4, 40],
       main: [[8, -12, -26, -2.5], [14, 32, -2, 0.1], [18, 26, 16, 1.1], [22, -4, 22, 2.3], [26, -28, 0, 3.14], [30, -12, -28, 4.0], [34, 12, -32, 4.7], [38, 30, 10, 7.0], [44, 30, 10, 7.0]],
       lean: [[8, -0.18], [14, 0.2], [22, 0], [30, -0.12], [38, 0.28], [44, 0.28]],
@@ -127,10 +133,10 @@ const CHARACTERS = [
     },
   },
   {
-    id: 'zhangfei', name: 'Howler', hanja: '張飛', weapon: 'serpent', weaponName: 'Serpent Pike',
-    desc: 'Longest reach · pokes from far away · weak once you get inside the pike',
-    hp: 0.92, speed: 1.12, jump: 1.05, body: '#151515', accent: '#c0392b', fx: '#d0392b',
-    stats: { HP: 2, Speed: 4, Power: 4, 'Atk Spd': 3, Reach: 5 },
+    id: 'zhangfei', name: 'Berserker', weapon: 'serpent', weaponName: 'Bearded Spear',
+    desc: 'Longest reach · pokes from far away · weak once you get inside the spear',
+    hp: 0.96, speed: 1.12, jump: 1.05, body: '#4a3a2c', accent: '#8fb8d8', fx: '#5aa0d8',
+    stats: { HP: 3, Speed: 4, Power: 4, 'Atk Spd': 3, Reach: 5 },
     idle: { main: [14, 8, -0.25], off: [0, 0, 0], lean: 0 },
     guard: { main: [14, -6, -1.45], lean: -0.12 },
     attack: {
@@ -140,7 +146,7 @@ const CHARACTERS = [
       hits: [{ from: 10, to: 15, arm: 'main', dmg: 14, kb: 9, up: 4 }],
     },
     special: {
-      name: 'War Cry', hanja: '長坂橋', desc: 'An earth-shaking roar that stuns nearby enemies (unblockable)',
+      name: 'War Cry', desc: 'An earth-shaking roar that stuns nearby enemies (unblockable)',
       total: 46, armor: [4, 14], roar: { f: 14, range: 240, stun: 58, dmg: 4 },
       main: [[8, -4, -20, -1.9], [14, 20, -24, -1.2], [30, 20, -24, -1.2]],
       lean: [[8, -0.25], [14, 0.15], [30, 0.15]],
@@ -148,11 +154,11 @@ const CHARACTERS = [
     },
   },
   {
-    id: 'drunkfei', name: 'Drunkard', hanja: '醉張飛', weapon: 'serpent', weaponName: 'Serpent Pike · Drunk',
-    desc: 'Hits harder with every hit taken · chain ends in a trip · lobs a jar from far away',
+    id: 'drunkfei', name: 'Reveler', weapon: 'dory', weaponName: 'Hoplite Spear',
+    desc: 'Hits harder with every hit taken · chain ends in a trip · lobs an amphora from far away',
     drunk: true, storyOf: 'zhangfei',
-    hp: 1.06, speed: 0.86, jump: 0.92, body: '#151515', accent: '#c0392b', fx: '#e07028',
-    stats: { HP: 4, Speed: 2, Power: 5, 'Atk Spd': 2, Reach: 4 },
+    hp: 0.94, speed: 0.86, jump: 0.92, body: '#f2ede0', accent: '#2a5db0', fx: '#8e44ad',
+    stats: { HP: 2, Speed: 2, Power: 5, 'Atk Spd': 2, Reach: 4 },
     idle: { main: [16, 10, -0.55], off: [0, 0, 0], lean: 0.06 },
     guard: { main: [12, -2, -1.2], lean: -0.08 },
     attack: {
@@ -162,7 +168,7 @@ const CHARACTERS = [
       hits: [{ from: 14, to: 26, arm: 'main', dmg: 12, kb: 12, up: 5 }],
     },
     special: {
-      name: 'Drunken Rampage', hanja: '醉中狂舞', desc: 'Unleashes his drunkenness to sweep all around, then stuns nearby enemies with a roar',
+      name: 'Bacchanal', desc: 'Whirls the spear all around in a frenzy, then stuns nearby enemies with a roar',
       total: 58, armor: [4, 44], noWeak: true, drive: [8, 38, 3.4],
       roar: { f: 44, range: 220, stun: 40, dmg: 4 },
       main: [
@@ -180,20 +186,20 @@ const CHARACTERS = [
     },
   },
   {
-    id: 'caocao', name: 'Tactician', hanja: '曹操', weapon: 'sevenstar', weaponName: 'Arming Sword',
-    desc: 'Tricky chain that ends low · throws a sword wave · special counters an attack',
-    hp: 1.0, speed: 1.06, jump: 1.0, body: '#6a2c8f', accent: '#b22222', fx: '#8a44c8',
-    stats: { HP: 3, Speed: 3, Power: 3, 'Atk Spd': 4, Reach: 4 },
+    id: 'caocao', name: 'Centurion', weapon: 'sevenstar', weaponName: 'Gladius',
+    desc: 'Tricky chain that ends low · hurls a pilum · special counters an attack',
+    hp: 1.1, speed: 1.06, jump: 1.0, body: '#b22222', accent: '#c9a227', fx: '#c9962a',
+    stats: { HP: 4, Speed: 3, Power: 3, 'Atk Spd': 4, Reach: 4 },
     idle: { main: [18, 12, -1.0], off: [-10, 26, 0], lean: 0 },
     guard: { main: [14, -4, -1.35], off: [-6, 10, 0], lean: -0.12 },
     attack: {
       total: 20, lunge: [6, 3],
       main: [[4, -8, -30, -2.6], [8, 36, -4, -0.2], [11, 30, 20, 1.2]],
       lean: [[4, -0.1], [8, 0.2], [11, 0.25]],
-      hits: [{ from: 5, to: 11, arm: 'main', dmg: 10, kb: 5.5, up: 3 }],
+      hits: [{ from: 5, to: 11, arm: 'main', dmg: 11, kb: 5.5, up: 3 }],
     },
     special: {
-      name: 'Riposte', hanja: '奸雄反擊', desc: 'Counter stance. If attacked during it, deflects the blow and strikes back hard',
+      name: 'Riposte', desc: 'Counter stance. If attacked during it, deflects the blow and strikes back hard',
       total: 40, counter: [3, 30], counterHit: { dmg: 22, kb: 12, up: 6 },
       main: [[4, 4, 2, -0.2], [30, 4, 2, -0.2]],
       lean: [[4, -0.15], [30, -0.15]],
@@ -201,9 +207,9 @@ const CHARACTERS = [
     },
   },
   {
-    id: 'zhaoyun', name: 'Windlancer', hanja: '趙子龍', weapon: 'spear', weaponName: 'Lance',
-    desc: 'Fastest on foot · dashes cost no stamina · quick thrusts, low health',
-    hp: 0.9, speed: 1.28, jump: 1.2, body: '#f7f5ef', accent: '#2f6fd6', fx: '#3d7fe0',
+    id: 'zhaoyun', name: 'Medjay', weapon: 'spear', weaponName: 'Bronze Spear',
+    desc: 'Fastest on foot · dashes recharge quickest · quick thrusts, low health',
+    hp: 0.92, speed: 1.28, jump: 1.2, body: '#f7f5ef', accent: '#1f8fb5', fx: '#1fa3a3',
     stats: { HP: 1, Speed: 5, Power: 2, 'Atk Spd': 5, Reach: 4 },
     idle: { main: [14, 6, -0.2], off: [0, 0, 0], lean: 0 },
     guard: { main: [14, -6, -1.45], lean: -0.12 },
@@ -214,7 +220,7 @@ const CHARACTERS = [
       hits: [{ from: 4, to: 8, arm: 'main', dmg: 8, kb: 4, up: 2 }],
     },
     special: {
-      name: 'Lance Rush', hanja: '七進七出', desc: 'Dashes forward while invincible and pierces three times in a row',
+      name: 'Sandstorm Rush', desc: 'Dashes forward while invincible and pierces three times in a row',
       total: 34, drive: [3, 20, 7.5], inv: 12,
       main: [[3, 2, 8, -0.08], [6, 40, -2, -0.05], [9, 4, 8, -0.05], [12, 40, 8, 0.05], [15, 4, 6, 0], [19, 42, 2, 0], [26, 40, 4, 0]],
       lean: [[3, 0.1], [6, 0.35], [12, 0.35], [19, 0.4], [26, 0.3]],
@@ -226,10 +232,10 @@ const CHARACTERS = [
     },
   },
   {
-    id: 'lubu', name: 'Juggernaut', hanja: '呂布', weapon: 'halberd', weaponName: 'Halberd',
-    desc: 'Blocking these hits drains stamina fast · chain ends in a guard-crushing kick',
-    hp: 1.02, speed: 1.08, jump: 1.04, body: '#8b1a1a', accent: '#c9a227', fx: '#d4892a',
-    stats: { HP: 4, Speed: 3, Power: 4, 'Atk Spd': 3, Reach: 4 },
+    id: 'lubu', name: 'Halberdier', weapon: 'halberd', weaponName: 'Halberd',
+    desc: 'Hits hurt even through a block · chain ends in a shoving kick',
+    hp: 0.97, speed: 1.08, jump: 1.04, body: '#b3261e', accent: '#f7f5ef', fx: '#d4692a',
+    stats: { HP: 3, Speed: 3, Power: 4, 'Atk Spd': 3, Reach: 4 },
     idle: { main: [16, 8, -0.7], off: [0, 0, 0], lean: 0 },
     guard: { main: [14, -6, -1.45], lean: -0.12 },
     attack: {
@@ -239,7 +245,7 @@ const CHARACTERS = [
       hits: [{ from: 9, to: 15, arm: 'main', dmg: 11, kb: 8, up: 3 }],
     },
     special: {
-      name: 'Whirlwind Charge', hanja: '天下無雙', desc: 'Charges while spinning the halberd nonstop, sweeping enemies front and back (can\'t be staggered)',
+      name: 'Avalanche', desc: 'Charges while spinning the halberd nonstop, sweeping enemies front and back (can\'t be staggered)',
       total: 62, armor: [0, 50], drive: [6, 44, 4.5], noWeak: true,
       main: [[6, 20, 0, -1.57, 30], [12, 20, 2, 1.57, 30], [18, 20, 2, 4.71, 30], [24, 20, 2, 7.85, 30], [30, 20, 2, 11.0, 30], [36, 20, 2, 14.1, 30], [42, 20, 2, 17.3, 30], [48, 34, 8, 19.4, 0], [54, 34, 8, 19.4, 0]],
       lean: [[6, 0.1], [44, 0.1], [48, 0.35]],
@@ -255,9 +261,9 @@ const CHARACTERS = [
     },
   },
   {
-    id: 'huangzhong', name: 'Deadeye', hanja: '黃忠', weapon: 'longbow', weaponName: 'Longbow',
+    id: 'huangzhong', name: 'Deadeye', weapon: 'longbow', weaponName: 'Longbow',
     desc: 'Shoots arrows from range (duck or block them) · kicks you away up close',
-    hp: 0.95, speed: 0.98, jump: 0.94, body: '#5a4630', accent: '#c9a227', fx: '#d4a017',
+    hp: 1.01, speed: 0.98, jump: 0.94, body: '#3f6b3a', accent: '#c9a227', fx: '#4f9a3f',
     stats: { HP: 3, Speed: 3, Power: 4, 'Atk Spd': 3, Reach: 5 },
     idle: { main: [22, 4, -0.2], off: [8, 14, 0], lean: 0 },
     guard: { main: [16, -4, -0.55], off: [6, 8, 0], lean: -0.1 },
@@ -268,13 +274,34 @@ const CHARACTERS = [
       hits: [{ from: 7, to: 14, arm: 'main', dmg: 11, kb: 4.5, up: 3 }],
     },
     special: {
-      name: 'Triple Shot', hanja: '百發百中', desc: 'Fires three arrows in a row that pierce enemies ahead',
+      name: 'Triple Shot', desc: 'Fires three arrows in a row that pierce enemies ahead',
       total: 52, armor: [4, 40],
       fire: [14, 26, 38], arrow: { dmg: 8, speed: 13, life: 170, vy: -0.2 },
       main: [[6, 36, -8, 0], [14, 36, -8, 0], [18, 34, -4, 0], [26, 36, -8, 0], [30, 34, -4, 0], [38, 36, -8, 0], [44, 32, -2, 0]],
       off: [[6, 32, -6, 0], [12, 2, -10, 0], [14, 2, -10, 0], [18, 28, -4, 0], [24, 2, -10, 0], [26, 2, -10, 0], [30, 28, -4, 0], [36, 2, -10, 0], [38, 2, -10, 0], [44, 22, -2, 0]],
       lean: [[6, -0.08], [14, -0.12], [26, -0.12], [38, -0.12], [44, -0.05]],
       hits: [],
+    },
+  },
+  {
+    id: 'enforcer', name: 'Enforcer', weapon: 'stick', weaponName: 'Hockey Stick',
+    desc: 'Shoves, trips and body checks · slides a puck along the ground · throws slam you into the wall',
+    hp: 1.13, speed: 1.0, jump: 0.98, body: '#c8102e', accent: '#f4f4f0', fx: '#e63946',
+    stats: { HP: 5, Speed: 3, Power: 4, 'Atk Spd': 3, Reach: 3 },
+    idle: { main: [16, 26, 1.0], off: [0, 0, 0], lean: 0.04 },
+    guard: { main: [16, -4, -1.3], lean: -0.12 },
+    attack: {
+      total: 22, lunge: [5, 3.5],
+      main: [[4, 6, 30, 1.25], [8, 32, 2, 0.1], [11, 30, -22, -0.85], [15, 28, -20, -0.8]],
+      lean: [[4, 0.12], [8, 0.2], [11, 0.05]],
+      hits: [{ from: 6, to: 11, arm: 'main', dmg: 9, kb: 5, up: 3 }],
+    },
+    special: {
+      name: 'Body Check', desc: 'Lowers the shoulder and charges through anything (can\'t be staggered) for one crushing hit',
+      total: 44, armor: [2, 28], noWeak: true, drive: [8, 24, 9],
+      main: [[4, 8, -4, -1.5, 28], [10, 30, -6, -1.5, 28], [26, 34, -6, -1.5, 28]],
+      lean: [[4, -0.2], [8, 0.45], [26, 0.5], [32, 0.2]],
+      hits: [{ from: 9, to: 25, arm: 'main', dmg: 20, kb: 14, up: 7 }],
     },
   },
 ];
@@ -284,7 +311,7 @@ const SABER_IDLE = { main: [18, 12, -1.0], off: [-10, 26, 0], lean: 0 };
 const SABER_GUARD = { main: [14, -4, -1.35], off: [-6, 10, 0], lean: -0.12 };
 const SOLDIERS = [
   {
-    id: 'sword', name: 'Swordsman', hanja: '刀兵', weapon: 'saber', hp: 0.28, speed: 0.78, jump: 0.8, chain: 99,
+    id: 'sword', name: 'Swordsman', weapon: 'saber', hp: 0.28, speed: 0.78, jump: 0.8, chain: 99,
     soldier: true, body: '#6b5a45', accent: '#a8322a',
     idle: SABER_IDLE, guard: SABER_GUARD,
     attack: {
@@ -295,7 +322,7 @@ const SOLDIERS = [
     },
   },
   {
-    id: 'pike', name: 'Pikeman', hanja: '槍兵', weapon: 'pike', hp: 0.32, speed: 0.72, jump: 0.8, chain: 99,
+    id: 'pike', name: 'Pikeman', weapon: 'pike', hp: 0.32, speed: 0.72, jump: 0.8, chain: 99,
     soldier: true, body: '#6b5a45', accent: '#a8322a',
     idle: { main: [14, 8, -0.25], off: [0, 0, 0], lean: 0 }, guard: { main: [14, -6, -1.45], lean: -0.12 },
     attack: {
@@ -306,7 +333,7 @@ const SOLDIERS = [
     },
   },
   {
-    id: 'archer', name: 'Archer', hanja: '弓兵', weapon: 'bow', hp: 0.2, speed: 0.8, jump: 0.8, chain: 99,
+    id: 'archer', name: 'Archer', weapon: 'bow', hp: 0.2, speed: 0.8, jump: 0.8, chain: 99,
     soldier: true, body: '#6b5a45', accent: '#a8322a',
     idle: { main: [20, 6, -0.3], off: [6, 16, 0], lean: 0 }, guard: { main: [16, -2, -0.4], off: [6, 10, 0], lean: -0.1 },
     attack: {
@@ -318,7 +345,7 @@ const SOLDIERS = [
     },
   },
   {
-    id: 'elite', name: 'Enemy Captain', hanja: '敵將', weapon: 'saber', hp: 1.0, speed: 0.95, jump: 0.95, chain: 2,
+    id: 'elite', name: 'Enemy Captain', weapon: 'saber', hp: 1.0, speed: 0.95, jump: 0.95, chain: 2,
     soldier: true, elite: true, body: '#6b5a45', accent: '#a8322a',
     idle: SABER_IDLE, guard: SABER_GUARD,
     attack: {
@@ -329,7 +356,7 @@ const SOLDIERS = [
     },
   },
 ];
-for (const s of SOLDIERS) s.special = { ...s.attack, name: s.name, hanja: s.hanja, desc: '' };
+for (const s of SOLDIERS) s.special = { ...s.attack, name: s.name, desc: '' };
 
 const FACTIONS = {
   yellow: { name: 'Bandits', body: '#b8962a', band: '#e8c547' },
@@ -344,30 +371,30 @@ const FACTIONS = {
 const COMBOS = {
   liubei: [
     {
-      name: 'Twin Sword Spin Slash', total: 28, lunge: [[4, 3], [12, 3]],
+      name: 'Spinning Cut', total: 28, lunge: [[4, 3], [12, 3]],
       main: [[3, -30, -7, -2.8], [7, -1, -28, -1.6], [11, 31, -2, -0.2], [15, 12, 34, 1.2], [19, -27, 21, 2.6]],
       off: [[3, 30, 15, 0.34], [7, 1, 36, 1.54], [11, -31, 10, 2.94], [15, -12, -26, 4.34], [19, 27, -12, 5.74]],
       lean: [[3, -0.1], [11, 0.15], [19, 0.05]],
       hits: [
-        { from: 5, to: 12, arm: 'main', dmg: 5, kb: 2.5, up: 2 },
+        { from: 5, to: 12, arm: 'main', dmg: 6, kb: 2.5, up: 2 },
         { from: 9, to: 17, arm: 'off', dmg: 5, kb: 3, up: 2 },
-        { from: 13, to: 20, arm: 'main', dmg: 5, kb: 6, up: 3 },
+        { from: 13, to: 20, arm: 'main', dmg: 6, kb: 6, up: 3 },
       ],
     },
     {
-      name: 'Twin Fang Charge', total: 32, fin: true, lunge: [[10, 10]],
+      name: 'Shadow Lunge', total: 32, fin: true, lunge: [[10, 10]],
       main: [[6, -8, 12, 0.35], [11, 42, -6, -0.06], [17, 40, -6, -0.06]],
       off: [[6, -12, 16, 0.45], [11, 40, 4, 0.08], [17, 38, 4, 0.08]],
       lean: [[6, -0.2], [11, 0.45], [17, 0.4]],
       hits: [
-        { from: 10, to: 15, arm: 'main', dmg: 9, kb: 9, up: 4 },
-        { from: 10, to: 15, arm: 'off', dmg: 9, kb: 11, up: 6 },
+        { from: 10, to: 15, arm: 'main', dmg: 10, kb: 9, up: 4 },
+        { from: 10, to: 15, arm: 'off', dmg: 10, kb: 11, up: 6 },
       ],
     },
   ],
   guanyu: [
     {
-      name: 'Army Sweeper', total: 30, armor: [6, 16], lunge: [[10, 4.5]],
+      name: 'Wide Sweep', total: 30, armor: [6, 16], lunge: [[10, 4.5]],
       main: [[6, -22, 2, 3.0], [10, 4, 28, 1.55], [14, 34, 8, 0.2], [20, 24, 0, -0.55], [24, 22, 2, -0.65]],
       lean: [[6, -0.18], [14, 0.24], [20, 0.12]],
       hits: [{ from: 9, to: 16, arm: 'main', dmg: 13, kb: 9, up: 4 }],
@@ -392,7 +419,7 @@ const COMBOS = {
       ],
     },
     {
-      name: 'Tiger Leaping Thrust', total: 42, fin: true, hop: [5, 8, 8],
+      name: 'Leaping Thrust', total: 42, fin: true, hop: [5, 8, 8],
       main: [[5, -10, 4, -0.3], [11, 40, 14, 0.45], [24, 40, 14, 0.45]],
       lean: [[5, -0.2], [11, 0.35], [24, 0.3]],
       hits: [{ from: 10, to: 24, arm: 'main', dmg: 14, kb: 11, up: 6 }],
@@ -400,7 +427,7 @@ const COMBOS = {
   ],
   drunkfei: [
     {
-      name: 'Drunken Sweep', total: 36, noWeak: true, lunge: [[8, 3]],
+      name: 'Reeling Sweep', total: 36, noWeak: true, lunge: [[8, 3]],
       main: [[5, -8, -24, -2.1], [12, 30, 4, 0.2], [18, 34, 18, 1.15], [26, 28, 10, 0.7]],
       lean: [[5, -0.2], [12, 0.25], [18, 0.4], [26, 0.25]],
       hits: [
@@ -409,7 +436,7 @@ const COMBOS = {
       ],
     },
     {
-      name: 'Wine Jar Smash', total: 46, fin: true, hop: [6, 7, 5], armor: [6, 28],
+      name: 'Festival Smash', total: 46, fin: true, hop: [6, 7, 5], armor: [6, 28],
       main: [[6, -12, -18, -2.0], [14, -18, -10, -2.6], [20, 10, -28, -1.2], [26, 40, 8, 0.5], [34, 36, 12, 0.8]],
       lean: [[6, -0.2], [14, -0.35], [26, 0.4], [34, 0.3]],
       hits: [{ from: 18, to: 32, arm: 'main', dmg: 16, kb: 14, up: 8 }],
@@ -417,13 +444,13 @@ const COMBOS = {
   ],
   caocao: [
     {
-      name: 'Reverse Slash', total: 22, lunge: [[3, 3]],
+      name: 'Rising Cut', total: 22, lunge: [[3, 3]],
       main: [[3, 22, 22, 1.5], [7, 34, -10, -0.9], [10, 24, -30, -1.6], [14, 22, -28, -1.5]],
       lean: [[3, 0.2], [7, 0], [10, -0.15]],
       hits: [{ from: 4, to: 10, arm: 'main', dmg: 9, kb: 4, up: 9 }],
     },
     {
-      name: 'Great Slash', total: 32, fin: true, lunge: [[9, 5]],
+      name: 'Legion Cleave', total: 32, fin: true, lunge: [[9, 5]],
       main: [[8, -10, -28, -2.7], [12, 38, -2, -0.1], [15, 30, 20, 1.2], [22, 28, 20, 1.2]],
       lean: [[8, -0.15], [12, 0.3], [15, 0.3]],
       hits: [{ from: 9, to: 15, arm: 'main', dmg: 15, kb: 9, up: 4 }],
@@ -442,7 +469,7 @@ const COMBOS = {
       ],
     },
     {
-      name: 'Rising Lance', total: 36, fin: true, hop: [5, 12, 3], rot: [[5, 0], [20, -TAU]],
+      name: 'Rising Spear', total: 36, fin: true, hop: [5, 12, 3], rot: [[5, 0], [20, -TAU]],
       main: [[5, 20, 18, 1.2], [10, 38, -6, -0.4], [16, 30, -26, -1.3], [26, 30, -20, -1.0]],
       lean: [[5, 0.1], [10, 0.2]],
       hits: [{ from: 7, to: 16, arm: 'main', dmg: 8, kb: 3, up: 13 }],
@@ -481,10 +508,24 @@ const COMBOS = {
       hits: [{ from: 16, to: 28, arm: 'main', dmg: 16, kb: 11, up: 6 }],
     },
   ],
+  enforcer: [
+    {
+      name: 'Cross-Check', total: 24, noWeak: true, lunge: [[5, 5]],
+      main: [[4, 2, -6, -1.5, 28], [8, 40, -8, -1.5, 28], [12, 38, -8, -1.5, 28]],
+      lean: [[4, -0.12], [8, 0.3], [12, 0.26]],
+      hits: [{ from: 6, to: 10, arm: 'main', dmg: 8, kb: 9, up: 2 }],
+    },
+    {
+      name: 'Lumberjack Chop', total: 40, fin: true, lunge: [[12, 5]],
+      main: [[6, -10, -28, -2.4], [12, 6, -36, -1.6], [16, 34, -6, 0], [20, 32, 16, 0.85], [28, 30, 14, 0.8]],
+      lean: [[6, -0.2], [12, -0.1], [16, 0.3], [20, 0.4], [28, 0.3]],
+      hits: [{ from: 13, to: 21, arm: 'main', dmg: 15, kb: 10, up: 5 }],
+    },
+  ],
 };
 
 const CHAR = {};
-const MOVE_PROP = { n: 'attack', n2: 'attack2', n3: 'attack3', s: 'special', k: 'kick', j: 'airKick', p: 'punch', lp: 'lowPoke', sw: 'sweep', bh: 'backHeavy' };
+const MOVE_PROP = { n: 'attack', n2: 'attack2', n3: 'attack3', s: 'special', k: 'kick', j: 'airKick', p: 'punch', lp: 'lowPoke', sw: 'sweep', bh: 'backHeavy', la: 'launcher' };
 /* fire: 프레임 숫자 | {f} | [프레임...] — 시위를 놓는 순간(들) */
 const fireFrames = mv => {
   if (mv == null || mv.fire == null) return [];
@@ -510,7 +551,7 @@ function buildMoveKeys(ch, mv) {
   const fireEnd = fireFrames(mv);
   mv.lastHitEnd = mv.hits.length ? Math.max(...mv.hits.map(h => h.to))
     : fireEnd.length ? Math.max(...fireEnd)
-    : mv.roar ? mv.roar.f : mv.counter ? mv.counter[1] : mv.wave ? mv.wave.f : mv.toss ? mv.toss.f : 0;
+    : mv.roar ? mv.roar.f : mv.counter ? mv.counter[1] : mv.wave ? mv.wave.f : mv.toss ? mv.toss.f : mv.puck ? mv.puck.f : 0;
   mv.legK = mv.legs ? [[0, ...mv.legBase], ...mv.legs, [mv.total, ...mv.legBase]] : null;
   mv.arms = [...new Set(mv.hits.map(h => h.arm))];
   return mv;
@@ -556,11 +597,18 @@ const SWEEP = {
   legs: [[3, 10, -8], [8, 58, -3], [14, 56, -3]], legBase: [14, 0],
   hits: [{ from: 7, to: 12, arm: 'foot', dmg: 7, kb: 5, up: 6, lv: 'l', trip: true }],
 };
+/* down + heavy: a rising swing that pops the opponent into the air, where further hits juggle them */
+const LAUNCHER = {
+  total: 30, noWeak: true, lunge: [6, 3],
+  main: [[4, -8, 30, 1.0], [8, 30, -6, -0.7], [11, 22, -36, -1.35], [16, 18, -36, -1.4]],
+  lean: [[4, 0.3], [8, 0.1], [11, -0.2], [16, -0.15]],
+  hits: [{ from: 7, to: 11, arm: 'main', dmg: 8, kb: 1.6, up: 12, lv: 'm', launch: true }],
+};
 const COMBO_WINDOW = 18;
 
 /* first frame on which a move can hurt (first hit, arrow, wave, roar, counter stance or thrown jar) */
 const firstActive = mv => Math.min(999, ...mv.hits.map(h => h.from), ...fireFrames(mv),
-  mv.wave ? mv.wave.f : 999, mv.roar ? mv.roar.f : 999, mv.counter ? mv.counter[0] : 999, mv.toss ? mv.toss.f : 999);
+  mv.wave ? mv.wave.f : 999, mv.roar ? mv.roar.f : 999, mv.counter ? mv.counter[0] : 999, mv.toss ? mv.toss.f : 999, mv.puck ? mv.puck.f : 999);
 
 /* Slow, readable wind-ups. `pre` extra frames go in before the swing: the fighter reaches the cocked pose early,
  * holds it, then swings at the old speed. `post` adds recovery at the end. Every frame number in the move shifts with it. */
@@ -591,6 +639,7 @@ function retime(src, pre, post = 0) {
   if (mv.dive) mv.dive[0] = ev(mv.dive[0]);
   if (mv.wave) mv.wave.f += pre;
   if (mv.toss) mv.toss.f += pre;
+  if (mv.puck) mv.puck.f += pre;
   if (mv.roar) mv.roar.f += pre;
   if (mv.fire != null) {
     const sh = f => (typeof f === 'object' ? { ...f, f: f.f + pre } : f + pre);
@@ -609,22 +658,49 @@ function retime(src, pre, post = 0) {
  * their own heavy (n3), and a trait; some also have a back+heavy projectile.
  * t = the frame each move's first hit comes out (the wind-up before it is what the opponent reacts to).
  * lv = hit heights that differ from the defaults (h high, m mid, l low, o overhead). */
+/* Factions: a shared perk for each group of fighters. */
+const FACS = {
+  heavy: { name: 'Heavy Hitters', perk: 'Their throws slam opponents into the arena wall and leave them dazed. Their big swings cannot be interrupted.' },
+  grappler: { name: 'Grapplers', perk: 'Faster, longer grabs that are harder to break, and throws and grab strikes that hurt more.' },
+  ranged: { name: 'Ranged', perk: 'Back + heavy launches a projectile.' },
+  skirmisher: { name: 'Skirmishers', perk: 'The quickest attacks, and dashes that recharge fast.' },
+};
+const FACTION_OF = { liubei: 'skirmisher', zhaoyun: 'skirmisher', guanyu: 'heavy', lubu: 'heavy', zhangfei: 'grappler', drunkfei: 'grappler', caocao: 'ranged', huangzhong: 'ranged', enforcer: 'heavy' };
+/* Every hero fights for a country: [flag code, country]. */
+const NATION = {
+  liubei: ['jp', 'Japan'], guanyu: ['sct', 'Scotland'], zhangfei: ['no', 'Norway'], drunkfei: ['gr', 'Greece'], caocao: ['it', 'Italy'],
+  zhaoyun: ['eg', 'Egypt'], lubu: ['ch', 'Switzerland'], huangzhong: ['en', 'England'], enforcer: ['ca', 'Canada'],
+};
+/* Signature: doing a fighter's own thing three times fills the special gauge at once. */
+const SIG = {
+  liubei: { on: 'chain', text: 'Land the last hit of your chain 3 times' },
+  guanyu: { on: 'armor', text: 'Shrug off 3 hits during your armoured swings' },
+  zhangfei: { on: 'grab', text: 'Land 3 grabs' },
+  drunkfei: { on: 'down', text: 'Knock them off their feet 3 times' },
+  caocao: { on: 'parry', text: 'Perfect-parry 3 attacks' },
+  zhaoyun: { on: 'dodge', text: 'Dash through 3 attacks' },
+  lubu: { on: 'heavy', text: 'Land 3 heavies' },
+  huangzhong: { on: 'shot', text: 'Land 3 aimed shots' },
+  enforcer: { on: 'punish', text: 'Punish 3 mistakes: hit them while they recover or are dazed' },
+};
 const KITS = {
   liubei:     { style: 'Rushdown', chain: ['n', 'n2', 'lp', 'n3'], t: { n: 15, n2: 15, n3: 28, lp: 15 }, lv: { n3: 'm' }, sta: 0.75 },
   guanyu:     { style: 'Bruiser', chain: ['n', 'n2', 'n3'], t: { n: 21, n2: 20, n3: 34 }, lv: {} },
   zhangfei:   { style: 'Long-range poker', chain: ['n', 'lp', 'n2'], t: { n: 19, n2: 18, n3: 30 }, lv: { n: 'm', n3: 'm' } },
   drunkfei:   { style: 'Wildcard', chain: ['n', 'n2', 'sw'], t: { n: 22, n2: 20, n3: 34 }, lv: { n: 'm' } },
-  caocao:     { style: 'Trickster', chain: ['n', 'n2', 'lp'], t: { n: 16, n2: 16, n3: 28 }, lv: {} },
+  caocao:     { style: 'Tactician', chain: ['n', 'n2', 'lp'], t: { n: 16, n2: 16, n3: 28 }, lv: {} },
   zhaoyun:    { style: 'Hit and run', chain: ['n', 'n', 'n2'], t: { n: 14, n2: 15, n3: 26 }, lv: { n: 'm', n3: 'm' }, freeDash: true },
   lubu:       { style: 'Guard breaker', chain: ['n', 'n2', 'k'], t: { n: 18, n2: 17, n3: 32 }, lv: {}, crush: 1.3 },
-  huangzhong: { style: 'Zoner', chain: ['n', 'k'], t: { n: 17, n2: 30, n3: 30 }, lv: {} },
+  huangzhong: { style: 'Sharpshooter', chain: ['n', 'k'], t: { n: 17, n2: 30, n3: 30 }, lv: {} },
+  enforcer:   { style: 'Brawler', chain: ['n', 'n2', 'sw'], t: { n: 17, n2: 17, n3: 30 }, lv: {} },
 };
 /* back + heavy: a projectile with a long wind-up and a long recovery (the thrower is open if it misses or is jumped) */
 const BACK_HEAVY = {
   caocao: {
-    name: 'Sword Wave', t: 28, post: 14, total: 32, wave: { f: 12, speed: 8.5, dmg: 10, life: 64 },
-    main: [[8, -10, -28, -2.7], [12, 38, -2, -0.1], [15, 30, 20, 1.2], [22, 28, 20, 1.2]],
-    lean: [[8, -0.15], [12, 0.3], [15, 0.3]],
+    name: 'Pilum', t: 28, post: 14, total: 32, wave: { f: 13, speed: 10, dmg: 10, life: 60 }, guardArms: true, offPunch: true,
+    main: [], offBase: [6, 14, 0],
+    off: [[8, -22, -22, 0], [13, 30, -20, 0], [18, 36, -4, 0]],
+    lean: [[8, -0.3], [13, 0.25], [18, 0.3]],
     hits: [],
   },
   huangzhong: {
@@ -635,10 +711,16 @@ const BACK_HEAVY = {
     hits: [],
   },
   drunkfei: {
-    name: 'Jar Toss', t: 30, post: 16, total: 34, toss: { f: 15, vx: 8.5, vy: -6, dmg: 11 }, guardArms: true, offPunch: true,
+    name: 'Amphora Toss', t: 30, post: 16, total: 34, toss: { f: 15, vx: 8.5, vy: -6, dmg: 11 }, guardArms: true, offPunch: true,
     main: [], offBase: [6, 14, 0],
     off: [[8, -20, -8, 0], [15, 26, -30, 0], [20, 34, -6, 0]],
     lean: [[8, -0.3], [15, 0.2], [20, 0.3]],
+    hits: [],
+  },
+  enforcer: {
+    name: 'Slapshot', t: 30, post: 16, total: 34, puck: { f: 14, speed: 12.5, dmg: 9, life: 80 },
+    main: [[8, -12, -22, 3.98], [12, 4, 20, 2.2], [14, 22, 24, 0.95], [18, 34, 4, 0.1], [24, 30, -6, -0.3]],
+    lean: [[8, -0.15], [12, 0.25], [14, 0.4], [18, 0.3], [24, 0.15]],
     hits: [],
   },
 };
@@ -661,12 +743,15 @@ for (const ch of [...CHARACTERS, ...SOLDIERS]) {
   ch.punch = buildMoveKeys(ch, JSON.parse(JSON.stringify(WEAPONS[ch.weapon].grip2 !== null ? { ...PUNCH, ...PUNCH_TWO_HANDED } : { ...PUNCH })));
   ch.lowPoke = buildMoveKeys(ch, tm({ ...LOW_POKE }, (kit && kit.t.lp) || 16, 2));
   ch.sweep = buildMoveKeys(ch, tm({ ...SWEEP }, 26, 6));
+  ch.launcher = buildMoveKeys(ch, tm({ ...LAUNCHER }, 20, 4));
+  ch.fac = FACTION_OF[ch.id] || null;
+  if (NATION[ch.id]) { ch.flag = NATION[ch.id][0]; ch.country = NATION[ch.id][1]; }
   if (kit) {
     ch.style = kit.style; ch.chainSeq = kit.chain; ch.sta = kit.sta || 1; ch.crush = kit.crush || 1; ch.freeDash = !!kit.freeDash;
     const bh = BACK_HEAVY[ch.id];
     if (bh) ch.backHeavy = buildMoveKeys(ch, retime(bh, bh.t - firstActive(bh), bh.post));
     /* a heavy can be feinted (cancelled with the grab key) until just before it swings or leaps */
-    for (const mv of [ch.attack3, ch.backHeavy]) if (mv) mv.feintEnd = Math.min(firstActive(mv) - 4, mv.hop ? mv.hop[0] : 999);
+    for (const mv of [ch.attack3, ch.backHeavy, ch.launcher]) if (mv) mv.feintEnd = Math.min(firstActive(mv) - 4, mv.hop ? mv.hop[0] : 999);
     for (const [code, lv] of Object.entries(kit.lv)) for (const h of ch[MOVE_PROP[code]].hits) h.lv = lv;
   }
   /* hit height: h = high (ducked by crouching), m = mid, l = low (crouch-block only), o = overhead (stand-block only).
@@ -674,12 +759,14 @@ for (const ch of [...CHARACTERS, ...SOLDIERS]) {
   const lvl = (mv, lv, hv) => { if (mv) for (const h of mv.hits) { if (!h.lv) h.lv = lv; if (hv) h.hv = true; } };
   lvl(ch.attack, 'h'); lvl(ch.attack2, 'm'); lvl(ch.attack3, 'o', true); lvl(ch.special, 'm', true);
   lvl(ch.kick, 'm'); lvl(ch.airKick, 'o'); lvl(ch.punch, 'h');
+  /* any hero hit that throws the opponent high counts as a launcher */
+  if (kit) for (const k of Object.values(MOVE_PROP)) if (ch[k] && k !== 'special') for (const h of ch[k].hits) if ((h.up ?? 3) >= 11) h.launch = true;
   if (!ch.guard.off) ch.guard.off = ch.idle.off;
   CHAR[ch.id] = ch;
 }
 
 const MOVES = MOVE_PROP;
-const MOVE_CODES = ['n', 's', 'k', 'j', 'p', 'n2', 'n3', 'lp', 'sw', 'bh'];
+const MOVE_CODES = ['n', 's', 'k', 'j', 'p', 'n2', 'n3', 'lp', 'sw', 'bh', 'la'];
 const COMBO_MOVES = new Set(['n', 'n2', 'n3', 'k']);
 
 /* 루팅 무기: 비주얼만이 아니라 공격 모션·콤보도 무기 종류에 맞춤 */
@@ -747,8 +834,8 @@ const moveOf = p => {
   return CHAR[p.c][key] || CHAR[p.c].attack;
 };
 
-const AI_RANGE = { liubei: 62, guanyu: 98, zhangfei: 140, drunkfei: 120, caocao: 86, zhaoyun: 118, lubu: 124, huangzhong: 300, sword: 72, pike: 112, archer: 400, elite: 88 };
-const AI_SP_RANGE = { liubei: 75, guanyu: 115, zhangfei: 210, drunkfei: 260, caocao: 155, zhaoyun: 160, lubu: 135, huangzhong: 380, sword: 0, pike: 0, archer: 0, elite: 0 };
+const AI_RANGE = { liubei: 62, guanyu: 98, zhangfei: 140, drunkfei: 120, caocao: 86, zhaoyun: 118, lubu: 124, huangzhong: 300, enforcer: 100, sword: 72, pike: 112, archer: 400, elite: 88 };
+const AI_SP_RANGE = { liubei: 75, guanyu: 115, zhangfei: 210, drunkfei: 260, caocao: 155, zhaoyun: 160, lubu: 135, huangzhong: 380, enforcer: 190, sword: 0, pike: 0, archer: 0, elite: 0 };
 const DRUNK_MAX = 100;
 const isFei = id => id === 'zhangfei' || id === 'drunkfei';
 const drunkLevel = p => (CHAR[p.c] && CHAR[p.c].drunk ? clamp((p.drunk || 0) / DRUNK_MAX, 0, 1) : 0);
@@ -758,7 +845,6 @@ const storyIdOf = c => (CHAR[c] && CHAR[c].storyOf) || c;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const r1 = v => Math.round(v * 10) / 10;
 const r2 = v => Math.round(v * 100) / 100;
-const hanNum = n => (n <= 10 ? HAN_NUM[n] : String(n));
 
 function mulberry32(seed) {
   return function () {
@@ -809,7 +895,7 @@ function computePose(p, now) {
   const kit = lootKit(p);
   const style = kit || ch;
   const A = p.af >= 0 ? moveOf(p) : null;
-  let m, o, lean;
+  let m, o, lean, GA = null;
   if (A && A.guardArms) {
     m = style.guard.main.slice();
     o = A.offPunch ? sampleKeys(A.offK, p.af) : (style.guard.off || style.idle.off).slice();
@@ -823,8 +909,8 @@ function computePose(p, now) {
     m = style.guard.main.slice(); o = (style.guard.off || style.idle.off).slice(); lean = style.guard.lean;
     if (p.st === ST.BLOCK) { lean -= 0.14; m[0] -= 4; }
   } else if (p.st === ST.GRAB) {
-    const ga = grabAnim(p, style);
-    m = ga.m; o = ga.o; lean = ga.lean;
+    GA = grabAnim(p, style);
+    m = GA.m; o = GA.o; lean = GA.lean;
   } else {
     m = style.idle.main.slice(); o = style.idle.off.slice(); lean = style.idle.lean;
     const br = Math.sin(now * 0.004 + p.idx * 2);
@@ -869,6 +955,7 @@ function computePose(p, now) {
     case ST.GUARD: crouch = 5; if (Math.abs(p.vx) > 0.6) bob = -Math.abs(Math.sin(p.wp)) * 2; break;
     case ST.BLOCK: crouch = 7; break;
   }
+  if (GA && GA.cr) crouch += GA.cr;
   const low = (p.cr && p.st !== ST.HIT && p.st !== ST.KO) || (A && A.crouch);
   if (low) { crouch += 24; lean += 0.1; }
 
@@ -877,9 +964,14 @@ function computePose(p, now) {
   const hd = { x: sh.x + Math.sin(lean * 1.1) * (SK.neck + SK.headR), y: sh.y - Math.cos(lean * 1.1) * (SK.neck + SK.headR) };
 
   const mainArm = ik(sh.x, sh.y, sh.x + m[0], sh.y + m[1], SK.upper, SK.fore, 1);
-  const w = m[2], grip = m[3] || 0;
+  let w = m[2];
+  const grip = m[3] || 0;
+  if (wd.rest && !A && (p.st === ST.IDLE || p.st === ST.WALK)) {
+    const room = -3 - mainArm.hy; /* how far the hand is above the ground */
+    if (Math.sin(w) * wd.rest > room) w = Math.asin(clamp(room / wd.rest, -1, 1));
+  }
   let offArm, ow;
-  if (wd.grip2 !== null && p.st !== ST.HIT && p.st !== ST.KO && p.st !== ST.DOWN && p.st !== ST.HELD && !(A && A.offPunch) && !(p.st === ST.GRAB && !(p.gp === GP.EXEC && p.gt >= 16))) {
+  if (wd.grip2 !== null && p.st !== ST.HIT && p.st !== ST.KO && p.st !== ST.DOWN && p.st !== ST.HELD && !(A && A.offPunch) && !(p.st === ST.GRAB && !(GA && GA.two))) {
     ow = w;
     const g2 = grip > 0 ? -14 : wd.grip2;
     offArm = ik(sh.x, sh.y, mainArm.hx + Math.cos(w) * g2, mainArm.hy + Math.sin(w) * g2, SK.upper, SK.fore, 1);
@@ -911,7 +1003,7 @@ function computePose(p, now) {
     ff = sampleKeys(A.legK, p.af);
     fb = A.tuck ? A.tuck.slice() : [-16, 0];
   }
-  if (p.st === ST.GRAB) { const ga = grabAnim(p, style); if (ga.ff) { ff = ga.ff; fb = [-16, 0]; } }
+  if (GA && GA.ff && p.g) { ff = GA.ff; fb = GA.fb || [-16, 0]; }
   if (p.st === ST.HELD) { ff = [8, 0]; fb = [-10, 0]; const hp = heldPath(game && game.players[1 - p.idx]); if (hp && hp.tag === 'kneel') { ff = [22, 0]; fb = [-24, 0]; } }
   const legF = ik(hip.x, hip.y, ff[0], ff[1], SK.thigh, SK.shin, -1);
   const legB = ik(hip.x, hip.y, fb[0], fb[1], SK.thigh, SK.shin, -1);
@@ -923,7 +1015,7 @@ function computePose(p, now) {
     kf: { x: legF.ex, y: legF.ey }, ff: { x: legF.hx, y: legF.hy },
     kb: { x: legB.ex, y: legB.ey }, fb: { x: legB.hx, y: legB.hy },
   };
-  const rot = A && A.rotK ? sampleKeys(A.rotK, p.af)[0] : 0;
+  const rot = A && A.rotK ? sampleKeys(A.rotK, p.af)[0] : GA && GA.rot ? GA.rot : 0;
   if (rot) rotatePose(pose, rot);
   return pose;
 }
@@ -966,7 +1058,9 @@ function bladeSeg(p, pose, arm, ox = p.x, oy = p.y) {
 function hurtbox(p, ox = p.x, oy = p.y) {
   const hh = HURT_H * (p.cr ? 0.62 : 1);
   const s = p.hs, w = HURT_W * s, h = hh * s, cy = oy - hh / 2;
-  return { x0: ox - w / 2, x1: ox + w / 2, y0: cy - h / 2, y1: cy + h / 2 };
+  /* a launched fighter is easier to reach: the box stretches down and out a little, so juggles connect */
+  const jx = p.lau && !p.g && p.st === ST.HIT ? 10 : 0, jy = jx ? 70 : 0;
+  return { x0: ox - w / 2 - jx, x1: ox + w / 2 + jx, y0: cy - h / 2, y1: cy + h / 2 + jy };
 }
 
 function segHitsRect(seg, rect) {
@@ -982,12 +1076,12 @@ function segHitsRect(seg, rect) {
 }
 
 /* ----------------------------- 플레이어 ----------------------------- */
-function makePlayer(idx, charId, handicapped) {
+function makePlayer(idx, charId) {
   const ch = CHAR[charId] || CHARACTERS[0];
-  const maxHp = Math.round(BASE_HP * ch.hp * (handicapped ? 1.5 : 1));
+  const maxHp = Math.round(BASE_HP * ch.hp);
   const p = {
-    idx, c: ch.id, maxHp, hp: maxHp, hc: !!handicapped,
-    ws: handicapped ? 1.3 : 1, hs: handicapped ? 0.8 : 1,
+    idx, c: ch.id, maxHp, hp: maxHp,
+    ws: 1, hs: 1, /* weapon and hurtbox scale (kept at 1: the old handicap mode is gone) */
     x: 0, y: GROUND, z: 0, vx: 0, vy: 0, vz: 0, f: 1, g: true,
     st: ST.IDLE, af: -1, an: 0, hm: {}, df: 0, dd: 1, dcd: 0, inv: 0, fl: 0, hit: 0, kt: 0,
     mv: 'n', mp: 0, gd: GUARD_MAX, bs: 0, dz: 0, backT: 0, cs: 0, cw: 0, ak: false,
@@ -995,6 +1089,7 @@ function makePlayer(idx, charId, handicapped) {
     rx: 0, ry: GROUND, rz: 0, wp: 0, hpLag: maxHp, trails: {}, trailAf: -1, ghosts: [],
     mount: null, lootWep: null, jTap: 0, mountHit: null, mountTip: 0, drunk: 0, drunkRage: 0,
     gp: 0, gt: 0, lgc: 0, bg: 0, cr: 0, thr: 0, fin: 0, ex: 0, rg: 0, lk: 0,
+    sig: 0, lau: 0, jg: 0, ch: 0, gch: 0, lcn: 0,
   };
   resetPlayer(p);
   return p;
@@ -1011,7 +1106,7 @@ function resetPlayer(p) {
   p.ad = false; p.bj = p.ba = p.bd = p.bsp = p.bu = 0; p.prevSeg = null; p.trails = {}; p.trailAf = -1; p.ghosts.length = 0;
   p.mount = null; p.lootWep = null; p.jTap = 0; p.mountHit = null; p.mountTip = 0;
   p.drunk = 0; p.drunkRage = 0; p.bnc = 0; p.spin = 0;
-  p.gp = 0; p.gt = 0; p.bg = 0; p.cr = 0; p.thr = 0; p.fin = 0; p.rag = null; p.ex = 0; p.rg = 0; p.lk = 0; p.ox = p.x; p.oy = p.y;
+  p.gp = 0; p.gt = 0; p.bg = 0; p.cr = 0; p.thr = 0; p.fin = 0; p.rag = null; p.lau = 0; p.jg = 0; p.ch = 0; p.gch = 0; p.lcn = 0; p.ex = 0; p.rg = 0; p.lk = 0; p.ox = p.x; p.oy = p.y;
 }
 
 function newInput() {
@@ -1023,20 +1118,23 @@ let game = null;
 let eventSeq = 0;
 
 function createGame(opts) {
-  const handicapIdx = opts.handicap ? (opts.mode === 'practice' ? 0 : 1) : -1;
   game = {
-    mode: opts.mode, me: opts.me, code: opts.code || '', handicap: !!opts.handicap,
-    players: [makePlayer(0, opts.chars[0], handicapIdx === 0), makePlayer(1, opts.chars[1], handicapIdx === 1)],
+    mode: opts.mode, me: opts.me, code: opts.code || '',
+    winRounds: opts.winRounds || WIN_ROUNDS, label: opts.label || '',
+    players: [makePlayer(0, opts.chars[0]), makePlayer(1, opts.chars[1])],
     phase: PHASE.INTRO, pt: 0, round: 1, frame: 0, hitstop: 0, winner: -1,
     inputs: [newInput(), newInput()], pending: [], lastF: -1, seen: new Set(),
-    ai: { t: 0, mode: 'approach' }, lastRecv: performance.now(), projs: [],
+    ai: { t: 0, mode: 'approach', lvl: opts.cpu || 'normal' }, lastRecv: performance.now(), projs: [],
   };
+  if (opts.mode === 'practice' && AI_LEVELS[opts.cpu] && AI_LEVELS[opts.cpu].dmg !== 1) game.players[1].dmgMul = AI_LEVELS[opts.cpu].dmg;
+  setArena(arenaFor(opts));
 }
 
 function emit(ev) {
   ev.id = ++eventSeq;
   game.pending.push(ev);
   handleEvent(ev);
+  if (game && game.tut) tutEvent(ev);
 }
 
 /* ----------------------------- 호스트 물리 시뮬레이션 ----------------------------- */
@@ -1049,7 +1147,9 @@ function simStep() {
   if (g.phase === PHASE.INTRO && g.pt >= introLen(g)) { g.phase = PHASE.FIGHT; g.pt = 0; }
 
   const P = g.players, ctrl = g.phase === PHASE.FIGHT;
-  if (g.mode === 'practice') updateAI(g.ai, P[1], P[0], g.inputs[1]);
+  if (g.tut) tutorialStep(g);
+  else if (g.trailer) trailerStep(g);
+  else if (g.mode === 'practice') updateAI(g.ai, P[1], P[0], g.inputs[1]);
   updatePlayer(P[0], g.inputs[0], P[1], ctrl);
   updatePlayer(P[1], g.inputs[1], P[0], ctrl);
   if (g.phase === PHASE.INTRO && g.round === 1) introWalk(g);
@@ -1070,13 +1170,27 @@ function simStep() {
   } else g.projs.length = 0;
   for (const p of P) storePrevSeg(p);
 
-  if (g.phase === PHASE.KO && g.pt >= KO_FRAMES) nextRound();
+  if (g.phase === PHASE.KO && g.pt >= KO_FRAMES + (matchWinner(g) !== -2 ? MATCH_END_FRAMES : 0)) { if (g.tut) g.tut.exit = 1; else if (!g.trailer) nextRound(); }
+}
+
+/* who has won the match: 0 or 1, -1 for a draw, -2 while it is still going */
+function matchWinner(g) {
+  if (!g || g.story || g.tut || g.players.length !== 2) return -2;
+  const need = g.winRounds || WIN_ROUNDS, a = g.players[0].wins >= need, b = g.players[1].wins >= need;
+  return a && b ? -1 : a ? 0 : b ? 1 : -2;
 }
 
 function nextRound() {
-  game.round++;
-  game.phase = PHASE.INTRO; game.pt = 0; game.winner = -1;
-  for (const p of game.players) resetPlayer(p);
+  const g = game, mw = matchWinner(g);
+  if (mw !== -2) {
+    if (g.onMatchEnd && g.onMatchEnd(mw)) return;
+    /* rematch: scores wiped, the fighters walk in again */
+    g.round = 0;
+    for (const p of g.players) { p.wins = 0; p.mp = 0; p.sig = 0; p.drunk = 0; }
+  }
+  g.round++;
+  g.phase = PHASE.INTRO; g.pt = 0; g.winner = -1;
+  for (const p of g.players) resetPlayer(p);
 }
 
 /* first round: the fighters walk in from the sides one after the other */
@@ -1090,13 +1204,21 @@ function introWalk(g) {
   }
 }
 
-function spend(p, amt) {
-  p.gd -= amt; p.rg = 36;
-  if (p.gd <= 0) {
-    p.gd = 0;
-    if (!p.ex) { p.ex = 1; emit({ k: 'winded', t: p.idx, x: r1(p.x), y: r1(p.y - 132) }); }
-  }
+function spend() { /* stamina was removed: attacks, grabs and dashes cost nothing */ }
+
+/* signature: three of a fighter's own feats fill the special gauge at once */
+function sigGain(p, what) {
+  if (!game || game.story || game.tut || !p || p.idx > 1) return;
+  const S = SIG[p.c];
+  if (!S || S.on !== what || p.mp >= METER_MAX || game.phase !== PHASE.FIGHT) return;
+  p.sig = (p.sig || 0) + 1;
+  if (p.sig >= 3) { p.sig = 0; p.mp = METER_MAX; emit({ k: 'sig', p: p.idx, x: r1(p.x), y: r1(p.y - 150), full: 1 }); }
+  else emit({ k: 'sig', p: p.idx, x: r1(p.x), y: r1(p.y - 150), n: p.sig });
 }
+const isHeavy = p => CHAR[p.c].fac === 'heavy';
+const isGrappler = p => CHAR[p.c].fac === 'grappler';
+const throwDmg = (p, d) => Math.round(d * (isGrappler(p) ? 1.3 : 1));
+const techWin = p => (isGrappler(p) ? 16 : TECH_WINDOW);
 
 /* duels: which step of the fighter's light chain comes next (pressed again inside the chain window, or cancelled from the last step) */
 function duelChainIdx(p, chaining) {
@@ -1107,7 +1229,7 @@ function duelChainIdx(p, chaining) {
 function startMove(p, kind) {
   if (game && !game.story && p.idx < 2) {
     if (STA[kind]) spend(p, STA[kind] * (CHAR[p.c].sta || 1));
-    p.cs = -1; p.cw = 0; /* the light chain sets its own step right after this */
+    p.cs = -1; p.cw = 0; p.lcn = 0; /* the light chain sets its own step right after this */
   }
   const mv = CHAR[p.c][MOVES[kind]] || CHAR[p.c].attack;
   p.mv = kind; p.af = 0; p.an++; p.hm = {}; p.ba = 0; p.prevSeg = null;
@@ -1192,6 +1314,7 @@ function updatePlayer(p, inp, opp, ctrl) {
   } else if (p.hit > 0) {
     p.hit--; p.cr = 0;
     p.st = ST.HIT;
+    if (p.lau && !p.g && p.hit < 2) p.hit = 2; /* launched: helpless until they land */
     if (p.hit === 0) {
       p.st = p.g ? ST.IDLE : ST.AIR;
       if (p.fin) knockOut(opp, p, -p.f * 2.5, -4); /* nobody executed them in time: they simply collapse */
@@ -1210,6 +1333,7 @@ function updatePlayer(p, inp, opp, ctrl) {
       if (mv.hop && p.af === mv.hop[0]) { p.vy = -mv.hop[1]; p.vx = p.f * mv.hop[2]; p.g = false; p.hopped = true; }
       if (mv.wave && p.af === mv.wave.f) spawnWave(p, mv.wave);
       if (mv.toss && p.af === mv.toss.f) tossJar(p, mv.toss);
+      if (mv.puck && p.af === mv.puck.f) slapPuck(p, mv.puck);
       if (p.af >= mv.total) {
         if (duel ? p.cs >= 0 : COMBO_MOVES.has(p.mv)) p.cw = COMBO_WINDOW;
         p.af = -1; p.mv = 'n'; mv = ch.attack;
@@ -1234,7 +1358,7 @@ function updatePlayer(p, inp, opp, ctrl) {
     const canDash = p.bd > 0 && p.dcd <= 0 && p.df <= 0 && (p.af < 0 || (!duel && p.af > mv.lastHitEnd)) && (p.g || !p.ad) && !(duel && (p.ex || p.lk > 0));
     if (canDash) {
       p.af = -1; p.mv = 'n'; p.df = DASH_FRAMES; p.dd = dir || (duel && inp.dx) || p.f;
-      p.inv = DASH_INV + (p.mount ? 5 : 0); p.dcd = ch.freeDash ? 26 : DASH_CD; p.bd = 0;
+      p.inv = DASH_INV + (p.mount ? 5 : 0); p.dcd = ch.freeDash || (duel && ch.fac === 'skirmisher') ? 26 : DASH_CD; p.bd = 0;
       if (duel && !ch.freeDash) spend(p, STA.dash);
       if (p.mount) p.df = DASH_FRAMES + 3; /* 기마 돌격 조금 더 김 */
       if (!p.g) { p.ad = true; p.vy = 0; }
@@ -1242,7 +1366,8 @@ function updatePlayer(p, inp, opp, ctrl) {
     }
     const free = p.af < 0 && p.df <= 0 && !(p.lk > 0);
     /* light chains: the next attack can be started from the recovery of the last one */
-    const chainOK = duel && ctrl && p.af >= 0 && p.g && p.df <= 0 && p.cs >= 0 && ch.chainSeq && p.cs < ch.chainSeq.length - 1 && p.af > mv.lastHitEnd + 2;
+    const chainOK = duel && ctrl && p.af >= 0 && p.g && p.df <= 0 && p.af > mv.lastHitEnd + 2
+      && ((p.cs >= 0 && ch.chainSeq && p.cs < ch.chainSeq.length - 1) || (p.mv === 'la' && p.lcn)); /* a launcher that landed can be followed up at once */
     if (free && ctrl && p.bsp > 0 && p.g) {
       p.bsp = 0;
       if (p.mp >= METER_MAX) {
@@ -1252,6 +1377,7 @@ function updatePlayer(p, inp, opp, ctrl) {
           p.drunkRage = Math.max(p.drunkRage || 0, 110);
         }
         startMove(p, 's');
+        if (duel) game.hitstop = Math.max(game.hitstop, 34); /* the fight freezes for the cut-in */
         emit({ k: 'sp', p: p.idx, c: p.c });
       }
     }
@@ -1265,12 +1391,12 @@ function updatePlayer(p, inp, opp, ctrl) {
       else {
         /* duel: K is the heavy attack (overhead), or a leg sweep (low) while crouching */
         /* duel: heavy (each fighter's own), a leg sweep (low) while crouching, or the projectile while holding back */
-        const kind = !p.g ? (p.ak ? null : 'j') : duel ? (down ? 'sw' : back && ch.backHeavy ? 'bh' : 'n3') : dir === toward ? 'k' : 'p';
+        const kind = !p.g ? (p.ak ? null : 'j') : duel ? (down ? 'la' : back && ch.backHeavy ? 'bh' : 'n3') : dir === toward ? 'k' : 'p';
         if (kind) {
           if (kind === 'j') p.ak = true;
           if (kind === 'n3' && !duel) { p.cs = CHAR[p.c].combo.length - 1; p.cw = 0; }
           startMove(p, kind);
-          emit({ k: 'sw', p: p.idx, c: p.c, kick: kind === 'n3' || kind === 'bh' ? 0 : 1 });
+          emit({ k: 'sw', p: p.idx, c: p.c, kick: kind === 'n3' || kind === 'bh' || kind === 'la' ? 0 : 1 });
         }
       }
     }
@@ -1329,7 +1455,7 @@ function updatePlayer(p, inp, opp, ctrl) {
   if (p.jTap > 0) p.jTap--;
 
   if (p.st === ST.HIT || p.st === ST.KO || p.st === ST.BLOCK || p.st === ST.DOWN) { p.vx *= p.g ? 0.85 : 0.99; p.vz *= p.g ? 0.85 : 0.99; }
-  if (!(p.df > 0 && !p.g)) p.vy += GRAVITY;
+  if (!(p.df > 0 && !p.g)) p.vy += GRAVITY * (p.lau && p.st === ST.HIT ? 0.72 : 1); /* a launched fighter hangs in the air a little */
   p.x += p.vx; p.y += p.vy; p.z += p.vz;
   if (p.z < Z_MIN) { p.z = Z_MIN; if (p.vz < 0) p.vz = 0; }
   if (p.z > Z_MAX) { p.z = Z_MAX; if (p.vz > 0) p.vz = 0; }
@@ -1343,6 +1469,15 @@ function updatePlayer(p, inp, opp, ctrl) {
     if (p.vy > 0) p.vy = 0;
     if (!p.g) {
       p.g = true; p.ad = false; p.ak = false;
+      if (p.lau) {
+        /* a launched fighter lands flat on their back, then gets up */
+        p.lau = 0; p.jg = 0;
+        if (p.st === ST.HIT && p.hp > 0 && !p.fin) {
+          p.st = ST.DOWN; p.hit = 0; p.kt = 0; p.bnc = 1; p.thr = 0; p.ch = 0; p.vx *= 0.4;
+          emit({ k: 'thud', x: r1(p.x), y: GROUND, z: 0 });
+          if (game && !game.story && p.idx < 2) sigGain(game.players[1 - p.idx], 'down');
+        }
+      }
       if (p.mv === 'j' && p.af >= 0) { p.af = -1; p.mv = 'n'; }
       if (p.hopped || fallV > 11) emit({ k: 'land', x: r1(p.x), y: GROUND, z: r1(p.z), hv: p.hopped && p.af >= 0 && moveOf(p).fin ? 1 : 0 });
       p.hopped = false;
@@ -1374,9 +1509,22 @@ function updatePlayer(p, inp, opp, ctrl) {
 }
 
 function separate(a, b) {
-  if (a.st === ST.KO || b.st === ST.KO || a.df > 0 || b.df > 0) return;
+  if (a.st === ST.KO || b.st === ST.KO) return;
   if (a.st >= ST.GRAB || b.st >= ST.GRAB) return;
   if (Math.abs(a.y - b.y) >= 90) return;
+  if (!game.story) {
+    /* duels: bodies are solid. Nobody walks or dashes through the other fighter (jumping over still works). */
+    const min = 46, dx0 = b.x - a.x, sg = dx0 > 0 ? 1 : dx0 < 0 ? -1 : (a.idx < b.idx ? 1 : -1);
+    let over = min - Math.abs(dx0);
+    if (over <= 0) return;
+    if (!a.g || !b.g) over = Math.min(over, 7); /* landing on someone slides off instead of snapping */
+    let ax = a.x - sg * over / 2, bx = b.x + sg * over / 2;
+    if (ax < 24) { bx += 24 - ax; ax = 24; } else if (ax > W - 24) { bx -= ax - (W - 24); ax = W - 24; }
+    if (bx < 24) { ax += 24 - bx; bx = 24; } else if (bx > W - 24) { ax -= bx - (W - 24); bx = W - 24; }
+    a.x = clamp(ax, 24, W - 24); b.x = clamp(bx, 24, W - 24);
+    return;
+  }
+  if (a.df > 0 || b.df > 0) return;
   if (Math.abs((a.z || 0) - (b.z || 0)) >= Z_HIT) return;
   const dx = b.x - a.x, dz = (b.z || 0) - (a.z || 0), min = 34;
   const dist = Math.hypot(dx, dz);
@@ -1396,6 +1544,12 @@ function storePrevSeg(p) {
 }
 
 function checkHits(att, def) {
+  if (att.af >= 0 && att.st === ST.ATK && def.df > 0 && def.inv > 0 && def.sgD !== att.an && !game.story) {
+    /* dashed through a live attack */
+    if (moveOf(att).hits.some(h => att.af >= h.from && att.af <= h.to) && Math.abs(att.x - def.x) < 150) {
+      def.sgD = att.an; emit({ k: 'dodge', x: r1(def.x), y: r1(def.y - 130) }); sigGain(def, 'dodge');
+    }
+  }
   if (att.af < 0 || att.st !== ST.ATK || def.st === ST.KO || def.st === ST.DOWN || def.st === ST.HELD || def.inv > 0) return;
   if (Math.abs((att.z || 0) - (def.z || 0)) > Z_HIT) return;
   const hits = moveOf(att).hits;
@@ -1451,7 +1605,7 @@ function damage(att, def, h, pt) {
     const lv = drunkLevel(att), rage = att.drunkRage > 0 ? (game.story ? 1.12 : 1.05) : 1;
     h = {
       ...h,
-      dmg: Math.max(1, Math.round(h.dmg * (game.story ? 1.08 + lv * 0.42 : 1 + lv * 0.18) * rage)),
+      dmg: Math.max(1, Math.round(h.dmg * (game.story ? 1.08 + lv * 0.42 : 1 + lv * 0.12) * rage)),
       kb: h.kb * (1.12 + lv * 0.38),
       up: (h.up ?? 3) * (1.05 + lv * 0.2),
     };
@@ -1471,11 +1625,23 @@ function damage(att, def, h, pt) {
     emit({ k: 'horse', x: r1(def.x), y: r1(def.y - 90), d: soak });
     if (def.mount.stam <= 0) dismountHorse(def, true);
   }
+  const duelHit = !g.story && att.idx !== def.idx && def.idx < 2 && att.idx < 2;
+  let pun = 0;
+  if (duelHit) {
+    /* punish: caught in the recovery of their own attack, or while dazed */
+    if ((dmv && def.af > dmv.lastHitEnd) || (def.dz > 0 && def.st === ST.HIT && !def.fin)) pun = 1;
+    if (pun && att.sgP !== att.an) { att.sgP = att.an; sigGain(att, 'punish'); }
+    /* every further attack before they recover does a little less.
+     * All the hits of one swing count once (so quick multi-hit fighters are not short-changed); a special counts hit by hit. */
+    if (!(def.hit > 0 && def.st === ST.HIT) || !def.ch) { def.ch = 0; def.chA = -1; }
+    if (att.mv === 's' || def.chA !== att.an) { def.ch++; def.chA = att.an; }
+    dmg = Math.max(1, Math.round(dmg * Math.max(0.5, 1 - (def.ch - 1) * 0.12) * (pun ? 1.25 : 1)));
+  }
   def.hp = Math.max(0, def.hp - dmg);
   def.fl = 10;
-  if (att.mv !== 's') att.mp = Math.min(METER_MAX, att.mp + dmg * (g.story ? 1.1 : 0.7));
+  if (att.mv !== 's') att.mp = Math.min(METER_MAX, att.mp + dmg * (g.story ? 1.1 : 0.5));
   if (!g.story && att.idx !== def.idx && att.af >= 0) att.gd = Math.min(GUARD_MAX, att.gd + 5); /* landing a hit gives a little stamina back */
-  def.mp = Math.min(METER_MAX, def.mp + dmg * (g.story ? 1.4 : 0.8));
+  def.mp = Math.min(METER_MAX, def.mp + dmg * (g.story ? 1.4 : 0.6));
   if (CHAR[att.c] && CHAR[att.c].drunk) att.drunk = Math.min(DRUNK_MAX, (att.drunk || 0) + 7 + dmg * 0.25);
   if (CHAR[def.c] && CHAR[def.c].drunk && def.hp > 0) {
     def.drunk = Math.min(DRUNK_MAX, (def.drunk || 0) + 10);
@@ -1485,19 +1651,49 @@ function damage(att, def, h, pt) {
   const armored = dmv && dmv.armor && def.af >= dmv.armor[0] && def.af <= dmv.armor[1] && def.hp > 0;
   if (armored) {
     def.vx += dir * 1.2;
+    if (duelHit) sigGain(def, 'armor');
   } else {
     def.af = -1; def.mv = 'n'; def.df = 0; def.bs = 0; def.cr = 0; def.gp = 0;
-    def.hit = Math.round(10 + dmg * 0.5);
+    def.hit = Math.round(10 + dmg * 0.5) + (pun ? 6 : 0);
     def.vx = dir * h.kb;
     def.vy = -(h.up ?? 3);
+    if (duelHit) {
+      def.dz = 0;
+      if (def.lau && !def.g) {
+        /* juggle: a launched fighter who is hit again pops back up, a little lower each time */
+        def.jg = (def.jg || 0) + 1;
+        if (def.jg >= JUGGLE_MAX) { def.vy = 7; def.vx = dir * 6; } /* spiked down: the juggle is over */
+        else { def.vy = -Math.max(5.5, 9 - def.jg * 1.2); def.vx = dir * Math.min(h.kb, 1.4); }
+      } else if (h.launch && def.hp > 0) {
+        def.lau = 1; def.jg = 0; def.vx = dir * 0.8; def.vy = -Math.min(h.up ?? 12, 13);
+        if (att.af >= 0) att.lcn = 1;
+      } else if (att.af >= 0 && !h.proj) {
+        /* stagger: hit by one part of a move or chain, they reel long enough for the next part to connect */
+        const amv = moveOf(att), seq = CHAR[att.c].chainSeq;
+        let need = 0;
+        for (const x of amv.hits) if (x.from > att.af) need = Math.max(need, x.to - att.af + 3);
+        if (seq && att.cs >= 0 && att.cs < seq.length - 1) {
+          const nx = CHAR[att.c][MOVES[seq[att.cs + 1]]];
+          need = Math.max(need, amv.lastHitEnd + 3 - att.af + firstActive(nx) + 9);
+        }
+        def.hit = Math.max(def.hit, Math.min(need, 80));
+        if (need > 0) def.vx = dir * Math.min(h.kb, 2); /* and they are not knocked out of reach */
+      }
+      if (h.stun) def.hit = Math.max(def.hit, h.stun);
+    }
     def.g = def.vy >= 0 && def.g;
     def.st = ST.HIT;
-    if (h.trip && def.hp > 0) knockDown(def, dir * 4, -6, false);
+    if (h.trip && def.hp > 0 && !def.lau) knockDown(def, dir * 4, -6, false);
   }
   if (def.x <= 34 || def.x >= W - 34) att.vx -= dir * h.kb * 0.7;
   const fin = att.af >= 0 && (moveOf(att).fin || att.mv === 's') ? 1 : 0;
   g.hitstop = Math.max(g.hitstop, def.grunt ? (fin ? 5 : 2) : fin ? 9 : dmg >= 18 ? 8 : 4);
-  emit({ k: 'hit', x: r1(pt.x), y: r1(pt.y), d: dmg, t: def.idx, hv: dmg >= 18 ? 1 : 0, a: armored ? 1 : 0, w: h.weak ? 1 : 0, g: def.grunt ? 1 : 0, fin, c: att.c, m: h.mix || 0 });
+  emit({ k: 'hit', x: r1(pt.x), y: r1(pt.y), d: dmg, t: def.idx, hv: dmg >= 18 ? 1 : 0, a: armored ? 1 : 0, w: h.weak ? 1 : 0, g: def.grunt ? 1 : 0, fin, c: att.c, m: h.mix || 0, pu: pun, la: def.lau && def.jg === 0 && h.launch && !armored ? 1 : 0 });
+  if (duelHit && att.af >= 0 && att.sgA !== att.an) {
+    const seqA = CHAR[att.c].chainSeq;
+    if (att.mv === 'n3' && h.hv) { att.sgA = att.an; sigGain(att, 'heavy'); }
+    else if (seqA && att.cs === seqA.length - 1) { att.sgA = att.an; sigGain(att, 'chain'); }
+  }
 
   if (def.hp <= 0 && g.mode === 'story') {
     def.st = ST.KO; def.af = -1; def.mv = 'n'; def.df = 0; def.hit = 0; def.kt = 0; def.dz = 0; def.bnc = 0;
@@ -1506,7 +1702,7 @@ function damage(att, def, h, pt) {
   } else if (def.hp <= 0) {
     if (h.hv && !def.fin && att.st !== ST.KO && att.idx !== def.idx) {
       /* a heavy blow took the last health: the loser is left reeling, open to an execution */
-      def.fin = 1; def.st = ST.HIT; def.hit = def.dz = FINISH_FRAMES; def.af = -1; def.mv = 'n'; def.df = 0; def.cr = 0;
+      def.fin = 1; def.lau = 0; def.st = ST.HIT; def.hit = def.dz = FINISH_FRAMES; def.af = -1; def.mv = 'n'; def.df = 0; def.cr = 0;
       def.vx = dir * 3; def.vy = Math.max(def.vy, -3); def.inv = 22;
       att.hm[def.idx] = 0xffff;
       g.hitstop = 16;
@@ -1517,7 +1713,7 @@ function damage(att, def, h, pt) {
 
 function knockOut(att, def, vx, vy) {
   const g = game;
-  def.hp = 0; def.fin = 0; def.st = ST.KO; def.af = -1; def.mv = 'n'; def.df = 0; def.hit = 0; def.kt = 0; def.dz = 0; def.bnc = 0; def.gp = 0; def.cr = 0;
+  def.hp = 0; def.fin = 0; def.lau = 0; def.st = ST.KO; def.af = -1; def.mv = 'n'; def.df = 0; def.hit = 0; def.kt = 0; def.dz = 0; def.bnc = 0; def.gp = 0; def.cr = 0;
   def.vx = vx; def.vy = vy; def.g = false; def.y = Math.min(def.y, GROUND);
   att.wins++;
   g.phase = PHASE.KO; g.pt = 0; g.hitstop = 18;
@@ -1528,6 +1724,8 @@ function knockOut(att, def, vx, vy) {
 function knockDown(def, vx, vy, thrown) {
   def.st = ST.DOWN; def.hit = 0; def.kt = 0; def.bnc = 0; def.g = false; def.af = -1; def.mv = 'n'; def.df = 0; def.cr = 0; def.dz = 0; def.gp = 0;
   def.vx = vx; def.vy = vy; def.thr = thrown ? 1 : 0; def.y = Math.min(def.y, GROUND - 1);
+  def.lau = 0; def.jg = 0; def.ch = 0;
+  if (game && !game.story && def.idx < 2) sigGain(game.players[1 - def.idx], 'down');
 }
 
 /* ----------------------------- grabs, throws, punishes and executions -----------------------------
@@ -1537,9 +1735,10 @@ function knockDown(def, vx, vy, thrown) {
 function grabReach(p, opp) {
   if (opp.st === ST.KO || opp.st === ST.DOWN || opp.st === ST.HELD || !opp.g || opp.mount) return false;
   if (opp.inv > 0 && !opp.fin) return false;
+  if (opp.st === ST.HIT && !(opp.dz > 0) && !opp.fin) return false; /* no grabbing someone who is reeling from a hit */
   const far = opp.fin || opp.dz > 0;
   const dx = (opp.x - p.x) * p.f;
-  return dx > -10 && dx < GRAB_RANGE * p.ws * (far ? 1.45 : 1) && Math.abs(opp.y - p.y) < 30;
+  return dx > -10 && dx < GRAB_RANGE * p.ws * (far ? 1.45 : 1) * (isGrappler(p) ? 1.2 : 1) && Math.abs(opp.y - p.y) < 30;
 }
 
 function startGrab(p, opp, down) {
@@ -1548,7 +1747,7 @@ function startGrab(p, opp, down) {
   p.f = opp.x >= p.x ? 1 : -1;
   p.vx = far ? p.f * 13 : 0; p.far = far ? 1 : 0;
   if (!far) { spend(p, STA.grab); emit({ k: 'gtell', p: p.idx, x: r1(p.x), y: r1(p.y - 150) }); }
-  p.gdn = down ? 1 : 0; /* remember crouch at the moment of the press (picks the second execution) */
+  p.gdn = down ? 1 : 0; p.gch = 0; /* remember crouch at the moment of the press (picks the second execution) */
   emit({ k: 'sw', p: p.idx, c: p.c, kick: 1 });
 }
 
@@ -1571,22 +1770,260 @@ function techBreak(p, opp, clash) {
 function connectGrab(p, opp, down) {
   const dazed = opp.dz > 0 && opp.st === ST.HIT, fin = !!opp.fin;
   opp.st = ST.HELD; opp.af = -1; opp.mv = 'n'; opp.df = 0; opp.hit = 0; opp.bs = 0; opp.dz = 0; opp.gp = 0; opp.bg = 0; opp.cr = 0;
-  opp.vx = opp.vy = opp.vz = 0; opp.f = -p.f;
+  opp.vx = opp.vy = opp.vz = 0; opp.f = -p.f; opp.ch = 0; opp.lau = 0;
+  if (!fin) sigGain(p, 'grab');
+  if (dazed && !fin) sigGain(p, 'punish');
   p.gp = fin ? (down ? GP.EXEC2 : GP.EXEC) : dazed ? GP.PUNISH : GP.HOLD;
   p.gt = 0; p.vx = 0;
+  startScene(p);
   game.hitstop = 5;
-  emit({ k: 'grab', p: p.idx, t: opp.idx, x: r1((p.x + opp.x) / 2), y: r1(p.y - 84), m: fin ? 2 : dazed ? 1 : 0 });
+  emit({ k: 'grab', p: p.idx, t: opp.idx, x: r1((p.x + opp.x) / 2), y: r1(p.y - 84), m: fin ? 2 : dazed ? 1 : 0, c: p.c, dn: fin && down ? 1 : 0 });
   placeHeld(p, opp);
 }
 
 const ease01 = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 const mix = (a, b, t) => a + (b - a) * t;
 
+/* ----------------------------- scenes: every fighter's own grab strike / punish (p) and execution (x) -----------------------------
+ * Times are sim frames from the start of the scene. All positions are in the attacker's space (x forward, y up from the ground).
+ *   m / o     main hand and off hand: [t, x, y, weaponAngle] relative to the shoulder
+ *   two       [from, to]: frames during which the off hand grips the weapon (two-handed swings)
+ *   lean, cr  body lean and crouch;  ff / fb  front and back foot;  ax / ay  the attacker's own movement (forward, height)
+ *   v         the victim: [t, distance, height of body middle, rotation, pivot height];  tag  the victim's pose from a frame on
+ *   hits      [t, share of the damage, effect, big?] blows before the last one;  end  [t, vx, vy, effect] the last blow and where it sends them
+ *   ext / bk  how much room the scene needs in front of / behind the attacker (so it never runs into the arena edge) */
+const SCN = {
+  liubei: {
+    p: { name: 'Cross Cut', len: 58, ext: 80,
+      m: [[6, -8, -34, -2.5], [12, 36, 16, 0.9], [18, 30, 20, 1.1], [26, 2, -26, -2.4], [32, -14, -8, -3.0], [37, 38, 2, -0.15], [46, 34, 8, 0.2]],
+      o: [[6, 30, -8, 0], [12, 4, -30, -2.3], [20, 36, 10, 0.6], [26, 20, 18, 0.4], [32, -12, 6, 3.0], [37, 36, 14, 0.3], [46, 30, 16, 0.5]],
+      lean: [[6, -0.1], [12, 0.3], [20, 0.32], [28, -0.12], [32, -0.2], [37, 0.42], [48, 0.15]],
+      v: [[0, 38, 60, 0, 60], [10, 36, 60, 0, 60], [13, 40, 60, -0.12, 60], [20, 42, 60, 0.12, 60], [36, 44, 60, 0, 60], [37, 46, 62, -0.2, 60]],
+      tag: [[12, 'gut']],
+      hits: [[12, 0.3, 'cut'], [20, 0.3, 'cut']], end: [37, 9, -7, 'cut'] },
+    x: { name: 'Blade Storm', len: 84, ext: 80,
+      m: [[8, -6, -32, -2.4], [12, 36, 14, 0.8], [16, 6, -22, -2.2], [22, 36, 0, 0.1], [27, 10, 20, 1.2], [34, -4, -40, -1.75], [40, -2, -42, -1.7], [46, 34, 26, 1.15], [60, 32, 28, 1.2]],
+      o: [[6, 30, -8, 0], [10, 4, -28, -2.3], [17, 36, 12, 0.7], [20, 8, -20, -2.1], [27, 36, -4, -0.1], [34, 6, -40, -1.5], [40, 8, -42, -1.45], [46, 36, 22, 1.0], [60, 34, 24, 1.1]],
+      lean: [[8, -0.1], [12, 0.3], [27, 0.3], [34, -0.2], [40, -0.25], [46, 0.55], [60, 0.4]],
+      ay: [[30, 0], [38, 52], [42, 50], [46, 0]],
+      cr: [[28, 0], [31, 14], [34, 0], [46, 0], [48, 20], [64, 12], [80, 0]],
+      v: [[0, 38, 60, 0, 60], [12, 40, 60, -0.1, 60], [17, 42, 60, 0.1, 60], [22, 44, 60, -0.1, 60], [27, 46, 60, 0.1, 60], [45, 48, 60, 0, 60], [46, 50, 44, 0.4, 30]],
+      tag: [[12, 'gut'], [30, 'kneel']],
+      hits: [[12, 0, 'cut'], [17, 0, 'cut'], [22, 0, 'cut'], [27, 0, 'cut']], end: [46, 2.5, 7, 'cut'] },
+  },
+  guanyu: {
+    p: { name: 'Knee and Cleave', len: 72, ext: 90, two: [16, 72],
+      m: [[14, 14, -6, -1.4], [24, -14, -34, -2.6], [36, -18, -32, -2.95], [40, 28, -10, -0.5], [43, 34, 24, 0.95], [56, 34, 24, 0.95]],
+      o: [[6, 30, 0, 0], [12, 20, 6, 0]],
+      lean: [[6, 0.3], [9, 0.34], [14, 0.05], [24, -0.22], [36, -0.3], [40, 0.3], [44, 0.5], [58, 0.35]],
+      ff: [[0, 14, 0], [5, 10, -18], [9, 32, -46], [13, 16, 0], [72, 14, 0]],
+      v: [[0, 38, 60, 0, 60], [9, 34, 60, 0, 60], [16, 56, 60, 0, 60], [40, 58, 60, 0, 60], [43, 62, 16, 1.45, 14]],
+      tag: [[9, 'gut']],
+      hits: [[9, 0.25, 'bam']], end: [43, 3, -5, 'cut'] },
+    x: { name: 'Headsman', len: 84, ext: 70, two: [16, 84],
+      m: [[14, 12, -6, -1.4], [24, -14, -34, -2.6], [34, -18, -32, -2.9], [38, 30, -8, -0.5], [42, 30, 22, 0.9], [62, 30, 22, 0.9]],
+      o: [[8, 30, 0, 0], [14, 14, 10, 0]],
+      lean: [[8, 0.3], [14, 0], [24, -0.22], [34, -0.28], [38, 0.35], [42, 0.45], [60, 0.35]],
+      ff: [[0, 14, 0], [4, 10, -18], [7, 30, -44], [11, 16, 0], [84, 14, 0]],
+      v: [[0, 38, 60, 0, 60], [8, 28, 60, 0, 60], [22, 40, 60, 0, 60], [84, 40, 60, 0, 60]],
+      tag: [[7, 'gut'], [8, 'kneel']],
+      hits: [[7, 0, 'bam']], end: [38, 10.5, -16, 'cut'] },
+  },
+  zhangfei: {
+    p: { name: 'Skewer Toss', len: 66, ext: 80, bk: -80, two: [8, 66],
+      m: [[8, 14, -6, -1.45], [12, -8, 10, 0.12], [16, 34, 6, 0.05], [22, 30, 2, -0.25], [34, 6, -30, -1.5], [46, -30, -8, -3.45], [54, -26, 0, -3.3]],
+      o: [[6, 30, 0, 0]],
+      lean: [[8, 0.1], [12, -0.12], [16, 0.36], [24, 0.1], [34, -0.22], [46, -0.48], [56, -0.2]],
+      v: [[0, 38, 60, 0, 60], [10, 62, 60, 0, 60], [16, 64, 60, 0, 60], [22, 62, 70, 0.2, 60], [34, 8, 158, 1.3, 60], [46, -62, 18, 2.7, 24]],
+      tag: [[16, 'gut']],
+      hits: [[16, 0.35, 'stab']], end: [46, -4, -5, 'bam'] },
+    x: { name: 'Hoist', len: 86, ext: 90, two: [8, 86],
+      m: [[8, 14, -6, -1.45], [11, -8, 10, 0.12], [14, 34, 6, 0.05], [20, 30, 2, -0.2], [34, 14, -22, -1.2], [50, 14, -24, -1.25], [54, 34, -12, -0.55], [62, 36, 10, 0.25]],
+      o: [[6, 30, 0, 0]],
+      lean: [[8, 0.1], [11, -0.12], [14, 0.36], [22, 0.1], [34, -0.2], [50, -0.26], [54, 0.4], [64, 0.2]],
+      v: [[0, 38, 60, 0, 60], [8, 64, 60, 0, 60], [14, 66, 60, 0, 60], [20, 64, 70, 0.15, 60], [34, 44, 176, 0.6, 60], [50, 44, 176, 0.6, 60], [54, 70, 170, 0.9, 60]],
+      tag: [[14, 'gut']],
+      hits: [[14, 0, 'stab', 1], [38, 0, 'roar']], end: [54, 14, -8, 'cut'] },
+  },
+  drunkfei: {
+    p: { name: 'Bar Brawl', len: 60, ext: 110,
+      o: [[6, 26, -12, 0], [34, 22, -8, 0], [38, 40, -4, 0], [46, 20, 10, 0]],
+      lean: [[6, -0.35], [10, 0.7], [16, -0.3], [22, 0.72], [28, -0.1], [34, -0.42], [38, 0.55], [48, 0.1]],
+      ax: [[0, 0], [30, -6], [34, -10], [38, 26], [60, 26]],
+      v: [[0, 38, 60, 0, 60], [8, 26, 60, 0, 60], [10, 28, 60, -0.1, 60], [20, 26, 60, 0, 60], [22, 28, 60, -0.15, 60], [34, 30, 60, 0, 60], [38, 62, 62, -0.3, 60]],
+      hits: [[10, 0.25, 'bam'], [22, 0.25, 'bam']], end: [38, 12, -7, 'bam'] },
+    x: { name: 'Last Call', len: 88, ext: 70, two: [30, 88],
+      m: [[26, 12, -2, -1.2], [32, -22, 18, 2.5], [36, -24, 20, 2.6], [40, 28, -22, -0.95], [46, 16, -36, -1.5], [60, 14, -34, -1.45]],
+      o: [[4, 30, -6, 0], [10, 10, -32, 0], [24, 10, -32, 0], [28, 14, 0, 0]],
+      lean: [[6, 0], [10, -0.4], [24, -0.45], [30, 0.2], [36, 0.35], [40, -0.1], [48, -0.3], [62, -0.1]],
+      v: [[0, 38, 60, 0, 60], [6, 44, 60, 0, 60], [12, 46, 60, 0.12, 60], [18, 46, 60, -0.12, 60], [24, 46, 60, 0.12, 60], [30, 46, 60, -0.1, 60], [39, 46, 60, 0, 60], [40, 48, 66, -0.3, 60]],
+      hits: [[16, 0, 'gulp']], end: [40, 5, -19, 'bam'] },
+  },
+  caocao: {
+    p: { name: 'Sweep and Pin', len: 62, ext: 70,
+      m: [[10, 14, -4, -1.35], [22, 12, -40, 1.5], [28, 12, -38, 1.55], [32, 24, 22, 1.5], [44, 24, 20, 1.5], [52, 16, -6, 0.4]],
+      o: [[6, 30, -4, 0], [12, 4, 16, 0], [22, 18, -36, 0], [32, 22, 16, 0], [46, 6, 18, 0]],
+      lean: [[6, 0.1], [10, -0.1], [22, -0.12], [28, -0.16], [32, 0.62], [44, 0.55], [54, 0.1]],
+      cr: [[0, 0], [24, 0], [32, 24], [44, 22], [56, 0]],
+      ff: [[0, 14, 0], [6, -4, -2], [11, 50, -6], [15, 22, 0], [62, 14, 0]],
+      v: [[0, 38, 60, 0, 60], [9, 38, 60, 0, 60], [18, 50, 14, -1.45, 14], [62, 50, 14, -1.45, 14]],
+      hits: [[10, 0.25, 'bam']], end: [32, 0, -3, 'stab'] },
+    x: { name: 'Quick Draw', len: 94, ext: 150, bk: -30,
+      m: [[8, 4, 20, 2.7], [28, 2, 22, 2.75], [31, 40, -4, 0.0], [34, 38, -2, 0.05], [46, 30, 8, 0.6], [52, 26, 26, 1.3], [70, 22, 26, 1.35]],
+      o: [[6, 10, 16, 0], [28, 8, 22, 0], [31, -14, 10, 0], [52, -8, 20, 0]],
+      lean: [[8, 0.3], [28, 0.36], [31, 0.5], [36, 0.35], [46, 0.15], [54, 0.05]],
+      cr: [[0, 0], [10, 16], [28, 18], [31, 20], [40, 14], [54, 0]],
+      ax: [[0, 0], [10, -18], [28, -20], [31, 112], [94, 112]],
+      v: [[0, 38, 60, 0, 60], [10, 40, 60, 0, 60], [94, 40, 60, 0, 60]],
+      tag: [[30, 'gut']],
+      hits: [[30, 0, 'cut', 1]], end: [52, -1.5, -3, 'cut'] },
+  },
+  zhaoyun: {
+    p: { name: 'Gale Flurry', len: 60, ext: 110, two: [8, 60],
+      m: [[8, 14, -6, -1.45], [10, 0, 8, 0.02], [12, 34, 0, -0.04], [15, 4, 8, 0.1], [17, 34, 8, 0.1], [20, 4, 4, -0.1], [22, 34, -8, -0.16], [25, 4, 10, 0.05], [27, 36, 2, 0], [33, -8, 26, 0.95], [38, 28, -28, -1.15], [46, 20, -34, -1.4]],
+      o: [[6, 30, 0, 0]],
+      lean: [[8, 0.1], [12, 0.3], [27, 0.32], [33, -0.05], [38, 0.22], [48, 0.05]],
+      v: [[0, 38, 60, 0, 60], [8, 76, 60, 0, 60], [12, 78, 60, -0.06, 60], [17, 80, 60, 0.06, 60], [22, 82, 60, -0.06, 60], [27, 84, 60, 0.06, 60], [37, 86, 60, 0, 60], [38, 88, 64, -0.2, 60]],
+      tag: [[12, 'gut']],
+      hits: [[12, 0.15, 'stab'], [17, 0.15, 'stab'], [22, 0.15, 'stab'], [27, 0.15, 'stab']], end: [38, 7, -11, 'cut'] },
+    x: { name: 'Skyfall', len: 86, ext: 130, two: [6, 86],
+      m: [[6, 14, -6, -1.45], [9, -6, 28, 0.9], [13, 30, -28, -1.15], [22, 12, -36, -1.5], [32, -8, -34, -2.1], [38, 30, 12, 0.95], [50, 28, 18, 1.05], [62, 20, 10, 0.4]],
+      o: [[5, 30, 0, 0]],
+      lean: [[6, 0.1], [9, 0.3], [13, 0.1], [22, -0.15], [32, -0.3], [38, 0.5], [50, 0.4], [62, 0.1]],
+      ay: [[18, 0], [32, 150], [37, 158], [39, 150], [52, 0]],
+      ax: [[0, 0], [18, 0], [34, 34], [52, 40], [86, 40]],
+      v: [[0, 38, 60, 0, 60], [11, 44, 60, 0, 60], [13, 46, 70, -0.2, 60], [30, 70, 228, -2.6, 60], [37, 76, 222, -3.3, 60], [38, 80, 205, -3.5, 60]],
+      hits: [[12, 0, 'cut', 1]], end: [38, 6, 15, 'stab'] },
+  },
+  lubu: {
+    p: { name: 'Throat Slam', len: 62, ext: 70,
+      o: [[8, 30, 0, 0], [26, 8, -44, 0], [36, 8, -44, 0], [42, 40, 6, 0], [50, 30, 10, 0]],
+      lean: [[8, 0.3], [26, -0.12], [36, -0.15], [42, 0.55], [50, 0.3]],
+      ff: [[0, 14, 0], [4, 10, -18], [7, 30, -44], [11, 16, 0], [62, 14, 0]],
+      v: [[0, 38, 60, 0, 60], [8, 26, 60, 0, 60], [26, 2, 140, 1.571, 60], [36, 2, 140, 1.571, 60], [42, 54, 10, 1.571, 8]],
+      tag: [[7, 'gut'], [14, 'held']],
+      hits: [[7, 0.25, 'bam']], end: [42, 3, -5, 'bam'] },
+    x: { name: 'Home Run', len: 84, ext: 80, two: [28, 84],
+      m: [[26, 14, -6, -1.45], [31, -26, -8, -2.85], [36, -28, -6, -3.0], [40, 36, -10, -0.15], [44, 28, 12, 0.9], [60, 26, 14, 0.95]],
+      o: [[8, 30, 0, 0], [20, 22, -40, 0], [25, 26, -50, 0], [28, 10, -20, 0]],
+      lean: [[8, 0.3], [20, -0.1], [25, -0.15], [31, -0.3], [36, -0.36], [40, 0.42], [46, 0.3], [62, 0.1]],
+      ff: [[0, 14, 0], [4, 10, -18], [7, 30, -44], [11, 16, 0], [84, 14, 0]],
+      v: [[0, 38, 60, 0, 60], [8, 30, 60, 0, 60], [20, 30, 118, 0.3, 60], [30, 36, 176, 1.3, 60], [36, 42, 150, 2.0, 60], [39, 48, 112, 2.5, 60], [40, 52, 108, 2.6, 60]],
+      tag: [[7, 'gut'], [12, 'held']],
+      hits: [[7, 0, 'bam']], end: [40, 18, -9, 'bam'] },
+  },
+  huangzhong: {
+    p: { name: 'Point Blank', len: 58, ext: 150,
+      m: [[10, 16, -4, -0.55], [18, 34, -8, 0], [32, 34, -8, 0], [38, 32, -4, 0]],
+      o: [[6, 30, -4, 0], [12, 10, 6, 0], [18, 30, -6, 0], [28, 2, -10, 0], [32, 2, -10, 0], [36, 22, -4, 0]],
+      lean: [[6, 0.1], [9, -0.25], [14, 0], [18, -0.08], [32, -0.12], [38, -0.04]],
+      ff: [[0, 14, 0], [5, 10, -20], [9, 50, -52], [14, 16, 0], [58, 14, 0]],
+      v: [[0, 38, 60, 0, 60], [8, 40, 60, 0, 60], [18, 112, 60, 0, 60], [31, 116, 60, 0, 60], [32, 120, 62, -0.2, 60]],
+      tag: [[9, 'gut']],
+      hits: [[9, 0.3, 'bam']], end: [32, 11, -5, 'shot'] },
+    x: { name: 'Pincushion', len: 96, ext: 190,
+      m: [[10, 16, -4, -0.55], [18, 34, -8, 0], [52, 34, -8, 0], [60, 32, -4, 0]],
+      o: [[6, 30, -4, 0], [12, 10, 6, 0], [18, 30, -6, 0], [32, 2, -10, 0], [36, 2, -10, 0], [38, 26, -6, 0], [41, 2, -10, 0], [43, 2, -10, 0], [45, 26, -6, 0], [49, 2, -10, 0], [52, 2, -10, 0], [56, 24, -4, 0]],
+      lean: [[6, 0.1], [9, -0.25], [14, 0], [18, -0.08], [52, -0.12], [60, -0.04]],
+      ff: [[0, 14, 0], [5, 10, -20], [9, 50, -52], [14, 16, 0], [96, 14, 0]],
+      v: [[0, 38, 60, 0, 60], [8, 40, 60, 0, 60], [20, 150, 60, 0, 60], [36, 152, 60, 0, 60], [38, 158, 60, -0.12, 60], [44, 160, 60, -0.05, 60], [46, 166, 60, -0.18, 60], [51, 168, 60, -0.1, 60], [52, 172, 62, -0.25, 60]],
+      tag: [[9, 'gut'], [22, 'held']],
+      hits: [[9, 0, 'bam'], [37, 0, 'shot'], [45, 0, 'shot']], end: [52, 10, -6, 'shot'] },
+  },
+  enforcer: {
+    p: { name: 'Drop the Gloves', len: 58, ext: 80,
+      m: [[6, -10, -6, -2.7], [44, -10, -6, -2.7]],
+      o: [[6, 30, -10, 0], [9, 6, -4, 0], [11, 38, -12, 0], [15, 8, -2, 0], [18, 38, -10, 0], [22, 6, -2, 0], [25, 38, -12, 0], [31, -8, 12, 0], [36, 26, -44, 0], [44, 18, -36, 0]],
+      lean: [[6, 0.1], [11, 0.35], [15, 0.1], [18, 0.38], [22, 0.1], [25, 0.4], [31, -0.25], [36, 0.3], [46, 0.05]],
+      v: [[0, 38, 60, 0, 60], [8, 30, 60, 0, 60], [11, 32, 60, -0.1, 60], [17, 30, 60, 0.02, 60], [18, 32, 60, -0.12, 60], [24, 30, 60, 0, 60], [25, 33, 60, -0.14, 60], [35, 32, 60, 0, 60], [36, 36, 70, -0.5, 60]],
+      hits: [[11, 0.2, 'bam'], [18, 0.2, 'bam'], [25, 0.2, 'bam']], end: [36, 4, -11, 'bam'] },
+    x: { name: 'Top Shelf', len: 84, ext: 80, two: [16, 84],
+      m: [[14, 12, -6, -1.4], [24, -16, -30, -2.5], [36, -22, -28, -2.8], [40, 20, 24, 1.0], [43, 34, 6, 0.2], [48, 30, -26, -0.9], [62, 26, -30, -1.1]],
+      o: [[8, 30, 0, 0], [14, 14, 10, 0]],
+      lean: [[8, 0.3], [14, 0], [24, -0.2], [36, -0.3], [40, 0.45], [44, 0.4], [50, 0.1], [62, 0]],
+      ff: [[0, 14, 0], [4, 10, -18], [7, 30, -44], [11, 16, 0], [84, 14, 0]],
+      v: [[0, 38, 60, 0, 60], [8, 28, 60, 0, 60], [22, 46, 60, 0, 60], [84, 46, 60, 0, 60]],
+      tag: [[7, 'gut'], [8, 'kneel']],
+      hits: [[7, 0, 'bam']], end: [41, 19, -10, 'bam'] },
+  },
+};
+
+function sceneOf(att) {
+  if (!att || att.st !== ST.GRAB) return null;
+  const S = SCN[att.c];
+  if (!S) return null;
+  return att.gp === GP.PUNISH || att.gp === GP.STRIKE ? S.p : att.gp === GP.EXEC ? S.x : null;
+}
+
+/* a scene needs room: its origin slides away from the arena edge during the first frames if it has to */
+function startScene(p) {
+  const S = sceneOf(p);
+  p.sx0 = p.sx = p.x;
+  if (!S) return;
+  const ext = S.ext || 60, bk = S.bk || 0;
+  p.sx = p.f > 0 ? clamp(p.x, 24 - bk, W - 24 - ext) : clamp(p.x, 24 + ext, W - 24 + bk);
+}
+
+function runScene(p, opp, gp, t) {
+  const S = sceneOf(p), exec = gp === GP.EXEC, endT = S.end[0];
+  const org = (p.sx0 ?? p.x) + ((p.sx ?? p.x) - (p.sx0 ?? p.x)) * ease01(t / 10);
+  p.x = clamp(org + p.f * (S.ax ? sampleKeys(S.ax, t)[0] : 0), 24, W - 24);
+  p.vx = 0;
+  if (S.ay) { const h = sampleKeys(S.ay, t)[0]; p.y = GROUND - h; p.vy = 0; p.g = h < 1; }
+  const hp = heldPath(p), vx0 = p.x + p.f * hp.cx, vy0 = GROUND - hp.cy;
+  if (t < endT) placeHeld(p, opp);
+  /* a punish on a dazed opponent hurts more than a strike out of a plain grab */
+  const total = exec ? 0 : gp === GP.PUNISH ? 24 : throwDmg(p, 14);
+  for (const h of S.hits) {
+    if (h[0] !== t) continue;
+    if (!exec && h[1] > 0) jab(p, opp, Math.max(1, Math.round(total * h[1])), vx0, vy0);
+    game.hitstop = Math.max(game.hitstop, h[3] ? 9 : 4);
+    emit({ k: 'xfx', x: r1(vx0), y: r1(vy0), kind: h[2], big: h[3] ? 1 : 0, c: p.c, t: opp.idx, ax: r1(p.x), f: p.f });
+  }
+  if (t === endT) {
+    const evx = S.end[1], evy = S.end[2];
+    emit({ k: 'xfx', x: r1(vx0), y: r1(vy0), kind: S.end[3] || 'bam', big: 1, c: p.c, t: opp.idx, ax: r1(p.x), f: p.f });
+    if (exec) {
+      p.mp = Math.min(METER_MAX, p.mp + 50);
+      emit({ k: 'execd', x: r1(vx0), y: r1(vy0), c: p.c, a: p.idx });
+      knockOut(p, opp, p.f * evx, evy);
+    } else {
+      const used = S.hits.reduce((n, h) => n + (h[1] || 0), 0);
+      opp.st = ST.HIT;
+      damage(p, opp, { dmg: Math.max(1, Math.round(total * (1 - used))), kb: 3, up: 0 }, { x: vx0, y: vy0 });
+      if (opp.st !== ST.KO) knockDown(opp, p.f * evx, evy, isHeavy(p) && Math.abs(evx) >= 9);
+    }
+  }
+  if (t >= S.len) { p.y = GROUND; p.g = true; endGrab(p); }
+}
+
+function sceneAnim(p, style, S) {
+  const t = p.gt, L = S.len, g = style.guard.main, i = style.idle.main, io = style.idle.off || [0, 0, 0];
+  const m = S.m
+    ? sampleKeys([[0, g[0], g[1], nearAngle(g[2], S.m[0][3])], ...S.m, [L, i[0], i[1], nearAngle(i[2], S.m[S.m.length - 1][3])]], t)
+    : g.slice(0, 3);
+  const o = sampleKeys([[0, 40, -6, 0], ...(S.o || [[10, io[0], io[1], io[2] || 0]]), [L, io[0], io[1], io[2] || 0]], t);
+  return {
+    m, o, lean: sampleKeys([[0, 0.2], ...S.lean, [L, 0]], t)[0],
+    ff: S.ff ? sampleKeys(S.ff, t) : null, fb: S.fb ? sampleKeys(S.fb, t) : null,
+    cr: S.cr ? sampleKeys(S.cr, t)[0] : 0, rot: S.rot ? sampleKeys(S.rot, t)[0] : 0,
+    two: !!S.two && t >= S.two[0] && t <= S.two[1],
+  };
+}
+
+
 /* Where the held fighter is, relative to the grabber: cx = how far in front, cy = height of the body's middle,
  * rot = body rotation, piv = height of the rotation point. Used by the simulation and by drawing, so they agree. */
 function heldPath(att) {
   if (!att || att.st !== ST.GRAB) return null;
   const t = att.gt;
+  const S = sceneOf(att);
+  if (S) {
+    const v = sampleKeys(S.v, t), ax = S.ax ? sampleKeys(S.ax, t)[0] : 0;
+    let tag = 'held', t0 = 0;
+    if (S.tag) for (const [tt, name] of S.tag) if (t >= tt) { tag = name; t0 = tt; }
+    return { cx: v[0] - ax, cy: v[1], rot: v[2], piv: v[3], tag, k: tag === 'kneel' ? ease01((t - t0) / 14) : 0 };
+  }
   switch (att.gp) {
     case GP.HOLD: return { cx: 38, cy: 60, rot: 0, piv: 60, tag: 'held' };
     case GP.FWD: { const s = ease01(t / 13); return { cx: 38 - 10 * s, cy: 60, rot: -0.12 * s, piv: 60, tag: 'held' }; }
@@ -1594,7 +2031,7 @@ function heldPath(att) {
       const s = ease01((t - 4) / 26), th = s * Math.PI;
       return { cx: Math.cos(th) * 39 - 1, cy: 60 + Math.sin(th) * 92 - s * 46, rot: -s * 1.5 * Math.PI, piv: 60 - s * 50, tag: 'held' };
     }
-    case GP.PUNISH: case GP.EXEC2: {
+    case GP.PUNISH: case GP.EXEC2: case GP.STRIKE: {
       if (t < 8) { const s = ease01(t / 8); return { cx: 38 - 12 * s, cy: 60, rot: 0, piv: 60, tag: 'gut' }; }
       if (t < 26) { const s = ease01((t - 8) / 18); return { cx: mix(26, 2, s), cy: mix(60, 140, s), rot: mix(0, 1.571, s), piv: 60, tag: 'held' }; }
       if (t < 36) return { cx: 2 + Math.sin(t * 1.7) * 1.5, cy: 140 + Math.sin(t * 2.3) * 1.5, rot: 1.571, piv: 60, tag: 'held' };
@@ -1635,13 +2072,13 @@ function updateGrab(p, inp, opp, dir, down) {
   p.vx *= gp === GP.REACH && p.far ? 0.86 : 0.8; p.vz = 0;
   const t = p.gt;
   if (gp === GP.REACH) {
-    const from = p.far ? 3 : GRAB_FROM, to = p.far ? 16 : GRAB_TO;
+    const gq = isGrappler(p) ? 3 : 0, from = p.far ? 3 : GRAB_FROM - gq, to = p.far ? 16 : GRAB_TO;
     if (t >= from && t <= to && grabReach(p, opp)) {
       if (opp.st === ST.GRAB && opp.gp === GP.REACH && opp.gt >= 3) techBreak(p, opp, true); /* both grabbed at once */
       else if (opp.st !== ST.GRAB) connectGrab(p, opp, down || p.gdn);
       return;
     }
-    if (!p.far && t === 11) p.vx = p.f * 7; /* slow wind-up first, then the lunge */
+    if (!p.far && t === 11 - gq) p.vx = p.f * 7; /* slow wind-up first, then the lunge */
     if (t >= GRAB_TOTAL) endGrab(p);
     return;
   }
@@ -1649,25 +2086,35 @@ function updateGrab(p, inp, opp, dir, down) {
   const front = { x: p.x + p.f * 30, y: p.y - 70 };
   if (gp === GP.HOLD) {
     placeHeld(p, opp);
-    if (t <= TECH_WINDOW && opp.bg > 0) { techBreak(p, opp, false); return; }
-    if (t >= HOLD_FRAMES) { p.gp = dir === -p.f ? GP.BACK : GP.FWD; p.gt = 0; emit({ k: 'sw', p: p.idx, c: p.c, kick: 1 }); }
+    if (t <= techWin(p) && opp.bg > 0) { techBreak(p, opp, false); return; }
+    /* the grabber picks: the grab key again = their own strike, an arrow key = a throw to that side */
+    if (p.bg > 0) { p.bg = 0; p.gch = 3; }
+    else if (p.gch !== 3 && dir) p.gch = dir === p.f ? 1 : 2;
+    if (t > techWin(p) && (p.gch || t >= HOLD_FRAMES)) {
+      const c = p.gch || 1; p.gch = 0;
+      p.gp = c === 3 ? GP.STRIKE : c === 2 ? GP.BACK : GP.FWD; p.gt = 0;
+      if (c === 3) { startScene(p); const S = sceneOf(p); if (S) emit({ k: 'strike', x: r1(p.x + p.f * 20), y: r1(p.y - 150), c: p.c }); }
+      emit({ k: 'sw', p: p.idx, c: p.c, kick: 1 });
+    }
   } else if (gp === GP.FWD) {
     if (t < FWD_REL) placeHeld(p, opp);
     else if (t === FWD_REL) {
       opp.y = GROUND; opp.st = ST.HIT;
-      damage(p, opp, { dmg: 9, kb: 13, up: 8 }, front);
-      if (opp.st !== ST.KO) knockDown(opp, p.f * 13, -8, true);
+      damage(p, opp, { dmg: throwDmg(p, 10), kb: 13, up: 8 }, front);
+      if (opp.st !== ST.KO) knockDown(opp, p.f * 13, -8, isHeavy(p)); /* only Heavy Hitters wall-splat */
     }
     if (t >= FWD_TOTAL) endGrab(p);
   } else if (gp === GP.BACK) {
     if (t < BACK_REL) placeHeld(p, opp);
     else if (t === BACK_REL) {
       opp.y = GROUND - 4; opp.st = ST.HIT;
-      damage(p, opp, { dmg: 12, kb: 5, up: 0 }, { x: opp.x, y: GROUND - 14 });
-      if (opp.st !== ST.KO) knockDown(opp, -p.f * 5, 7, false);
+      damage(p, opp, { dmg: throwDmg(p, 10), kb: 5, up: 0 }, { x: opp.x, y: GROUND - 14 });
+      if (opp.st !== ST.KO) knockDown(opp, -p.f * 12, -7, isHeavy(p));
     }
     if (t >= BACK_TOTAL) endGrab(p);
-  } else if (gp === GP.PUNISH) {
+  } else if (sceneOf(p)) {
+    runScene(p, opp, gp, t);
+  } else if (gp === GP.PUNISH || gp === GP.STRIKE) {
     if (t < 42) placeHeld(p, opp);
     if (t === 7) jab(p, opp, 5, front.x, front.y);
     if (t === 42) {
@@ -1724,9 +2171,11 @@ const GRAB_ANIM = {
     swing: [[24, -14, -34, -2.6], [34, -18, -32, -2.9], [38, 30, -8, -0.5], [42, 30, 22, 0.9], [62, 30, 22, 0.9]],
   },
 };
-GRAB_ANIM[GP.PUNISH] = GRAB_ANIM.lift; GRAB_ANIM[GP.EXEC2] = GRAB_ANIM.lift;
+GRAB_ANIM[GP.PUNISH] = GRAB_ANIM.lift; GRAB_ANIM[GP.EXEC2] = GRAB_ANIM.lift; GRAB_ANIM[GP.STRIKE] = GRAB_ANIM.lift;
 
 function grabAnim(p, style) {
+  const S = sceneOf(p);
+  if (S) return sceneAnim(p, style, S);
   const a = GRAB_ANIM[p.gp] || GRAB_ANIM[GP.HOLD], t = p.gt;
   const g = style.guard.main, i = style.idle.main;
   let m = g.slice(0, 3);
@@ -1736,13 +2185,15 @@ function grabAnim(p, style) {
 
 function block(att, def, h, pt) {
   const dir = att.x <= def.x ? 1 : -1;
-  const chip = att.mv === 's' ? Math.round(h.dmg * 0.25) : 0;
+  /* specials chip through a block; so do the hits of a guard-crushing fighter */
+  const crush = !game.story && CHAR[att.c] && CHAR[att.c].crush > 1;
+  const chip = att.mv === 's' ? Math.round(h.dmg * 0.25) : crush ? Math.max(1, Math.round(h.dmg * 0.22)) : 0;
   if (chip) def.hp = Math.max(1, def.hp - chip);
   def.st = ST.BLOCK;
   def.bs = Math.round(8 + h.dmg * 0.45);
   def.vx = dir * h.kb * 0.6;
   const guardMul = CHAR[def.c] && CHAR[def.c].drunk ? 1.55 : 1;
-  def.gd -= (h.gd ?? h.dmg * (game.story ? 1.6 : 1.1)) * guardMul * ((CHAR[att.c] && CHAR[att.c].crush) || 1);
+  if (game.story) def.gd -= (h.gd ?? h.dmg * 1.6) * guardMul;
   def.mp = Math.min(METER_MAX, def.mp + h.dmg * 0.6);
   if (att.mv !== 's') att.mp = Math.min(METER_MAX, att.mp + h.dmg * 0.3);
   if (def.x <= 34 || def.x >= W - 34) att.vx -= dir * h.kb * 0.6;
@@ -1760,10 +2211,11 @@ function block(att, def, h, pt) {
 function parry(att, def, pt) {
   const dir = att.x <= def.x ? 1 : -1;
   att.af = -1; att.mv = 'n'; att.df = 0; att.prevSeg = null;
-  att.st = ST.HIT; att.hit = 30; att.dz = 30; att.vx = -dir * 4; att.fl = 6;
+  att.st = ST.HIT; att.hit = 46; att.dz = 46; att.vx = -dir * 4; att.fl = 6; att.lau = 0;
   def.backT = PARRY_WINDOW + 1;
   def.mp = Math.min(METER_MAX, def.mp + 18);
-  game.hitstop = 10;
+  game.hitstop = 12;
+  sigGain(def, 'parry');
   emit({ k: 'parry', x: r1(pt.x), y: r1(pt.y), t: def.idx });
 }
 
@@ -1794,6 +2246,7 @@ function doRoar(p, opp) {
 
 /* ----------------------------- 연습 모드 CPU ----------------------------- */
 function updateAI(ai, me, opp, inp) {
+  const L = AI_LEVELS[ai.lvl] || AI_LEVELS.normal;
   inp.l = inp.r = inp.f = inp.b = inp.a = false;
   if (game.phase !== PHASE.FIGHT || me.st === ST.KO) return;
   const dx = opp.x - me.x, adx = Math.abs(dx), dir = dx >= 0 ? 1 : -1, dist = adx;
@@ -1802,7 +2255,7 @@ function updateAI(ai, me, opp, inp) {
   /* grabbed: sometimes breaks free in time */
   if (me.st === ST.HELD) {
     if (opp.gp === GP.HOLD) {
-      if (ai.tech == null) ai.tech = Math.random() < 0.3 ? 8 + ((Math.random() * 18) | 0) : -1;
+      if (ai.tech == null) ai.tech = Math.random() < L.tech ? 4 + ((Math.random() * (techWin(opp) - 5)) | 0) : -1;
       if (opp.gt === ai.tech) inp.gc++;
     }
     return;
@@ -1810,8 +2263,14 @@ function updateAI(ai, me, opp, inp) {
   ai.tech = null;
   if (me.st === ST.GRAB) {
     if (me.gp === GP.HOLD) {
-      if (ai.thr == null) ai.thr = Math.random() < 0.35;
-      if (ai.thr) { inp.l = me.f > 0; inp.r = me.f < 0; }
+      if (ai.thr == null) {
+        const r = Math.random(), wallFwd = me.f > 0 ? me.x > W / 2 : me.x < W / 2;
+        /* 3 = strike, 1 = throw forward, 2 = throw behind. Heavy Hitters throw towards the nearer wall. */
+        ai.thr = isHeavy(me) ? (r < 0.3 ? 3 : wallFwd ? 1 : 2) : r < 0.45 ? 3 : r < 0.72 ? 2 : 1;
+      }
+      if (ai.thr === 3) { if (me.gt === techWin(me) + 2) inp.gc++; }
+      else if (ai.thr === 2) { inp.l = me.f > 0; inp.r = me.f < 0; }
+      else { inp.l = me.f < 0; inp.r = me.f > 0; }
     } else if (me.gp === GP.REACH && opp.fin) inp.b = !!ai.exv;
     return;
   }
@@ -1823,24 +2282,28 @@ function updateAI(ai, me, opp, inp) {
       if (!ai.exw) ai.exv = Math.random() < 0.5;
       ai.exw = (ai.exw || 0) + 1;
       if (ai.exw > 35 && dist < 170 && me.af < 0) inp.gc++;
-    } else if (dist < 120 && me.af < 0 && Math.random() < 0.1) inp.gc++;
+    } else if (dist < 120 && me.af < 0 && Math.random() < L.punish) {
+      /* punish a dazed opponent with a grab, or with a launcher into a juggle */
+      if (ai.pl == null) ai.pl = Math.random() < 0.4;
+      if (!ai.pl) inp.gc++; else if (dist < 84) { inp.b = true; inp.l = inp.r = false; inp.uc++; }
+    }
     return;
   }
-  ai.exw = 0;
+  ai.exw = 0; ai.pl = null;
 
   if (--ai.t <= 0) {
     ai.t = 10 + (Math.random() * 22) | 0;
     const r = Math.random();
     ai.mode = dist > range ? (r < 0.85 ? 'approach' : 'wait') : (r < 0.22 ? 'retreat' : r < 0.42 ? 'wait' : 'approach');
     const gr = Math.random();
-    ai.guard = gr < 0.3 ? 'hold' : gr < 0.38 ? 'parry' : null;
+    ai.guard = gr < L.hold ? 'hold' : gr < L.hold + L.parry ? 'parry' : null;
     ai.low = Math.random() < 0.3;
   }
   if (opp.an !== ai.oan) {
-    ai.oan = opp.an; ai.read = Math.random() < 0.5;
+    ai.oan = opp.an; ai.read = Math.random() < L.read;
     /* an opponent who keeps swinging (second hit of a chain onwards) gets blocked, and sometimes parried: mashing does not work */
     const cr = Math.random();
-    ai.cg = opp.cs >= 1 ? (cr < 0.25 ? 'parry' : cr < 0.85 ? 'hold' : null) : null;
+    ai.cg = opp.cs >= 1 ? (cr < L.cgParry ? 'parry' : cr < L.cgParry + L.cgHold ? 'hold' : null) : null;
   }
   if (opp.af < 0) ai.cg = null;
   let mv = 0, crouch = false;
@@ -1857,7 +2320,7 @@ function updateAI(ai, me, opp, inp) {
   if (tired && dist < 200) { mv = -dir; crouch = false; }
   inp.l = mv < 0; inp.r = mv > 0; inp.b = crouch;
   /* sees a grab winding up: sometimes swats it away with a quick attack */
-  if (opp.st === ST.GRAB && opp.gp === GP.REACH && !opp.far && dist < 110 && me.af < 0 && !tired && Math.random() < 0.05) inp.ac++;
+  if (opp.st === ST.GRAB && opp.gp === GP.REACH && !opp.far && dist < 110 && me.af < 0 && !tired && Math.random() < L.swat) inp.ac++;
   if (me.mp >= METER_MAX && me.af < 0 && dist < AI_SP_RANGE[me.c] * me.ws && Math.random() < 0.05) {
     if (me.c !== 'caocao' || (opp.af >= 0 && opp.af < 8)) inp.sc++;
   }
@@ -1869,11 +2332,11 @@ function updateAI(ai, me, opp, inp) {
     else if (adx > 200 && Math.random() < 0.35) mv = 0;
     inp.l = mv < 0; inp.r = mv > 0;
     if (me.af < 0 && level && !tired) {
-      if (dist < 95 && Math.random() < 0.1) { if (Math.random() < 0.3) { inp.b = true; inp.l = inp.r = false; } inp.ac++; }
+      if (dist < 95 && Math.random() < L.atk * 1.3) { if (Math.random() < 0.3) { inp.b = true; inp.l = inp.r = false; } inp.ac++; }
     }
   } else if (me.af < 0 && level && !tired) {
-    if ((opp.st === ST.GUARD || opp.st === ST.BLOCK) && dist < 66 && Math.random() < 0.06) inp.gc++;
-    else if (dist < range && Math.random() < 0.075) {
+    if ((opp.st === ST.GUARD || opp.st === ST.BLOCK) && dist < 66 && Math.random() < L.grab) inp.gc++;
+    else if (dist < range && Math.random() < L.atk) {
       const r = Math.random();
       if (r < 0.58) inp.ac++;
       else if (r < 0.74) inp.uc++;
@@ -1885,23 +2348,184 @@ function updateAI(ai, me, opp, inp) {
   /* keeps a chain going, or ends it early with a heavy */
   if (myMv && seq && me.cs >= 0 && me.cs < seq.length - 1 && me.af > myMv.lastHitEnd + 2 && !tired && dist < range * 1.4) {
     if (ai.chn !== me.an) { ai.chn = me.an; ai.chv = Math.random(); }
-    if (ai.chv < 0.55) inp.ac++; else if (ai.chv < 0.68) inp.uc++;
+    if (ai.chv < L.chain) inp.ac++; else if (ai.chv < L.chain + 0.13) inp.uc++;
   }
+  /* a launcher that landed: follow it up with a chain */
+  if (myMv && me.mv === 'la' && me.lcn && me.af > myMv.lastHitEnd + 2 && Math.random() < 0.3 + L.chain * 0.6) inp.ac++;
   /* sometimes feints a heavy, then goes for a grab or a quick hit */
   if (myMv && myMv.feintEnd) {
-    if (ai.fan !== me.an) { ai.fan = me.an; ai.fat = Math.random() < 0.22 ? 5 + ((Math.random() * Math.max(1, myMv.feintEnd - 6)) | 0) : -1; }
+    if (ai.fan !== me.an) { ai.fan = me.an; ai.fat = Math.random() < L.feint ? 5 + ((Math.random() * Math.max(1, myMv.feintEnd - 6)) | 0) : -1; }
     if (me.af === ai.fat) { inp.gc++; ai.ff = 13; ai.fgrab = Math.random() < 0.5; }
   }
   if (ai.ff > 0 && me.af < 0) { if (--ai.ff === 1) { if (ai.fgrab && dist < 80) inp.gc++; else if (dist < range) inp.ac++; } }
   /* projectile fighters throw from range (hold back + heavy) */
   if (CHAR[me.c].backHeavy && me.af < 0 && level && !tired) {
     const lob = me.c === 'drunkfei';
-    if (dist > (lob ? 270 : 210) && dist < (lob ? 420 : 600) && Math.random() < 0.03) { inp.l = dir > 0; inp.r = dir < 0; inp.b = false; inp.uc++; }
+    if (dist > (lob ? 270 : 210) && dist < (lob ? 420 : 600) && Math.random() < L.proj) { inp.l = dir > 0; inp.r = dir < 0; inp.b = false; inp.uc++; }
   }
-  if (opp.af >= 0 && opp.af < 10 && dist < 170 && me.dcd <= 0 && Math.random() < 0.05) {
+  if (opp.af >= 0 && opp.af < 10 && dist < 170 && me.dcd <= 0 && Math.random() < L.dodge) {
     inp.l = dir > 0; inp.r = dir < 0; inp.b = false; inp.dc++;
   }
   if (Math.random() < 0.006 || (opp.y < me.y - 60 && Math.random() < 0.03)) inp.jc++;
+}
+
+/* ----------------------------- CPU difficulty -----------------------------
+ * Chances are per decision or per frame (see updateAI). dmg scales the damage the CPU deals. */
+const AI_LEVELS = {
+  easy:   { label: 'Easy',   atk: 0.04,  read: 0.15, hold: 0.15, parry: 0,    cgParry: 0,    cgHold: 0.35, tech: 0.1,  punish: 0.04, swat: 0.01, grab: 0.03, feint: 0,    proj: 0.015, dodge: 0.015, chain: 0.3,  dmg: 0.8 },
+  normal: { label: 'Normal', atk: 0.075, read: 0.5,  hold: 0.3,  parry: 0.08, cgParry: 0.25, cgHold: 0.6,  tech: 0.3,  punish: 0.1,  swat: 0.05, grab: 0.06, feint: 0.22, proj: 0.03,  dodge: 0.05,  chain: 0.55, dmg: 1 },
+  hard:   { label: 'Hard',   atk: 0.11,  read: 0.9,  hold: 0.4,  parry: 0.2,  cgParry: 0.45, cgHold: 0.5,  tech: 0.65, punish: 0.3,  swat: 0.12, grab: 0.1,  feint: 0.35, proj: 0.04,  dodge: 0.08,  chain: 0.7,  dmg: 1 },
+};
+
+/* ----------------------------- tutorial -----------------------------
+ * A guided practice fight against a dummy. Each step waits until the player has done the thing n times.
+ * {A} {S} {D} are the light, heavy and grab buttons (key names on a keyboard, button names on a phone). */
+const TUT_STEPS = [
+  { k: 'move', t: 'Move', n: 1, d: 'Walk with ← and →. Walk up to the dummy.', dt: 'Push the stick left or right to walk. Walk up to the dummy.' },
+  { k: 'dash', t: 'Dash', n: 2, d: 'Tap → twice quickly (or ← twice) to dash. A dash slips through attacks. Dash 2 times.', dt: 'Press Dash to dash the way you are holding the stick. A dash slips through attacks. Dash 2 times.' },
+  { k: 'jump', t: 'Jump and crouch', n: 2, d: 'Press ↑ to jump, then hold ↓ to crouch. Crouching ducks under HIGH attacks.', dt: 'Press Jump to jump, then pull the stick down to crouch. Crouching ducks under HIGH attacks.' },
+  { k: 'light', t: 'Light chain', n: 4, d: 'Press {A} to attack. Press {A} again as each swing ends to chain into the next hit. Land 4 hits.' },
+  { k: 'heavy', t: 'Heavy', n: 2, d: 'Press {S} for a heavy attack: slow to start, but it hits hard. Land 2.' },
+  { k: 'launch', t: 'Launcher', n: 2, d: 'Hold ↓ and press {S} for a launcher: it pops them into the air. Keep pressing {A} to juggle them before they land. Launch 2 times.', dt: 'Pull the stick down and press {S} for a launcher: it pops them into the air. Keep pressing {A} to juggle them before they land. Launch 2 times.' },
+  { k: 'feint', t: 'Feint', n: 2, d: 'Start a heavy with {S}, then press {D} before it swings to cancel it. A feint tricks your opponent into blocking. Do 2.' },
+  { k: 'block', t: 'Block', n: 3, d: 'Hold the arrow that points AWAY from the dummy to block. Start holding it just before the hit for a perfect block. Block 3 attacks.', dt: 'Hold the stick AWAY from the dummy to block. Start holding it just before the hit for a perfect block. Block 3 attacks.' },
+  { k: 'over', t: 'Overhead', n: 2, d: 'Watch the marker in front of an attacker. OVERHEAD comes down from above: block it standing, not crouching. Block 2.' },
+  { k: 'low', t: 'Low', n: 2, d: 'LOW attacks slip under a standing block. Hold ↓ and the away arrow together to block low. Block 2.', dt: 'LOW attacks slip under a standing block. Pull the stick down and away from the dummy (a diagonal) to block low. Block 2.' },
+  { k: 'grab', t: 'Grab', n: 2, d: 'Blocking does not stop a grab. Get close and press {D}. Once you have them, press {D} again for your strike, or hold ← or → to throw them that way. Grab 2 times.', dt: 'Blocking does not stop a grab. Get close and press {D}. Once you have them, press {D} again for your strike, or push the stick left or right to throw them that way. Grab 2 times.' },
+  { k: 'tech', t: 'Break free', n: 2, d: 'A red ! means a grab is coming. When the dummy grabs you, press {D} straight away to break free. Break 2 grabs.' },
+  { k: 'exec', t: 'Execution', n: 1, d: 'The dummy is almost beaten. Land a heavy ({S}) as the last hit, then walk up and press {D} to execute.' },
+];
+
+function startTutorial() {
+  const foe = selectedChar === 'guanyu' ? 'lubu' : 'guanyu';
+  createGame({ mode: 'practice', me: 0, chars: [selectedChar, foe], arena: 'dusk' });
+  game.tut = { i: 0, c: 0, ok: 0, cd: 80, f: {}, exit: 0 };
+  game.phase = PHASE.FIGHT; game.pt = FIGHT_BANNER + 1;
+  /* no intro here, so line the press counters up by hand: an old key press must not fire at the first step */
+  const p = game.players[0];
+  p.ljc = localInput.jc; p.lac = localInput.ac; p.ldc = localInput.dc; p.lsc = localInput.sc | 0; p.luc = localInput.uc | 0; p.lgc = localInput.gc | 0;
+  enterGame();
+}
+
+function tutCount(g) {
+  const T = g.tut, S = TUT_STEPS[T.i];
+  if (!S || T.ok > 0) return;
+  T.c++;
+  Sound.tone(700, 1000, 0.1, 'sine', 0.18);
+  if (T.c >= S.n) { T.ok = S.k === 'exec' ? 0 : 60; if (S.k !== 'exec') Sound.tone(880, 1320, 0.25, 'sine', 0.22); }
+}
+
+function tutNext(g) {
+  const T = g.tut;
+  T.i++; T.c = 0; T.f = {}; T.cd = 70;
+  if (T.i >= TUT_STEPS.length) { T.i = TUT_STEPS.length - 1; T.exit = 1; return; }
+  const S = TUT_STEPS[T.i];
+  if (S && S.k === 'exec') { const d = g.players[1]; d.hp = 14; }
+}
+
+/* called for every game event while the tutorial runs */
+function tutEvent(ev) {
+  const g = game, T = g.tut, S = TUT_STEPS[T.i];
+  if (!S || T.ok > 0) return;
+  switch (S.k) {
+    case 'dash': if (ev.k === 'dash' && ev.p === 0) tutCount(g); break;
+    case 'light': if (ev.k === 'hit' && ev.t === 1 && !ev.fin) tutCount(g); break;
+    case 'heavy': if (ev.k === 'hit' && ev.t === 1 && ev.fin) tutCount(g); break;
+    case 'launch': if (ev.k === 'hit' && ev.t === 1 && ev.la) tutCount(g); break;
+    case 'feint': if (ev.k === 'feint' && ev.p === 0) tutCount(g); break;
+    case 'block': case 'over': case 'low': if ((ev.k === 'block' || ev.k === 'parry') && ev.t === 0) tutCount(g); break;
+    case 'grab': if (ev.k === 'grab' && ev.p === 0) tutCount(g); break;
+    case 'tech': if (ev.k === 'tech') tutCount(g); break;
+    case 'exec': if (ev.k === 'ko' && ev.t === 1) { T.c = 1; T.fin = 1; } break;
+  }
+}
+
+/* runs the dummy and checks the steps that are about position rather than events */
+function tutorialStep(g) {
+  const T = g.tut, me = g.players[0], d = g.players[1], inp = g.inputs[1], S = TUT_STEPS[T.i];
+  inp.l = inp.r = inp.b = inp.a = false;
+  if (!S || g.phase !== PHASE.FIGHT) return;
+  /* nobody can lose during the lessons; the dummy never tires and never uses its special */
+  me.hp = me.maxHp; d.mp = 0; d.gd = GUARD_MAX; d.ex = 0;
+  if (S.k !== 'exec') d.hp = d.maxHp;
+  if (T.ok > 0) { if (--T.ok === 0) tutNext(g); return; }
+  if (T.cd > 0) T.cd--;
+  const dist = Math.abs(me.x - d.x), dir = me.x >= d.x ? 1 : -1;
+  const idle = d.af < 0 && d.hit <= 0 && d.g && d.st !== ST.GRAB && d.st !== ST.HELD && d.st !== ST.DOWN && d.df <= 0 && d.bs <= 0 && d.dz <= 0;
+  const ready = me.st !== ST.HIT && me.st !== ST.DOWN && me.st !== ST.HELD;
+  const close = range => { if (dist > range) { inp.l = dir < 0; inp.r = dir > 0; return false; } return true; };
+  switch (S.k) {
+    case 'move': if (dist < 110) tutCount(g); break;
+    case 'jump':
+      if (!me.g && !T.f.j) { T.f.j = 1; tutCount(g); }
+      if (me.cr && me.g && !T.f.c) { T.f.c = 1; tutCount(g); }
+      break;
+    case 'block': case 'over': case 'low':
+      if (idle && close(S.k === 'over' ? 150 : 95) && T.cd <= 0 && ready) {
+        startMove(d, S.k === 'block' ? 'n2' : S.k === 'over' ? 'n3' : 'lp');
+        emit({ k: 'sw', p: 1, c: d.c, kick: 0 });
+        T.cd = 120;
+      }
+      break;
+    case 'grab': /* the dummy turtles: crouch-blocking on the spot */
+      if (idle) { inp.b = true; inp.l = dir > 0; inp.r = dir < 0; }
+      break;
+    case 'tech':
+      if (idle && close(72) && T.cd <= 0 && ready && me.g && me.af < 0) { startGrab(d, me, false); T.cd = 160; }
+      break;
+  }
+}
+
+function tutSkip() {
+  const g = game, T = g && g.tut;
+  if (!T || T.ok > 0) return;
+  if (T.i >= TUT_STEPS.length - 1) T.exit = 1; else { T.ok = 1; }
+}
+
+function wrapText(c, text, maxW) {
+  const lines = [];
+  let cur = '';
+  for (const w of text.split(' ')) {
+    const t = cur ? cur + ' ' + w : w;
+    if (cur && c.measureText(t).width > maxW) { lines.push(cur); cur = w; } else cur = t;
+  }
+  if (cur) lines.push(cur);
+  return lines;
+}
+
+function drawTutorial(c) {
+  const T = game.tut, N = TUT_STEPS.length, S = TUT_STEPS[Math.min(T.i, N - 1)];
+  const K = FINE_POINTER ? { A: 'A', S: 'S', D: 'D' } : { A: 'Light', S: 'Heavy', D: 'Grab' };
+  const done = T.fin || game.phase === PHASE.KO;
+  const text = done ? (fx.exec > 0 ? 'Executed! That is everything. Try a fight against the CPU on Easy next.' : 'Knocked out! (Land a heavy as the last hit to set up an execution.) Try a fight against the CPU on Easy next.')
+    : (FINE_POINTER ? S.d : S.dt || S.d).replace(/\{([ASD])\}/g, (m, k) => K[k]);
+  const bw = 600, bx = (W - bw) / 2, by = 112;
+  c.save();
+  c.font = '600 15px sans-serif';
+  const lines = wrapText(c, text, bw - 36), bh = 40 + lines.length * 20 + 8;
+  c.fillStyle = 'rgba(243,234,210,0.94)'; c.strokeStyle = INK; c.lineWidth = 2.5;
+  c.beginPath(); c.roundRect(bx, by, bw, bh, 10); c.fill(); c.stroke();
+  c.textBaseline = 'alphabetic'; c.textAlign = 'left';
+  c.font = `900 19px ${SERIF}`; c.fillStyle = RED;
+  c.fillText(done ? 'Tutorial complete' : `${T.i + 1} / ${N}  ·  ${S.t}`, bx + 18, by + 26);
+  if (!done) {
+    /* progress pips for this step */
+    for (let i = 0; i < S.n; i++) {
+      c.beginPath(); c.arc(bx + bw - 22 - (S.n - 1 - i) * 18, by + 20, 6, 0, TAU);
+      c.fillStyle = i < T.c ? '#2e7d4f' : 'rgba(31,26,23,0.15)'; c.fill();
+      c.strokeStyle = INK; c.lineWidth = 1.5; c.stroke();
+    }
+  }
+  c.font = '600 15px sans-serif'; c.fillStyle = INK;
+  lines.forEach((ln, i) => c.fillText(ln, bx + 18, by + 50 + i * 20));
+  if (FINE_POINTER && !done) { c.font = '700 11px sans-serif'; c.fillStyle = 'rgba(31,26,23,0.5)'; c.textAlign = 'right'; c.fillText('Enter: skip this step', bx + bw - 4, by + bh + 14); }
+  if (T.ok > 0) {
+    const a = clamp(T.ok / 20, 0, 1);
+    c.globalAlpha = a; c.textAlign = 'center';
+    c.font = `900 40px ${SERIF}`; c.lineWidth = 6; c.strokeStyle = PAPER_LIGHT; c.strokeText('Nice!', W / 2, by + bh + 54);
+    c.fillStyle = '#2e7d4f'; c.fillText('Nice!', W / 2, by + bh + 54);
+  }
+  c.restore();
 }
 
 /* ----------------------------- 스토리 모드 -----------------------------
@@ -1909,9 +2533,9 @@ function updateAI(ai, me, opp, inp) {
  */
 const STORIES = {
   liubei: {
-    title: 'The Path of Benevolence', hanja: '仁義之道', stages: [
+    title: 'The Path of Benevolence', stages: [
       {
-        name: 'Bandit Hunt', hanja: '黃巾討伐', faction: 'yellow', max: 4,
+        name: 'Bandit Hunt', faction: 'yellow', max: 4,
         waves: [[['sword', 5]], [['sword', 3], ['pike', 3]]],
         boss: { c: 'zhangfei', hp: 1.8, with: [['sword', 2]] },
         intro: [['Twinblade', 'Bandits are ravaging the villages. Let us go protect the people!']],
@@ -1919,7 +2543,7 @@ const STORIES = {
         outro: [['Howler', 'I lost! From today I\'ll call you elder brother!'], ['Twinblade', 'Let us save the people of the realm together, Howler!']],
       },
       {
-        name: 'Battle of Iron Pass', hanja: '虎牢關', faction: 'dong', max: 5,
+        name: 'Battle of Iron Pass', faction: 'dong', max: 5,
         waves: [[['sword', 4], ['archer', 2]], [['pike', 4], ['archer', 2], ['sword', 2]]],
         boss: { c: 'lubu', hp: 1.6, with: [['pike', 2], ['archer', 1]] },
         intro: [['Twinblade', 'The Black Legion is holding Iron Pass. Watch out for arrows!']],
@@ -1927,7 +2551,7 @@ const STORIES = {
         outro: [['Juggernaut', 'Hmph, that\'s enough for today.'], ['Twinblade', 'The pass is open! Allies, advance!']],
       },
       {
-        name: 'Bloody Battle of Ashford', hanja: '徐州血戰', faction: 'wei', max: 6,
+        name: 'Bloody Battle of Ashford', faction: 'wei', max: 6,
         waves: [[['sword', 4], ['pike', 3]], [['archer', 3], ['sword', 3], ['pike', 2]], [['pike', 4], ['archer', 3]]],
         boss: { c: 'caocao', hp: 2.2, with: [['sword', 2], ['archer', 2]] },
         intro: [['Twinblade', 'The Royal Army is marching on Ashford. We cannot retreat!']],
@@ -1937,25 +2561,25 @@ const STORIES = {
     ],
   },
   guanyu: {
-    title: 'The Path of Loyalty', hanja: '忠義之道', stages: [
+    title: 'The Path of Loyalty', stages: [
       {
-        name: 'Raven Pass', hanja: '汜水關', faction: 'dong', max: 4,
+        name: 'Raven Pass', faction: 'dong', max: 4,
         waves: [[['sword', 4], ['pike', 2]], [['pike', 3], ['archer', 2], ['sword', 2]]],
-        boss: { c: 'elite', name: 'Sir Garrick', hanja: '華雄', hp: 1.6, with: [['sword', 2]] },
+        boss: { c: 'elite', name: 'Sir Garrick', hp: 1.6, with: [['sword', 2]] },
         intro: [['Reaver', 'I\'ll be back before the wine cools.']],
         bossTalk: [['Sir Garrick', 'A nameless archer dares to face me!'], ['Reaver', 'My war glaive will answer you.']],
         outro: [['Reaver', 'The wine is still warm.']],
       },
       {
-        name: 'Battle of Whitehorse', hanja: '白馬', faction: 'yuan', max: 5,
+        name: 'Battle of Whitehorse', faction: 'yuan', max: 5,
         waves: [[['sword', 3], ['archer', 3]], [['pike', 4], ['sword', 3]]],
-        boss: { c: 'elite', name: 'Baron Voss', hanja: '顔良', hp: 1.8, with: [['pike', 2], ['archer', 1]] },
+        boss: { c: 'elite', name: 'Baron Voss', hp: 1.8, with: [['pike', 2], ['archer', 1]] },
         intro: [['Reaver', 'The Golden Host\'s fierce Baron Voss has besieged Whitehorse. I\'ll cut him down in one stroke.']],
         bossTalk: [['Baron Voss', 'Who dares block my way!']],
         outro: [['Reaver', 'With this, my debt to Tactician is repaid.']],
       },
       {
-        name: 'Breaking the Five Passes', hanja: '五關斬將', faction: 'wei', max: 6,
+        name: 'Breaking the Five Passes', faction: 'wei', max: 6,
         waves: [[['pike', 4], ['sword', 2]], [['archer', 4], ['sword', 3]], [['sword', 3], ['pike', 3], ['archer', 2]]],
         boss: { c: 'caocao', hp: 2.2, with: [['sword', 2], ['archer', 2]] },
         intro: [['Reaver', 'On the road back to my brother, not even five passes will stop me.']],
@@ -1965,9 +2589,9 @@ const STORIES = {
     ],
   },
   zhangfei: {
-    title: 'The Path of the Hero', hanja: '豪傑之道', stages: [
+    title: 'The Path of the Hero', stages: [
       {
-        name: 'Elmfield Meadows', hanja: '涿縣', faction: 'yellow', max: 4,
+        name: 'Elmfield Meadows', faction: 'yellow', max: 4,
         waves: [[['sword', 5]], [['pike', 3], ['sword', 3]]],
         boss: { c: 'guanyu', hp: 1.7, with: [['sword', 2]] },
         intro: [['Howler', 'Bandit scum! The great Howler will take you on!']],
@@ -1975,15 +2599,15 @@ const STORIES = {
         outro: [['Reaver', 'What tremendous strength. Will you come with me to brother Twinblade?'], ['Howler', 'Haha! Fine, from today we\'re brothers!']],
       },
       {
-        name: 'Defense of Ashford Castle', hanja: '徐州城', faction: 'yuan', max: 5,
+        name: 'Defense of Ashford Castle', faction: 'yuan', max: 5,
         waves: [[['sword', 4], ['archer', 2]], [['pike', 3], ['archer', 3], ['sword', 2]]],
-        boss: { c: 'elite', name: 'Sir Aldric', hanja: '文醜', hp: 1.8, with: [['sword', 2], ['archer', 1]] },
+        boss: { c: 'elite', name: 'Sir Aldric', hp: 1.8, with: [['sword', 2], ['archer', 1]] },
         intro: [['Howler', 'I was told to hold this castle, so not one of you gets in!']],
         bossTalk: [['Sir Aldric', 'So you\'re the one called Howler!'], ['Howler', 'That\'s right, I am Howler!']],
         outro: [['Howler', 'Hahaha! Who\'s next!']],
       },
       {
-        name: 'Stonebridge', hanja: '長坂橋', faction: 'wei', max: 6,
+        name: 'Stonebridge', faction: 'wei', max: 6,
         waves: [[['sword', 4], ['pike', 3]], [['pike', 4], ['archer', 3]], [['sword', 4], ['archer', 3], ['pike', 2]]],
         boss: { c: 'caocao', hp: 2.2, with: [['pike', 2], ['archer', 2]] },
         intro: [['Howler', 'I am Howler of the North! Who will fight me to the death!']],
@@ -1993,17 +2617,17 @@ const STORIES = {
     ],
   },
   caocao: {
-    title: 'The Path of the Conqueror', hanja: '霸王之道', stages: [
+    title: 'The Path of the Conqueror', stages: [
       {
-        name: 'Thornwood Purge', hanja: '潁川', faction: 'yellow', max: 4,
+        name: 'Thornwood Purge', faction: 'yellow', max: 4,
         waves: [[['sword', 4], ['pike', 2]], [['sword', 3], ['pike', 2], ['archer', 2]]],
-        boss: { c: 'elite', name: 'Bandit King', hanja: '張角', hp: 1.6, with: [['sword', 2]] },
+        boss: { c: 'elite', name: 'Bandit King', hp: 1.6, with: [['sword', 2]] },
         intro: [['Tactician', 'I am the one who will end this age of chaos. Sweep away the bandits first!']],
         bossTalk: [['Bandit King', 'The old kingdom is already dead!'], ['Tactician', 'I decide the will of heaven.']],
         outro: [['Tactician', 'A schemer for an age of chaos... a fine title.']],
       },
       {
-        name: 'Assault on Ashford', hanja: '徐州攻略', faction: 'shu', max: 5,
+        name: 'Assault on Ashford', faction: 'shu', max: 5,
         waves: [[['sword', 4], ['pike', 2]], [['archer', 3], ['pike', 3], ['sword', 2]]],
         boss: { c: 'zhangfei', hp: 1.9, with: [['sword', 2], ['archer', 1]] },
         intro: [['Tactician', 'Twinblade has taken Ashford. I won\'t give him a chance.']],
@@ -2011,7 +2635,7 @@ const STORIES = {
         outro: [['Howler', 'Ugh... next time I\'ll win for sure!'], ['Tactician', 'A general too good for Twinblade.']],
       },
       {
-        name: 'Pursuit at Stonebridge', hanja: '長坂追擊', faction: 'shu', max: 6,
+        name: 'Pursuit at Stonebridge', faction: 'shu', max: 6,
         waves: [[['sword', 4], ['pike', 3]], [['archer', 3], ['sword', 4]], [['pike', 4], ['archer', 3], ['sword', 2]]],
         boss: { c: 'zhaoyun', hp: 2.0, with: [['sword', 2], ['pike', 1]] },
         intro: [['Tactician', 'A lone general is riding through Twinblade\'s people, you say?']],
@@ -2021,25 +2645,25 @@ const STORIES = {
     ],
   },
   zhaoyun: {
-    title: 'The Path of Devotion', hanja: '忠勇之道', stages: [
+    title: 'The Path of Devotion', stages: [
       {
-        name: 'Battle of Reed River', hanja: '磐河', faction: 'yuan', max: 4,
+        name: 'Battle of Reed River', faction: 'yuan', max: 4,
         waves: [[['sword', 4], ['archer', 2]], [['pike', 3], ['sword', 3]]],
-        boss: { c: 'elite', name: 'Sir Aldric', hanja: '文醜', hp: 1.6, with: [['sword', 2]] },
+        boss: { c: 'elite', name: 'Sir Aldric', hp: 1.6, with: [['sword', 2]] },
         intro: [['Windlancer', 'I must save Lord Edmund!']],
         bossTalk: [['Sir Aldric', 'How dare you, whelp!'], ['Windlancer', 'Windlancer of Highcrest is here!']],
         outro: [['Windlancer', 'General, are you unharmed!']],
       },
       {
-        name: 'Lone Rider at Stonebridge', hanja: '長坂坡', faction: 'wei', max: 6,
+        name: 'Lone Rider at Stonebridge', faction: 'wei', max: 6,
         waves: [[['sword', 5], ['pike', 2]], [['pike', 4], ['archer', 3]], [['sword', 4], ['archer', 2], ['pike', 3]]],
-        boss: { c: 'elite', name: 'Sir Cedric', hanja: '夏侯恩', hp: 1.7, with: [['pike', 2], ['archer', 1]] },
+        boss: { c: 'elite', name: 'Sir Cedric', hp: 1.7, with: [['pike', 2], ['archer', 1]] },
         intro: [['Windlancer', 'I must find my lord\'s son. I\'ll break through an army of a million if I have to!']],
         bossTalk: [['Sir Cedric', 'Kneel before the Kingsblade!']],
         outro: [['Windlancer', 'I\'ve found the young prince! Now we head back!']],
       },
       {
-        name: 'Escape from Stonebridge', hanja: '七進七出', faction: 'wei', max: 6,
+        name: 'Escape from Stonebridge', faction: 'wei', max: 6,
         waves: [[['pike', 4], ['sword', 3]], [['archer', 4], ['sword', 4]]],
         boss: { c: 'caocao', hp: 2.2, with: [['sword', 2], ['archer', 2]] },
         intro: [['Windlancer', 'With the young prince in my arms... I will make it back to my lord!']],
@@ -2049,25 +2673,25 @@ const STORIES = {
     ],
   },
   huangzhong: {
-    title: 'The Path of the Veteran', hanja: '老將之道', stages: [
+    title: 'The Path of the Veteran', stages: [
       {
-        name: 'March on the Highlands', hanja: '漢中', faction: 'wei', max: 4,
+        name: 'March on the Highlands', faction: 'wei', max: 4,
         waves: [[['sword', 4], ['archer', 2]], [['pike', 3], ['archer', 3]]],
-        boss: { c: 'elite', name: 'Captain Rolf', hanja: '張郃', hp: 1.7, with: [['pike', 2], ['archer', 1]] },
+        boss: { c: 'elite', name: 'Captain Rolf', hp: 1.7, with: [['pike', 2], ['archer', 1]] },
         intro: [['Deadeye', 'I\'ll show you this old man can still draw a bow!']],
         bossTalk: [['Captain Rolf', 'A white-haired old general dares!'], ['Deadeye', 'I never miss. Take this!']],
         outro: [['Deadeye', 'Age is just a number. Next!']],
       },
       {
-        name: 'Mount Draken', hanja: '定軍山', faction: 'wei', max: 5,
+        name: 'Mount Draken', faction: 'wei', max: 5,
         waves: [[['sword', 4], ['pike', 2]], [['archer', 3], ['pike', 3], ['sword', 2]], [['pike', 4], ['archer', 2]]],
-        boss: { c: 'elite', name: 'Lord Hadrian', hanja: '夏侯淵', hp: 1.85, with: [['sword', 2], ['archer', 1]] },
+        boss: { c: 'elite', name: 'Lord Hadrian', hp: 1.85, with: [['sword', 2], ['archer', 1]] },
         intro: [['Deadeye', 'Lord Hadrian of Mount Draken... today I take your head and open the way to the Highlands!']],
         bossTalk: [['Lord Hadrian', 'An old relic stands before me!'], ['Deadeye', 'One arrow is enough!']],
         outro: [['Deadeye', 'Mount Draken is ours. My lord\'s great cause draws near!']],
       },
       {
-        name: 'Showdown at the Grey River', hanja: '漢水', faction: 'wei', max: 6,
+        name: 'Showdown at the Grey River', faction: 'wei', max: 6,
         waves: [[['pike', 4], ['sword', 3]], [['archer', 4], ['sword', 3]], [['sword', 4], ['pike', 3], ['archer', 2]]],
         boss: { c: 'caocao', hp: 2.2, with: [['sword', 2], ['archer', 2]] },
         intro: [['Deadeye', 'The Royal Army blocks the Grey River. This bow will open the way!']],
@@ -2077,9 +2701,9 @@ const STORIES = {
     ],
   },
   lubu: {
-    title: 'The Path of the Unrivaled', hanja: '無雙之道', stages: [
+    title: 'The Path of the Unrivaled', stages: [
       {
-        name: 'Three Heroes at Iron Pass', hanja: '虎牢關', faction: 'yuan', max: 5,
+        name: 'Three Heroes at Iron Pass', faction: 'yuan', max: 5,
         waves: [[['sword', 4], ['pike', 2]], [['pike', 3], ['archer', 2], ['sword', 3]]],
         boss: { c: 'zhangfei', hp: 1.8, with: [['sword', 2]] },
         intro: [['Juggernaut', 'A mere alliance changes nothing. Taste my halberd!']],
@@ -2087,7 +2711,7 @@ const STORIES = {
         outro: [['Howler', 'Ugh... I can\'t fall before my brothers get here!'], ['Juggernaut', 'No one under heaven can match me!']],
       },
       {
-        name: 'Seizing Ashford', hanja: '徐州', faction: 'shu', max: 5,
+        name: 'Seizing Ashford', faction: 'shu', max: 5,
         waves: [[['sword', 4], ['archer', 2]], [['pike', 4], ['sword', 3]], [['archer', 3], ['pike', 3], ['sword', 2]]],
         boss: { c: 'liubei', hp: 1.9, with: [['sword', 2], ['archer', 1]] },
         intro: [['Juggernaut', 'Twinblade has left the castle unguarded. Ashford is mine!']],
@@ -2095,7 +2719,7 @@ const STORIES = {
         outro: [['Twinblade', '...I withdraw today, but the people will never follow you.'], ['Juggernaut', 'Ashford is mine now!']],
       },
       {
-        name: 'Showdown at Blackmoor Keep', hanja: '下邳', faction: 'wei', max: 6,
+        name: 'Showdown at Blackmoor Keep', faction: 'wei', max: 6,
         waves: [[['pike', 4], ['sword', 3]], [['archer', 4], ['sword', 3]], [['sword', 4], ['pike', 3], ['archer', 2]]],
         boss: { c: 'caocao', hp: 2.2, with: [['sword', 2], ['archer', 2]] },
         intro: [['Juggernaut', 'The Royal Army has surrounded Blackmoor Keep. I fight to the end!']],
@@ -2128,7 +2752,7 @@ const storyFoes = () => game.players.filter(p => p.idx !== 0 && p.st !== ST.KO &
 function startStory(charId, stageIdx) {
   const sid = storyIdOf(charId);
   const st = STORIES[sid].stages[stageIdx];
-  const hc = $('handicap').checked;
+  const hc = false;
   game = {
     mode: 'story', me: 0, code: '', handicap: hc,
     players: [], phase: PHASE.FIGHT, pt: 0, round: 1, frame: 0, hitstop: 0, winner: -1,
@@ -2156,25 +2780,42 @@ const SURV_BOSS_POINTS = 1500;
 const SURV_FACTIONS = ['yellow', 'dong', 'yuan', 'wei', 'shu'];
 const COMBO_KEEP = 150;
 const SURV_HP_MUL = 2.5;
+/* Arenas: the same colosseum at four times of day (the ids are the old stage ids). */
 const JOURNEY_THEMES = [
-  { id: 'dusk', title: 'Dusk Fields', hanja: '黃昏', sky: ['#efe7d0', '#e0c9a0'], sun: [0.78, 130, 50, 'rgba(214,150,52,0.5)'], ground: ['#cfc3a0', '#d6c9a6', '#bca97c'], mark: ['天', '下', '路', '上'] },
-  { id: 'gate', title: 'Castle Gate', hanja: '城門', sky: ['#e8e0cc', '#c8bda0'], sun: [0.22, 105, 38, 'rgba(120,90,60,0.4)'], ground: ['#c4b896', '#bbae88', '#a89870'], mark: ['城', '門', '前', '夜'] },
-  { id: 'market', title: 'Marketplace', hanja: '市井', sky: ['#f0e6d0', '#e2d2b0'], sun: [0.86, 95, 42, 'rgba(200,120,40,0.42)'], ground: ['#d2c4a0', '#c8b890', '#b5a478'], mark: ['市', '井', '喧', '囂'] },
-  { id: 'night', title: 'Night Battle', hanja: '夜戰', sky: ['#d8d0c0', '#b0a898'], sun: [0.55, 78, 30, 'rgba(70,55,90,0.4)'], ground: ['#b8ac90', '#a89c80', '#968870'], mark: ['夜', '戰', '不', '休'] },
+  { id: 'dusk', title: 'High Noon', sky: ['#6fa9de', '#d9edf8'], sun: [0.8, 62, 26, '#fff6cf', 'rgba(255,246,207,0.4)'],
+    stone: ['#f1e6cd', '#dccba8', '#b9a47f'], shade: 'rgba(92,70,44,', sand: ['#e8d3a2', '#d2b278'], haze: 'rgba(255,255,255,0.06)' },
+  { id: 'gate', title: 'Golden Hour', sky: ['#e9a04a', '#fbe6b8'], sun: [0.18, 128, 38, '#fff0b8', 'rgba(255,214,120,0.45)'],
+    stone: ['#f3dcae', '#deba83', '#b58d59'], shade: 'rgba(110,66,30,', sand: ['#ebc98c', '#cf9f60'], haze: 'rgba(255,190,90,0.1)' },
+  { id: 'market', title: 'Blood Sunset', sky: ['#6e2b3c', '#f39a52'], sun: [0.5, 150, 50, '#ffd38a', 'rgba(255,140,70,0.5)'],
+    stone: ['#ecc09a', '#cd9670', '#96604a'], shade: 'rgba(90,30,26,', sand: ['#e4b684', '#c58a5e'], haze: 'rgba(200,60,40,0.08)' },
+  { id: 'night', title: 'Torchlight', sky: ['#0d1430', '#34406e'], sun: [0.74, 70, 20, '#eef2ff', 'rgba(210,220,255,0.28)'],
+    stone: ['#d2cabb', '#a39da2', '#5f6078'], shade: 'rgba(20,24,50,', sand: ['#d4c9b2', '#ad9f88'], crowd: 0.85, night: true, haze: 'rgba(40,50,110,0.08)' },
 ];
+/* which arena a match is fought in: both players of an online room get the same one from the room code */
+function arenaFor(opts) {
+  if (opts && opts.arena && JOURNEY_THEMES.some(t => t.id === opts.arena)) return opts.arena;
+  const code = (opts && opts.code) || '';
+  let n = (Math.random() * JOURNEY_THEMES.length) | 0;
+  if (code) { n = 0; for (const ch of code) n = (n * 31 + ch.charCodeAt(0)) >>> 0; }
+  return JOURNEY_THEMES[n % JOURNEY_THEMES.length].id;
+}
+function setArena(id) {
+  bgThemeId = JOURNEY_THEMES.some(t => t.id === id) ? id : 'dusk';
+  buildBackground();
+}
 let bgThemeId = 'dusk';
 const bgThemeCanvases = Object.create(null);
 let paperGrain = null;
 
 function startSurvival(charId) {
-  const hc = $('handicap').checked;
+  const hc = false;
   game = {
     mode: 'story', me: 0, code: '', handicap: hc,
     players: [], phase: PHASE.FIGHT, pt: 0, round: 1, frame: 0, hitstop: 0, winner: -1,
     inputs: [newInput()], pending: [], lastF: -1, seen: new Set(), ai: null, lastRecv: performance.now(),
     projs: [], items: [],
     story: {
-      survival: true, c: charId, idx: 0, st: { name: 'Survival', hanja: '無雙', faction: 'yellow', max: 4, waves: [] },
+      survival: true, c: charId, idx: 0, st: { name: 'Survival', faction: 'yellow', max: 4, waves: [] },
       wave: -1, queue: [], spawnT: 0, side: 1, kills: 0, time: 0, dmgTaken: 0,
       phase: 'fight', phaseT: 0, talk: null, nextIdx: 1, boss: null, bossSpawned: false, banner: null, engaged: new Set(),
       score: 0, combo: 0, comboT: 0, maxCombo: 0, hpMul: 1, dmgMul: 1, maxEngaged: MAX_ENGAGED,
@@ -2357,7 +2998,7 @@ function spawnEnemy(type, opts = {}) {
 
 function spawnBoss() {
   const S = game.story, b = S.st.boss;
-  const e = spawnEnemy(b.c, { isBoss: true, bossName: b.name, bossHanja: b.hanja, dmgMul: STORY_BOSS_DMG });
+  const e = spawnEnemy(b.c, { isBoss: true, bossName: b.name, dmgMul: STORY_BOSS_DMG });
   e.maxHp = e.hp = e.hpLag = Math.round(e.maxHp * b.hp * STORY_BOSS_HP);
   storyHeal(0.3);
   e.mp = 30;
@@ -2372,7 +3013,7 @@ function spawnBoss() {
 
 function fighterName(p) {
   const ch = CHAR[p.c];
-  return { name: p.bossName || ch.name, hanja: p.bossHanja || ch.hanja };
+  return { name: p.bossName || ch.name };
 }
 
 function storyTalk(lines, done) {
@@ -2553,6 +3194,7 @@ function fireArrow(p, opts) {
   game.projs.push({
     kind: 'arrow', x: p.x + p.f * 34, y: p.y - 96, z: p.z || 0,
     vx: p.f * spd, vy, owner: p, dmg, life,
+    stun: p.af >= 0 && fireFrames(moveOf(p)).length > 1 ? 24 : 0, sig: p.mv === 'bh' ? 1 : 0,
   });
   emit({ k: 'shoot', p: p.idx });
 }
@@ -2565,8 +3207,15 @@ function tossJar(p, o) {
 
 function spawnWave(p, W2) {
   if (!game.projs) return;
-  game.projs.push({ kind: 'wave', x: p.x + p.f * 46, y: p.y - 64, z: p.z || 0, vx: p.f * W2.speed, vy: 0, owner: p, dmg: W2.dmg, life: W2.life, hit: new Set(), lv: p.mv === 'n' ? 'h' : 'm' });
+  game.projs.push({ kind: 'wave', x: p.x + p.f * 46, y: p.y - 76, z: p.z || 0, vx: p.f * W2.speed, vy: 0, owner: p, dmg: W2.dmg, life: W2.life, hit: new Set(), lv: p.mv === 'n' ? 'h' : 'm' });
   emit({ k: 'wavefx', p: p.idx });
+}
+
+/* the Enforcer's slapshot: a puck that slides along the ground. It hits LOW, and a jump clears it. */
+function slapPuck(p, o) {
+  if (!game.projs) return;
+  game.projs.push({ kind: 'puck', x: p.x + p.f * 52, y: p.y - 5, z: p.z || 0, vx: p.f * o.speed, vy: 0, owner: p, dmg: o.dmg, life: o.life, lv: 'l' });
+  emit({ k: 'puckfx', p: p.idx, x: r1(p.x + p.f * 60) });
 }
 
 const isFoe = (a, b) => (game.mode === 'story' ? (a.idx === 0) !== (b.idx === 0) : a !== b);
@@ -2602,18 +3251,20 @@ function updateProjs() {
       if (t.inv > 0 || (a.hit && a.hit.has(t.idx))) continue;
       if (a.lv === 'h' && t.cr && t.g) continue; /* a high sword wave passes over a crouching fighter */
       if (Math.abs((a.z || 0) - (t.z || 0)) > Z_HIT) continue;
-      const hb = hurtbox(t), pad = a.kind === 'wave' ? 16 : a.kind === 'jar' ? 12 : 4;
+      const hb = hurtbox(t), pad = a.kind === 'wave' ? 16 : a.kind === 'jar' ? 12 : a.kind === 'puck' ? 7 : 4;
       if (a.x < hb.x0 - pad || a.x > hb.x1 + pad || a.y < hb.y0 - pad || a.y > hb.y1) continue;
-      const h = { dmg: a.dmg, kb: a.kind === 'wave' ? 7 : a.kind === 'jar' ? 6 : 3, up: 2 };
+      const h = { dmg: a.dmg, kb: a.kind === 'wave' ? 7 : a.kind === 'jar' ? 6 : a.kind === 'puck' ? 5 : 3, up: 2, proj: 1, stun: a.stun || 0 };
       const pt = { x: a.x, y: a.y };
       const fromFront = t.f === (a.vx < 0 ? 1 : -1);
       const guarding = !t.noGuard && t.g && t.af < 0 && t.df <= 0 && t.hit <= 0 && fromFront && (t.st === ST.BLOCK || t.backT > 0);
-      if (guarding && a.kind === 'jar' && t.cr) damage(a.owner, t, { ...h, mix: 'o' }, pt); /* a lobbed jar comes down from above: block it standing */
+      if (guarding && a.kind === 'puck' && !t.cr) damage(a.owner, t, { ...h, mix: 'l' }, pt); /* the puck slides along the ground: block it crouching */
+      else if (guarding && a.kind === 'jar' && t.cr) damage(a.owner, t, { ...h, mix: 'o' }, pt); /* a lobbed jar comes down from above: block it standing */
       else if (guarding) {
-        if (a.kind === 'arrow') { t.gd -= 8; emit({ k: 'block', x: r1(a.x), y: r1(a.y), d: 0, t: t.idx }); }
+        if (a.kind === 'arrow') { if (g.story) t.gd -= 8; emit({ k: 'block', x: r1(a.x), y: r1(a.y), d: 0, t: t.idx }); }
         else block(a.owner, t, h, pt);
       } else {
         damage(a.owner, t, h, pt);
+        if (a.sig) sigGain(a.owner, 'shot');
       }
       if (a.kind === 'wave') a.hit.add(t.idx);
       else { a.dead = true; if (a.kind === 'jar') emit({ k: 'shatter', x: r1(a.x), y: r1(a.y) }); }
@@ -2978,6 +3629,7 @@ function netSend(msg) {
   if (!c || !c.open) return;
   try {
     const dc = c.dataChannel;
+    if (dc && dc.readyState !== 'open') return; /* the link is going down: nothing more to send */
     if (msg.t === 's' && dc && dc.bufferedAmount > 65536) return;
     c.send(msg);
   } catch (e) { /* 연결 종료 중 */ }
@@ -2986,9 +3638,11 @@ function netSend(msg) {
 function netClose() {
   clearTimeout(net.joinTimer);
   clearInterval(net.linkTimer);
-  if (net.conn) { try { net.conn.send({ t: 'bye' }); } catch (e) { /* ignore */ } try { net.conn.close(); } catch (e) { /* ignore */ } }
-  if (net.peer) { try { net.peer.destroy(); } catch (e) { /* ignore */ } }
+  /* let go of the link first: closing it on purpose must not be reported as a lost connection */
+  const c = net.conn, p = net.peer;
   net.peer = null; net.conn = null; net.role = null;
+  if (c) { if (c.open) { try { c.send({ t: 'bye' }); } catch (e) { /* ignore */ } } try { c.close(); } catch (e) { /* ignore */ } }
+  if (p) { try { p.destroy(); } catch (e) { /* ignore */ } }
 }
 
 function peerAvailable() {
@@ -3048,7 +3702,7 @@ function hostRoom(retry) {
     }
     if (game) return;
     netClose();
-    showScreen('menu');
+    showScreen('heroes');
     menuMsg('Could not create the room: ' + (err.type || err.message));
   });
 }
@@ -3059,12 +3713,11 @@ function onHostData(d) {
   switch (d.t) {
     case 'hello': {
       const clientChar = CHAR[d.c] ? d.c : CHARACTERS[0].id;
-      const handicap = $('handicap').checked;
       if (!game) {
-        createGame({ mode: 'host', me: 0, chars: [selectedChar, clientChar], handicap, code: net.code });
+        createGame({ mode: 'host', me: 0, chars: [selectedChar, clientChar], code: net.code });
         enterGame();
       }
-      netSend({ t: 'init', chars: [game.players[0].c, game.players[1].c], handicap: game.handicap });
+      netSend({ t: 'init', chars: [game.players[0].c, game.players[1].c] });
       break;
     }
     case 'i':
@@ -3093,7 +3746,7 @@ function joinRoom() {
   const fail = msg => {
     if (net.peer !== peer || game) return;
     netClose();
-    showScreen('menu');
+    showScreen('heroes');
     menuMsg(msg);
   };
   peer.on('open', async () => {
@@ -3131,7 +3784,7 @@ function onClientData(d) {
     case 'init':
       if (!game) {
         clearTimeout(net.joinTimer);
-        createGame({ mode: 'client', me: 1, chars: d.chars, handicap: d.handicap, code: net.code });
+        createGame({ mode: 'client', me: 1, chars: d.chars, code: net.code });
         enterGame();
       }
       break;
@@ -3139,7 +3792,7 @@ function onClientData(d) {
       if (game) applyState(d);
       break;
     case 'full':
-      netClose(); showScreen('menu'); menuMsg('That room is already in a match.');
+      netClose(); showScreen('heroes'); menuMsg('That room is already in a match.');
       break;
     case 'bye':
       onDisconnect('The host left.');
@@ -3150,12 +3803,13 @@ function onClientData(d) {
 function packPlayer(p) {
   return [r1(p.x), r1(p.y), r1(p.z || 0), r2(p.vx), r2(p.vy), r2(p.vz || 0), p.f, r1(p.hp), p.st, p.af, p.an, p.df, p.inv > 0 ? 1 : 0, p.fl, p.wins, p.g ? 1 : 0, p.kt,
     Math.max(0, MOVE_CODES.indexOf(p.mv)), Math.round(p.mp), Math.round(p.gd), p.dz,
-    Math.round(p.drunk || 0), p.drunkRage > 0 ? 1 : 0, p.gp | 0, p.gt | 0, p.cr ? 1 : 0, p.fin ? 1 : 0, p.ex ? 1 : 0];
+    Math.round(p.drunk || 0), p.drunkRage > 0 ? 1 : 0, p.gp | 0, p.gt | 0, p.cr ? 1 : 0, p.fin ? 1 : 0, p.ex ? 1 : 0, p.sig | 0, p.lau ? 1 : 0];
 }
 
 function unpackPlayer(p, a) {
   let mv, drunkOn;
   [p.x, p.y, p.z, p.vx, p.vy, p.vz, p.f, p.hp, p.st, p.af, p.an, p.df, p.inv, p.fl, p.wins, p.g, p.kt, mv, p.mp, p.gd, p.dz, p.drunk, drunkOn, p.gp, p.gt, p.cr, p.fin, p.ex] = a;
+  p.sig = a[28] | 0; p.lau = a[29] | 0;
   p.ex = p.ex | 0; p.gp = p.gp | 0; p.gt = p.gt | 0; p.cr = p.cr | 0; p.fin = p.fin | 0;
   p.g = !!p.g;
   p.mv = MOVE_CODES[mv] || 'n';
@@ -3166,7 +3820,7 @@ function unpackPlayer(p, a) {
 
 function broadcastState() {
   const g = game;
-  const pj = g.projs.map(a => [a.kind === 'wave' ? 1 : a.kind === 'jar' ? 2 : 0, r1(a.x), r1(a.y), r2(a.vx), r2(a.vy), a.owner.idx, a.life]);
+  const pj = g.projs.map(a => [a.kind === 'wave' ? 1 : a.kind === 'jar' ? 2 : a.kind === 'puck' ? 3 : 0, r1(a.x), r1(a.y), r2(a.vx), r2(a.vy), a.owner.idx, a.life]);
   netSend({ t: 's', f: g.frame, ph: g.phase, pt: g.pt, rd: g.round, w: g.winner, p: g.players.map(packPlayer), e: g.pending, pj });
   g.pending = [];
 }
@@ -3186,7 +3840,7 @@ function applyState(d) {
   const newRound = d.rd !== g.round;
   g.phase = d.ph; g.pt = d.pt; g.round = d.rd; g.winner = d.w;
   d.p.forEach((a, i) => unpackPlayer(g.players[i], a));
-  g.projs = (d.pj || []).map(([k, x, y, vx, vy, o, life]) => ({ kind: k === 2 ? 'jar' : k ? 'wave' : 'arrow', x, y, vx, vy, owner: g.players[o] || g.players[0], life }));
+  g.projs = (d.pj || []).map(([k, x, y, vx, vy, o, life]) => ({ kind: k === 3 ? 'puck' : k === 2 ? 'jar' : k ? 'wave' : 'arrow', x, y, vx, vy, owner: g.players[o] || g.players[0], life }));
   if (newRound) for (const p of g.players) { p.rx = p.x; p.ry = p.y; p.rz = p.z; p.hpLag = p.hp; p.trails = {}; p.trailAf = -1; }
 }
 
@@ -3386,19 +4040,27 @@ const KEYMAP = {
   /* movement is on the arrow keys only (right hand); flat 2D arena: up jumps, down crouches */
   ArrowLeft: 'l', ArrowRight: 'r', ArrowUp: 'j', ArrowDown: 'b',
   Space: 'j',
-  /* Laptop-friendly layout: the four actions sit in one order (Weapon, Strike, Dash, Special) on J K L I for WASD players
-   * and Z X C V for arrow-key players. No modifier keys: on a Mac, Cmd/Ctrl/Option trigger system shortcuts. */
-  KeyJ: 'a', KeyZ: 'a', KeyK: 'u', KeyX: 'u',
-  KeyI: 's', KeyV: 's', /* dash has no key: double-tap left or right */
-  KeyU: 'g', KeyB: 'g',
+  /* The four actions sit side by side on the left hand's resting keys: A light, S heavy, D grab / feint, F special.
+   * (Z X B V, the old layout, still work.) No modifier keys: on a Mac, Cmd/Ctrl/Option trigger system shortcuts.
+   * Dash has no key: double-tap left or right. */
+  KeyA: 'a', KeyS: 'u', KeyD: 'g', KeyF: 's',
+  KeyZ: 'a', KeyX: 'u', KeyB: 'g', KeyV: 's',
 };
 
 window.addEventListener('keydown', e => {
   if (e.target && e.target.tagName === 'INPUT') return;
   if (e.code === 'KeyH') { showHitbox = !showHitbox; $('hitboxOpt').checked = showHitbox; return; }
-  if (game && game.story && game.story.talk && !e.repeat && ['Enter', 'Space', 'KeyJ', 'KeyZ'].includes(e.code)) {
-    e.preventDefault(); advanceTalk(); return;
+  if (game && game.trailer) {
+    /* intro trailer: Esc, Enter or Space skips it */
+    if (['Escape', 'Enter', 'Space'].includes(e.code)) { e.preventDefault(); if (!e.repeat) endTrailer(); }
+    return;
   }
+  if (talkState) {
+    /* story dialogue: Enter, Space or the light-attack key moves it on */
+    if (['Enter', 'Space', 'KeyA', 'KeyZ'].includes(e.code)) { e.preventDefault(); if (!e.repeat) talkNext(); }
+    return;
+  }
+  if (e.code === 'Enter' && !e.repeat && game && game.tut) { tutSkip(); return; }
   const k = KEYMAP[e.code];
   if (!k || !game) return;
   e.preventDefault();
@@ -3519,7 +4181,7 @@ function handleEvent(ev) {
   switch (ev.k) {
     case 'sw':
       if (ev.kick) Sound.noise(0.1, 700, 1600, 0.8, 0.2);
-      else Sound.swing(ev.c === 'guanyu' || isFei(ev.c));
+      else Sound.swing(ev.c === 'guanyu' || ev.c === 'lubu' || ev.c === 'enforcer' || isFei(ev.c));
       break;
     case 'dash': {
       Sound.dash();
@@ -3545,6 +4207,8 @@ function handleEvent(ev) {
       if (ev.w) popText(ev.x, ev.y - 20, `-${ev.d} shaft`, 18, '#6b625a');
       else popText(ev.x, ev.y - 20, (ev.a ? '' : '-') + ev.d, ev.fin ? 38 : ev.hv ? 34 : 24, RED);
       if (ev.m) popText(ev.x, ev.y - 50, ev.m === 'l' ? 'Low!' : 'Overhead!', 20, '#6a2c8f', 46);
+      if (ev.pu) popText(ev.x, ev.y - 72, 'Punish!', 22, '#c98a12', 46);
+      if (ev.la) popText(ev.x, ev.y - 94, 'Launch!', 26, '#3d5a80', 50);
       fx.shake = Math.max(fx.shake, ev.fin ? 10 : ev.g ? 3 : ev.hv ? 12 : 5);
       if (ev.hv && !ev.g) fx.flash = 0.35;
       if (game && ev.t === game.me && navigator.vibrate) { try { navigator.vibrate(ev.hv ? 60 : 25); } catch (e) { /* ignore */ } }
@@ -3621,7 +4285,8 @@ function handleEvent(ev) {
       Sound.parry();
       sparks(ev.x, ev.y, 18, 'rgba(240,200,60,', 6);
       fx.rings.push({ x: ev.x, y: ev.y, r: 8, grow: 4, life: 20, max: 20, col: '232,176,74', w: 4 });
-      popText(ev.x, ev.y - 28, 'Parry!', 30, '#c98a12', 60);
+      popText(ev.x, ev.y - 28, 'Perfect Parry!', 32, '#c98a12', 70);
+      fx.zoom = Math.max(fx.zoom, 0.08); fx.zx = ev.x; fx.zy = ev.y;
       fx.flash = Math.max(fx.flash, 0.25);
       fx.shake = Math.max(fx.shake, 6);
       break;
@@ -3634,7 +4299,7 @@ function handleEvent(ev) {
     case 'roar':
       Sound.roar();
       for (let i = 0; i < 3; i++) fx.rings.push({ x: ev.x, y: ev.y, r: 10 + i * 30, grow: 9, life: 34, max: 34, col: '168,40,32', w: 6 - i * 1.5 });
-      popText(ev.x, ev.y - 30, '喝!', 64, RED, 55);
+      popText(ev.x, ev.y - 30, 'RAAAH!', 52, RED, 55);
       fx.shake = Math.max(fx.shake, 14);
       break;
     case 'counter':
@@ -3645,7 +4310,9 @@ function handleEvent(ev) {
     case 'sp': {
       Sound.special();
       const sp = CHAR[ev.c].special;
-      fx.cutin = { name: sp.name, hanja: sp.hanja, idx: ev.p, life: 55, max: 55 };
+      fx.cutin = { name: sp.name, idx: ev.p, c: ev.c, life: 46, max: 46 };
+      const sf = game && game.players[ev.p];
+      if (sf) { fx.zoom = Math.max(fx.zoom, 0.16); fx.zx = sf.rx; fx.zy = sf.ry - 80; }
       break;
     }
     case 'ko': {
@@ -3667,6 +4334,10 @@ function handleEvent(ev) {
     case 'toss':
       Sound.noise(0.16, 400, 1400, 0.8, 0.2);
       break;
+    case 'puckfx':
+      Sound.noise(0.09, 2600, 900, 1.6, 0.5); Sound.tone(240, 90, 0.12, 'square', 0.14);
+      for (let i = 0; i < 8; i++) fx.parts.push({ x: ev.x, y: GROUND - 3, vx: (Math.random() - 0.5) * 5, vy: -Math.random() * 2.4, r: 1.5 + Math.random() * 2.5, life: 20, max: 20, col: 'rgba(235,240,245,', g: 0.1 });
+      break;
     case 'shatter':
       Sound.noise(0.18, 2600, 700, 1.4, 0.4);
       sparks(ev.x, ev.y, 12, 'rgba(138,90,43,', 4);
@@ -3684,7 +4355,7 @@ function handleEvent(ev) {
       Sound.grab();
       sparks(ev.x, ev.y, 8, 'rgba(31,26,23,', 4);
       fx.shake = Math.max(fx.shake, 5);
-      if (ev.m === 2) { popText(ev.x, ev.y - 44, 'Execution', 36, RED, 40); fx.cine = 130; Sound.special(); }
+      if (ev.m === 2) { popText(ev.x, ev.y - 44, SCN[ev.c] && !ev.dn ? SCN[ev.c].x.name : 'Execution', 36, RED, 50); fx.cine = 130; Sound.special(); }
       else if (ev.m === 1) { popText(ev.x, ev.y - 44, 'Punish!', 30, '#c98a12', 60); fx.cine = 70; }
       else popText(ev.x, ev.y - 34, 'Grab!', 24, INK, 40);
       break;
@@ -3723,6 +4394,44 @@ function handleEvent(ev) {
         fx.parts.push({ x: ev.x, y: ev.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 3, r: 1.5 + Math.random() * 4, life: 40, max: 40, col: Math.random() < 0.5 ? 'rgba(31,26,23,' : 'rgba(168,40,32,', g: 0.25 });
       }
       fx.exec = 260;
+      break;
+    case 'xfx': {
+      /* a blow inside a punish or execution scene */
+      const col = rgbOf((CHAR[ev.c] && CHAR[ev.c].fx) || '#a8322a');
+      if (ev.kind === 'gulp') { Sound.tone(320, 190, 0.2, 'sine', 0.2); popText(ev.ax + ev.f * 6, ev.y - 84, '*glug*', 18, INK, 44); break; }
+      if (ev.kind === 'roar') {
+        Sound.roar(); fx.shake = Math.max(fx.shake, 12);
+        for (let i = 0; i < 3; i++) fx.rings.push({ x: ev.ax, y: ev.y, r: 10 + i * 30, grow: 9, life: 34, max: 34, col: '168,40,32', w: 6 - i * 1.5 });
+        break;
+      }
+      Sound.hit(!!ev.big);
+      if (ev.kind === 'shot') Sound.tone(520, 180, 0.12, 'triangle', 0.15);
+      impact(ev.x, ev.y, col, !!ev.big);
+      const flat = ev.kind === 'stab' || ev.kind === 'shot';
+      fx.slashes.push({ x: ev.x, y: ev.y, a: flat ? (Math.random() - 0.5) * 0.2 : -0.9 + Math.random() * 1.8, len: (flat ? 130 : 100) * (ev.big ? 1.5 : 1), life: 16, max: 16 });
+      if (ev.kind === 'bam') fx.rings.push({ x: ev.x, y: ev.y, r: 8, grow: 5, life: 16, max: 16, col: '31,26,23', w: 4 });
+      for (let i = 0, n = ev.big ? 26 : 12; i < n; i++) {
+        const a = Math.random() * TAU, sp2 = 2 + Math.random() * (ev.big ? 9 : 5);
+        fx.parts.push({ x: ev.x, y: ev.y, vx: Math.cos(a) * sp2, vy: Math.sin(a) * sp2 - 2, r: 1.5 + Math.random() * 3.5, life: 32, max: 32, col: Math.random() < 0.5 ? 'rgba(31,26,23,' : 'rgba(168,40,32,', g: 0.25 });
+      }
+      addStains({ x: ev.x, y: ev.y, t: ev.t, d: ev.big ? 20 : 8, hv: ev.big });
+      fx.shake = Math.max(fx.shake, ev.big ? 14 : 7);
+      if (ev.big) { fx.imp = { x: ev.x, y: ev.y, life: 4.5, seed: Math.random() * TAU }; fx.zoom = Math.max(fx.zoom, 0.12); fx.zx = ev.x; fx.zy = ev.y; }
+      break;
+    }
+    case 'strike': {
+      const S = SCN[ev.c];
+      if (S) popText(ev.x, ev.y, S.p.name, 26, INK, 50);
+      break;
+    }
+    case 'sig':
+      if (ev.full) {
+        Sound.special(); popText(ev.x, ev.y, 'SPECIAL READY!', 30, '#b07a0c', 80);
+        fx.rings.push({ x: ev.x, y: ev.y + 80, r: 10, grow: 6, life: 26, max: 26, col: '232,176,74', w: 5 });
+      } else { Sound.tone(660, 990, 0.12, 'sine', 0.16); popText(ev.x, ev.y, `Signature ${ev.n}/3`, 18, '#b07a0c', 50); }
+      break;
+    case 'dodge':
+      popText(ev.x, ev.y, 'Dodged!', 20, '#3d5a80', 36);
       break;
     case 'thud':
       Sound.hit(false);
@@ -3765,6 +4474,7 @@ function updateEffects(k) {
     }
   }
   if (fx.exec > 0) fx.exec -= k;
+  if (fx.imp && (fx.imp.life -= k) <= 0) fx.imp = null;
   if (inIntro1()) {
     /* intro camera: close on each fighter as they walk in, then pull back for the salute */
     const t = game.pt, tgt = t < IN_A ? game.players[0] : t < IN_B ? game.players[1] : null;
@@ -3806,7 +4516,6 @@ function resize() {
   buildBackground();
   cachePadRects();
   sizePreviews();
-  if (!$('storyScreen').classList.contains('hidden')) drawStageBosses();
 }
 
 function currentTheme() {
@@ -3867,71 +4576,216 @@ function paintThemeBackground(target) {
   const c = target.getContext('2d');
   const { dpr, scale, ox, oy } = view;
   const th = currentTheme();
+  const rnd = mulberry32(31 + th.id.charCodeAt(0) * 7);
 
   c.setTransform(1, 0, 0, 1, 0, 0);
-  const grad = c.createLinearGradient(0, 0, 0, target.height);
-  grad.addColorStop(0, th.sky[0]); grad.addColorStop(1, th.sky[1]);
-  c.fillStyle = grad; c.fillRect(0, 0, target.width, target.height);
+  const sky = c.createLinearGradient(0, 0, 0, dpr * (oy + 330 * scale));
+  sky.addColorStop(0, th.sky[0]); sky.addColorStop(1, th.sky[1]);
+  c.fillStyle = sky; c.fillRect(0, 0, target.width, target.height);
 
   c.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * ox, dpr * oy);
   const x0 = -ox / scale - 10, x1 = (view.w - ox) / scale + 10;
-  const y1 = (view.h - oy) / scale + 10;
+  const y0 = -oy / scale - 10, y1 = (view.h - oy) / scale + 10;
+  const [S0, S1, S2] = th.stone, sh = a => th.shade + a + ')';
+  c.lineCap = 'butt'; c.lineJoin = 'round';
 
-  // 해 / 달 (고정)
-  const [sx, sy, sr, scol] = th.sun;
-  c.fillStyle = scol;
-  c.beginPath(); c.arc(W * sx, sy, sr, 0, Math.PI * 2); c.fill();
-
-  // 고정 산 실루엣 (한 번만 캐시)
-  const hills = [
-    { base: 305, amp: 95, alpha: 0.11, f: [0.0042, 0.011, 0.027], seed: 1.3 },
-    { base: 350, amp: 68, alpha: 0.17, f: [0.0055, 0.014, 0.031], seed: 4.1 },
-    { base: 395, amp: 44, alpha: 0.23, f: [0.007, 0.019, 0.043], seed: 7.7 },
-  ];
-  for (const L of hills) {
-    c.fillStyle = `rgba(40,36,32,${L.alpha})`;
-    c.beginPath(); c.moveTo(x0, GROUND);
-    for (let x = x0; x <= x1; x += 14) {
-      const n = Math.sin(x * L.f[0] + L.seed) * 0.55 + Math.sin(x * L.f[1] + L.seed * 2) * 0.3 + Math.sin(x * L.f[2] + L.seed * 3) * 0.15;
-      c.lineTo(x, L.base - Math.max(0, n + 0.35) * L.amp);
+  /* stars, then the sun or the moon */
+  if (th.night) {
+    for (let i = 0; i < 90; i++) {
+      c.fillStyle = `rgba(240,244,255,${(0.35 + rnd() * 0.6).toFixed(2)})`;
+      c.fillRect(x0 + rnd() * (x1 - x0), y0 + rnd() * (190 - y0), 1 + rnd() * 1.4, 1 + rnd() * 1.4);
     }
-    c.lineTo(x1, GROUND); c.closePath(); c.fill();
+  }
+  const [sxf, sy, sr, scol, sglow] = th.sun, sx = W * sxf;
+  const halo = c.createRadialGradient(sx, sy, sr * 0.6, sx, sy, sr * 4.5);
+  halo.addColorStop(0, sglow); halo.addColorStop(1, 'rgba(255,255,255,0)');
+  c.fillStyle = halo; c.fillRect(sx - sr * 5, sy - sr * 5, sr * 10, sr * 10);
+  c.fillStyle = scol; c.beginPath(); c.arc(sx, sy, sr, 0, TAU); c.fill();
+  if (th.night) { c.fillStyle = th.sky[0]; c.beginPath(); c.arc(sx + sr * 0.42, sy - sr * 0.2, sr * 0.86, 0, TAU); c.fill(); }
+
+  /* the far side of the colosseum, seen from the sand: every row is a curve that rises towards the sides */
+  const CX = W / 2, RIM = 142, SEAT0 = 192, WALL0 = 362, WALL1 = 406;
+  const bend = y => 88 - (y - RIM) / (WALL1 - RIM) * 82;
+  const rowY = (y, x) => { const t = (x - CX) / 480; return y - bend(y) * t * t; };
+  const band = (ya, yb) => {
+    c.beginPath(); c.moveTo(x0, rowY(ya, x0));
+    for (let x = x0; x < x1; x += 14) c.lineTo(x, rowY(ya, x));
+    c.lineTo(x1, rowY(ya, x1)); c.lineTo(x1, rowY(yb, x1));
+    for (let x = x1; x > x0; x -= 14) c.lineTo(x, rowY(yb, x));
+    c.lineTo(x0, rowY(yb, x0)); c.closePath();
+  };
+  const curve = (y, col, w) => {
+    c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(x0, rowY(y, x0));
+    for (let x = x0; x < x1; x += 14) c.lineTo(x, rowY(y, x));
+    c.lineTo(x1, rowY(y, x1)); c.stroke();
+  };
+
+  /* top gallery: a wall of arches against the sky, with masts and pennants */
+  for (let x = Math.ceil(x0 / 136) * 136 + 20; x < x1; x += 136) {
+    const ty = rowY(RIM, x);
+    c.strokeStyle = sh(0.55); c.lineWidth = 1.6; c.beginPath(); c.moveTo(x, ty); c.lineTo(x, ty - 30); c.stroke();
+    c.fillStyle = '#a8322a'; c.beginPath(); c.moveTo(x, ty - 30); c.lineTo(x + 20, ty - 25); c.lineTo(x, ty - 19); c.closePath(); c.fill();
+  }
+  band(RIM, SEAT0); c.fillStyle = S1; c.fill();
+  for (let x = Math.ceil(x0 / 34) * 34; x < x1; x += 34) {
+    const by = rowY(SEAT0 - 5, x), w = 9, h = 30;
+    c.fillStyle = sh(th.night ? 0.62 : 0.4);
+    c.beginPath(); c.moveTo(x - w, by); c.lineTo(x - w, by - h + w); c.arc(x, by - h + w, w, Math.PI, 0); c.lineTo(x + w, by); c.closePath(); c.fill();
+    c.fillStyle = S0; c.fillRect(x + 15, rowY(SEAT0 - 5, x + 17) - h - 2, 4, h + 2);
+  }
+  curve(RIM + 2, S0, 5); curve(RIM + 6, sh(0.25), 1.5); curve(SEAT0 - 2, S0, 4);
+
+  /* the stands */
+  band(SEAT0, WALL0);
+  const sg = c.createLinearGradient(0, SEAT0 - 80, 0, WALL0);
+  sg.addColorStop(0, S2); sg.addColorStop(0.55, S1); sg.addColorStop(1, S0);
+  c.fillStyle = sg; c.fill();
+  const ROWS = 9, step = (WALL0 - SEAT0) / ROWS;
+  const togas = ['#f6f0e2', '#efe4cc', '#e2d3b4', '#f3ead6', '#d9c9a8', '#b4483c', '#8f3a32', '#3f5f8a', '#c79a3c', '#6d7f52', '#7a5a44', '#9a6fa8'];
+  for (let i = 0; i < ROWS; i++) {
+    const yy = SEAT0 + i * step;
+    curve(yy, sh(0.3), 1.4); curve(yy + 2.4, 'rgba(255,255,255,0.2)', 1.2);
+    /* the crowd: one blob of cloth and a dot of hair per spectator */
+    const gap = 8.5 + i * 1.5, r = 1.7 + i * 0.3;
+    for (let x = x0 + rnd() * gap; x < x1; x += gap * (0.8 + rnd() * 0.5)) {
+      const pick = rnd(), tone = rnd(), wob = rnd();
+      if (pick < 0.13) continue;
+      const cy = rowY(yy + step * 0.62, x) + (wob - 0.5) * 2;
+      c.globalAlpha = (th.crowd || 1) * (0.78 + tone * 0.22);
+      c.fillStyle = togas[(pick * 97 | 0) % togas.length];
+      c.beginPath(); c.ellipse(x, cy, r * 1.25, r * 1.5, 0, 0, TAU); c.fill();
+      c.fillStyle = tone < 0.5 ? '#4a3626' : tone < 0.8 ? '#2e2620' : '#8a6a48';
+      c.beginPath(); c.arc(x, cy - r * 1.7, r * 0.82, 0, TAU); c.fill();
+    }
+    c.globalAlpha = 1;
+  }
+  /* stairways between the blocks of seats */
+  for (let k = -6; k <= 6; k++) {
+    if (k === 0) continue;
+    const xb = CX + k * 148 - Math.sign(k) * 74, xt = CX + (xb - CX) * 0.84;
+    if (xb < x0 - 40 || xb > x1 + 40) continue;
+    c.strokeStyle = S0; c.lineWidth = 7; c.beginPath(); c.moveTo(xt, rowY(SEAT0, xt)); c.lineTo(xb, rowY(WALL0, xb)); c.stroke();
+    c.strokeStyle = sh(0.22); c.lineWidth = 1;
+    for (let i = 1; i < 18; i++) {
+      const t = i / 18, px = xt + (xb - xt) * t, py = rowY(SEAT0 + (WALL0 - SEAT0) * t, px);
+      c.beginPath(); c.moveTo(px - 3.5, py); c.lineTo(px + 3.5, py); c.stroke();
+    }
   }
 
-  drawCastle(c, th.sun[0] > 0.5 ? W * 0.2 : W * 0.8, 338, 0.2);
-
-  // 안개
-  const mist = c.createLinearGradient(0, 360, 0, GROUND);
-  mist.addColorStop(0, 'rgba(239,231,208,0)'); mist.addColorStop(1, 'rgba(239,231,208,0.7)');
-  c.fillStyle = mist; c.fillRect(x0, 360, x1 - x0, GROUND - 360);
-
-  // 2.5D 바닥
-  const backY = groundSy(Z_MIN) - 8, frontY = groundSy(Z_MAX) + 36;
-  const gg = c.createLinearGradient(0, backY, 0, frontY);
-  gg.addColorStop(0, th.ground[0]); gg.addColorStop(0.55, th.ground[1]); gg.addColorStop(1, th.ground[2]);
-  c.fillStyle = gg;
-  c.beginPath();
-  c.moveTo(x0, backY); c.lineTo(x1, backY); c.lineTo(x1, Math.max(frontY, y1)); c.lineTo(x0, Math.max(frontY, y1));
-  c.closePath(); c.fill();
-
-  c.strokeStyle = 'rgba(31,26,23,0.12)'; c.lineWidth = 1.5;
-  for (let z = Z_MIN; z <= Z_MAX; z += 28) {
-    const gy = groundSy(z);
-    c.beginPath(); c.moveTo(x0, gy); c.lineTo(x1, gy); c.stroke();
+  /* the editor's box in the middle of the stands */
+  {
+    const by = WALL0 + 1, bw = 96, bh = 46;
+    c.fillStyle = '#7d1f1c'; c.fillRect(CX - bw / 2 + 5, by - bh, bw - 10, bh);
+    c.fillStyle = 'rgba(0,0,0,0.22)'; c.fillRect(CX - bw / 2 + 5, by - bh, bw - 10, 12);
+    c.strokeStyle = '#d9ae3c'; c.lineWidth = 1.6;
+    c.beginPath(); c.moveTo(CX - bw / 2 + 6, by - bh + 13); c.lineTo(CX + bw / 2 - 6, by - bh + 13); c.stroke();
+    for (const dx of [-22, 0, 22]) {
+      /* three seated figures: the one in the middle wears purple and a wreath */
+      const mid = dx === 0;
+      c.fillStyle = mid ? '#6a2c8f' : '#f3ead6'; c.beginPath(); c.ellipse(CX + dx, by - 9, 6.5, 9, 0, 0, TAU); c.fill();
+      c.fillStyle = '#3a2a20'; c.beginPath(); c.arc(CX + dx, by - 21, 4, 0, TAU); c.fill();
+      if (mid) { c.strokeStyle = '#d9ae3c'; c.lineWidth = 1.5; c.beginPath(); c.arc(CX, by - 22, 4.6, Math.PI * 1.05, Math.PI * 1.95); c.stroke(); }
+    }
+    for (const sgn of [-1, 1]) {
+      const px = CX + sgn * (bw / 2 - 2);
+      c.fillStyle = S0; c.fillRect(px - 4, by - bh - 2, 8, bh + 2);
+      c.fillStyle = sh(0.18); c.fillRect(px + (sgn > 0 ? 1 : -4), by - bh - 2, 3, bh + 2);
+      c.fillStyle = S0; c.fillRect(px - 6.5, by - bh - 6, 13, 5);
+    }
+    c.fillStyle = S0; c.strokeStyle = sh(0.4); c.lineWidth = 1.2;
+    c.beginPath(); c.moveTo(CX - bw / 2 - 8, by - bh - 6); c.lineTo(CX, by - bh - 28); c.lineTo(CX + bw / 2 + 8, by - bh - 6); c.closePath(); c.fill(); c.stroke();
+    c.strokeStyle = '#d9ae3c'; c.lineWidth = 2; c.beginPath(); c.arc(CX, by - bh - 13, 4.4, 0, TAU); c.stroke();
   }
 
-  c.fillStyle = INK;
-  c.beginPath();
-  c.moveTo(x0, GROUND - 2);
-  for (let x = x0; x <= x1; x += 5) c.lineTo(x, GROUND - 1.5 - Math.abs(Math.sin(x * 0.031) * Math.sin(x * 0.007)) * 2.5);
-  for (let x = x1; x >= x0; x -= 5) c.lineTo(x, GROUND + 2 + Math.abs(Math.sin(x * 0.023 + 1)) * 3);
-  c.closePath(); c.fill();
+  /* the arena wall: marble blocks, gates, banners and torches */
+  band(WALL0, WALL1);
+  const wg = c.createLinearGradient(0, WALL0, 0, WALL1);
+  wg.addColorStop(0, S0); wg.addColorStop(1, S1);
+  c.fillStyle = wg; c.fill();
+  c.strokeStyle = sh(0.14); c.lineWidth = 1;
+  for (let r = 0; r < 3; r++) {
+    const ya = WALL0 + 8 + r * 12;
+    if (r) curve(ya, sh(0.14), 1);
+    for (let x = Math.ceil(x0 / 46) * 46 + (r % 2 ? 23 : 0); x < x1; x += 46) {
+      c.beginPath(); c.moveTo(x, rowY(ya, x)); c.lineTo(x, rowY(Math.min(WALL1, ya + 12), x)); c.stroke();
+    }
+  }
+  curve(WALL0 + 2, S0, 6); curve(WALL0 + 6.5, sh(0.3), 1.6); curve(WALL0 - 1.5, 'rgba(255,255,255,0.35)', 1.2);
+  for (const dx of [-300, 300]) {
+    /* gates with an iron grille */
+    const gx = CX + dx, gy = rowY(WALL1, gx) + 1, gw = 25, gh = 34;
+    c.fillStyle = S2; c.beginPath(); c.moveTo(gx - gw - 5, gy); c.lineTo(gx - gw - 5, gy - gh + 14); c.arc(gx, gy - gh + 14, gw + 5, Math.PI, 0); c.lineTo(gx + gw + 5, gy); c.closePath(); c.fill();
+    c.fillStyle = 'rgba(26,20,18,0.92)'; c.beginPath(); c.moveTo(gx - gw, gy); c.lineTo(gx - gw, gy - gh + 16); c.arc(gx, gy - gh + 16, gw, Math.PI, 0); c.lineTo(gx + gw, gy); c.closePath(); c.fill();
+    c.save(); c.clip();
+    c.strokeStyle = 'rgba(150,140,128,0.5)'; c.lineWidth = 1.6;
+    for (let bx = gx - gw + 6; bx < gx + gw; bx += 8) { c.beginPath(); c.moveTo(bx, gy); c.lineTo(bx, gy - gh - 8); c.stroke(); }
+    for (let by2 = gy - 9; by2 > gy - gh - 6; by2 -= 10) { c.beginPath(); c.moveTo(gx - gw, by2); c.lineTo(gx + gw, by2); c.stroke(); }
+    c.restore();
+  }
+  for (const dx of [-212, -118, 118, 212]) {
+    /* crimson banners with a gold wreath */
+    const bx = CX + dx, by = rowY(WALL0 + 4, bx), bw = 12, bl = 33;
+    c.fillStyle = '#9c2420'; c.strokeStyle = '#d9ae3c'; c.lineWidth = 1.4;
+    c.beginPath(); c.moveTo(bx - bw, by); c.lineTo(bx + bw, by); c.lineTo(bx + bw, by + bl); c.lineTo(bx, by + bl - 8); c.lineTo(bx - bw, by + bl); c.closePath(); c.fill(); c.stroke();
+    c.lineWidth = 1.8; c.beginPath(); c.arc(bx, by + 12, 5, 0.25 * Math.PI, 2.75 * Math.PI); c.stroke();
+  }
+  const torches = [-420, -256, -165, 165, 256, 420];
+  for (const dx of torches) {
+    const tx = CX + dx, ty = rowY(WALL0 + 15, tx);
+    c.strokeStyle = '#4a3a2c'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(tx, ty + 14); c.lineTo(tx, ty + 2); c.stroke();
+    c.fillStyle = '#5a4630'; c.beginPath(); c.moveTo(tx - 5, ty - 1); c.lineTo(tx + 5, ty - 1); c.lineTo(tx + 2.5, ty + 4); c.lineTo(tx - 2.5, ty + 4); c.closePath(); c.fill();
+    if (th.night) {
+      const gl = c.createRadialGradient(tx, ty - 6, 2, tx, ty - 6, 62);
+      gl.addColorStop(0, 'rgba(255,196,96,0.55)'); gl.addColorStop(1, 'rgba(255,170,60,0)');
+      c.fillStyle = gl; c.fillRect(tx - 64, ty - 70, 128, 128);
+    }
+    c.fillStyle = '#e8792a'; c.beginPath(); c.moveTo(tx - 4.5, ty - 1); c.quadraticCurveTo(tx - 6, ty - 9, tx, ty - 16); c.quadraticCurveTo(tx + 6, ty - 9, tx + 4.5, ty - 1); c.closePath(); c.fill();
+    c.fillStyle = '#ffd76a'; c.beginPath(); c.moveTo(tx - 2.2, ty - 1); c.quadraticCurveTo(tx - 3, ty - 6, tx, ty - 10); c.quadraticCurveTo(tx + 3, ty - 6, tx + 2.2, ty - 1); c.closePath(); c.fill();
+  }
 
-  c.save();
-  c.fillStyle = 'rgba(31,26,23,0.13)';
-  c.font = `900 44px ${SERIF}`; c.textAlign = 'center';
+  /* the sand */
+  c.beginPath(); c.moveTo(x0, rowY(WALL1, x0));
+  for (let x = x0; x < x1; x += 14) c.lineTo(x, rowY(WALL1, x));
+  c.lineTo(x1, rowY(WALL1, x1)); c.lineTo(x1, y1); c.lineTo(x0, y1); c.closePath();
+  const gg = c.createLinearGradient(0, WALL1 - 10, 0, H);
+  gg.addColorStop(0, th.sand[0]); gg.addColorStop(1, th.sand[1]);
+  c.fillStyle = gg; c.fill();
+  c.save(); c.clip();
+  const ws = c.createLinearGradient(0, WALL1 - 8, 0, WALL1 + 30);
+  ws.addColorStop(0, sh(0.34)); ws.addColorStop(1, sh(0));
+  c.fillStyle = ws; c.fillRect(x0, WALL1 - 12, x1 - x0, 44);
+  for (let i = 0; i < 520; i++) {
+    /* grains, pebbles and scuffs: bigger towards the front */
+    const py = WALL1 + 4 + rnd() * (y1 - WALL1), k = (py - WALL1) / (H - WALL1), px = x0 + rnd() * (x1 - x0), dark = rnd() < 0.6;
+    c.fillStyle = dark ? sh((0.05 + rnd() * 0.09).toFixed(3)) : `rgba(255,250,235,${(0.08 + rnd() * 0.12).toFixed(3)})`;
+    c.beginPath(); c.ellipse(px, py, (1 + rnd() * 5) * (0.5 + k), (0.6 + rnd() * 1.2) * (0.5 + k), 0, 0, TAU); c.fill();
+  }
+  c.strokeStyle = sh(0.07); c.lineWidth = 2; c.lineCap = 'round';
+  for (let i = 0; i < 16; i++) {
+    const px = x0 + rnd() * (x1 - x0), py = GROUND - 30 + rnd() * 90, len = 30 + rnd() * 90;
+    c.beginPath(); c.moveTo(px, py); c.quadraticCurveTo(px + len / 2, py - 3 + rnd() * 6, px + len, py + rnd() * 4 - 2); c.stroke();
+  }
+  /* the strip where the fight happens is a little brighter and smoother */
+  const lane = c.createLinearGradient(0, GROUND - 40, 0, GROUND + 46);
+  lane.addColorStop(0, 'rgba(255,248,225,0)'); lane.addColorStop(0.5, 'rgba(255,248,225,0.16)'); lane.addColorStop(1, 'rgba(255,248,225,0)');
+  c.fillStyle = lane; c.fillRect(x0, GROUND - 40, x1 - x0, 86);
   c.restore();
 
+  /* stone piers close the arena at both ends: this is the wall a thrown fighter hits */
+  for (const sgn of [-1, 1]) {
+    const inner = sgn < 0 ? 13 : W - 13, outer = sgn < 0 ? x0 : x1;
+    const pg = c.createLinearGradient(inner + sgn * 60, 0, inner, 0);
+    pg.addColorStop(0, S2); pg.addColorStop(1, S0);
+    c.fillStyle = pg; c.fillRect(Math.min(inner, outer), y0, Math.abs(outer - inner), y1 - y0);
+    c.strokeStyle = sh(0.22); c.lineWidth = 1;
+    for (let py = Math.ceil(y0 / 38) * 38; py < y1; py += 38) { c.beginPath(); c.moveTo(inner, py); c.lineTo(outer, py); c.stroke(); }
+    c.strokeStyle = sh(0.45); c.lineWidth = 2; c.beginPath(); c.moveTo(inner, y0); c.lineTo(inner, y1); c.stroke();
+    const cast = c.createLinearGradient(inner, 0, inner - sgn * 46, 0);
+    cast.addColorStop(0, sh(0.26)); cast.addColorStop(1, sh(0));
+    c.fillStyle = cast; c.fillRect(Math.min(inner, inner - sgn * 46), WALL1 - 6, 46, y1 - WALL1 + 6);
+  }
+
+  if (th.haze) { c.fillStyle = th.haze; c.fillRect(x0, y0, x1 - x0, y1 - y0); }
   c.setTransform(1, 0, 0, 1, 0, 0);
   c.drawImage(ensurePaperGrain(), 0, 0);
 }
@@ -3957,80 +4811,85 @@ function drawWeapon(c, type, hx, hy, ang, s, now, ink, grip = 0) {
   c.lineCap = 'round'; c.lineJoin = 'round';
   const silver = c.createLinearGradient(0, -6, 0, 6);
   silver.addColorStop(0, '#f6f8fa'); silver.addColorStop(0.5, '#c3c9d0'); silver.addColorStop(1, '#8a929b');
+  const bronze = c.createLinearGradient(0, -6, 0, 6);
+  bronze.addColorStop(0, '#f0cf8a'); bronze.addColorStop(0.5, '#cf9a48'); bronze.addColorStop(1, '#9a6a2a');
 
   switch (type) {
     case 'twin': {
-      strokeLine(c, -7, 0, 0, 0, '#5a3a22', 3.4);
-      strokeLine(c, 0, -4.5, 0, 4.5, '#c9a227', 3);
-      c.beginPath(); c.moveTo(1.5, -2.4); c.lineTo(30, -2); c.lineTo(36.5, 0); c.lineTo(30, 2); c.lineTo(1.5, 2.4); c.closePath();
+      /* ninjato: wrapped grip, square guard, straight blade with a slanted tip */
+      strokeLine(c, -8, 0, 0, 0, '#1c1c1c', 3.6);
+      c.strokeStyle = '#c9a227'; c.lineWidth = 0.9;
+      for (let i = -6.5; i < -1; i += 2.2) { c.beginPath(); c.moveTo(i, -1.6); c.lineTo(i + 1.4, 1.6); c.stroke(); }
+      c.fillStyle = '#3a3a3a'; c.fillRect(-0.5, -4, 2.6, 8);
+      c.beginPath(); c.moveTo(2, -2.2); c.lineTo(31, -2.2); c.lineTo(37, 1.6); c.lineTo(2, 2); c.closePath();
       c.fillStyle = silver; c.fill(); c.strokeStyle = ink; c.lineWidth = 1; c.stroke();
       break;
     }
     case 'glaive': {
-      strokeLine(c, -46, 0, 64, 0, '#5a2b1a', 3.6);
-      c.fillStyle = '#c9a227';
-      c.beginPath(); c.moveTo(-46, -2); c.lineTo(-54, 0); c.lineTo(-46, 2); c.closePath(); c.fill();
-      tassel(c, 60, now, '#b22222', 14);
+      /* Lochaber axe: a long curved axe blade with a hook behind it */
+      strokeLine(c, -46, 0, 70, 0, '#5a3a22', 3.6);
+      c.fillStyle = '#8a929b';
+      c.beginPath(); c.moveTo(-46, -2); c.lineTo(-53, 0); c.lineTo(-46, 2); c.closePath(); c.fill();
       c.beginPath();
-      c.moveTo(62, -3);
-      c.quadraticCurveTo(84, -9, 105, -6);
-      c.lineTo(99, -1);
-      c.quadraticCurveTo(98, 16, 68, 15);
-      c.lineTo(62, 4);
+      c.moveTo(60, -2.5);
+      c.lineTo(100, -3.5);
+      c.quadraticCurveTo(107, -2, 105, 4);
+      c.quadraticCurveTo(96, 18, 70, 15);
+      c.quadraticCurveTo(64, 10, 62, 3);
       c.closePath();
       c.fillStyle = silver; c.fill(); c.strokeStyle = ink; c.lineWidth = 1.4; c.stroke();
-      c.beginPath(); c.moveTo(80, -7); c.lineTo(84, -13); c.lineTo(88, -7.5); c.fillStyle = '#c3c9d0'; c.fill(); c.stroke();
-      c.strokeStyle = '#2f8a4d'; c.lineWidth = 2;
-      c.beginPath(); c.moveTo(66, 4); c.bezierCurveTo(72, -2, 78, 10, 84, 4); c.bezierCurveTo(88, 0, 90, 6, 92, 3); c.stroke();
-      c.fillStyle = '#2f8a4d';
-      c.beginPath(); c.ellipse(62, 0, 4, 5.5, 0, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.moveTo(74, -3); c.quadraticCurveTo(78, -14, 89, -11); c.quadraticCurveTo(82, -9, 82, -3); c.closePath();
+      c.fillStyle = '#c3c9d0'; c.fill(); c.stroke();
+      c.fillStyle = '#3a2a1c'; c.fillRect(56, -3.2, 4, 6.4);
       break;
     }
     case 'serpent': {
-      strokeLine(c, -52, 0, 78, 0, '#1c1c1c', 3.6);
-      tassel(c, 74, now, '#c0392b', 13);
-      c.fillStyle = '#c9a227'; c.fillRect(74, -3, 4.5, 6);
-      const top = [], bot = [];
-      const L = 32, x0 = 78;
-      for (let i = 0; i <= 16; i++) {
-        const t = i / 16, x = x0 + t * L;
-        const cy = Math.sin(t * Math.PI * 3) * 3.6 * (1 - t * 0.4);
-        const hw = 3.6 * (1 - t) + 0.3;
-        top.push([x, cy - hw]); bot.push([x, cy + hw]);
-      }
-      c.beginPath(); c.moveTo(top[0][0], top[0][1]);
-      for (const [x, y] of top) c.lineTo(x, y);
-      c.lineTo(x0 + L + 2, 0);
-      for (let i = bot.length - 1; i >= 0; i--) c.lineTo(bot[i][0], bot[i][1]);
-      c.closePath();
+      /* bearded spear: a broad leaf head with wings below it */
+      strokeLine(c, -52, 0, 80, 0, '#4a3524', 3.6);
+      c.strokeStyle = '#9a7a4a'; c.lineWidth = 1.2;
+      for (const x of [-30, -26, -22, 30, 34, 38]) { c.beginPath(); c.moveTo(x, -2); c.lineTo(x + 1.5, 2); c.stroke(); }
+      c.beginPath(); c.moveTo(78, -2); c.quadraticCurveTo(90, -8.5, 111, 0); c.quadraticCurveTo(90, 8.5, 78, 2); c.closePath();
       c.fillStyle = silver; c.fill(); c.strokeStyle = ink; c.lineWidth = 1.1; c.stroke();
+      strokeLine(c, 82, 0, 106, 0, 'rgba(60,66,74,0.55)', 0.9);
+      c.fillStyle = '#c3c9d0'; c.strokeStyle = ink; c.lineWidth = 1;
+      c.beginPath(); c.moveTo(74, -2); c.lineTo(71, -8.5); c.lineTo(79, -2.5); c.closePath(); c.fill(); c.stroke();
+      c.beginPath(); c.moveTo(74, 2); c.lineTo(71, 8.5); c.lineTo(79, 2.5); c.closePath(); c.fill(); c.stroke();
+      break;
+    }
+    case 'dory': {
+      /* hoplite spear: leaf head, bronze butt spike */
+      strokeLine(c, -50, 0, 80, 0, '#a8875a', 3.2);
+      c.beginPath(); c.moveTo(78, -2); c.quadraticCurveTo(92, -6.5, 110, 0); c.quadraticCurveTo(92, 6.5, 78, 2); c.closePath();
+      c.fillStyle = silver; c.fill(); c.strokeStyle = ink; c.lineWidth = 1.1; c.stroke();
+      c.fillStyle = bronze; c.fillRect(74, -3, 5, 6);
+      c.beginPath(); c.moveTo(-50, -2.4); c.lineTo(-62, 0); c.lineTo(-50, 2.4); c.closePath(); c.fill(); c.stroke();
+      c.fillStyle = '#2a5db0'; c.fillRect(-6, -2.2, 14, 4.4);
       break;
     }
     case 'sevenstar': {
-      strokeLine(c, -9, 0, 0, 0, '#3a1f4a', 4);
-      c.strokeStyle = '#c9a227'; c.lineWidth = 1.8;
-      c.beginPath(); c.arc(-11.5, 0, 2.6, 0, Math.PI * 2); c.stroke();
+      /* gladius: short broad blade with a waist and a long point */
+      strokeLine(c, -8, 0, -1, 0, '#6b4a2a', 4.4);
       c.fillStyle = '#c9a227';
-      c.beginPath(); c.ellipse(0.5, 0, 2.8, 7.5, 0, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.arc(-10.5, 0, 3.2, 0, TAU); c.fill();
+      c.beginPath(); c.roundRect(-1.5, -6, 3.6, 12, 1.6); c.fill();
       c.beginPath();
-      c.moveTo(2, -3.8); c.lineTo(50, -3.8);
-      c.quadraticCurveTo(57, -3.4, 60, -1);
-      c.quadraticCurveTo(57, 6.5, 46, 6.5);
-      c.lineTo(2, 4.8); c.closePath();
+      c.moveTo(2, -5); c.quadraticCurveTo(18, -3.4, 30, -5.2);
+      c.lineTo(46, -5); c.lineTo(60, 0); c.lineTo(46, 5);
+      c.lineTo(30, 5.2); c.quadraticCurveTo(18, 3.4, 2, 5); c.closePath();
       c.fillStyle = silver; c.fill(); c.strokeStyle = ink; c.lineWidth = 1.2; c.stroke();
-      strokeLine(c, 4, -1.5, 48, -1.5, 'rgba(255,255,255,0.8)', 0.9);
-      c.fillStyle = '#e8c547';
-      for (let i = 0; i < 7; i++) { c.beginPath(); c.arc(8 + i * 6, 1.4, 1.25, 0, Math.PI * 2); c.fill(); }
+      strokeLine(c, 5, 0, 52, 0, 'rgba(60,66,74,0.5)', 0.9);
       break;
     }
     case 'spear': {
-      strokeLine(c, -44, 0, 70, 0, '#6b5636', 3.2);
-      tassel(c, 66, now, '#d33b2f', 12);
-      c.beginPath(); c.moveTo(68, 0); c.lineTo(75, -3.8); c.lineTo(98, 0); c.lineTo(75, 3.8); c.closePath();
-      c.fillStyle = silver; c.fill(); c.strokeStyle = ink; c.lineWidth = 1.1; c.stroke();
-      c.beginPath(); c.moveTo(72, -2); c.quadraticCurveTo(70, -8, 66, -12); c.lineTo(78, -3); c.closePath();
-      c.moveTo(72, 2); c.quadraticCurveTo(70, 8, 66, 12); c.lineTo(78, 3); c.closePath();
-      c.fill(); c.stroke();
+      /* bronze spear with lapis and gold bands */
+      strokeLine(c, -44, 0, 72, 0, '#7a5a34', 3.2);
+      c.fillStyle = '#1f6fb5'; c.fillRect(58, -2.4, 5, 4.8);
+      c.fillStyle = '#c9a227'; c.fillRect(63, -2.6, 4, 5.2); c.fillRect(54, -2.6, 4, 5.2);
+      c.beginPath(); c.moveTo(68, -1.6); c.quadraticCurveTo(78, -7, 98, 0); c.quadraticCurveTo(78, 7, 68, 1.6); c.closePath();
+      c.fillStyle = bronze; c.fill(); c.strokeStyle = ink; c.lineWidth = 1.1; c.stroke();
+      strokeLine(c, 71, 0, 94, 0, 'rgba(90,60,20,0.5)', 0.9);
+      c.fillStyle = '#c9a227';
+      c.beginPath(); c.moveTo(-44, -2); c.lineTo(-50, 0); c.lineTo(-44, 2); c.closePath(); c.fill();
       break;
     }
     case 'pike': {
@@ -4041,21 +4900,25 @@ function drawWeapon(c, type, hx, hy, ang, s, now, ink, grip = 0) {
       break;
     }
     case 'halberd': {
-      strokeLine(c, -48, 0, 76, 0, '#4a1c14', 3.6);
-      c.fillStyle = '#c9a227';
-      c.beginPath(); c.moveTo(-48, -2); c.lineTo(-56, 0); c.lineTo(-48, 2); c.closePath(); c.fill();
-      tassel(c, 70, now, '#c0392b', 13);
-      c.beginPath(); c.moveTo(76, -3); c.lineTo(104, 0); c.lineTo(76, 3); c.closePath();
-      c.fillStyle = silver; c.fill(); c.strokeStyle = ink; c.lineWidth = 1.1; c.stroke();
-      for (const sd of [-1, 1]) {
-        c.beginPath();
-        c.moveTo(77, sd * 2.5);
-        c.quadraticCurveTo(80, sd * 17, 95, sd * 16);
-        c.quadraticCurveTo(86, sd * 11, 89, sd * 3.5);
-        c.closePath();
-        c.fill(); c.stroke();
-      }
-      c.fillStyle = '#c9a227'; c.fillRect(72, -3.5, 5, 7);
+      /* Swiss halberd: top spike, axe blade on one side, beak on the other */
+      strokeLine(c, -48, 0, 78, 0, '#5a3a22', 3.6);
+      c.fillStyle = '#8a929b';
+      c.beginPath(); c.moveTo(-48, -2); c.lineTo(-55, 0); c.lineTo(-48, 2); c.closePath(); c.fill();
+      c.fillStyle = silver; c.strokeStyle = ink; c.lineWidth = 1.2;
+      c.beginPath(); c.moveTo(78, -2.6); c.lineTo(106, 0); c.lineTo(78, 2.6); c.closePath(); c.fill(); c.stroke();
+      c.beginPath(); c.moveTo(70, 2.5); c.lineTo(73, 15); c.quadraticCurveTo(84, 21, 95, 13); c.quadraticCurveTo(86, 10, 84, 2.5); c.closePath(); c.fill(); c.stroke();
+      c.beginPath(); c.moveTo(72, -2.5); c.lineTo(70, -9); c.quadraticCurveTo(78, -15, 90, -12); c.quadraticCurveTo(82, -8, 82, -2.5); c.closePath(); c.fill(); c.stroke();
+      c.fillStyle = '#3a2a1c'; c.fillRect(65, -3.4, 4, 6.8);
+      break;
+    }
+    case 'stick': {
+      /* hockey stick: taped knob, long shaft, taped blade */
+      strokeLine(c, -40, 0, 72, 0, '#d9b77a', 3.4);
+      strokeLine(c, -40, 0, -33, 0, '#f4f4f0', 4.2);
+      strokeLine(c, 8, 0, 20, 0, '#1c1c1c', 3.8);
+      c.beginPath(); c.moveTo(70, 1.9); c.lineTo(74.5, -1.6); c.lineTo(84.5, -19.5); c.lineTo(79.5, -21.5); c.lineTo(69.5, -2.2); c.closePath();
+      c.fillStyle = '#1c1c1c'; c.fill(); c.strokeStyle = ink; c.lineWidth = 1; c.stroke();
+      strokeLine(c, 75, -6.5, 80.5, -17, '#f4f4f0', 1.4);
       break;
     }
     case 'saber': {
@@ -4102,27 +4965,6 @@ function drawBow(c, p, pose, ink) {
   strokeLine(c, sx, sy, mh.x + 18, mh.y, '#5a4630', 1.8);
   c.fillStyle = '#c3c9d0';
   c.beginPath(); c.moveTo(mh.x + 18, mh.y - 2.5); c.lineTo(mh.x + 26, mh.y); c.lineTo(mh.x + 18, mh.y + 2.5); c.closePath(); c.fill();
-}
-
-/* Castle silhouette on the far ridge: one path, one fill, so overlapping walls and towers stay a flat ink wash. */
-function drawCastle(c, cx, by, alpha) {
-  c.save(); c.translate(cx, by);
-  c.fillStyle = `rgba(40,36,32,${alpha})`;
-  c.beginPath();
-  const tower = (x, w, h, roof) => {
-    c.rect(x - w / 2, -h, w, h);
-    for (let i = -1; i <= 1; i++) c.rect(x + i * (w / 3) - w / 8, -h - 6, w / 4, 6);
-    if (roof) { c.moveTo(x - w / 2 - 3, -h - 6); c.lineTo(x, -h - 6 - roof); c.lineTo(x + w / 2 + 3, -h - 6); c.closePath(); }
-  };
-  c.rect(-74, -44, 148, 44);
-  for (let x = -70; x <= 62; x += 16) c.rect(x, -51, 9, 7);
-  tower(-80, 26, 76, 22); tower(80, 26, 68, 20); tower(4, 40, 102, 0); tower(-34, 18, 60, 16);
-  c.fill();
-  c.strokeStyle = `rgba(40,36,32,${alpha * 1.6})`; c.lineWidth = 1.5;
-  c.beginPath(); c.moveTo(4, -108); c.lineTo(4, -132); c.stroke();
-  c.fillStyle = `rgba(168,50,42,${Math.min(1, alpha * 2.4)})`;
-  c.beginPath(); c.moveTo(4, -132); c.lineTo(26, -126); c.lineTo(4, -120); c.closePath(); c.fill();
-  c.restore();
 }
 
 function drawSoldierHead(c, ch, p, hd, ink, now) {
@@ -4179,129 +5021,206 @@ function drawCape(c, p, pose, now) {
 }
 
 function drawHead(c, ch, p, pose, now, ink) {
-  const { hd } = pose, R = SK.headR;
+  const { hd } = pose, R = SK.headR, id = ch.id;
   const drag = clamp(p.vx * p.f, -5, 8);
   const flutter = Math.sin(now * 0.012 + p.idx * 3) * 3;
   const ko = p.st === ST.KO;
+  const steel = '#aab1ba', gold = '#d9ae3c';
+  const outline = w => { c.strokeStyle = ink; c.lineWidth = w; c.stroke(); };
 
-  const bandTails = (col, long) => {
-    c.strokeStyle = col; c.lineWidth = 3;
-    c.beginPath(); c.moveTo(hd.x - 10, hd.y - 4);
-    c.quadraticCurveTo(hd.x - 18 - drag, hd.y - 7 + flutter, hd.x - (long ? 32 : 26) - drag * 1.6, hd.y - 1 + flutter * 1.5);
-    c.moveTo(hd.x - 10, hd.y - 3);
-    c.quadraticCurveTo(hd.x - 17 - drag, hd.y + flutter * 0.5, hd.x - (long ? 28 : 22) - drag * 1.3, hd.y + 6 + flutter);
-    c.stroke();
-  };
+  c.save();
+  c.translate(hd.x, hd.y); /* everything below is drawn around the middle of the head, facing right */
 
-  if (ch.id === 'liubei') bandTails(ch.accent, false);
-  if (ch.id === 'zhaoyun') bandTails(ch.accent, true);
-
-  if (isFei(ch.id)) {
-    c.strokeStyle = ink; c.lineWidth = 2.6;
-    c.beginPath();
-    for (let i = 0; i < 9; i++) {
-      const a = -Math.PI * 1.05 + i * (Math.PI * 0.8 / 8);
-      const jit = Math.sin(i * 12.9898) * 3 + Math.sin(now * 0.03 + i) * 1.2;
-      const len = R + 7 + jit;
-      c.moveTo(hd.x + Math.cos(a) * (R - 2), hd.y + Math.sin(a) * (R - 2));
-      c.lineTo(hd.x + Math.cos(a - 0.12) * len, hd.y + Math.sin(a - 0.12) * len);
-    }
-    for (let i = 0; i < 6; i++) {
-      const a = Math.PI * 0.15 + i * (Math.PI * 0.6 / 5);
-      c.moveTo(hd.x + Math.cos(a) * (R - 1), hd.y + Math.sin(a) * (R - 1));
-      c.lineTo(hd.x + Math.cos(a) * (R + 5), hd.y + Math.sin(a) * (R + 5));
-    }
+  /* behind the head: headband tails, wild hair */
+  if (id === 'liubei') {
+    c.strokeStyle = ch.accent; c.lineWidth = 3;
+    c.beginPath(); c.moveTo(-10, -6);
+    c.quadraticCurveTo(-18 - drag, -9 + flutter, -32 - drag * 1.6, -3 + flutter * 1.5);
+    c.moveTo(-10, -5);
+    c.quadraticCurveTo(-17 - drag, -2 + flutter * 0.5, -28 - drag * 1.3, 4 + flutter);
     c.stroke();
   }
+  if (id === 'zhangfei') {
+    for (const [col, w] of [[ink, 4.8], ['#e0bf62', 2.6]]) {
+      c.strokeStyle = col; c.lineWidth = w;
+      c.beginPath();
+      for (let i = 0; i < 9; i++) {
+        const a = -Math.PI * 1.05 + i * (Math.PI * 0.8 / 8);
+        const jit = Math.sin(i * 12.9898) * 3 + Math.sin(now * 0.03 + i) * 1.2;
+        const len = R + 7 + jit;
+        c.moveTo(Math.cos(a) * (R - 2), Math.sin(a) * (R - 2));
+        c.lineTo(Math.cos(a - 0.12) * len, Math.sin(a - 0.12) * len);
+      }
+      c.stroke();
+    }
+  }
 
-  c.beginPath(); c.arc(hd.x, hd.y, R, 0, Math.PI * 2);
-  c.fillStyle = PAPER_LIGHT;
-  c.fill();
+  c.beginPath(); c.arc(0, 0, R, 0, TAU);
+  c.fillStyle = PAPER_LIGHT; c.fill();
   c.strokeStyle = ink; c.lineWidth = 3; c.stroke();
-  if (ch.soldier) drawSoldierHead(c, ch, p, hd, ink, now);
+  if (ch.soldier) { c.restore(); drawSoldierHead(c, ch, p, hd, ink, now); c.save(); c.translate(hd.x, hd.y); }
 
-  const steel = '#9aa1a9';
-  if (ch.id === 'liubei') {
-    strokeLine(c, hd.x - 10.5, hd.y - 4, hd.x + 10.5, hd.y - 5, ch.accent, 3.6);
-  } else if (ch.id === 'zhaoyun') {
-    strokeLine(c, hd.x - 10.5, hd.y - 4, hd.x + 10.5, hd.y - 5, ch.accent, 3.8);
-    c.fillStyle = '#c9a227'; c.beginPath(); c.arc(hd.x + 6, hd.y - 5, 1.8, 0, Math.PI * 2); c.fill();
-  } else if (ch.id === 'guanyu') {
-    /* open-faced nasal helm */
-    c.fillStyle = steel;
-    c.beginPath(); c.moveTo(hd.x - R - 1.5, hd.y - 3); c.quadraticCurveTo(hd.x, hd.y - R - 14, hd.x + R + 1.5, hd.y - 3); c.closePath(); c.fill();
-    c.strokeStyle = ink; c.lineWidth = 1.5; c.stroke();
-    strokeLine(c, hd.x + R - 4, hd.y - 3, hd.x + R - 3, hd.y + 5, ink, 2.8);
-  } else if (ch.id === 'caocao') {
-    /* gold crown */
-    c.fillStyle = '#c9a227';
-    c.beginPath();
-    c.moveTo(hd.x - 10, hd.y - 5); c.lineTo(hd.x - 8, hd.y - 15); c.lineTo(hd.x - 3, hd.y - 11);
-    c.lineTo(hd.x + 1, hd.y - 18); c.lineTo(hd.x + 5, hd.y - 11); c.lineTo(hd.x + 10, hd.y - 15); c.lineTo(hd.x + 10, hd.y - 5);
-    c.closePath(); c.fill();
-    c.strokeStyle = ink; c.lineWidth = 1.2; c.stroke();
-    c.fillStyle = '#b22222'; c.beginPath(); c.arc(hd.x + 1, hd.y - 9, 2.2, 0, TAU); c.fill();
-  } else if (ch.id === 'lubu') {
-    /* great helm with a red plume */
-    const sway = Math.sin(now * 0.01 + p.idx) * 3 - drag;
-    c.strokeStyle = '#b22222'; c.lineWidth = 5; c.lineCap = 'round';
-    c.beginPath(); c.moveTo(hd.x, hd.y - R - 2); c.quadraticCurveTo(hd.x - 8 + sway, hd.y - R - 22, hd.x - 24 + sway, hd.y - R - 10); c.stroke();
-    c.fillStyle = steel;
-    c.beginPath(); c.moveTo(hd.x - R - 1.5, hd.y + R - 1); c.lineTo(hd.x - R - 1.5, hd.y - R - 2); c.lineTo(hd.x + R + 1.5, hd.y - R - 2); c.lineTo(hd.x + R + 2.5, hd.y + R - 1); c.closePath(); c.fill();
-    c.strokeStyle = ink; c.lineWidth = 2; c.stroke();
-    strokeLine(c, hd.x - 1, hd.y - 1, hd.x + R + 2, hd.y - 1, ink, 2.6);
-    strokeLine(c, hd.x + 5, hd.y - R - 2, hd.x + 5, hd.y + R - 1, ink, 1.2);
-  } else if (ch.id === 'huangzhong') {
-    /* ranger's hood and a grey beard */
-    c.fillStyle = '#4a6140';
-    c.beginPath();
-    c.moveTo(hd.x + 9, hd.y - 6); c.quadraticCurveTo(hd.x + 2, hd.y - R - 10, hd.x - R - 3, hd.y - 4);
-    c.lineTo(hd.x - R - 6, hd.y + 9); c.quadraticCurveTo(hd.x - R + 3, hd.y + 2, hd.x - 5, hd.y - 5);
-    c.closePath(); c.fill();
-    c.strokeStyle = ink; c.lineWidth = 1.3; c.stroke();
-    c.fillStyle = '#d8d0c0';
-    c.beginPath();
-    c.moveTo(hd.x - 6, hd.y + 6); c.quadraticCurveTo(hd.x - 2, hd.y + 14, hd.x + 2, hd.y + 8);
-    c.quadraticCurveTo(hd.x + 6, hd.y + 16, hd.x + 8, hd.y + 7);
-    c.quadraticCurveTo(hd.x + 2, hd.y + 11, hd.x - 6, hd.y + 6);
-    c.fill();
+  switch (id) {
+    case 'liubei': {
+      /* hood and mask: only the eyes show; red headband */
+      c.save(); c.beginPath(); c.arc(0, 0, R - 1.3, 0, TAU); c.clip();
+      c.fillStyle = '#27324a'; c.fillRect(-R, -R, R * 2, R * 2);
+      c.fillStyle = PAPER_LIGHT; c.beginPath(); c.roundRect(-2.5, -4.6, R + 6, 7, 3.2); c.fill();
+      c.restore();
+      strokeLine(c, -10.3, -6.2, 10.3, -7.4, ch.accent, 3);
+      break;
+    }
+    case 'guanyu': {
+      /* blue bonnet with a checked band and a red toorie */
+      c.fillStyle = '#1f3f7a';
+      c.beginPath(); c.ellipse(-1.5, -R + 0.5, R + 4.5, 6, -0.14, 0, TAU); c.fill(); outline(1.3);
+      strokeLine(c, -R + 0.5, -R + 5.2, R + 0.5, -R + 3, '#b3261e', 2.4);
+      c.strokeStyle = '#f4f4f0'; c.lineWidth = 2.4; c.setLineDash([2.2, 2.2]);
+      c.beginPath(); c.moveTo(-R + 0.5, -R + 5.2); c.lineTo(R + 0.5, -R + 3); c.stroke(); c.setLineDash([]);
+      c.fillStyle = '#c0392b'; c.beginPath(); c.arc(-3, -R - 5.4, 2.8, 0, TAU); c.fill(); outline(1);
+      break;
+    }
+    case 'zhangfei':
+      /* a stripe of blue war paint through the eye */
+      strokeLine(c, 5.8, -7.5, 4.6, 5.5, '#3f8fd0', 2.6);
+      break;
+    case 'drunkfei': {
+      /* dark curls, an ivy wreath and a few grapes */
+      c.fillStyle = '#3a2a20';
+      for (let i = 0; i < 7; i++) { const a = -Math.PI * 1.02 + i * 0.36; c.beginPath(); c.arc(Math.cos(a) * (R - 0.5), Math.sin(a) * (R - 0.5), 3.1, 0, TAU); c.fill(); }
+      for (let i = 0; i < 8; i++) {
+        const a = -Math.PI * 1.06 + i * 0.34, lx = Math.cos(a) * (R + 1.6), ly = Math.sin(a) * (R + 1.6);
+        c.fillStyle = i % 2 ? '#4f9a3f' : '#2f7a34';
+        c.beginPath(); c.ellipse(lx, ly, 4, 2.1, a + (i % 2 ? 1.1 : -1.1), 0, TAU); c.fill(); outline(0.8);
+      }
+      c.fillStyle = '#7a3fa0';
+      for (const [gx, gy] of [[-9.4, -6.4], [-11.4, -3.6], [-8.6, -3.2]]) { c.beginPath(); c.arc(gx, gy, 1.7, 0, TAU); c.fill(); }
+      break;
+    }
+    case 'caocao': {
+      /* legionary helmet: red crest, brow band, cheek and neck guards */
+      const sway = Math.sin(now * 0.01 + p.idx) * 1.5 - drag * 0.5;
+      c.fillStyle = '#c0392b';
+      c.beginPath(); c.moveTo(9, -R + 0.5); c.quadraticCurveTo(3 + sway * 0.4, -R - 17, -13 + sway, -R - 9);
+      c.lineTo(-16 + sway, -R + 4); c.quadraticCurveTo(-6, -R - 3, 6, -R + 1.5); c.closePath(); c.fill(); outline(1.2);
+      c.strokeStyle = 'rgba(110,18,18,0.7)'; c.lineWidth = 0.9;
+      for (let i = 0; i < 6; i++) {
+        const t = i / 5;
+        c.beginPath(); c.moveTo(6 - t * 15, -R + 1 - Math.sin(t * 2.6) * 2.5); c.lineTo(4 - t * 17 + sway * t, -R - 10 - Math.sin(t * 2.2) * 4.5); c.stroke();
+      }
+      c.fillStyle = steel;
+      c.beginPath(); c.moveTo(-R - 1.6, -2.2); c.quadraticCurveTo(-R - 0.6, -R - 3.4, 0, -R - 2.2); c.quadraticCurveTo(R + 1, -R - 1.6, R + 2.4, -3.6); c.closePath(); c.fill(); outline(1.4);
+      c.beginPath(); c.moveTo(-R - 1.6, -2.2); c.lineTo(-R - 5.5, 4.5); c.lineTo(-R + 2, 3.4); c.closePath(); c.fill(); outline(1.2);
+      c.beginPath(); c.moveTo(-5.5, -2.6); c.lineTo(1.2, -2.8); c.lineTo(0.4, 6.6); c.quadraticCurveTo(-3.2, 9.6, -6.4, 5.6); c.closePath(); c.fill(); outline(1.2);
+      strokeLine(c, -R - 1.6, -2.6, R + 3.2, -3.9, gold, 2.4);
+      break;
+    }
+    case 'zhaoyun': {
+      /* striped headcloth with a gold band */
+      c.beginPath();
+      c.moveTo(R - 0.5, -4);
+      c.quadraticCurveTo(R - 2, -R - 4, -1, -R - 2.6);
+      c.quadraticCurveTo(-R - 5, -R - 1, -R - 6, 4);
+      c.lineTo(-R - 7.5 - drag * 0.35, R + 7);
+      c.lineTo(-4.5, R + 6);
+      c.quadraticCurveTo(-7.5, 2, -5, -4);
+      c.closePath();
+      c.fillStyle = '#f6eed8'; c.fill(); outline(1.3);
+      c.save(); c.clip();
+      c.strokeStyle = ch.accent; c.lineWidth = 2;
+      for (let i = -2; i <= 6; i++) { c.beginPath(); c.moveTo(-R - 12, -R + i * 5.4 + 3); c.lineTo(R + 2, -R + i * 5.4 - 3.5); c.stroke(); }
+      c.restore();
+      strokeLine(c, -5, -4.4, R - 0.3, -4.6, gold, 2.6);
+      c.fillStyle = gold; c.beginPath(); c.arc(R + 0.2, -6.6, 2, 0, TAU); c.fill(); outline(0.9);
+      strokeLine(c, 6.6, -0.4, 10.6, 0.6, ink, 1.2);
+      break;
+    }
+    case 'lubu': {
+      /* morion: tall comb, boat-shaped brim, red plume */
+      const sway = Math.sin(now * 0.01 + p.idx) * 3 - drag;
+      c.strokeStyle = '#c0392b'; c.lineWidth = 4.6; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(-4, -R - 6); c.quadraticCurveTo(-12 + sway, -R - 25, -25 + sway, -R - 12); c.stroke();
+      c.fillStyle = steel;
+      c.beginPath(); c.moveTo(-R + 0.6, -4.5); c.quadraticCurveTo(-R + 1, -R - 9, 0, -R - 11.5); c.quadraticCurveTo(R - 1, -R - 9, R - 0.6, -4.5); c.closePath(); c.fill(); outline(1.4);
+      c.beginPath(); c.moveTo(-R + 2.5, -R - 3.5); c.quadraticCurveTo(0, -R - 15, R - 2.5, -R - 3.5); c.strokeStyle = ink; c.lineWidth = 1.1; c.stroke();
+      c.beginPath(); c.moveTo(-R - 8.5, -9.5); c.quadraticCurveTo(0, 1.6, R + 8.5, -9.5); c.quadraticCurveTo(0, -4.8, -R - 8.5, -9.5); c.closePath(); c.fill(); outline(1.3);
+      break;
+    }
+    case 'huangzhong': {
+      /* forester's hood with a feather */
+      strokeLine(c, -5, -R + 1, -14, -R - 10, '#c0392b', 2.4);
+      c.fillStyle = '#3f6b3a';
+      c.beginPath();
+      c.moveTo(9, -6); c.quadraticCurveTo(2, -R - 10, -R - 3, -4);
+      c.lineTo(-R - 6, 9); c.quadraticCurveTo(-R + 3, 2, -5, -5);
+      c.closePath(); c.fill(); outline(1.3);
+      break;
+    }
+    case 'enforcer': {
+      /* hockey helmet: white shell, red stripe, clear visor, chin strap */
+      c.fillStyle = '#f4f4f0';
+      c.beginPath();
+      c.moveTo(R + 1, -4);
+      c.quadraticCurveTo(R, -R - 3.6, 0, -R - 2.6);
+      c.quadraticCurveTo(-R - 3.2, -R - 2, -R - 2.2, 2);
+      c.lineTo(-R + 2, 6.6); c.lineTo(-3, 4.6); c.lineTo(-2, -3.6);
+      c.closePath(); c.fill(); outline(1.4);
+      c.strokeStyle = '#c8102e'; c.lineWidth = 2.8;
+      c.beginPath(); c.moveTo(-R - 1.4, -4.6); c.quadraticCurveTo(-2, -R - 6.6, R - 0.6, -6.6); c.stroke();
+      c.fillStyle = ink; c.beginPath(); c.arc(-6.4, 0.4, 1.5, 0, TAU); c.fill();
+      c.fillStyle = 'rgba(165,215,240,0.5)';
+      c.beginPath(); c.moveTo(-1.6, -4); c.lineTo(R + 2.6, -4.6); c.lineTo(R + 3.6, 2.6); c.lineTo(-0.6, 2.8); c.closePath(); c.fill();
+      c.strokeStyle = 'rgba(31,26,23,0.65)'; c.lineWidth = 1; c.stroke();
+      strokeLine(c, -3, 4.6, 5.2, 9.2, ink, 1.2);
+      break;
+    }
   }
 
-  // 눈
+  /* eye */
   if (ko) {
     c.strokeStyle = ink; c.lineWidth = 1.6;
-    c.beginPath(); c.moveTo(hd.x + 3, hd.y - 3); c.lineTo(hd.x + 7, hd.y + 1); c.moveTo(hd.x + 7, hd.y - 3); c.lineTo(hd.x + 3, hd.y + 1); c.stroke();
+    c.beginPath(); c.moveTo(3, -3); c.lineTo(7, 1); c.moveTo(7, -3); c.lineTo(3, 1); c.stroke();
   } else {
-    c.fillStyle = ink; c.beginPath(); c.arc(hd.x + 5, hd.y - 0.5, 1.7, 0, Math.PI * 2); c.fill();
-    if (isFei(ch.id) || ch.id === 'guanyu' || ch.id === 'huangzhong') strokeLine(c, hd.x + 1.5, hd.y - 5.5, hd.x + 8.5, hd.y - 3, ink, 1.8);
+    c.fillStyle = ink; c.beginPath(); c.arc(5, -0.5, 1.7, 0, TAU); c.fill();
+    if (id === 'zhangfei' || id === 'guanyu' || id === 'huangzhong' || id === 'enforcer' || id === 'lubu') strokeLine(c, 1.5, -5.5, 8.5, -3, ink, 1.8);
   }
 
   if (ch.drunk) {
     const lv = drunkLevel(p);
     const blush = 0.28 + lv * 0.45 + (p.drunkRage > 0 ? 0.12 : 0);
     c.fillStyle = `rgba(196, 60, 48, ${blush.toFixed(2)})`;
-    c.beginPath(); c.ellipse(hd.x + 6.5, hd.y + 3.5, 3.2 + lv, 2.2 + lv * 0.6, 0, 0, TAU); c.fill();
-    c.beginPath(); c.ellipse(hd.x - 2.5, hd.y + 4, 2.6 + lv * 0.7, 1.8 + lv * 0.4, 0, 0, TAU); c.fill();
+    c.beginPath(); c.ellipse(6.5, 3.5, 3.2 + lv, 2.2 + lv * 0.6, 0, 0, TAU); c.fill();
     if (lv > 0.35 || p.drunkRage > 0) {
-      c.strokeStyle = `rgba(224, 112, 40, ${(0.25 + lv * 0.4).toFixed(2)})`;
+      c.strokeStyle = `rgba(142, 68, 173, ${(0.25 + lv * 0.4).toFixed(2)})`;
       c.lineWidth = 1.4;
-      c.beginPath();
-      c.arc(hd.x + 1, hd.y + 1, R + 3 + Math.sin(now * 0.02) * 1.5, 0.2, Math.PI * 1.1);
-      c.stroke();
+      c.beginPath(); c.arc(1, 1, R + 6 + Math.sin(now * 0.02) * 1.5, 0.2, Math.PI * 1.1); c.stroke();
     }
   }
 
-  // 관우의 긴 수염 (bezierCurveTo)
-  if (ch.id === 'guanyu') {
-    const sway = Math.sin(now * 0.006 + p.idx) * 2 - drag * 0.8 + (p.g ? 0 : clamp(p.vy, -8, 8) * 0.6);
+  /* beards */
+  const bs = Math.sin(now * 0.006 + p.idx) * 1.6 - drag * 0.6 + (p.g ? 0 : clamp(p.vy, -8, 8) * 0.4);
+  if (id === 'guanyu') {
+    c.beginPath(); c.moveTo(4, 6.5);
+    c.bezierCurveTo(11, 12, 7 + bs * 0.5, 20, 6 + bs, 27);
+    c.bezierCurveTo(bs * 0.6, 21, -4, 15, -7, 6.5);
+    c.quadraticCurveTo(-2, 10, 4, 6.5); c.closePath();
+    c.fillStyle = '#c96a1e'; c.fill(); outline(1.2);
+  } else if (id === 'zhangfei') {
+    c.beginPath(); c.moveTo(4.5, 7); c.quadraticCurveTo(9.5, 13, 5 + bs, 21); c.quadraticCurveTo(0, 14, -5, 8);
+    c.quadraticCurveTo(0, 10.5, 4.5, 7); c.closePath();
+    c.fillStyle = '#e0bf62'; c.fill(); outline(1.1);
+  } else if (id === 'drunkfei') {
+    c.fillStyle = '#3a2a20';
+    for (let i = 0; i < 5; i++) { const a = 0.4 + i * 0.3; c.beginPath(); c.arc(Math.cos(a) * (R - 0.4), Math.sin(a) * (R - 0.4), 2.7, 0, TAU); c.fill(); }
+  } else if (id === 'huangzhong') {
+    c.fillStyle = '#d8d0c0';
     c.beginPath();
-    c.moveTo(hd.x + 2, hd.y + 8);
-    c.bezierCurveTo(hd.x + 11, hd.y + 16, hd.x + 5 + sway * 0.5, hd.y + 30, hd.x + 7 + sway, hd.y + 44);
-    c.bezierCurveTo(hd.x - 1 + sway * 0.7, hd.y + 32, hd.x - 4, hd.y + 20, hd.x - 6, hd.y + 8);
-    c.quadraticCurveTo(hd.x - 2, hd.y + 11, hd.x + 2, hd.y + 8);
-    c.closePath();
-    c.fillStyle = ink; c.fill();
+    c.moveTo(-6, 6); c.quadraticCurveTo(-2, 14, 2, 8);
+    c.quadraticCurveTo(6, 16, 8, 7);
+    c.quadraticCurveTo(2, 11, -6, 6);
+    c.fill(); outline(0.9);
   }
+  c.restore();
 }
 
 /* 달리며 뛰면 체공 시간에 맞춰 한 바퀴 돈다(앞으로 달리면 앞구르기, 뒤로 뛰면 뒤구르기). 표시만 바뀌고 판정에는 영향 없음. */
@@ -4427,6 +5346,205 @@ function airFlip(p) {
   return Math.sign(p.vx * p.f) * TAU * t * t * (3 - 2 * t);
 }
 
+/* ----------------------------- flags, clothes and armour ----------------------------- */
+const MAPLE = [[0, -1], [0.2, -0.6], [0.42, -0.72], [0.34, -0.18], [0.62, -0.42], [0.7, -0.22], [0.98, -0.26], [0.82, 0.06], [0.92, 0.2], [0.4, 0.52], [0.46, 0.74], [0.07, 0.68], [0.07, 1]];
+function drawFlag(c, code, x, y, w, h) {
+  if (!code) return;
+  c.save();
+  c.beginPath(); c.rect(x, y, w, h); c.clip();
+  const R = (col, rx, ry, rw, rh) => { c.fillStyle = col; c.fillRect(x + rx * w, y + ry * h, rw * w, rh * h); };
+  switch (code) {
+    case 'jp':
+      R('#fff', 0, 0, 1, 1);
+      c.fillStyle = '#bc002d'; c.beginPath(); c.arc(x + w / 2, y + h / 2, h * 0.3, 0, TAU); c.fill();
+      break;
+    case 'sct':
+      R('#005eb8', 0, 0, 1, 1);
+      c.strokeStyle = '#fff'; c.lineWidth = h * 0.2; c.lineCap = 'butt';
+      c.beginPath(); c.moveTo(x, y); c.lineTo(x + w, y + h); c.moveTo(x + w, y); c.lineTo(x, y + h); c.stroke();
+      break;
+    case 'no':
+      R('#ba0c2f', 0, 0, 1, 1); R('#fff', 0.273, 0, 0.182, 1); R('#fff', 0, 0.375, 1, 0.25);
+      R('#00205b', 0.318, 0, 0.091, 1); R('#00205b', 0, 0.4375, 1, 0.125);
+      break;
+    case 'gr':
+      for (let i = 0; i < 9; i++) R(i % 2 ? '#fff' : '#0d5eaf', 0, i / 9, 1, 1 / 9 + 0.01);
+      R('#0d5eaf', 0, 0, 0.37, 5 / 9); R('#fff', 0.148, 0, 0.074, 5 / 9); R('#fff', 0, 2 / 9, 0.37, 1 / 9);
+      break;
+    case 'it':
+      R('#009246', 0, 0, 0.34, 1); R('#fff', 0.333, 0, 0.34, 1); R('#ce2b37', 0.666, 0, 0.34, 1);
+      break;
+    case 'eg':
+      R('#ce1126', 0, 0, 1, 0.34); R('#fff', 0, 0.333, 1, 0.34); R('#111', 0, 0.666, 1, 0.34);
+      c.fillStyle = '#c09300'; c.fillRect(x + w * 0.45, y + h * 0.4, w * 0.1, h * 0.2);
+      break;
+    case 'ch':
+      R('#da291c', 0, 0, 1, 1);
+      c.fillStyle = '#fff'; c.fillRect(x + w / 2 - h * 0.1, y + h * 0.2, h * 0.2, h * 0.6); c.fillRect(x + w / 2 - h * 0.3, y + h * 0.4, h * 0.6, h * 0.2);
+      break;
+    case 'en':
+      R('#fff', 0, 0, 1, 1); R('#ce1124', 0.42, 0, 0.16, 1); R('#ce1124', 0, 0.38, 1, 0.24);
+      break;
+    case 'ca': {
+      R('#fff', 0, 0, 1, 1); R('#d80621', 0, 0, 0.25, 1); R('#d80621', 0.75, 0, 0.25, 1);
+      const s = h * 0.36, cx = x + w / 2, cy = y + h / 2;
+      c.fillStyle = '#d80621'; c.beginPath();
+      MAPLE.forEach(([px, py], i) => (i ? c.lineTo(cx + px * s, cy + py * s) : c.moveTo(cx + px * s, cy + py * s)));
+      for (let i = MAPLE.length - 1; i >= 0; i--) c.lineTo(cx - MAPLE[i][0] * s, cy + MAPLE[i][1] * s);
+      c.closePath(); c.fill();
+      break;
+    }
+  }
+  c.restore();
+  c.strokeStyle = 'rgba(31,26,23,0.85)'; c.lineWidth = Math.max(1, h * 0.07); c.strokeRect(x, y, w, h);
+}
+
+/* ice skate on the end of a leg: the boot points "toes forward" from the shin, the blade sits under it */
+function drawSkate(c, knee, foot, col) {
+  let dx = foot.x - knee.x, dy = foot.y - knee.y;
+  const d = Math.hypot(dx, dy) || 1;
+  dx /= d; dy /= d;
+  const fx = dy, fy = -dx;
+  strokeLine(c, foot.x - fx * 1.5, foot.y - fy * 1.5, foot.x + fx * 7, foot.y + fy * 7, col, 5.4);
+  const bx = foot.x + dx * 3.4, by = foot.y + dy * 3.4;
+  strokeLine(c, bx - fx * 4.5, by - fy * 4.5, bx + fx * 10, by + fy * 10, '#dfe5ea', 2);
+}
+
+/* things worn on the back, drawn before the body: cape, quiver */
+function drawBackGear(c, ch, p, pose, now, ink) {
+  if (ch.id === 'caocao') drawCape(c, p, pose, now);
+  if (ch.id === 'huangzhong') {
+    const { hip, sh } = pose;
+    c.save(); c.translate(sh.x, sh.y); c.rotate(Math.atan2(sh.x - hip.x, hip.y - sh.y) + 0.38);
+    for (let i = 0; i < 3; i++) {
+      strokeLine(c, -8.6 + i * 1.6, -3, -9.4 + i * 2.4, -12, '#5a4630', 1.3);
+      strokeLine(c, -9.4 + i * 2.4, -12, -9.8 + i * 2.6, -15.5, i === 1 ? '#f4f4f0' : '#b3261e', 2.6);
+    }
+    c.fillStyle = '#6b4a2a'; c.beginPath(); c.roundRect(-10.5, -4, 6, 27, 2); c.fill();
+    c.strokeStyle = ink; c.lineWidth = 1.2; c.stroke();
+    strokeLine(c, -10.5, 2, -4.5, 2, '#c9a227', 1.4);
+    c.restore();
+  }
+}
+
+/* clothes and armour over the torso line. The torso frame follows the body: (0,0) is the shoulder,
+ * +y runs down the spine to the hip (40 away), +x points forward. Skirts hang from the hip along the thighs. */
+function drawOutfit(c, ch, p, pose, now, ink) {
+  const { hip, sh } = pose, id = ch.id;
+  if (ch.soldier || !CHAR[id] || !NATION[id]) return;
+  const steel = '#aab1ba', gold = '#d9ae3c';
+  const drag = clamp(p.vx * p.f, -4, 8), fl = Math.sin(now * 0.012 + p.idx) * 2;
+  const outline = w => { c.strokeStyle = ink; c.lineWidth = w; c.stroke(); };
+  const skirt = (len, w0, w1, fill, deco) => {
+    let dx = (pose.kf.x + pose.kb.x) / 2 - hip.x, dy = (pose.kf.y + pose.kb.y) / 2 - hip.y;
+    const d = Math.hypot(dx, dy);
+    if (d < 4) { dx = 0; dy = 1; } else { dx /= d; dy /= d; }
+    c.save(); c.translate(hip.x, hip.y); c.rotate(Math.atan2(dy, dx) - Math.PI / 2);
+    c.beginPath(); c.moveTo(-w0, -3); c.lineTo(w0, -3); c.lineTo(w1, len); c.lineTo(-w1, len); c.closePath();
+    c.fillStyle = fill; c.fill(); outline(1.4);
+    if (deco) { c.save(); c.clip(); deco(len, w1); c.restore(); }
+    c.restore();
+  };
+  const lines = (col, w, pts) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); for (const [a, b, d, e] of pts) { c.moveTo(a, b); c.lineTo(d, e); } c.stroke(); };
+
+  switch (id) {
+    case 'guanyu':
+      skirt(23, 6.5, 11.5, '#1f5e33', (len, w) => {
+        lines('#16305e', 2.2, [[-w, 6, w, 6], [-w, 14, w, 14], [-w, 22, w, 22]]);
+        lines('#b3261e', 1.1, [[-7, -3, -9, len], [-2.2, -3, -3, len], [2.4, -3, 3.2, len], [7, -3, 9, len], [-w, 10, w, 10], [-w, 18, w, 18]]);
+      });
+      break;
+    case 'drunkfei':
+      skirt(19, 6.5, 10.5, '#f2ede0', (len, w) => { lines('#2a5db0', 2, [[-w, len - 3.4, w, len - 3.4]]); lines('rgba(31,26,23,0.25)', 1, [[-3, 0, -4.5, len], [2, 0, 3, len]]); });
+      break;
+    case 'caocao':
+      skirt(15, 6.5, 9.5, '#8a2a22', (len, w) => {
+        lines('rgba(31,26,23,0.55)', 1, [[-6, -3, -7, len], [-3, -3, -3.5, len], [0, -3, 0, len], [3, -3, 3.5, len], [6, -3, 7, len]]);
+        lines(gold, 2, [[-w, len - 2, w, len - 2]]);
+      });
+      break;
+    case 'zhaoyun':
+      skirt(18, 6.5, 10.5, '#fbf8f0', (len, w) => {
+        c.fillStyle = gold; c.beginPath(); c.moveTo(0.5, -3); c.lineTo(5.5, -3); c.lineTo(8, len); c.lineTo(1.5, len); c.closePath(); c.fill();
+        lines(ch.accent, 1.6, [[2.6, -3, 4.6, len], [-w, len - 2.6, w, len - 2.6]]);
+      });
+      break;
+  }
+
+  c.save();
+  c.translate(sh.x, sh.y); c.rotate(Math.atan2(sh.x - hip.x, hip.y - sh.y));
+  switch (id) {
+    case 'liubei':
+      /* chest strap, red sash with a loose end */
+      lines('rgba(10,12,20,0.55)', 1.8, [[-3, 4, 3.2, 28]]);
+      lines(ch.accent, 3.6, [[-5, 34.5, 5, 33.5]]);
+      c.strokeStyle = ch.accent; c.lineWidth = 2.4;
+      c.beginPath(); c.moveTo(-4, 34); c.quadraticCurveTo(-11, 39 + fl, -14 - drag, 47 + fl); c.stroke();
+      break;
+    case 'guanyu':
+      /* tartan sash from the shoulder, belt with a round buckle */
+      lines('#b3261e', 3.4, [[-3, 3, 3.6, 33]]); lines('#16305e', 1, [[-3, 3, 3.6, 33]]);
+      lines('#3a2a1c', 3.2, [[-5, 35, 5, 34.4]]);
+      c.fillStyle = gold; c.beginPath(); c.arc(1.5, 34.8, 2.2, 0, TAU); c.fill();
+      break;
+    case 'zhangfei':
+      /* fur mantle over the shoulders, leather belt */
+      c.fillStyle = '#9a8a72';
+      c.beginPath(); c.moveTo(-11, -2); c.quadraticCurveTo(0, -8.5, 9.5, -1);
+      c.lineTo(10.5, 6.5); c.lineTo(6.5, 4.5); c.lineTo(4.5, 10); c.lineTo(0.5, 5.5); c.lineTo(-3, 11); c.lineTo(-7, 5.5); c.lineTo(-12.5, 9);
+      c.closePath(); c.fill(); outline(1.2);
+      lines('rgba(60,46,32,0.6)', 1, [[-6, -2, -7, 3], [-1, -4, -1.5, 1.5], [4, -3, 4.6, 1.5]]);
+      lines('#3a2a1c', 3.6, [[-5, 34.5, 5, 33.8]]);
+      c.fillStyle = gold; c.beginPath(); c.arc(1.2, 34.2, 2.3, 0, TAU); c.fill();
+      break;
+    case 'drunkfei': {
+      /* blue sash, rope belt, an amphora swinging at the hip */
+      lines(ch.accent, 2.8, [[-3, 2.5, 3.4, 24]]);
+      lines('#8a6a3c', 2.6, [[-5, 33.5, 5, 32.8]]);
+      const sw = Math.sin(now * 0.015 + p.idx) * 2;
+      c.fillStyle = '#b5643a';
+      c.beginPath(); c.ellipse(-13, 45 + sw, 5.6, 7.4, 0.2, 0, TAU); c.fill(); outline(1.3);
+      c.beginPath(); c.rect(-15.2, 35.6 + sw, 4.6, 4.2); c.fill(); outline(1.1);
+      lines('#2a1a14', 1.6, [[-17.6, 44 + sw, -8.4, 46 + sw]]);
+      lines('#8a6a3c', 1.2, [[-5, 33.4, -13, 36 + sw]]);
+      break;
+    }
+    case 'caocao':
+      /* banded armour, shoulder plates, gold belt */
+      c.fillStyle = steel;
+      for (let y = 7; y <= 31; y += 6) { c.beginPath(); c.rect(-4.3, y - 2.5, 8.6, 5); c.fill(); outline(0.9); }
+      c.beginPath(); c.ellipse(0, 2.5, 9, 5, 0, Math.PI, 0); c.closePath(); c.fill(); outline(1.2);
+      lines(gold, 3, [[-5, 35.6, 5, 35]]);
+      break;
+    case 'zhaoyun':
+      /* broad gold collar, turquoise belt */
+      c.fillStyle = gold; c.beginPath(); c.ellipse(0, 1.5, 8.2, 7, 0, 0, Math.PI); c.closePath(); c.fill(); outline(1.1);
+      c.strokeStyle = ch.accent; c.lineWidth = 1.7; c.beginPath(); c.ellipse(0, 1.5, 5.2, 4.2, 0, 0.15, Math.PI - 0.15); c.stroke();
+      lines(ch.accent, 3, [[-5, 34.6, 5, 34]]);
+      break;
+    case 'lubu':
+      /* steel gorget, white cross on the chest, yellow belt */
+      lines(steel, 4.6, [[-5, 2, 5, 1.2]]);
+      c.fillStyle = '#f7f5ef'; c.fillRect(-1.4, 8, 2.8, 15); c.fillRect(-4.4, 13.2, 8.8, 3);
+      lines(gold, 3.4, [[-5, 34.6, 5, 34]]);
+      break;
+    case 'huangzhong':
+      /* quiver strap and belt */
+      lines('#5a3a22', 1.8, [[3.2, 3, -3, 30]]);
+      lines('#5a3a22', 3.4, [[-5, 33.6, 5, 33]]);
+      c.fillStyle = gold; c.fillRect(-0.5, 32, 3, 3);
+      break;
+    case 'enforcer':
+      /* shoulder pads, white chest stripe and hem */
+      c.fillStyle = '#f4f4f0'; c.fillRect(-3.6, 12, 7.2, 5.4); c.fillRect(-3.6, 30.5, 7.2, 3);
+      c.fillStyle = ch.body; c.fillRect(-1.2, 13.4, 2.4, 2.6);
+      c.beginPath(); c.roundRect(-10, -4, 19.5, 9, 4); c.fillStyle = ch.body; c.fill(); outline(1.3);
+      lines('#f4f4f0', 1.6, [[-8, 2.4, 7.6, 2.4]]);
+      break;
+  }
+  c.restore();
+}
+
 function drawFighter(c, p, now, ox, oy, alpha) {
   const ch = CHAR[p.c];
   const rag = p.st === ST.KO && p.rag ? p.rag : null;
@@ -4440,7 +5558,7 @@ function drawFighter(c, p, now, ox, oy, alpha) {
   c.scale(p.f, 1);
   if (!rag) {
     let sp = 0, pv = 0;
-    if (p.st === ST.KO || p.st === ST.DOWN || p.st === ST.HELD) {
+    if (p.st === ST.KO || p.st === ST.DOWN || p.st === ST.HELD || (p.st === ST.HIT && p.lau)) {
       pv = p.piv || 0; sp = p.st === ST.KO ? (p.spin || Math.min(1, p.kt / 22) * 1.42) : (p.spin || 0);
       c.translate(0, -pv); c.rotate(-sp); c.translate(0, pv);
     }
@@ -4458,59 +5576,42 @@ function drawFighter(c, p, now, ox, oy, alpha) {
     return seat;
   }
 
-  if (ch.id === 'caocao') drawCape(c, p, pose, now);
+  drawBackGear(c, ch, p, pose, now, ink);
 
-  // 뒷팔 (+ 유비의 두 번째 검)
+  /* things about to be thrown or shot: the pilum in the throwing hand, the puck waiting on the sand */
+  const amv = !rag && p.af >= 0 && p.st === ST.ATK ? moveOf(p) : null;
+  if (amv && amv.wave && p.af < amv.wave.f) drawPilum(c, pose.oh.x, pose.oh.y, -0.1);
+  if (amv && amv.puck && p.af < amv.puck.f) { c.fillStyle = '#17171a'; c.beginPath(); c.ellipse(52, -5, 8, 3.6, 0, 0, TAU); c.fill(); }
+
+  /* back arm (and the second sword of a twin-blade fighter) */
   if (weaponId(p) === 'twin' && !rag) drawWeapon(c, 'twin', pose.oh.x, pose.oh.y, pose.ow, p.ws, now, ink);
   limb(c, pose.sh, pose.oe, pose.oh, softInk, 4.2);
 
   limb(c, pose.hip, pose.kb, pose.fb, softInk, 4.6);
   limb(c, pose.hip, pose.kf, pose.ff, ink, 4.6);
+  if (ch.id === 'enforcer') { drawSkate(c, pose.kb, pose.fb, softInk); drawSkate(c, pose.kf, pose.ff, ink); }
 
-  // 몸통 (먹선 테두리 + 캐릭터 색)
+  /* torso: ink outline, then the fighter's colour, then clothes and armour */
   strokeLine(c, pose.hip.x, pose.hip.y, pose.sh.x, pose.sh.y, ink, 9.5);
   strokeLine(c, pose.hip.x, pose.hip.y, pose.sh.x, pose.sh.y, p.body || ch.body, 6);
-  if (isFei(ch.id)) {
-    const bx = pose.hip.x + (pose.sh.x - pose.hip.x) * 0.15, by = pose.hip.y + (pose.sh.y - pose.hip.y) * 0.15;
-    strokeLine(c, bx - 6, by + 1, bx + 6, by - 1, ch.accent, 4.5);
-    const fl = Math.sin(now * 0.012 + p.idx) * 2;
-    c.strokeStyle = ch.accent; c.lineWidth = 2.5;
-    c.beginPath(); c.moveTo(bx - 5, by); c.quadraticCurveTo(bx - 12, by + 5 + fl, bx - 15 - clamp(p.vx * p.f, -4, 8), by + 13 + fl); c.stroke();
-    if (ch.drunk) {
-      const jar = Math.sin(now * 0.015 + p.idx) * 2;
-      c.fillStyle = '#6a3a1a'; c.strokeStyle = ink; c.lineWidth = 1.4;
-      c.beginPath(); c.ellipse(bx - 14, by + 10 + jar, 5.5, 7, 0.2, 0, TAU); c.fill(); c.stroke();
-      c.fillStyle = 'rgba(224,112,40,0.55)';
-      c.beginPath(); c.ellipse(bx - 14, by + 6 + jar, 3.2, 2.2, 0.2, 0, TAU); c.fill();
-    }
-  } else if (ch.id === 'lubu') {
-    const bx = pose.hip.x + (pose.sh.x - pose.hip.x) * 0.15, by = pose.hip.y + (pose.sh.y - pose.hip.y) * 0.15;
-    strokeLine(c, bx - 6, by + 1, bx + 6, by - 1, ch.accent, 4);
-    strokeLine(c, pose.sh.x - 5, pose.sh.y + 2, pose.sh.x + 5, pose.sh.y + 1, ch.accent, 4.5);
-  } else if (ch.id === 'liubei') {
-    const bx = pose.hip.x + (pose.sh.x - pose.hip.x) * 0.15, by = pose.hip.y + (pose.sh.y - pose.hip.y) * 0.15;
-    strokeLine(c, bx - 5, by + 1, bx + 5, by - 1, ch.accent, 3.5);
-  } else if (ch.id === 'guanyu') {
-    strokeLine(c, pose.sh.x - 1, pose.sh.y + 3, pose.hip.x + 2, pose.hip.y - 6, '#2f8a4d', 2);
-  } else if (ch.id === 'huangzhong') {
-    const bx = pose.hip.x + (pose.sh.x - pose.hip.x) * 0.18, by = pose.hip.y + (pose.sh.y - pose.hip.y) * 0.18;
-    strokeLine(c, bx - 5, by + 1, bx + 5, by - 1, ch.accent, 3.4);
-  }
+  drawOutfit(c, ch, p, pose, now, ink);
 
-  // 목, 머리
+  /* neck and head */
   strokeLine(c, pose.sh.x, pose.sh.y, pose.hd.x, pose.hd.y, ink, 4);
   drawHead(c, ch, p, pose, now, ink);
 
-  // 주무기 + 앞팔
+  /* main weapon and front arm */
   const wid = weaponId(p);
   if (wid === 'bow' || wid === 'longbow') drawBow(c, p, pose, ink);
   else if (!rag) drawWeapon(c, wid, pose.mh.x, pose.mh.y, pose.w, p.ws, now, ink, pose.grip);
   limb(c, pose.sh, pose.me, pose.mh, ink, 4.6);
 
-  c.fillStyle = isFei(ch.id) ? ch.accent : ink;
-  c.beginPath(); c.arc(pose.mh.x, pose.mh.y, 3.2, 0, Math.PI * 2); c.fill();
-  c.fillStyle = ink;
-  c.beginPath(); c.arc(pose.oh.x, pose.oh.y, 2.8, 0, Math.PI * 2); c.fill();
+  const glove = ch.id === 'enforcer';
+  c.fillStyle = glove ? ch.body : ink;
+  c.beginPath(); c.arc(pose.mh.x, pose.mh.y, glove ? 4.6 : 3.2, 0, TAU); c.fill();
+  if (glove) { c.strokeStyle = ink; c.lineWidth = 1.2; c.stroke(); }
+  c.beginPath(); c.arc(pose.oh.x, pose.oh.y, glove ? 4.2 : 2.8, 0, TAU); c.fill();
+  if (glove) c.stroke();
 
   c.restore();
   return pose;
@@ -4519,54 +5620,69 @@ function drawFighter(c, p, now, ox, oy, alpha) {
 /* ----------------------------- 렌더링 ----------------------------- */
 let renderFrame = 0;
 let spReady = false;
+let padScene = false; /* touch buttons are hidden while a story scene plays */
 
+/* Roman plaque: a crimson band with gold rules. Long text shrinks to fit the screen. */
 function drawBanner(c, text, sub, size, col, popT) {
-  const s = popT < 1 ? 1 + (1 - popT) * 0.6 : 1;
+  const s = popT < 1 ? 1 + (1 - Math.max(0, popT)) * 0.6 : 1;
   c.save();
   c.translate(W / 2, H * 0.4);
   c.scale(s, s);
-  c.globalAlpha = Math.min(1, popT * 2);
-  c.font = `900 ${size}px ${SERIF}`;
-  const bw = Math.max(420, c.measureText(text).width + 90), bh = size * 1.15;
-  c.fillStyle = 'rgba(31,26,23,0.82)';
-  c.beginPath();
-  c.moveTo(-bw / 2, -bh / 2);
-  for (let x = -bw / 2; x <= bw / 2; x += 20) c.lineTo(x, -bh / 2 + Math.sin(x * 0.09) * 4);
-  for (let x = bw / 2; x >= -bw / 2; x -= 20) c.lineTo(x, bh / 2 + Math.sin(x * 0.07 + 2) * 5);
-  c.closePath(); c.fill();
+  c.globalAlpha = clamp(popT * 2, 0, 1);
   c.textAlign = 'center'; c.textBaseline = 'middle';
   c.font = `900 ${size}px ${SERIF}`;
-  c.fillStyle = col;
-  c.fillText(text, 0, 2);
+  let tw = c.measureText(text).width;
+  if (tw > W - 170) { size = Math.max(22, Math.floor(size * (W - 170) / tw)); c.font = `900 ${size}px ${SERIF}`; tw = c.measureText(text).width; }
+  const bw = Math.max(420, tw + 110), bh = size * 1.32, dark = col === '#e0463a';
+  const g = c.createLinearGradient(0, -bh / 2, 0, bh / 2);
+  if (dark) { g.addColorStop(0, 'rgba(30,22,18,0.95)'); g.addColorStop(1, 'rgba(14,10,8,0.95)'); }
+  else { g.addColorStop(0, 'rgba(96,20,18,0.95)'); g.addColorStop(0.5, 'rgba(132,30,26,0.95)'); g.addColorStop(1, 'rgba(72,14,14,0.95)'); }
+  c.fillStyle = g;
+  c.beginPath();
+  c.moveTo(-bw / 2 - 20, 0); c.lineTo(-bw / 2, -bh / 2); c.lineTo(bw / 2, -bh / 2); c.lineTo(bw / 2 + 20, 0); c.lineTo(bw / 2, bh / 2); c.lineTo(-bw / 2, bh / 2);
+  c.closePath(); c.fill();
+  c.strokeStyle = '#d9ae3c'; c.lineWidth = 2.5; c.lineJoin = 'miter'; c.stroke();
+  c.lineWidth = 1;
+  c.beginPath(); c.moveTo(-bw / 2 + 2, -bh / 2 + 6); c.lineTo(bw / 2 - 2, -bh / 2 + 6); c.moveTo(-bw / 2 + 2, bh / 2 - 6); c.lineTo(bw / 2 - 2, bh / 2 - 6); c.stroke();
+  c.fillStyle = 'rgba(0,0,0,0.5)'; c.fillText(text, 2, 6);
+  c.fillStyle = col === PAPER_LIGHT ? '#f8efd6' : col;
+  c.fillText(text, 0, 3);
   if (sub) {
-    c.font = `700 ${Math.round(size * 0.34)}px ${SERIF}`;
-    c.fillStyle = INK;
-    c.fillText(sub, 0, bh / 2 + size * 0.3);
+    const fs = Math.round(Math.max(15, size * 0.34));
+    c.font = `700 ${fs}px ${SERIF}`;
+    const sw = c.measureText(sub).width + 40, sy = bh / 2 + fs * 1.05;
+    c.fillStyle = 'rgba(24,18,14,0.9)'; c.beginPath(); c.roundRect(-sw / 2, sy - fs * 0.85, sw, fs * 1.7, 4); c.fill();
+    c.fillStyle = '#f0dfae'; c.fillText(sub, 0, sy + 1);
   }
   c.restore();
+}
+
+/* HUD text with a pale outline, so it reads on every arena */
+function hudText(c, txt, x, y, font, col) {
+  c.font = font; c.lineJoin = 'round';
+  c.lineWidth = 4; c.strokeStyle = 'rgba(243,234,210,0.92)'; c.strokeText(txt, x, y);
+  c.fillStyle = col || INK; c.fillText(txt, x, y);
 }
 
 function drawHUD(c) {
   const g = game, P = g.players;
   if (g.mode === 'story') { drawStoryHUD(c); return; }
   for (let i = 0; i < 2; i++) drawPlayerBar(c, P[i], i === 0, i === g.me);
-  c.textAlign = 'center'; c.fillStyle = INK;
-  c.font = `900 22px ${SERIF}`;
-  c.fillText(`Round ${g.round}`, W / 2, 80);
-  c.font = '700 12px sans-serif'; c.fillStyle = 'rgba(31,26,23,0.55)';
-  if (g.code) c.fillText(`Room ${g.code}`, W / 2, 98);
-  if (g.mode === 'practice') c.fillText('Practice · vs CPU', W / 2, 98);
+  c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+  hudText(c, `Round ${g.round}`, W / 2, 80, `900 22px ${SERIF}`);
+  const sub = g.label || (g.code ? `Room ${g.code}` : g.tut ? 'Tutorial' : g.mode === 'practice' ? `Versus CPU · ${(AI_LEVELS[g.ai.lvl] || AI_LEVELS.normal).label}` : '');
+  if (sub) hudText(c, sub, W / 2, 98, '700 12px sans-serif', 'rgba(31,26,23,0.85)');
   if (fx.combo && fx.combo.n >= 2) {
     const cb = fx.combo, left = cb.t === 1; /* shown on the attacker's side */
     c.save();
-    c.translate(left ? 64 : W - 64, 190); c.rotate(left ? -0.08 : 0.08);
+    c.translate(left ? 64 : W - 64, 196); c.rotate(left ? -0.08 : 0.08);
     const sc = 1 + cb.pop * 0.5; c.scale(sc, sc);
     c.textAlign = 'center'; c.globalAlpha = clamp(cb.gap / 15, 0, 1);
-    c.font = `900 46px ${SERIF}`; c.fillStyle = RED; c.fillText(String(cb.n), 0, 0);
-    c.font = '900 14px sans-serif'; c.fillStyle = INK; c.fillText('HITS', 0, 18);
+    hudText(c, String(cb.n), 0, 0, `900 46px ${SERIF}`, RED);
+    hudText(c, 'HITS', 0, 18, '900 14px sans-serif', INK);
     c.restore();
   }
-  if (g.link) { c.font = '700 11px sans-serif'; c.fillText(g.link, W / 2, 114); }
+  if (g.link) hudText(c, g.link, W / 2, 114, '700 11px sans-serif', 'rgba(31,26,23,0.85)');
 }
 
 function drawStoryHUD(c) {
@@ -4621,110 +5737,102 @@ function drawStoryHUD(c) {
 }
 
 function drawPlayerBar(c, p, left, isMe) {
-  {
-    const bw = 340, bh = 16, by = 36;
-    const bx = left ? 26 : W - 26 - bw;
-    const ax = left ? bx : bx + bw;
-    c.textAlign = left ? 'left' : 'right'; c.textBaseline = 'alphabetic';
-    c.font = `900 19px ${SERIF}`; c.fillStyle = INK;
-    const fn = fighterName(p);
-    const name = fn.name;
-    c.fillText(name, ax, by - 8);
-    let tx = ax + (left ? 1 : -1) * (c.measureText(name).width + 8);
-    const tag = (label, col) => {
-      c.font = '700 11px sans-serif';
-      const tw = c.measureText(label).width + 10;
-      const x = left ? tx : tx - tw;
-      c.fillStyle = col; c.fillRect(x, by - 22, tw, 16);
-      c.fillStyle = PAPER_LIGHT; c.textAlign = 'center'; c.fillText(label, x + tw / 2, by - 10);
-      c.textAlign = left ? 'left' : 'right';
-      tx += (left ? 1 : -1) * (tw + 4);
-    };
-    if (isMe) tag('YOU', RED);
-    if (p.hc) tag('HANDICAP', '#2f6fd6');
-    if (p.isBoss) tag('BOSS', '#6a2c8f');
-    if (CHAR[p.c] && CHAR[p.c].drunk) tag('DRUNK', '#e07028');
+  const bw = 340, bh = 16, by = 36;
+  const bx = left ? 26 : W - 26 - bw, ax = left ? bx : bx + bw, dir = left ? 1 : -1;
+  const ch = CHAR[p.c] || {}, revel = !!ch.drunk, duel = !!game && game.mode !== 'story';
+  const edge = (x, w) => (left ? x : x - w); /* left edge of something w wide that starts at x and runs towards the middle */
 
-    const frac = clamp(p.hp / p.maxHp, 0, 1), lag = clamp(p.hpLag / p.maxHp, 0, 1);
-    c.fillStyle = 'rgba(31,26,23,0.15)'; c.fillRect(bx, by, bw, bh);
-    const bar = (f, col) => { c.fillStyle = col; c.fillRect(left ? bx : bx + bw * (1 - f), by, bw * f, bh); };
-    bar(lag, '#f0d98a');
-    bar(frac, frac > 0.3 ? RED : '#d3541c');
-    c.strokeStyle = INK; c.lineWidth = 2.5; c.strokeRect(bx, by, bw, bh);
-    c.font = '700 11px sans-serif'; c.fillStyle = PAPER_LIGHT; c.textAlign = left ? 'left' : 'right';
-    c.fillText(`${Math.ceil(p.hp)} / ${p.maxHp}`, left ? bx + 6 : bx + bw - 6, by + 12);
+  /* pale stone plaque behind the bars, so the HUD reads on every arena */
+  const ph = 70 + (revel ? 18 : 0) + (p.mount ? 18 : p.lootWep ? 16 : 0);
+  c.fillStyle = 'rgba(243,234,210,0.88)';
+  c.beginPath(); c.roundRect(bx - 11, 8, bw + 22, ph, 7); c.fill();
+  c.strokeStyle = 'rgba(138,104,32,0.9)'; c.lineWidth = 2; c.stroke();
 
-    // 필살 게이지 + 가드 게이지
-    const my = by + bh + 3, mh = 7;
-    const mfrac = clamp(p.mp / METER_MAX, 0, 1), full = mfrac >= 1;
-    c.fillStyle = 'rgba(31,26,23,0.12)'; c.fillRect(bx, my, bw, mh);
-    c.fillStyle = full ? `rgba(232,176,74,${0.75 + Math.sin(renderFrame * 0.25) * 0.25})` : '#c9a227';
-    c.fillRect(left ? bx : bx + bw * (1 - mfrac), my, bw * mfrac, mh);
-    c.strokeStyle = INK; c.lineWidth = 1.2; c.strokeRect(bx, my, bw, mh);
-    if (full) {
-      c.font = `900 13px ${SERIF}`; c.fillStyle = '#b07a0c'; c.textAlign = left ? 'right' : 'left';
-      c.fillText('Special ready!', left ? bx + bw : bx, my + mh + 14);
-    }
-    {
-      /* stamina bar */
-      const gf = clamp(p.gd / GUARD_MAX, 0, 1), sy0 = my + mh + 2;
-      c.fillStyle = 'rgba(31,26,23,0.12)'; c.fillRect(bx, sy0, bw, 5);
-      c.fillStyle = p.ex ? (renderFrame % 20 < 10 ? '#d3541c' : '#9a8f84') : gf < 0.3 ? '#d3541c' : '#3d6fb0';
-      c.fillRect(left ? bx : bx + bw * (1 - gf), sy0, bw * gf, 5);
-      c.strokeStyle = INK; c.lineWidth = 1; c.strokeRect(bx, sy0, bw, 5);
-      if (p.ex) { c.font = '900 12px sans-serif'; c.fillStyle = '#d3541c'; c.textAlign = 'center'; c.fillText('Winded — rest to recover', bx + bw / 2, sy0 + 18); }
-    }
-    let extraY = my + mh + 10;
-    if (CHAR[p.c] && CHAR[p.c].drunk) {
-      const df = clamp((p.drunk || 0) / DRUNK_MAX, 0, 1);
-      const dy = extraY;
-      c.fillStyle = 'rgba(31,26,23,0.12)'; c.fillRect(bx, dy, bw, 5);
-      const hot = p.drunkRage > 0 || df > 0.7;
-      c.fillStyle = hot
-        ? `rgba(224,112,40,${0.7 + Math.sin(renderFrame * 0.22) * 0.25})`
-        : '#c0392b';
-      c.fillRect(left ? bx : bx + bw * (1 - df), dy, bw * df, 5);
-      c.strokeStyle = INK; c.lineWidth = 1; c.strokeRect(bx, dy, bw, 5);
-      c.font = '700 10px sans-serif'; c.fillStyle = hot ? '#b05a10' : '#8a2a22';
-      c.textAlign = left ? 'left' : 'right';
-      c.fillText(df >= 1 ? 'Wasted!' : 'Drunk', left ? bx : bx + bw, dy + 14);
-      extraY += 18;
-    }
-    if (p.mount) {
-      const hf = clamp(p.mount.stam / p.mount.max, 0, 1);
-      const hy = extraY;
-      c.fillStyle = 'rgba(31,26,23,0.12)'; c.fillRect(bx, hy, bw, 5);
-      c.fillStyle = hf < 0.25 ? '#d3541c' : '#8a7355';
-      c.fillRect(left ? bx : bx + bw * (1 - hf), hy, bw * hf, 5);
-      c.strokeStyle = INK; c.lineWidth = 1; c.strokeRect(bx, hy, bw, 5);
-      c.font = '700 10px sans-serif'; c.fillStyle = INK; c.textAlign = left ? 'left' : 'right';
-      c.fillText(p.lootWep ? `Mounted · ${LOOT_LABEL[p.lootWep] || p.lootWep}` : 'Mounted', left ? bx : bx + bw, hy + 14);
-      if (isMe && (p.mountTip > 0 || p.jTap > 0)) {
-        c.font = '700 12px sans-serif'; c.fillStyle = RED; c.textAlign = 'center';
-        c.fillText(p.jTap > 0 ? 'Jump once more → dismount' : 'Double jump = dismount · Dash = charge', W / 2, H - 56);
-      }
-      extraY += 18;
-    } else if (p.lootWep) {
-      c.font = '700 11px sans-serif'; c.fillStyle = '#3d5a80'; c.textAlign = left ? 'left' : 'right';
-      c.fillText(`Loot: ${LOOT_LABEL[p.lootWep] || p.lootWep}`, left ? bx : bx + bw, extraY + 10);
-      if (isMe) {
-        c.font = '700 11px sans-serif'; c.fillStyle = 'rgba(61,90,128,0.9)'; c.textAlign = 'center';
-        c.fillText('Strike in place: back to own weapon (drops loot)', W / 2, H - 56);
-      }
-      extraY += 16;
-    }
+  c.textBaseline = 'alphabetic';
+  let tx = ax;
+  if (ch.flag) { drawFlag(c, ch.flag, edge(tx, 23), 13, 23, 15); tx += dir * 29; }
+  c.textAlign = left ? 'left' : 'right';
+  c.font = `900 18px ${SERIF}`; c.fillStyle = INK;
+  const name = fighterName(p).name;
+  c.fillText(name, tx, by - 8);
+  tx += dir * (c.measureText(name).width + 8);
+  const tag = (label, col) => {
+    c.font = '700 11px sans-serif';
+    const tw = c.measureText(label).width + 10, x = edge(tx, tw);
+    c.fillStyle = col; c.fillRect(x, by - 22, tw, 16);
+    c.fillStyle = PAPER_LIGHT; c.textAlign = 'center'; c.fillText(label, x + tw / 2, by - 10);
+    c.textAlign = left ? 'left' : 'right';
+    tx += dir * (tw + 4);
+  };
+  if (isMe) tag('YOU', RED);
+  if (p.isBoss) tag('BOSS', '#6a2c8f');
 
-    const sy = Math.max(my + mh + 11, extraY);
-    for (let wv = 0; wv < Math.min(p.wins, 5); wv++) {
-      const sx = left ? bx + wv * 22 : bx + bw - 18 - wv * 22;
-      c.fillStyle = RED; c.fillRect(sx, sy, 18, 18);
-      c.fillStyle = PAPER_LIGHT; c.font = `900 13px ${SERIF}`; c.textAlign = 'center';
-      c.fillText('W', sx + 9, sy + 14);
+  if (duel) {
+    /* round markers, on the inner end of the name row */
+    const need = game.winRounds || WIN_ROUNDS;
+    for (let wv = 0; wv < need; wv++) {
+      const sx = left ? bx + bw - 7 - wv * 17 : bx + 7 + wv * 17;
+      c.beginPath(); c.arc(sx, by - 14, 6, 0, TAU);
+      c.fillStyle = wv < p.wins ? RED : 'rgba(31,26,23,0.12)'; c.fill();
+      c.strokeStyle = INK; c.lineWidth = 1.5; c.stroke();
     }
-    if (p.wins > 5) {
-      c.fillStyle = RED; c.font = '900 14px sans-serif'; c.textAlign = left ? 'left' : 'right';
-      c.fillText(`×${p.wins}`, left ? bx + 5 * 22 + 2 : bx + bw - 5 * 22 - 2, sy + 14);
+  }
+
+  const frac = clamp(p.hp / p.maxHp, 0, 1), lag = clamp(p.hpLag / p.maxHp, 0, 1);
+  c.fillStyle = 'rgba(31,26,23,0.15)'; c.fillRect(bx, by, bw, bh);
+  const bar = (f, col) => { c.fillStyle = col; c.fillRect(left ? bx : bx + bw * (1 - f), by, bw * f, bh); };
+  bar(lag, '#f0d98a');
+  bar(frac, frac > 0.3 ? RED : '#d3541c');
+  c.strokeStyle = INK; c.lineWidth = 2.5; c.strokeRect(bx, by, bw, bh);
+  c.font = '700 11px sans-serif'; c.fillStyle = PAPER_LIGHT; c.textAlign = left ? 'left' : 'right';
+  c.fillText(`${Math.min(p.maxHp, Math.ceil(p.hp))} / ${p.maxHp}`, left ? bx + 6 : bx + bw - 6, by + 12);
+
+  /* special gauge */
+  const my = by + bh + 3, mh = 7;
+  const mfrac = clamp(p.mp / METER_MAX, 0, 1), full = mfrac >= 1;
+  c.fillStyle = 'rgba(31,26,23,0.12)'; c.fillRect(bx, my, bw, mh);
+  c.fillStyle = full ? `rgba(232,176,74,${0.75 + Math.sin(renderFrame * 0.25) * 0.25})` : '#c9a227';
+  c.fillRect(left ? bx : bx + bw * (1 - mfrac), my, bw * mfrac, mh);
+  c.strokeStyle = INK; c.lineWidth = 1.2; c.strokeRect(bx, my, bw, mh);
+  if (full) {
+    c.font = '900 12px sans-serif'; c.fillStyle = '#9a6a08'; c.textAlign = left ? 'right' : 'left';
+    c.fillText('SPECIAL READY', left ? bx + bw : bx, my + mh + 13);
+  }
+  if (duel && SIG[p.c]) {
+    /* signature pips: three of these fill the special gauge at once */
+    const sy0 = my + mh + 3;
+    for (let i = 0; i < 3; i++) {
+      const px = left ? bx + 7 + i * 14 : bx + bw - 7 - i * 14;
+      c.beginPath(); c.moveTo(px, sy0); c.lineTo(px + 5, sy0 + 5); c.lineTo(px, sy0 + 10); c.lineTo(px - 5, sy0 + 5); c.closePath();
+      c.fillStyle = i < (p.sig | 0) ? '#e8b04a' : 'rgba(31,26,23,0.12)'; c.fill();
+      c.strokeStyle = INK; c.lineWidth = 1.2; c.stroke();
     }
+  }
+  let extraY = my + mh + 17;
+  if (revel) {
+    /* the Reveler's own meter: the fuller it is, the harder the hits */
+    const df = clamp((p.drunk || 0) / DRUNK_MAX, 0, 1), dy = extraY;
+    c.fillStyle = 'rgba(31,26,23,0.12)'; c.fillRect(bx, dy, bw, 5);
+    const hot = p.drunkRage > 0 || df > 0.7;
+    c.fillStyle = hot ? `rgba(142,68,173,${0.7 + Math.sin(renderFrame * 0.22) * 0.25})` : '#7d3c98';
+    c.fillRect(left ? bx : bx + bw * (1 - df), dy, bw * df, 5);
+    c.strokeStyle = INK; c.lineWidth = 1; c.strokeRect(bx, dy, bw, 5);
+    c.font = '700 10px sans-serif'; c.fillStyle = '#5b2c6f';
+    c.textAlign = left ? 'left' : 'right';
+    c.fillText(df >= 1 ? 'Frenzy!' : 'Revelry', left ? bx : bx + bw, dy + 14);
+    extraY += 18;
+  }
+  if (p.mount) {
+    const hf = clamp(p.mount.stam / p.mount.max, 0, 1), hy = extraY;
+    c.fillStyle = 'rgba(31,26,23,0.12)'; c.fillRect(bx, hy, bw, 5);
+    c.fillStyle = hf < 0.25 ? '#d3541c' : '#8a7355';
+    c.fillRect(left ? bx : bx + bw * (1 - hf), hy, bw * hf, 5);
+    c.strokeStyle = INK; c.lineWidth = 1; c.strokeRect(bx, hy, bw, 5);
+    c.font = '700 10px sans-serif'; c.fillStyle = INK; c.textAlign = left ? 'left' : 'right';
+    c.fillText(p.lootWep ? `Mounted · ${LOOT_LABEL[p.lootWep] || p.lootWep}` : 'Mounted', left ? bx : bx + bw, hy + 14);
+  } else if (p.lootWep) {
+    c.font = '700 11px sans-serif'; c.fillStyle = '#3d5a80'; c.textAlign = left ? 'left' : 'right';
+    c.fillText(`Loot: ${LOOT_LABEL[p.lootWep] || p.lootWep}`, left ? bx : bx + bw, extraY + 10);
   }
 }
 
@@ -4755,11 +5863,16 @@ function drawPhaseBanner(c) {
   } else if (g.phase === PHASE.FIGHT && g.pt < FIGHT_BANNER) {
     drawBanner(c, 'Fight!', null, 70, '#e8b04a', g.pt / 8);
   } else if (g.phase === PHASE.KO) {
+    const mw = matchWinner(g);
     if (g.pt < 80) drawBanner(c, fx.exec > 0 ? 'EXECUTED' : 'K.O.', null, fx.exec > 0 ? 66 : 86, '#e0463a', g.pt / 10);
-    else {
-      const txt = g.winner < 0 ? 'Draw' : `${CHAR[P[g.winner].c].name} wins!`;
-      const sub = g.winner < 0 ? '' : g.winner === g.me ? 'Unrivaled! You win!' : 'Get them next round...';
-      drawBanner(c, txt, sub, 56, '#e8b04a', (g.pt - 80) / 10);
+    else if (mw !== -2 && g.pt >= 150) {
+      const txt = mw < 0 ? 'Draw!' : `${CHAR[P[mw].c].name} wins the match!`;
+      const sub = `${P[0].wins} – ${P[1].wins}` + (mw < 0 ? '' : mw === g.me ? '  ·  Victory!' : '  ·  Defeat');
+      drawBanner(c, txt, sub, 50, '#e8b04a', (g.pt - 150) / 10);
+    } else {
+      const txt = g.winner < 0 ? 'Draw' : `${CHAR[P[g.winner].c].name} takes the round`;
+      const sub = `${P[0].wins} – ${P[1].wins}  ·  first to ${g.winRounds || WIN_ROUNDS}`;
+      drawBanner(c, txt, sub, 50, '#e8b04a', (g.pt - 80) / 10);
     }
   }
 }
@@ -4775,8 +5888,10 @@ function drawIntroCard(c, p, left, t, dur) {
   c.fillStyle = ch.fx || RED; c.fillRect(left ? x - 16 : x + 10, y - 44, 6, 70);
   c.font = `900 54px ${SERIF}`; c.lineWidth = 7; c.strokeStyle = PAPER_LIGHT; c.strokeText(ch.name, x, y);
   c.fillStyle = INK; c.fillText(ch.name, x, y);
-  c.font = '800 15px sans-serif'; c.lineWidth = 4; c.strokeText(`${ch.weaponName}  ·  ${who}`, x, y + 22);
-  c.fillStyle = RED; c.fillText(`${ch.weaponName}  ·  ${who}`, x, y + 22);
+  const line = `${ch.country ? ch.country + '  ·  ' : ''}${ch.weaponName}  ·  ${who}`;
+  c.font = '800 15px sans-serif'; c.lineWidth = 4; c.strokeText(line, x, y + 22);
+  c.fillStyle = RED; c.fillText(line, x, y + 22);
+  if (ch.flag) drawFlag(c, ch.flag, left ? x : x - 48, y - 86, 48, 32);
   c.restore();
 }
 
@@ -4800,22 +5915,63 @@ function drawControlsHint(c) {
 }
 
 function drawCutin(c) {
+  /* special move cut-in: the screen dims, a slanted band in the fighter's colour sweeps in with the fighter drawn large */
   const ci = fx.cutin;
   if (!ci) return;
-  const t = 1 - ci.life / ci.max;
-  const slide = t < 0.15 ? 1 - t / 0.15 : 0;
-  const fromLeft = ci.idx === 0;
-  const alpha = t > 0.8 ? (1 - t) / 0.2 : 1;
+  const t = 1 - ci.life / ci.max, P = game && game.players[ci.idx];
+  const inn = clamp(t / 0.16, 0, 1), out = clamp((1 - t) / 0.16, 0, 1), a = Math.min(inn, out);
+  const left = ci.idx === 0, ch = CHAR[ci.c] || {}, col = ch.fx || '#a8322a';
   c.save();
-  c.globalAlpha = alpha;
-  c.translate((fromLeft ? -1 : 1) * slide * W, 0);
-  c.fillStyle = 'rgba(31,26,23,0.85)';
-  c.beginPath();
-  c.moveTo(0, 170); c.lineTo(W, 155); c.lineTo(W, 235); c.lineTo(0, 250); c.closePath(); c.fill();
-  c.fillStyle = '#e8b04a'; c.fillRect(0, 168, W, 3); c.fillRect(0, 247, W, 3);
-  c.textAlign = 'center'; c.textBaseline = 'middle';
-  c.font = `900 46px ${SERIF}`; c.fillStyle = PAPER_LIGHT;
-  c.fillText(`${ci.name}!`, W / 2, 203);
+  c.fillStyle = `rgba(20,16,14,${0.62 * a})`; c.fillRect(-20, -20, W + 40, H + 40);
+  const e = inn * inn * (3 - 2 * inn);
+  c.translate((1 - e) * W * (left ? -1 : 1) + (1 - out) * (1 - out) * W * (left ? 1 : -1), 0);
+  const y0 = 150, hgt = 190, sk = 46;
+  const band = () => { c.beginPath(); c.moveTo(-80, y0 + sk); c.lineTo(W + 80, y0); c.lineTo(W + 80, y0 + hgt); c.lineTo(-80, y0 + hgt + sk); c.closePath(); };
+  band(); c.fillStyle = col; c.fill();
+  c.save(); band(); c.clip();
+  c.fillStyle = 'rgba(20,16,14,0.22)'; c.fillRect(-80, y0 + hgt * 0.62, W + 160, hgt);
+  c.strokeStyle = 'rgba(255,248,230,0.4)'; c.lineWidth = 3;
+  for (let i = 0; i < 14; i++) {
+    const ly = y0 + 10 + ((i * 37) % (hgt + sk - 20));
+    const lx = (((i * 211 + renderFrame * (left ? 46 : -46)) % (W + 300)) + W + 300) % (W + 300) - 150;
+    c.beginPath(); c.moveTo(lx, ly); c.lineTo(lx + 170, ly - 8); c.stroke();
+  }
+  if (P && P.st !== ST.KO) {
+    c.save(); c.translate(left ? W * 0.24 : W * 0.76, y0 + hgt + sk + 84); c.scale(2.7, 2.7);
+    drawFighter(c, P, performance.now(), 0, 0, 1);
+    c.restore();
+  }
+  c.restore();
+  c.strokeStyle = PAPER_LIGHT; c.lineWidth = 5;
+  c.beginPath(); c.moveTo(-80, y0 + sk); c.lineTo(W + 80, y0); c.stroke();
+  c.beginPath(); c.moveTo(-80, y0 + hgt + sk); c.lineTo(W + 80, y0 + hgt); c.stroke();
+  c.textAlign = left ? 'right' : 'left'; c.textBaseline = 'middle';
+  const tx = left ? W - 60 : 60, ty = y0 + hgt / 2 + 30;
+  let size = 60;
+  c.font = `900 ${size}px ${SERIF}`;
+  const tw = c.measureText(ci.name).width;
+  if (tw > W * 0.56) { size = Math.floor(size * W * 0.56 / tw); c.font = `900 ${size}px ${SERIF}`; }
+  c.lineWidth = 8; c.strokeStyle = INK; c.lineJoin = 'round'; c.strokeText(ci.name, tx, ty);
+  c.fillStyle = PAPER_LIGHT; c.fillText(ci.name, tx, ty);
+  c.font = '800 19px sans-serif'; c.fillStyle = 'rgba(255,248,230,0.92)';
+  c.fillText(`${(ch.name || '').toUpperCase()}  ·  SPECIAL`, tx, ty - 48);
+  c.restore();
+}
+
+/* impact frame: for a blink the picture goes dark with a white burst at the point of the blow */
+function drawImpactFrame(c) {
+  const im = fx.imp;
+  if (!im || im.life <= 0) return;
+  const a = Math.min(1, im.life / 2.5);
+  c.save();
+  c.fillStyle = `rgba(22,17,15,${0.74 * a})`; c.fillRect(-500, -500, W + 1000, H + 1000);
+  c.strokeStyle = `rgba(255,248,230,${a})`; c.lineCap = 'round';
+  for (let i = 0; i < 20; i++) {
+    const ang = im.seed + i * (TAU / 20) + Math.sin(i * 7.3) * 0.12, r0 = 22 + (i % 3) * 14, r1 = 140 + ((i * 53) % 200);
+    c.lineWidth = 2 + (i % 4) * 1.3;
+    c.beginPath(); c.moveTo(im.x + Math.cos(ang) * r0, im.y + Math.sin(ang) * r0); c.lineTo(im.x + Math.cos(ang) * r1, im.y + Math.sin(ang) * r1); c.stroke();
+  }
+  c.fillStyle = `rgba(255,248,230,${a})`; c.beginPath(); c.arc(im.x, im.y, 16, 0, TAU); c.fill();
   c.restore();
 }
 
@@ -5099,7 +6255,7 @@ function drawTell(c, p) {
   const mv = moveOf(p), first = firstActive(mv);
   if (p.mv === 's' || p.mv === 'j' || first > 900 || p.af >= first) return;
   const hit = mv.hits[0], lv = hit ? hit.lv || 'm' : 'm', heavy = hit ? !!hit.hv : true;
-  const label = hit ? TELL[lv][0] : 'RANGED', dy = hit ? TELL[lv][1] : -100;
+  const label = hit ? TELL[lv][0] : mv.puck ? 'LOW' : 'RANGED', dy = hit ? TELL[lv][1] : mv.puck ? -20 : -100;
   const k = clamp(p.af / first, 0, 1), s = (heavy ? 12 : 9) * (0.75 + 0.45 * k);
   const col = heavy ? '#c8281e' : '#3d5a80';
   c.save();
@@ -5116,26 +6272,51 @@ function drawTell(c, p) {
   c.restore();
 }
 
+/* the Centurion's javelin: wooden shaft, a weight, a long iron shank and a small barbed point (local +x = forward) */
+function drawPilum(c, x, y, ang, alpha = 1) {
+  c.save(); c.translate(x, y); c.rotate(ang); c.globalAlpha *= alpha; c.lineCap = 'round';
+  strokeLine(c, -44, 0, 10, 0, '#7a5a34', 3.4);
+  c.fillStyle = '#5a3a22'; c.beginPath(); c.moveTo(4, -4.5); c.lineTo(16, -2.6); c.lineTo(16, 2.6); c.lineTo(4, 4.5); c.closePath(); c.fill();
+  strokeLine(c, 14, 0, 42, 0, '#8a929b', 1.8);
+  c.fillStyle = '#c3c9d0'; c.strokeStyle = INK; c.lineWidth = 0.9;
+  c.beginPath(); c.moveTo(40, -3.2); c.lineTo(51, 0); c.lineTo(40, 3.2); c.lineTo(43, 0); c.closePath(); c.fill(); c.stroke();
+  c.restore();
+}
+
+/* the only "wave" left in the game is the Centurion's thrown pilum */
 function drawWave(c, a) {
-  const col = rgbOf(CHAR[a.owner.c].fx || '#8a44c8');
-  const d = a.vx >= 0 ? 1 : -1, al = clamp(a.life / 12, 0, 1);
-  c.save();
-  c.translate(a.x, a.y); c.scale(d, 1);
-  c.beginPath();
-  c.arc(-14, 0, 46, -1.05, 1.05);
-  c.arc(-26, 0, 40, 1.0, -1.0, true);
-  c.closePath();
-  c.fillStyle = `rgba(${col},${(0.55 * al).toFixed(3)})`; c.fill();
-  c.strokeStyle = `rgba(255,253,240,${(0.9 * al).toFixed(3)})`; c.lineWidth = 2;
-  c.beginPath(); c.arc(-14, 0, 44, -0.95, 0.95); c.stroke();
+  const d = a.vx >= 0 ? 1 : -1, al = clamp(a.life / 8, 0, 1);
+  c.save(); c.translate(a.x, a.y); c.scale(d, 1);
+  c.strokeStyle = `rgba(255,253,240,${(0.55 * al).toFixed(3)})`; c.lineWidth = 2; c.lineCap = 'round';
+  for (let i = 0; i < 3; i++) { c.beginPath(); c.moveTo(-86 - i * 12, -5 + i * 5); c.lineTo(-118 - i * 16, -5 + i * 5); c.stroke(); }
+  drawPilum(c, -35, 0, 0.03, al);
+  c.restore();
+}
+
+function drawPuck(c, a) {
+  const d = a.vx >= 0 ? 1 : -1;
+  c.save(); c.translate(a.x, a.y);
+  /* speed lines on the sand behind it */
+  c.strokeStyle = 'rgba(31,26,23,0.3)'; c.lineWidth = 2; c.lineCap = 'round';
+  for (let i = 0; i < 3; i++) { c.beginPath(); c.moveTo(-d * (12 + i * 9), -2 + i * 2.5); c.lineTo(-d * (30 + i * 12), -2 + i * 2.5); c.stroke(); }
+  c.fillStyle = '#17171a'; c.strokeStyle = '#f3ead2'; c.lineWidth = 1.2;
+  c.beginPath(); c.ellipse(0, 0, 8, 3.6, 0, 0, TAU); c.fill(); c.stroke();
+  c.fillStyle = 'rgba(255,255,255,0.35)'; c.beginPath(); c.ellipse(-1, -1.2, 5, 1.2, 0, 0, TAU); c.fill();
   c.restore();
 }
 
 function render(now, k) {
   const { dpr, scale, ox, oy } = view;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.drawImage(bgCanvas, 0, 0);
-  if (!game) return;
+  const cam = game && game.trailer ? trailerCam(k) : null;
+  if (cam) {
+    /* the arena is one painted picture: enlarge it about the same point as the fighters */
+    const px = dpr * (ox + cam[0] * scale), py = dpr * (oy + cam[1] * scale);
+    ctx.translate(px, py); ctx.scale(cam[2], cam[2]); ctx.translate(-px, -py);
+    ctx.drawImage(bgCanvas, 0, 0);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+  } else ctx.drawImage(bgCanvas, 0, 0);
+  if (!game) { drawMenuScene(now, k); return; }
   const g = game;
   renderFrame++;
 
@@ -5160,7 +6341,7 @@ function render(now, k) {
     /* knockout tumble: the body spins with the distance it travels, then settles flat on the ground */
     const held = p.st === ST.HELD && g.players.length === 2 ? heldPath(g.players[1 - p.idx]) : null;
     if (held) { p.spin = held.rot; p.piv = held.piv; }
-    else if (p.st === ST.KO || p.st === ST.DOWN) {
+    else if (p.st === ST.KO || p.st === ST.DOWN || (p.st === ST.HIT && p.lau)) {
       const s0 = p.spin || 0, pv = p.piv || 0;
       if (!p.g) { p.spin = s0 + 0.016 * Math.hypot(p.rx - (p.lrx ?? p.rx), p.ry - (p.lry ?? p.ry)); p.piv = p.st === ST.KO ? SK.hip : pv + (SK.hip - pv) * Math.min(1, 0.25 * k); }
       else if (p.st === ST.DOWN && p.kt > DOWN_FRAMES - 12) { p.spin = s0 + (nearAngle(0, s0) - s0) * Math.min(1, 0.3 * k); p.piv = pv * Math.pow(0.7, k); } /* getting back up */
@@ -5176,6 +6357,7 @@ function render(now, k) {
 
   const shx = (Math.random() - 0.5) * fx.shake, shy = (Math.random() - 0.5) * fx.shake;
   ctx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * (ox + shx * scale), dpr * (oy + shy * scale));
+  if (cam) { ctx.translate(cam[0], cam[1]); ctx.scale(cam[2], cam[2]); ctx.translate(-cam[0], -cam[1]); }
   if (fx.zoom > 0.001) {
     const z = 1 + fx.zoom;
     ctx.translate(fx.zx, fx.zy); ctx.scale(z, z); ctx.translate(-fx.zx, -fx.zy);
@@ -5255,19 +6437,24 @@ function render(now, k) {
     ctx.restore();
   }
 
-  if (g.projs) for (const a of g.projs) { if (a.kind === 'wave') drawWave(ctx, a); else if (a.kind === 'jar') drawJar(ctx, a); else drawArrow(ctx, a); }
+  if (g.projs) for (const a of g.projs) { if (a.kind === 'wave') drawWave(ctx, a); else if (a.kind === 'jar') drawJar(ctx, a); else if (a.kind === 'puck') drawPuck(ctx, a); else drawArrow(ctx, a); }
 
-  if (g.mode !== 'story' && g.players.length === 2 && g.players[g.me]) {
+  if (g.mode !== 'story' && g.players.length === 2 && g.players[g.me] && !g.trailer) {
     /* duel prompts: break a grab, punish a dazed opponent, execute a beaten one */
-    const mine = g.players[g.me], foe = g.players[1 - g.me], key = FINE_POINTER ? 'B' : 'GRAB';
-    if (mine.st === ST.HELD && foe.gp === GP.HOLD && foe.gt <= TECH_WINDOW) drawPrompt(ctx, mine.rx, GROUND - 178, key, 'Break free!', '#3d5a80', now, 1 - foe.gt / TECH_WINDOW);
+    const mine = g.players[g.me], foe = g.players[1 - g.me], key = FINE_POINTER ? 'D' : 'GRAB';
+    if (mine.st === ST.HELD && foe.gp === GP.HOLD && foe.gt <= techWin(foe)) drawPrompt(ctx, mine.rx, GROUND - 178, key, 'Break free!', '#3d5a80', now, 1 - foe.gt / techWin(foe));
     else if (foe.fin && foe.st === ST.HIT) drawPrompt(ctx, foe.rx, foe.ry - 160, key, 'EXECUTE', RED, now, foe.dz / FINISH_FRAMES);
     else if (foe.dz > 0 && foe.st === ST.HIT && foe.g && g.phase === PHASE.FIGHT) drawPrompt(ctx, foe.rx, foe.ry - 160, key, 'Punish', '#c98a12', now);
+    if (mine.st === ST.GRAB && mine.gp === GP.HOLD) {
+      /* holding them: choose a strike or a throw */
+      drawPrompt(ctx, mine.rx, GROUND - 204, key, 'Strike', RED, now, 1 - mine.gt / HOLD_FRAMES);
+      drawPrompt(ctx, mine.rx, GROUND - 168, FINE_POINTER ? '← →' : 'STICK', 'Throw', '#3d5a80', now);
+    }
   }
 
   // 내 캐릭터 표시
   const me = g.players[g.me];
-  if (me && me.st !== ST.KO) {
+  if (me && me.st !== ST.KO && !g.trailer && !(g.saga && g.saga.hold)) {
     const mscr = toScreen(me.rx, me.ry, me.rz || 0);
     const yy = mscr.sy - 150 + Math.sin(now * 0.006) * 3;
     ctx.fillStyle = RED;
@@ -5316,15 +6503,23 @@ function render(now, k) {
   }
 
   ctx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * ox, dpr * oy);
-  fx.bars += ((fx.slow > 8 || fx.cine > 8 || (inIntro1() && game.pt < IN_B) ? 30 : 0) - fx.bars) * Math.min(1, 0.22 * k);
+  /* a scene: the intro trailer, or a story dialogue before or after the fight (wide black bars, no HUD) */
+  const scene = !!game.trailer || !!(game.saga && game.saga.hold);
+  /* no touch buttons or key hints over a story scene */
+  if (scene !== padScene) { padScene = scene; $('pad').classList.toggle('off', scene); $('keyHelp').classList.toggle('off', scene); }
+  fx.bars += ((scene ? 42 : fx.slow > 8 || fx.cine > 8 || (inIntro1() && game.pt < IN_B) ? 30 : 0) - fx.bars) * Math.min(1, 0.22 * k);
   if (fx.bars > 0.5) {
-    const bh = fx.bars;
+    /* the trailer's fight shots keep a taller lower bar: the caption is written on it */
+    const bh = fx.bars, bb = bh + (cam ? 34 : 0);
     ctx.fillStyle = 'rgba(20,16,14,0.92)';
-    ctx.fillRect(-500, -500, W + 1000, 500 + bh); ctx.fillRect(-500, H - bh, W + 1000, 500 + bh);
+    ctx.fillRect(-500, -500, W + 1000, 500 + bh); ctx.fillRect(-500, H - bb, W + 1000, 500 + bb);
   }
+  drawImpactFrame(ctx);
   drawCutin(ctx);
-  if (!(inIntro1() && game.pt < IN_B)) drawHUD(ctx);
-  drawPhaseBanner(ctx);
+  if (!(inIntro1() && game.pt < IN_B) && !scene) drawHUD(ctx);
+  if (game.tut) drawTutorial(ctx);
+  if (game.trailer ? game.phase === PHASE.KO && game.pt < 80 : !(game.saga && game.saga.ended)) drawPhaseBanner(ctx);
+  if (game.trailer) drawTrailer(ctx, now);
   if (me) {
     const ready = me.mp >= METER_MAX;
     if (ready !== spReady) { spReady = ready; $('spBtn').classList.toggle('ready', ready); }
@@ -5349,6 +6544,8 @@ function gameTick() {
   const g = game;
   if (!g) return;
   try {
+    if (g.trailer) { trailerTick(g); return; }
+    if (g.saga && g.saga.hold) return; /* a story scene is playing: the fight waits */
     if (g.mode === 'story') {
       for (const p of g.players) { p.ox = p.x; p.oy = p.y; }
       Object.assign(g.inputs[0], localInput);
@@ -5357,6 +6554,7 @@ function gameTick() {
       for (const p of g.players) { p.ox = p.x; p.oy = p.y; }
       Object.assign(g.inputs[0], localInput);
       simStep();
+      if (g.tut && g.tut.exit) { leaveGame('home'); menuMsg('Tutorial finished. Try Versus CPU on Easy next, or start a Story.'); return; }
       if (g.mode === 'host') broadcastState();
       else g.pending.length = 0;
       if (g.mode === 'host' && performance.now() - g.lastRecv > NET_TIMEOUT) onDisconnect('No response from opponent. Connection closed.');
@@ -5365,7 +6563,7 @@ function gameTick() {
       if (performance.now() - g.lastRecv > NET_TIMEOUT) onDisconnect('No response from host. Connection closed.');
     }
   } catch (err) {
-    console.error('[StickBrawl]', err);
+    console.error('[Brawlz]', err);
   }
 }
 
@@ -5382,30 +6580,37 @@ function frame(ts) {
   }
   updateEffects(k);
   render(ts, k);
-  if (!game && !$('menu').classList.contains('hidden')) renderPreviews(ts, k);
+  if (!game) menuFrame(ts, k);
 }
 
-/* ----------------------------- 화면 전환 / 메뉴 ----------------------------- */
+/* ----------------------------- screens and menus ----------------------------- */
 let selectedChar = localStorage.getItem('sb_char') || 'liubei';
+let cpuLevel = localStorage.getItem('sb_cpu') || 'normal';
 if (!CHAR[selectedChar]) selectedChar = 'liubei';
 const previews = [];
+const SCREENS = ['loading', 'home', 'heroes', 'saga', 'lobby'];
+const MODE_NAME = { friend: 'Play a Friend', cpu: 'Versus CPU', story: 'Story', tutorial: 'Tutorial', browse: 'Heroes' };
+const FAC_ORDER = ['heavy', 'grappler', 'ranged', 'skirmisher'];
+const MENU_ARENA = 'gate'; /* the arena shown behind the menus */
+let curScreen = 'loading';
+let menuMode = 'browse'; /* what the hero screen is for right now: friend, cpu, story, tutorial or browse */
 
 function showScreen(name) {
-  $('menu').classList.toggle('hidden', name !== 'menu');
-  $('lobby').classList.toggle('hidden', name !== 'lobby');
-  $('storyScreen').classList.toggle('hidden', name !== 'story');
-  $('rankScreen').classList.toggle('hidden', name !== 'rank');
-  if (name !== 'game') { $('talk').classList.add('hidden'); $('storyResult').classList.add('hidden'); $('survResult').classList.add('hidden'); }
-  if (name === 'story') buildStoryScreen();
-  if (name === 'rank') buildRankScreen();
+  curScreen = name;
+  for (const s of SCREENS) $(s).classList.toggle('hidden', s !== name);
+  $('intro').classList.toggle('hidden', name !== 'intro');
+  if (name !== 'game') { talkState = null; $('talk').classList.add('hidden'); $('storyResult').classList.add('hidden'); }
   const inGame = name === 'game';
   $('pad').classList.toggle('hidden', !inGame);
   $('exitBtn').classList.toggle('hidden', !inGame);
+  $('keyHelp').classList.toggle('hidden', !inGame);
   if (inGame) requestAnimationFrame(cachePadRects);
-  if (name === 'menu') requestAnimationFrame(sizePreviews);
+  if (name === 'heroes') refreshHeroScreen();
+  if (name === 'saga') buildSaga();
+  if (name === 'heroes' || name === 'saga') requestAnimationFrame(sizePreviews);
 }
 
-function menuMsg(t) { $('menuMsg').textContent = t || ''; }
+function menuMsg(t) { $('menuMsg').textContent = t || ''; $('heroMsg').textContent = t || ''; }
 function lobbyMsg(t) { $('lobbyMsg').textContent = t; }
 function netInfo(t) { $('netInfo').textContent = t || ''; }
 
@@ -5418,10 +6623,14 @@ function showLobby(title, code, msg, copy) {
   showScreen('lobby');
 }
 
+function clearFx() {
+  fx.parts.length = fx.slashes.length = fx.texts.length = fx.bursts.length = fx.streaks.length = fx.rings.length = 0;
+  fx.zoom = 0; fx.shake = 0; fx.flash = 0; fx.imp = null; fx.cutin = null;
+}
+
 let wakeLock = null;
 async function enterGame() {
-  fx.parts.length = fx.slashes.length = fx.texts.length = fx.bursts.length = fx.streaks.length = fx.rings.length = 0;
-  fx.zoom = 0;
+  clearFx();
   acc = 0;
   showScreen('game');
   clearInterval(net.linkTimer);
@@ -5429,90 +6638,25 @@ async function enterGame() {
     net.linkTimer = setInterval(updateLinkInfo, 2000);
     setTimeout(updateLinkInfo, 300);
   }
-  try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) { /* 지원 안 함 */ }
+  try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) { /* not supported */ }
 }
 
-function leaveGame(to = 'menu') {
+/* leaves the current match (or lobby). With no screen named, it goes back to where that match was started from. */
+function leaveGame(to) {
+  const g = game;
+  if (!to) to = g ? (g.saga ? 'saga' : g.trailer || g.tut ? 'home' : 'heroes') : (curScreen === 'lobby' ? 'heroes' : 'home');
   netClose();
   game = null;
   spReady = false;
   fx.stains.length = 0; fx.combo = null; fx.slow = 0; fx.cine = 0; fx.bars = 0; fx.exec = 0;
-  bgThemeId = 'dusk';
+  clearFx();
+  bgThemeId = MENU_ARENA;
   buildBackground();
   $('spBtn').classList.remove('ready');
-  fx.cutin = null;
   for (const k of KEYS) { padHeld[k] = keyHeld[k] = mouseHeld[k] = false; }
   refreshInput();
   if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
   showScreen(to);
-}
-
-let storyChar = null;
-
-function buildStoryScreen() {
-  let c = storyChar || selectedChar;
-  if (!STORIES[storyIdOf(c)]) c = selectedChar;
-  if (!STORIES[storyIdOf(c)]) c = CHARACTERS.find(h => STORIES[h.id]).id;
-  storyChar = c;
-  const sid = storyIdOf(c);
-  const story = STORIES[sid], ch = CHAR[c];
-  const prog = storyProgress()[sid] || { cleared: 0, best: {} };
-  const tabs = $('storyTabs');
-  tabs.innerHTML = '';
-  for (const h of CHARACTERS) {
-    if (!STORIES[storyIdOf(h.id)]) continue;
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'story-tab' + (h.id === c ? ' on' : '');
-    const hid = storyIdOf(h.id);
-    const done = (storyProgress()[hid] || {}).cleared || 0;
-    b.innerHTML = `${h.name}<small>${done}/${STORIES[hid].stages.length}</small>`;
-    b.addEventListener('click', () => { storyChar = h.id; buildStoryScreen(); });
-    tabs.appendChild(b);
-  }
-  const storyNote = ch.storyOf ? ` · ${CHAR[sid].name}'s story` : '';
-  $('storyTitle').textContent = `${ch.name}${storyNote} · ${story.title}`;
-  const list = $('stageList');
-  list.innerHTML = '';
-  story.stages.forEach((st, i) => {
-    const locked = i > prog.cleared;
-    const cleared = i < prog.cleared;
-    const boss = st.boss.name || CHAR[st.boss.c].name;
-    const best = prog.best[i];
-    const card = document.createElement('button');
-    card.type = 'button';
-    card.className = 'stage-card' + (locked ? ' locked' : '') + (cleared ? ' cleared' : '');
-    card.disabled = locked;
-    card.innerHTML = `
-      <div class="stage-no">Chapter ${i + 1}</div>
-      <div class="stage-name">${st.name}</div>
-      <div class="stage-meta">${FACTIONS[st.faction].name} · Boss: ${boss}</div>
-      <div class="stage-state">${locked ? 'Locked' : cleared ? `Cleared${best ? ` · ${best.time}s` : ''}` : 'Play!'}</div>
-      <canvas class="stage-boss"></canvas>`;
-    card.addEventListener('click', () => { Sound.init(); goFullscreen(); startStory(c, i); });
-    list.appendChild(card);
-  });
-  requestAnimationFrame(drawStageBosses);
-}
-
-function drawStageBosses() {
-  const story = STORIES[storyIdOf(storyChar)];
-  if (!story) return;
-  [...document.querySelectorAll('.stage-boss')].forEach((cv, i) => {
-    const st = story.stages[i], b = st.boss, fac = FACTIONS[st.faction];
-    const r = cv.getBoundingClientRect();
-    if (!r.width) return;
-    cv.width = Math.round(r.width * view.dpr); cv.height = Math.round(r.height * view.dpr);
-    const c = cv.getContext('2d');
-    const p = makePlayer(9, b.c, false);
-    p.f = -1;
-    if (CHAR[b.c].soldier) { p.body = fac.body; p.helm = fac.helm; p.band = fac.band; }
-    const s = Math.min(cv.height / 165, cv.width / 140);
-    c.setTransform(s, 0, 0, s, cv.width * 0.62, cv.height - 6 * s);
-    c.fillStyle = 'rgba(31,26,23,0.15)';
-    c.beginPath(); c.ellipse(0, 2, 26, 4, 0, 0, Math.PI * 2); c.fill();
-    drawFighter(c, p, 0, 0, 0, 1);
-  });
 }
 
 function goFullscreen() {
@@ -5527,112 +6671,316 @@ function goFullscreen() {
   }
 }
 
-function buildMenu() {
-  const list = $('charList');
-  CHARACTERS.forEach((ch, i) => {
-    const card = document.createElement('div');
-    card.className = 'card';
-    card.dataset.id = ch.id;
+/* small flag pictures for the menus, drawn once and reused */
+const flagCache = {};
+function flagURL(code) {
+  if (!code) return '';
+  if (!flagCache[code]) {
     const cv = document.createElement('canvas');
-    const label = document.createElement('div');
-    label.className = 'label';
-    label.textContent = ch.name;
-    card.append(cv, label);
-    card.addEventListener('click', () => selectChar(ch.id));
-    list.appendChild(card);
-    const p = makePlayer(i, ch.id, false);
-    p.f = 1;
-    if (ch.drunk) p.drunk = 60;
-    previews.push({ card, cv, p, t: 0 });
-  });
-  selectChar(selectedChar);
+    cv.width = 96; cv.height = 64;
+    drawFlag(cv.getContext('2d'), code, 0, 0, 96, 64);
+    flagCache[code] = cv.toDataURL('image/png');
+  }
+  return flagCache[code];
+}
 
-  $('hostBtn').addEventListener('click', () => { Sound.init(); goFullscreen(); menuMsg(''); hostRoom(false); });
-  $('joinBtn').addEventListener('click', () => { Sound.init(); goFullscreen(); menuMsg(''); joinRoom(); });
+/* a hero drawn on a menu canvas: { cv, p, t, step } */
+function resetPv(pv, id) {
+  pv.p = makePlayer(0, id);
+  pv.p.f = 1;
+  if (CHAR[id].drunk) pv.p.drunk = 60;
+  pv.t = 0; pv.step = 0;
+}
+const stagePv = { cv: $('heroStage') }, sagaPv = { cv: $('sagaCanvas') }, homeA = {}, homeB = {};
+
+/* the roster: one card per hero, grouped by faction */
+function buildRoster() {
+  const list = $('roster');
+  for (const fac of FAC_ORDER) {
+    const heroes = CHARACTERS.filter(c => c.fac === fac);
+    const grp = document.createElement('div');
+    grp.className = 'fac-group n' + heroes.length;
+    const head = document.createElement('div');
+    head.className = 'fac-name'; head.textContent = FACS[fac].name; head.title = FACS[fac].perk;
+    const row = document.createElement('div');
+    row.className = 'fac-cards';
+    for (const ch of heroes) {
+      const card = document.createElement('div');
+      card.className = 'card'; card.dataset.id = ch.id; card.tabIndex = 0;
+      card.setAttribute('role', 'button'); card.setAttribute('aria-label', `${ch.name} of ${ch.country}`);
+      const cv = document.createElement('canvas');
+      const flag = document.createElement('img');
+      flag.className = 'flag'; flag.alt = ''; flag.src = flagURL(ch.flag);
+      const badge = document.createElement('div');
+      badge.className = 'badge hidden';
+      const label = document.createElement('div');
+      label.className = 'label'; label.textContent = ch.name;
+      const info = document.createElement('button');
+      info.type = 'button'; info.className = 'info-btn'; info.textContent = 'i';
+      info.title = `${ch.name}: playstyle, moves and tips`; info.setAttribute('aria-label', info.title);
+      info.addEventListener('click', e => { e.stopPropagation(); selectChar(ch.id); showCharGuide(ch.id); });
+      card.append(cv, flag, badge, label, info);
+      card.addEventListener('click', () => selectChar(ch.id));
+      card.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectChar(ch.id); } });
+      row.appendChild(card);
+      const pv = { card, cv, badge };
+      resetPv(pv, ch.id);
+      previews.push(pv);
+    }
+    grp.append(head, row);
+    list.appendChild(grp);
+  }
+  resetPv(stagePv, selectedChar);
+  resetPv(sagaPv, selectedChar);
+}
+
+function openHeroes(mode) {
+  menuMode = mode;
+  menuMsg('');
+  showScreen('heroes');
+}
+
+function refreshHeroScreen() {
+  $('heroes').dataset.mode = menuMode;
+  $('heroesMode').textContent = MODE_NAME[menuMode];
+  $('heroesTitle').textContent = menuMode === 'browse' ? 'The Heroes' : 'Choose your hero';
+  const prog = sagaProgress();
+  for (const pv of previews) {
+    const n = prog[pv.p.c] | 0;
+    pv.badge.textContent = n >= SAGA_LEN ? '★ Champion' : `Story ${n}/${SAGA_LEN}`;
+    pv.badge.classList.toggle('hidden', !n);
+  }
+  selectChar(selectedChar);
+}
+
+function startCpuMatch() {
+  menuMsg('');
+  const pick = $('cpuFoe').value;
+  const others = CHARACTERS.filter(c => c.id !== selectedChar);
+  const foe = CHAR[pick] ? pick : others[(Math.random() * others.length) | 0].id;
+  createGame({ mode: 'practice', me: 0, chars: [selectedChar, foe], cpu: cpuLevel });
+  enterGame();
+}
+
+function inviteCode() {
+  const room = new URLSearchParams(location.search).get('room');
+  return room ? room.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4) : '';
+}
+
+function buildMenu() {
+  buildRoster();
+  const go = (id, fn) => $(id).addEventListener('click', () => { Sound.init(); fn(); });
+
+  /* main menu */
+  go('mFriend', () => openHeroes('friend'));
+  go('mCpu', () => openHeroes('cpu'));
+  go('mStory', () => openHeroes('story'));
+  go('mTutorial', () => openHeroes('tutorial'));
+  go('mHeroes', () => openHeroes('browse'));
+  go('mHow', () => $('controlsGuide').classList.remove('hidden'));
+  go('introBtn', () => startTrailer());
+  go('heroesBack', () => { menuMsg(''); showScreen('home'); });
+
+  /* play a friend */
+  go('hostBtn', () => { goFullscreen(); menuMsg(''); hostRoom(false); });
+  go('joinBtn', () => { goFullscreen(); menuMsg(''); joinRoom(); });
   $('codeInput').addEventListener('keydown', e => { if (e.key === 'Enter') $('joinBtn').click(); });
   $('codeInput').addEventListener('input', e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4); });
-  $('practiceBtn').addEventListener('click', () => {
-    Sound.init(); goFullscreen(); menuMsg('');
-    const others = CHARACTERS.filter(c => c.id !== selectedChar);
-    const cpu = others[(Math.random() * others.length) | 0].id;
-    createGame({ mode: 'practice', me: 0, chars: [selectedChar, cpu], handicap: $('handicap').checked });
-    enterGame();
-  });
-  $('cancelBtn').addEventListener('click', () => { netClose(); showScreen('menu'); });
-  $('storyBtn').addEventListener('click', () => { Sound.init(); menuMsg(''); storyChar = selectedChar; showScreen('story'); });
-  $('survivalBtn').addEventListener('click', () => { Sound.init(); goFullscreen(); menuMsg(''); startSurvival(selectedChar); });
-  $('rankBtn').addEventListener('click', () => { rankChar = selectedChar; showScreen('rank'); });
-  $('rankBack').addEventListener('click', () => showScreen('menu'));
-  $('rankLocal').addEventListener('click', () => { rankScope = 'local'; buildRankScreen(); });
-  $('rankGlobal').addEventListener('click', () => { rankScope = 'global'; buildRankScreen(); });
-  $('survSave').addEventListener('click', saveSurvivalRecord);
-  $('survName').addEventListener('keydown', e => { if (e.key === 'Enter') saveSurvivalRecord(); });
-  $('survRetry').addEventListener('click', () => { const c = game.story.c; leaveGame('menu'); startSurvival(c); });
-  $('survRanking').addEventListener('click', () => { rankChar = game.story.c; leaveGame('rank'); });
-  $('survMenu').addEventListener('click', () => leaveGame('menu'));
-  $('storyBack').addEventListener('click', () => showScreen('menu'));
-  $('talk').addEventListener('click', () => advanceTalk());
-  $('resultNext').addEventListener('click', () => { const S = game.story; leaveGame('story'); startStory(S.c, S.idx + 1); });
-  $('resultRetry').addEventListener('click', () => { const S = game.story; leaveGame('story'); startStory(S.c, S.idx); });
-  $('resultMenu').addEventListener('click', () => { storyChar = game.story.c; leaveGame('story'); });
+  $('cancelBtn').addEventListener('click', () => { netClose(); showScreen('heroes'); });
   $('copyBtn').addEventListener('click', async () => {
     const url = `${location.origin}${location.pathname}?room=${net.code}`;
     try { await navigator.clipboard.writeText(url); lobbyMsg('Invite link copied! Waiting for opponent...'); }
     catch (e) { lobbyMsg(url); }
   });
-  $('exitBtn').addEventListener('click', () => {
-    if (game && game.mode === 'story' && game.story.survival) leaveGame('menu');
-    else if (game && game.mode === 'story') { storyChar = game.story.c; leaveGame('story'); } else leaveGame();
+
+  /* versus CPU */
+  for (const ch of CHARACTERS) {
+    const o = document.createElement('option');
+    o.value = ch.id; o.textContent = `${ch.name} (${ch.country})`;
+    $('cpuFoe').appendChild(o);
+  }
+  go('practiceBtn', () => { goFullscreen(); startCpuMatch(); });
+  const setCpu = lv => {
+    cpuLevel = AI_LEVELS[lv] ? lv : 'normal';
+    localStorage.setItem('sb_cpu', cpuLevel);
+    for (const b of $('cpuLevel').querySelectorAll('button')) b.classList.toggle('on', b.dataset.lv === cpuLevel);
+  };
+  for (const b of $('cpuLevel').querySelectorAll('button')) b.addEventListener('click', () => setCpu(b.dataset.lv));
+  setCpu(cpuLevel);
+
+  /* story */
+  go('storyGo', () => showScreen('saga'));
+  go('sagaBack', () => { menuMode = 'story'; showScreen('heroes'); });
+  go('sagaFight', () => { goFullscreen(); startSaga(selectedChar, sagaNext(selectedChar)); });
+  $('sagaReset').addEventListener('click', e => {
+    const b = e.currentTarget;
+    if (b.dataset.sure) { delete b.dataset.sure; sagaSave(selectedChar, 0, true); buildSaga(); return; }
+    b.dataset.sure = '1'; b.textContent = 'Erase this story\'s progress? Click again';
+    setTimeout(() => { if (b.dataset.sure) { delete b.dataset.sure; b.textContent = 'Start over'; } }, 3500);
   });
+  $('talk').addEventListener('click', () => talkNext());
+  $('resultNext').addEventListener('click', () => { const S = game.saga; leaveGame('saga'); startSaga(S.hero, S.i + 1); });
+  $('resultRetry').addEventListener('click', () => { const S = game.saga, lv = game.ai.lvl; leaveGame('saga'); startSaga(S.hero, S.i, lv); });
+  $('resultEasy').addEventListener('click', () => { const S = game.saga; leaveGame('saga'); startSaga(S.hero, S.i, 'easy'); });
+  $('resultMenu').addEventListener('click', () => leaveGame('saga'));
+
+  /* tutorial */
+  go('tutorialBtn', () => { goFullscreen(); menuMsg(''); startTutorial(); });
+
+  /* heroes list */
+  go('browseMoves', () => showCharGuide(selectedChar));
+  go('browseStory', () => { menuMode = 'story'; showScreen('saga'); });
+  go('browseCpu', () => { menuMode = 'cpu'; refreshHeroScreen(); });
+
+  /* hero info card, exit, options */
+  const chg = $('charGuide');
+  $('charGuideClose').addEventListener('click', () => chg.classList.add('hidden'));
+  chg.addEventListener('click', e => { if (e.target === chg) chg.classList.add('hidden'); });
+  $('exitBtn').addEventListener('click', () => leaveGame());
   $('soundOpt').addEventListener('change', e => { Sound.enabled = e.target.checked; localStorage.setItem('sb_sound', e.target.checked ? '1' : '0'); });
   $('hitboxOpt').addEventListener('change', e => { showHitbox = e.target.checked; });
-  $('handicap').addEventListener('change', e => localStorage.setItem('sb_handicap', e.target.checked ? '1' : '0'));
-
-  $('handicap').checked = localStorage.getItem('sb_handicap') === '1';
   Sound.enabled = localStorage.getItem('sb_sound') !== '0';
   $('soundOpt').checked = Sound.enabled;
 
-  const room = new URLSearchParams(location.search).get('room');
-  if (room) { $('codeInput').value = room.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4); menuMsg('Invite code filled in. Pick a character and press [Join].'); }
+  /* loading screen and trailer */
+  $('enterBtn').addEventListener('click', enterArena);
+  $('introSkip').addEventListener('click', () => endTrailer());
 
   setupInstallGuide();
 }
 
-/* iOS 브라우저는 전체화면 API가 없어 주소창·탭이 화면을 가린다. 홈 화면에 추가(standalone)해야 꽉 찬 화면이 된다. */
+/* iOS browsers have no fullscreen API, so the address bar covers part of the screen: adding the game to the Home Screen fixes that. */
 function setupInstallGuide() {
   const ua = navigator.userAgent;
   const isIOS = /iPhone|iPad|iPod/.test(ua) || (ua.includes('Macintosh') && navigator.maxTouchPoints > 1);
   const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  $('guideClose').addEventListener('click', () => $('installGuide').classList.add('hidden'));
   if (!isIOS || standalone) return;
   const guide = $('installGuide');
   $('installBtn').classList.remove('hidden');
   $('installBtn').addEventListener('click', () => guide.classList.remove('hidden'));
-  $('guideClose').addEventListener('click', () => guide.classList.add('hidden'));
   if (!localStorage.getItem('sb_install_seen')) {
     localStorage.setItem('sb_install_seen', '1');
     guide.classList.remove('hidden');
   }
 }
 
-/* one-line summary of a fighter's moves for the menu: the heights of the light chain, the heavy and the projectile */
+/* Menu info panel for each fighter: how they play, their trait, names for their moves, and tips. */
+const GUIDE = {
+  liubei: {
+    play: 'Stay in their face. Your attacks are the quickest in the arena, so you can start swinging before anyone else and keep the pressure on.',
+    trait: 'Skirmisher: the fastest attacks, and dashes that recharge quickly.',
+    nm: { n: 'Double Cut' },
+    tips: ['Your third chain hit is LOW: an opponent blocking standing up gets hit.', 'Short reach. Dash in to get close instead of swinging from far away.', 'Each hit is small, so grab when they start blocking everything.'],
+  },
+  guanyu: {
+    play: 'Slow but frightening. Once a swing has started it cannot be interrupted, so you win when both of you hit at once.',
+    trait: 'Heavy Hitter: getting hit during a swing does not stop the swing, and your throws slam them into the arena wall.',
+    nm: { n: 'Axe Slash' },
+    tips: ['Your wind-ups are the longest in the game. Feint the heavy to make them block or flinch, then grab.', 'The chain ends in an OVERHEAD leap: an opponent blocking in a crouch gets hit.', 'You are the easiest fighter to block at the last moment. Do not swing first every time.'],
+  },
+  zhangfei: {
+    play: 'Keep them at the end of your spear. Nobody has more reach than you.',
+    trait: 'Longest reach, but a hit with the shaft (when they are too close) does half damage. Grappler: faster, stronger grabs.',
+    nm: { n: 'Long Thrust' },
+    tips: ['Poke from as far away as you can, then step back.', 'The second chain hit is LOW.', 'War Cry cannot be blocked. It stuns anyone nearby, so grab them right after for a free punish.', 'If they get inside your reach, grab them or dash away.'],
+  },
+  drunkfei: {
+    play: 'Slow and unsteady at first, but stronger the longer the party goes on.',
+    trait: 'Hits harder as the REVELRY meter fills. It fills over time and whenever a hit lands or is taken.',
+    nm: { n: 'Wild Swing', sw: 'Stumble Trip' },
+    proj: 'lobbed amphora · drops from above, so block it standing',
+    tips: ['The chain ends in a trip that knocks them flat.', 'Lob the amphora at opponents who are far away. It flies over anyone close, so do not throw it up close.', 'A crouching block does not stop the amphora.'],
+  },
+  caocao: {
+    play: 'A tactician. Mix high, mid and low hits, hurl the pilum from range, and turn their attacks against them with the counter.',
+    trait: 'The special is a counter stance: use it just as they swing.',
+    nm: { n: 'Slash' },
+    proj: 'thrown pilum · mid · you are stuck for a moment after throwing it',
+    tips: ['The chain goes high, mid, LOW: the last hit catches anyone blocking standing up.', 'Throw the pilum from range. Up close they can jump or dash through it and hit you while you recover.', 'Riposte only works if they hit you during the stance. Use it against slow, obvious heavies.'],
+  },
+  zhaoyun: {
+    play: 'Hit and run. The fastest walker and the highest jumper, but the lowest health.',
+    trait: 'Skirmisher: dashes recharge faster than anyone else\'s.',
+    nm: { n: 'Quick Thrust' },
+    tips: ['Dash in, poke, dash out. Do not stand still and trade hits.', 'Every chain hit is mid: it cannot be ducked, but any block stops it. Use the low poke, the sweep and grabs to open up a blocker.', 'The heavy launches them into the air.'],
+  },
+  lubu: {
+    play: 'Make them afraid to block. Your hits hurt even through a guard.',
+    trait: 'Blocked hits still deal some damage. Heavy Hitter: throws slam them into the arena wall.',
+    nm: { n: 'Halberd Thrust' },
+    tips: ['Keep hitting a blocker: the chip damage adds up, and the kick that ends the chain shoves them away.', 'Long reach: fight at halberd range, not nose to nose.', 'The heavy is an OVERHEAD that cannot be interrupted.'],
+  },
+  huangzhong: {
+    play: 'Stay far away and shoot. Up close, knock them back and make space again.',
+    trait: 'Arrows fly at head height. They can be ducked, blocked, or cut out of the air with an attack.',
+    nm: { n: 'Bow Smack' },
+    proj: 'arrow · high · you are stuck for a moment after shooting',
+    tips: ['Only take the aimed shot from far away: it leaves you open.', 'If they get close, bow smack then kick pushes them back out.', 'Triple Shot is safer than the aimed shot: you cannot be staggered while firing.'],
+  },
+  enforcer: {
+    play: 'A bully up close. Shove them around with the stick, trip them, and make them pay for every mistake.',
+    trait: 'Heavy Hitter: throws slam them into the arena wall and leave them dazed. The Slapshot slides along the ground and hits LOW.',
+    nm: { n: 'High Stick', sw: 'Slew Foot' },
+    proj: 'puck · LOW · block it crouching or jump over it',
+    tips: ['The chain goes high, mid, LOW: Slew Foot trips anyone blocking standing up.', 'Slapshot the puck from range. A standing block does not stop it.', 'Body Check charges straight through attacks. Use it when they swing at you.', 'Hit them while they recover from a missed attack: three punishes fill your special.'],
+  },
+};
+const MOVE_NAME = { lp: 'Low Poke', sw: 'Leg Sweep', k: 'Boot' };
+
+function showCharGuide(id) {
+  const ch = CHAR[id], G = GUIDE[id] || { play: ch.desc, trait: '', tips: [], nm: {} };
+  const K = FINE_POINTER ? { a: 'A', s: 'S', d: 'D', f: 'F' } : { a: 'Light', s: 'Heavy', d: 'Grab', f: 'Special' };
+  const kbd = t => `<kbd>${t}</kbd>`;
+  const chip = mv => {
+    if (!mv || !mv.hits.length) return '';
+    const lv = mv.hits[0].lv || 'm';
+    return ` <span class="lv ${lv}">${LV_NAME[lv]}</span>` + (mv.hits.length > 1 ? ` <small>${mv.hits.length} hits</small>` : '');
+  };
+  const row = (keys, name, mv, note) => `<tr><td>${keys}</td><td><b>${name}</b>${chip(mv)}${note ? ` <small>· ${note}</small>` : ''}</td></tr>`;
+  const nameOf = code => (G.nm && G.nm[code]) || MOVE_NAME[code] || ch[MOVES[code]].name || 'Strike';
+  let rows = '';
+  ch.chainSeq.forEach((code, i) => {
+    rows += row(Array(i + 1).fill(kbd(K.a)).join(' '), nameOf(code), ch[MOVES[code]], code === 'n3' ? 'the heavy' : code === 'sw' ? 'knocks down' : '');
+  });
+  rows += row(kbd(K.s), nameOf('n3'), ch.attack3, `heavy · press ${K.d} early to feint`);
+  if (ch.backHeavy) rows += row('back+' + kbd(K.s), ch.backHeavy.name, null, G.proj || 'projectile');
+  rows += row(kbd('↓') + '+' + kbd(K.a), 'Low Poke', ch.lowPoke, '');
+  rows += row(kbd('↓') + '+' + kbd(K.s), 'Launcher', ch.launcher, `pops them into the air · keep pressing ${K.a} to juggle`);
+  rows += row(kbd('↑') + ' then ' + kbd(K.a), 'Flying Kick', ch.airKick, '');
+  rows += row(kbd(K.d), 'Grab', null, `then ${K.d} to strike, or hold ← / → to throw`);
+  rows += row(kbd(K.f), ch.special.name, null, 'special · ' + ch.special.desc);
+  const fac = FACS[ch.fac];
+  $('charGuideBody').innerHTML = `<h3><img class="flag" alt="" src="${flagURL(ch.flag)}">${ch.name} <small>· ${ch.country} · ${ch.style} · ${ch.weaponName}</small></h3>`
+    + `<p class="guide-play">${G.play}</p>`
+    + (fac ? `<p class="guide-sub"><b>${fac.name}:</b> ${fac.perk}</p>` : '')
+    + (G.trait ? `<p class="guide-sub"><b>Trait:</b> ${G.trait}</p>` : '')
+    + (SIG[id] ? `<p class="guide-sub"><b>Signature:</b> ${SIG[id].text}. The third time fills your special gauge at once.</p>` : '')
+    + `<table class="keys-table moves">${rows}</table>`
+    + `<p class="guide-tips-h">Tips</p><ul>${G.tips.map(t => `<li>${t}</li>`).join('')}</ul>`;
+  $('charGuide').classList.remove('hidden');
+}
+
+/* one-line summary of a hero's moves for the menu: the heights of the light chain, the heavy and the projectile */
 const LV_NAME = { h: 'high', m: 'mid', l: 'low', o: 'overhead' };
 function kitLine(ch) {
   const lvOf = code => { const mv = ch[MOVES[code]]; return mv && mv.hits.length ? LV_NAME[mv.hits[0].lv] || 'mid' : 'mid'; };
-  return `Z chain: ${(ch.chainSeq || ch.combo).map(lvOf).join(' → ')} · X heavy: ${lvOf('n3')}` + (ch.backHeavy ? ` · back+X: ${ch.backHeavy.name}` : '');
+  return `Chain: ${(ch.chainSeq || ch.combo).map(lvOf).join(' → ')} · Heavy: ${lvOf('n3')}` + (ch.backHeavy ? ` · Back+heavy: ${ch.backHeavy.name}` : '');
 }
 
 function selectChar(id) {
   selectedChar = id;
   localStorage.setItem('sb_char', id);
   const ch = CHAR[id];
-  for (const pv of previews) {
-    pv.card.classList.toggle('selected', pv.p.c === id);
-    pv.t = 0; pv.step = 0; pv.p.af = -1; pv.p.mv = 'n'; pv.p.trails = {}; pv.p.trailAf = -1;
-  }
+  for (const pv of previews) pv.card.classList.toggle('selected', pv.p.c === id);
+  if (!stagePv.p || stagePv.p.c !== id) resetPv(stagePv, id);
+  $('infoFlag').src = flagURL(ch.flag);
   $('infoName').textContent = ch.name;
+  $('infoCountry').textContent = `${ch.country} · ${FACS[ch.fac] ? FACS[ch.fac].name : ''}`;
   $('infoWeapon').textContent = `${ch.style ? ch.style + ' · ' : ''}${ch.weaponName}`;
   $('infoDesc').textContent = ch.desc;
   $('infoSpecial').textContent = `${kitLine(ch)} · Special: ${ch.special.name}`;
+  $('infoSig').textContent = SIG[id] ? `Signature: ${SIG[id].text} → special ready` : '';
   const stats = $('infoStats');
   stats.innerHTML = '';
   for (const [label, v] of Object.entries(ch.stats)) {
@@ -5641,115 +6989,1055 @@ function selectChar(id) {
     for (let i = 0; i < 5; i++) { const d = document.createElement('i'); d.className = 'pip' + (i < v ? ' on' : ''); pips.appendChild(d); }
     stats.append(l, pips);
   }
-  fitInfoText();
+  const n = sagaProgress()[id] | 0, S = SAGA[id];
+  $('storyGo').textContent = n >= SAGA_LEN ? 'Open story' : n ? 'Continue story' : 'Begin story';
+  $('storyProg').textContent = `“${S.title}” · ` + (n >= SAGA_LEN ? 'complete ★' : n ? `chapter ${n + 1} of ${SAGA_LEN} is next` : `${SAGA_LEN} chapters`);
 }
 
-/* 설명 글은 칸 높이가 고정이므로, 무기 설명은 한 줄·필살기는 두 줄에 들어갈 때까지 글자를 줄인다. */
-function fitText(el, maxLines, maxPx, minPx) {
-  let size = maxPx;
-  el.style.fontSize = size + 'px';
-  el.classList.add('fitting');
-  const fits = () => (maxLines === 1 ? el.scrollWidth <= el.clientWidth + 1 : el.scrollHeight <= size * 1.35 * maxLines + 2);
-  while (!fits() && size > minPx) {
-    size -= 0.5;
-    el.style.fontSize = size + 'px';
-  }
-  el.classList.remove('fitting');
-}
-
-function fitInfoText() {
-  if ($('menu').classList.contains('hidden')) return;
-  const base = clamp(window.innerHeight * 0.03, 11, 14);
-  fitText($('infoDesc'), 1, base, 9);
-  fitText($('infoSpecial'), 2, base, 9);
+function sizeCanvas(cv) {
+  const r = cv.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  const w = Math.round(r.width * view.dpr), h = Math.round(r.height * view.dpr);
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
 }
 
 function sizePreviews() {
-  for (const pv of previews) {
-    const r = pv.cv.getBoundingClientRect();
-    if (!r.width) continue;
-    pv.cv.width = Math.round(r.width * view.dpr);
-    pv.cv.height = Math.round(r.height * view.dpr);
-  }
-  fitInfoText();
+  for (const pv of previews) sizeCanvas(pv.cv);
+  sizeCanvas(stagePv.cv);
+  sizeCanvas(sagaPv.cv);
 }
 
-function renderPreviews(now, k) {
-  for (const pv of previews) {
-    const c = pv.cv.getContext('2d'), p = pv.p;
-    const cw = pv.cv.width, chh = pv.cv.height;
-    if (!cw || !chh) continue;
-    c.setTransform(1, 0, 0, 1, 0, 0);
-    c.clearRect(0, 0, cw, chh);
-    const selected = p.c === selectedChar;
-    let oy = 0;
-    if (selected) {
-      pv.t += k;
-      const pc = CHAR[p.c], pch = pc.chainSeq || pc.combo;
-      const seq = [...pch, ...(pch.includes('n3') ? [] : ['n3']), ...(pc.backHeavy ? ['bh'] : []), 's'];
-      pv.step = pv.step || 0;
-      let A = moveOf(p);
-      const gap = p.mv === 's' ? 40 : 10;
-      if (pv.t >= A.total + gap) {
-        pv.t = 0;
-        pv.step = (pv.step + 1) % seq.length;
-        p.mv = seq[pv.step];
-        p.an++;
-        A = moveOf(p);
-      }
-      const f = pv.t;
-      p.af = f < A.total ? f : -1;
-      p.st = p.af >= 0 ? ST.ATK : ST.IDLE;
-      p.g = true; p.vy = 0;
-      if (A.hop && p.af >= A.hop[0]) {
-        const t = p.af - A.hop[0], h = A.hop[1] * t - 0.4 * t * t;
-        if (h > 0) { oy = -h; p.g = false; p.vy = -A.hop[1] + 0.8 * t; }
-      }
-    } else { p.af = -1; p.mv = 'n'; p.st = ST.IDLE; pv.step = 0; p.g = true; }
-    const s = Math.min(chh / 160, cw / 150);
-    c.setTransform(s, 0, 0, s, cw * 0.3, chh - 10 * s);
-    c.fillStyle = 'rgba(31,26,23,0.15)';
-    c.beginPath(); c.ellipse(0, 2, 26, 4, 0, 0, Math.PI * 2); c.fill();
-    p.rx = 0; p.ry = oy;
-    updateTrails(p, now);
-    drawTrail(c, p);
-    drawFighter(c, p, now, 0, oy, 1);
+/* walks a menu hero through their moves: light chain, heavy, launcher, projectile, special. Returns how high they are off the ground. */
+function stepPreview(pv, k) {
+  const p = pv.p, pc = CHAR[p.c], pch = pc.chainSeq || pc.combo;
+  const seq = [...pch, ...(pch.includes('n3') ? [] : ['n3']), 'la', ...(pc.backHeavy ? ['bh'] : []), 's'];
+  pv.t += k * GAME_SPEED;
+  let A = moveOf(p);
+  if (pv.t >= A.total + (p.mv === 's' ? 40 : 14)) {
+    pv.t = 0;
+    pv.step = (pv.step + 1) % seq.length;
+    p.mv = seq[pv.step];
+    p.an++;
+    A = moveOf(p);
+  }
+  p.af = pv.t < A.total ? pv.t : -1;
+  p.st = p.af >= 0 ? ST.ATK : ST.IDLE;
+  p.g = true; p.vy = 0;
+  if (A.hop && p.af >= A.hop[0]) {
+    const t = p.af - A.hop[0], h = A.hop[1] * t - 0.4 * t * t;
+    if (h > 0) { p.g = false; p.vy = -A.hop[1] + 0.8 * t; return -h; }
+  }
+  return 0;
+}
+
+/* draws one menu hero on its own canvas: `stage` is the big animated one, cards just stand ready */
+function drawHeroPreview(pv, now, k, stage) {
+  const cv = pv.cv, p = pv.p;
+  const cw = cv.width, chh = cv.height;
+  if (!cw || !chh || !p) return;
+  const c = cv.getContext('2d');
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.clearRect(0, 0, cw, chh);
+  let oy = 0;
+  if (stage) oy = stepPreview(pv, k);
+  else { p.af = -1; p.mv = 'n'; p.st = ST.IDLE; p.g = true; }
+  const tall = pv === sagaPv;
+  if (tall) drawStandard(c, CHAR[p.c].flag, cw, chh);
+  const s = stage ? Math.min((tall ? chh * 0.7 : chh) / 182, cw / (tall ? 132 : 160)) : Math.min(chh / 150, cw / 96);
+  c.setTransform(s, 0, 0, s, cw * (stage ? (tall ? 0.3 : 0.32) : 0.42), chh - (stage ? 14 : 8) * s);
+  c.fillStyle = 'rgba(31,26,23,0.16)';
+  c.beginPath(); c.ellipse(0, 2, 28, 4.5, 0, 0, TAU); c.fill();
+  p.rx = 0; p.ry = oy;
+  if (stage) { updateTrails(p, now); drawTrail(c, p); }
+  drawFighter(c, p, now, 0, oy, 1);
+}
+
+/* a cloth standard with the hero's flag, hung from a crossbar at the top of the story panel */
+function drawStandard(c, code, cw, chh) {
+  const u = cw / 190, w = cw * 0.54, h = w * 2 / 3, x = (cw - w) / 2, y = Math.max(16 * u, chh * 0.06);
+  c.save();
+  c.fillStyle = '#7c1614';
+  c.beginPath();
+  c.moveTo(x - 7 * u, y - 3 * u); c.lineTo(x + w + 7 * u, y - 3 * u); c.lineTo(x + w + 7 * u, y + h + 32 * u);
+  c.lineTo(cw / 2, y + h + 17 * u); c.lineTo(x - 7 * u, y + h + 32 * u);
+  c.closePath(); c.fill();
+  c.strokeStyle = '#d9ae3c'; c.lineWidth = 2 * u; c.lineJoin = 'round'; c.stroke();
+  drawFlag(c, code, x, y + 6 * u, w, h);
+  c.strokeStyle = '#d9ae3c'; c.lineWidth = 1.5 * u; c.strokeRect(x, y + 6 * u, w, h);
+  c.strokeStyle = '#6b4a12'; c.lineWidth = 5 * u; c.lineCap = 'round';
+  c.beginPath(); c.moveTo(x - 17 * u, y - 4 * u); c.lineTo(x + w + 17 * u, y - 4 * u); c.stroke();
+  c.fillStyle = '#d9ae3c';
+  for (const bx of [x - 17 * u, x + w + 17 * u]) { c.beginPath(); c.arc(bx, y - 4 * u, 4.5 * u, 0, TAU); c.fill(); }
+  c.restore();
+}
+
+/* called every frame while no match is running */
+function menuFrame(now, k) {
+  if (curScreen === 'heroes') {
+    for (const pv of previews) drawHeroPreview(pv, now, k, false);
+    drawHeroPreview(stagePv, now, k, true);
+  } else if (curScreen === 'saga') drawHeroPreview(sagaPv, now, k, true);
+}
+
+/* main menu: your hero warms up in the arena while their rival looks on */
+function drawMenuScene(now, k) {
+  if (curScreen !== 'home') return;
+  if (!homeA.p || homeA.p.c !== selectedChar) {
+    resetPv(homeA, selectedChar);
+    resetPv(homeB, SAGA[selectedChar].fights[SAGA_LEN - 2].foe);
+    homeB.p.f = -1;
+  }
+  const { dpr, scale, ox, oy } = view;
+  ctx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * ox, dpr * oy);
+  const hop = stepPreview(homeA, k);
+  for (const [pv, x, y] of [[homeB, W * 0.88, 0], [homeA, W * 0.62, hop]]) {
+    const p = pv.p;
+    ctx.fillStyle = 'rgba(31,26,23,0.22)';
+    ctx.beginPath(); ctx.ellipse(x, GROUND + 3, 30, 7, 0, 0, TAU); ctx.fill();
+    p.rx = x; p.ry = GROUND + y;
+    if (pv === homeA) { updateTrails(p, now); drawTrail(ctx, p); }
+    drawFighter(ctx, p, now, x, GROUND + y, 1);
   }
 }
 
-/* ----------------------------- 아이콘 (코드 생성) ----------------------------- */
+/* ----------------------------- loading screen ----------------------------- */
+const LOAD_TIPS = [
+  'Hold the arrow that points away from your opponent to block.',
+  'Start blocking at the last moment for a perfect parry, then press D to punish.',
+  'A grab beats any block. When a red ! appears, press D to break free.',
+  'OVERHEAD: block standing. LOW: block crouching. HIGH: duck under it.',
+  'Hold ↓ and press S to launch them into the air, then keep pressing A to juggle.',
+  'Win a round with a heavy attack, then press D for an execution.',
+  'Every hero has a signature feat. Do it three times and your special is ready at once.',
+  'Tap ← or → twice to dash. A dash slips straight through attacks.',
+  'Heavy Hitters slam you into the arena wall with their throws. Stay in the middle.',
+];
+/* the same tips in touch-pad words (phones and tablets) */
+const LOAD_TIPS_TOUCH = [
+  'Hold the stick away from your opponent to block.',
+  'Start blocking at the last moment for a perfect parry, then press Grab to punish.',
+  'A grab beats any block. When a red ! appears, press Grab to break free.',
+  'OVERHEAD: block standing. LOW: block crouching. HIGH: duck under it.',
+  'Pull the stick down and press Heavy to launch them into the air, then keep pressing Light to juggle.',
+  'Win a round with a heavy attack, then press Grab for an execution.',
+  'Every hero has a signature feat. Do it three times and your special is ready at once.',
+  'Press Dash to slip straight through attacks.',
+  'Heavy Hitters slam you into the arena wall with their throws. Stay in the middle.',
+];
+
+function runLoading() {
+  const t0 = performance.now();
+  const fill = n => { $('loadFill').style.width = Math.round(n * 100) + '%'; };
+  const msg = t => { $('loadMsg').textContent = t; };
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const tips = FINE_POINTER ? LOAD_TIPS : LOAD_TIPS_TOUCH;
+  $('loadTip').textContent = 'Tip: ' + tips[(Math.random() * tips.length) | 0];
+  const fonts = document.fonts && document.fonts.load
+    ? Promise.race([Promise.all(['900 20px Cinzel', '700 20px Cinzel', '900 20px "Cinzel Decorative"'].map(f => document.fonts.load(f))), wait(2500)]).catch(() => {})
+    : Promise.resolve();
+  (async () => {
+    fill(0.08); msg('Carving the letters…');
+    await fonts;
+    fill(0.3);
+    for (let i = 0; i < JOURNEY_THEMES.length; i++) {
+      msg(`Raising the arena: ${JOURNEY_THEMES[i].title}…`);
+      await wait(40);
+      bgThemeId = JOURNEY_THEMES[i].id;
+      buildBackground();
+      fill(0.3 + 0.6 * (i + 1) / JOURNEY_THEMES.length);
+    }
+    bgThemeId = MENU_ARENA;
+    buildBackground();
+    msg('Calling the champions…');
+    try { makeAppleIcon(); } catch (e) { /* ignore */ }
+    const left = 900 - (performance.now() - t0);
+    if (left > 0) await wait(left);
+    fill(1); msg('The arena is ready.');
+    $('loadBar').style.visibility = 'hidden';
+    $('enterBtn').classList.remove('hidden');
+    $('enterBtn').focus();
+  })();
+}
+
+/* first visit on a computer: show the controls once */
+function firstVisitCard() {
+  if (FINE_POINTER && !localStorage.getItem('sb_controls_v5')) {
+    localStorage.setItem('sb_controls_v5', '1');
+    $('controlsGuide').classList.remove('hidden');
+  }
+}
+
+/* the button on the loading screen: this click also lets the browser play sound */
+function enterArena() {
+  Sound.init();
+  const room = inviteCode();
+  if (room) {
+    /* opened from a friend's invite link: straight to hero select with the code filled in */
+    menuMode = 'friend';
+    showScreen('heroes');
+    $('codeInput').value = room;
+    menuMsg('Invite code filled in. Pick a hero and press Join.');
+    firstVisitCard();
+  } else if (!localStorage.getItem('bz_intro_seen')) startTrailer();
+  else { showScreen('home'); firstVisitCard(); }
+}
+
+/* ----------------------------- story mode -----------------------------
+ * Every hero has a six-chapter story in the Arena of Nations: four bouts, their rival, then the final.
+ * A chapter is an ordinary duel against the CPU with a scene before it and a line after it.
+ * Lines are [speaker, text]: a hero id speaks as that hero, '' is the narrator. */
+const SAGA_LEN = 6;
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI'];
+const SAGA_ARENAS = ['dusk', 'gate', 'dusk', 'gate', 'market', 'night'];
+const SAGA_LEVELS = ['easy', 'easy', 'normal', 'normal', 'normal', 'hard'];
+const SAGA = {
+  liubei: {
+    title: 'The Silent Oath',
+    intro: [
+      'Once in a generation, the Arena of Nations opens its gates. Every land sends one champion, and the last one standing carries home the Golden Laurel.',
+      'From the mountains of Japan comes the Shinobi, bound by an oath sworn at a master\'s grave: to win in the open, under the sun, where every eye can see.',
+    ],
+    fights: [
+      { foe: 'drunkfei', name: 'Wine and Shadows',
+        pre: [['', 'The first draw of the games. The crowd is still finding its seats, and the Reveler of Greece is already on a second amphora.'],
+          ['drunkfei', 'A masked guest! Sit, drink! No? Then dance with me, little shadow.'],
+          ['liubei', 'I did not cross the sea to dance.']],
+        post: [['liubei', 'Sleep it off, Greek. You fight better than you walk.']] },
+      { foe: 'huangzhong', name: 'Arrows at Noon',
+        pre: [['', 'High noon. The Deadeye of England plants a row of arrows in the sand, one for every step the Shinobi will have to take.'],
+          ['huangzhong', 'Nothing personal. I just never miss.'],
+          ['liubei', 'You cannot hit what is already behind you.']],
+        post: [['liubei', 'An arrow flies straight. A shadow does not.']] },
+      { foe: 'enforcer', name: 'Cold Steel, Colder Ice',
+        pre: [['', 'The third gate opens on a stranger in red, carrying a crooked stick and wearing knives on both feet.'],
+          ['enforcer', 'Whoa. Didn\'t even see you come in. You\'re gonna want to keep your head up, bud.'],
+          ['liubei', '…What land sends a warrior like this?']],
+        post: [['enforcer', 'Okay. Okay! Good game. You\'d make a heck of a winger.']] },
+      { foe: 'guanyu', name: 'The Mountain That Walks',
+        pre: [['', 'The Highlander\'s axe has ended three bouts in three swings. The crowd wants a fourth.'],
+          ['guanyu', 'Ye\'re quick, wee ghost. But ye only have to be slow once.'],
+          ['liubei', 'Then I will not be slow.']],
+        post: [['liubei', 'Strength with no patience is only a falling tree.']] },
+      { foe: 'zhaoyun', name: 'The Other Blade in the Dark',
+        pre: [['', 'The semi-final. Across the sand waits the Medjay of Egypt, the one fighter here as fast as the Shinobi. Ten years ago, the Medjay\'s teacher broke the Shinobi\'s master on this very ground.'],
+          ['zhaoyun', 'Your master fought with honor. I was there, a child carrying the water. I have waited to see what was passed down.'],
+          ['liubei', 'Everything was passed down. Come and count it.']],
+        post: [['zhaoyun', 'The debt is paid, shadow. Go and finish what the old one started.']] },
+      { foe: 'caocao', name: 'Under Every Eye',
+        pre: [['', 'Torchlight. Fifty thousand voices. The Centurion of Rome has held the Laurel for three games running, and has never once been made to step back.'],
+          ['caocao', 'They tell me you fight from hiding. There is nowhere to hide here.'],
+          ['liubei', 'I did not come to hide. I came to be seen.']],
+        post: [['caocao', '…Well fought. Rome salutes you.']] },
+    ],
+    end: [
+      'The Shinobi lifts the Golden Laurel in the open air, in front of every eye in the world.',
+      'At a mountain grave in Japan, a single leaf of gold is left on the stone. The oath is kept.',
+    ],
+  },
+  guanyu: {
+    title: 'For the Glen',
+    intro: [
+      'Once in a generation, the Arena of Nations opens its gates, and the champion who wins it may ask one boon that no king can refuse.',
+      'The Highlander has walked all the way from Scotland with a single wish: that the glen where the clan has lived for a thousand years stays free, forever.',
+    ],
+    fights: [
+      { foe: 'drunkfei', name: 'A Loud Welcome',
+        pre: [['', 'The first bout. The Reveler of Greece arrives late, singing, wearing vine leaves for a crown.'],
+          ['drunkfei', 'Ha! A giant in a skirt! Friend, you and I are going to get along.'],
+          ['guanyu', 'It\'s a kilt. And no, we\'re not.']],
+        post: [['guanyu', 'Not bad, for somebody who cannae stand up straight.']] },
+      { foe: 'liubei', name: 'Catching Smoke',
+        pre: [['', 'The Shinobi of Japan has not been touched once in these games. The Highlander only needs to touch the Shinobi once.'],
+          ['liubei', 'You are strong. Strength is loud. I will hear every swing before it starts.'],
+          ['guanyu', 'Aye? Then hear this one.']],
+        post: [['guanyu', 'Fast as smoke. But even smoke clears.']] },
+      { foe: 'zhangfei', name: 'Two Storms',
+        pre: [['', 'North meets north. The Berserker of Norway has been grinning at the Highlander since the opening march.'],
+          ['zhangfei', 'My grandfathers raided your grandfathers! Let us see whose blood remembers it better!'],
+          ['guanyu', 'Mine remembers sending yours home.']],
+        post: [['zhangfei', 'HA! A good fight! When this is over, you drink at my fire.']] },
+      { foe: 'lubu', name: 'The Hired Pike',
+        pre: [['', 'The Halberdier of Switzerland fights for whoever pays. Today, someone has paid well to see the Highlander fall.'],
+          ['lubu', 'Nothing personal. The contract says you lose before sunset.'],
+          ['guanyu', 'Then ye should have asked for more coin.']],
+        post: [['guanyu', 'Fight for something ye love next time. It hits harder.']] },
+      { foe: 'huangzhong', name: 'The Old Border',
+        pre: [['', 'The semi-final. The Deadeye of England strings the longbow slowly. On the border between their two lands, their families have been burning each other\'s barns for three hundred years.'],
+          ['huangzhong', 'My father used to say the only good thing to come over that border was the weather.'],
+          ['guanyu', 'Mine said the same about the arrows. Let\'s end it here, where nobody\'s barn gets burned.']],
+        post: [['huangzhong', '…Three hundred years, and it took a patch of sand in Rome. Go on. Win it for the both of us.']] },
+      { foe: 'caocao', name: 'Rome Does Not Kneel',
+        pre: [['', 'The final. The Centurion\'s legions have marched across the whole world and stopped at only one place: the Highlands. Tonight the Centurion means to finish the job in person.'],
+          ['caocao', 'We built a wall to keep your people out. I will not need one.'],
+          ['guanyu', 'Ye built a wall because ye couldnae beat us. Nothing\'s changed.']],
+        post: [['caocao', '…So that is why the legions turned back.']] },
+    ],
+    end: [
+      'The Highlander names the boon, and the keepers of the Arena cut it into stone: the glen is free, now and always.',
+      'The walk home is long. The Golden Laurel hangs from the axe the whole way, and every village on the road comes out to see it.',
+    ],
+  },
+  zhangfei: {
+    title: 'The Long Winter',
+    intro: [
+      'Once in a generation, the Arena of Nations opens its gates. The champion carries home the Golden Laurel, and enough gold to fill a longship.',
+      'In a fjord in Norway, the harvest has failed and the ice is coming early. The Berserker has sailed south to win bread for a whole village.',
+    ],
+    fights: [
+      { foe: 'huangzhong', name: 'Feathers',
+        pre: [['', 'The first bout. The Deadeye of England would like the Berserker to stay very far away.'],
+          ['huangzhong', 'That\'s a lot of spear. Shame it only reaches so far.'],
+          ['zhangfei', 'HA! Shoot, little bird! I have walked through hail bigger than your arrows!']],
+        post: [['zhangfei', 'You shoot well. Come north some day. We have bears that need shooting.']] },
+      { foe: 'zhaoyun', name: 'Sun and Snow',
+        pre: [['', 'The Medjay of Egypt has never seen snow. The Berserker has never seen a fighter this fast.'],
+          ['zhaoyun', 'You are far from your ice, northerner. Here the sun is on my side.'],
+          ['zhangfei', 'Good! I was getting cold!']],
+        post: [['zhaoyun', 'The sand will remember you. Fight well, snow-walker.']] },
+      { foe: 'enforcer', name: 'Children of Winter',
+        pre: [['', 'A stranger in red steps out, sees the Berserker\'s furs, and breaks into a wide grin.'],
+          ['enforcer', 'Finally, somebody who looks like they\'ve shovelled a driveway. No hard feelings, eh?'],
+          ['zhangfei', 'I understand none of your words. But I like you. Now FIGHT!']],
+        post: [['enforcer', 'Beauty. Absolute beauty. Buy you a coffee after.']] },
+      { foe: 'guanyu', name: 'Two Storms',
+        pre: [['', 'The crowd has waited all day for this one: the two loudest fighters in the Arena, face to face.'],
+          ['guanyu', 'Yer grandfathers stole my grandfathers\' cattle.'],
+          ['zhangfei', 'And they were DELICIOUS! Come, take your revenge!']],
+        post: [['guanyu', 'Ach. Go on then, ye great bear. Feed yer village.']] },
+      { foe: 'lubu', name: 'What Weighs More',
+        pre: [['', 'The semi-final. The Halberdier of Switzerland looks at the Berserker the way a butcher looks at a scale.'],
+          ['lubu', 'You fight for bread. I fight for gold. Gold is heavier. That is why I win.'],
+          ['zhangfei', 'You fight for a purse. I fight for forty hungry children. Ask me again which is heavier.']],
+        post: [['lubu', '…Take the win. And take this purse north with you. Tell no one.']] },
+      { foe: 'caocao', name: 'The Eagle and the Bear',
+        pre: [['', 'The final. The Centurion of Rome has never lost on this sand. The Berserker has never cared about odds.'],
+          ['caocao', 'A barbarian in the final. The Senate will laugh for a year.'],
+          ['zhangfei', 'Let them laugh with full bellies! Mine will be full too. COME!']],
+        post: [['caocao', '…Bring this one bread. And wine. All of it.']] },
+    ],
+    end: [
+      'The longship rides low in the water all the way home, heavy with grain and gold.',
+      'That winter, nobody in the fjord goes hungry. The Golden Laurel hangs over the door of the hall, and the children are told to touch it for luck.',
+    ],
+  },
+  drunkfei: {
+    title: 'The Last Amphora',
+    intro: [
+      'Once in a generation, the Arena of Nations opens its gates. Most champions train for years. One of them signed up by accident.',
+      'The Reveler of Greece lost a bet in a tavern in Athens. The loser had to enter the games. The winner, it turns out, was the lucky one.',
+    ],
+    fights: [
+      { foe: 'enforcer', name: 'Strange Customs',
+        pre: [['', 'The first bout. The Reveler blinks at an opponent dressed in red, holding a bent stick and standing on knives.'],
+          ['drunkfei', 'I have had a great deal of wine, friend. Are you real?'],
+          ['enforcer', 'Real as it gets, bud. Sorry in advance.']],
+        post: [['drunkfei', 'An apology! Two apologies! What a wonderful country that must be.']] },
+      { foe: 'zhangfei', name: 'A Louder Drunk',
+        pre: [['', 'The Berserker of Norway has heard that somebody here drinks more than a Viking. This cannot stand.'],
+          ['zhangfei', 'They say you empty an amphora before every fight! I empty a BARREL!'],
+          ['drunkfei', 'Then we have so much to talk about. Afterwards.']],
+        post: [['zhangfei', 'HA! You fight like you are falling down the stairs! I love it!']] },
+      { foe: 'liubei', name: 'Hide and Seek',
+        pre: [['', 'The Shinobi of Japan has studied every fighter in the games. On the Reveler there are no notes at all. Nobody could take any.'],
+          ['liubei', 'Your feet make no sense. I cannot read you.'],
+          ['drunkfei', 'Neither can I, my friend. Neither can I.']],
+        post: [['liubei', '…There was no technique. And yet.']] },
+      { foe: 'huangzhong', name: 'Moving Target',
+        pre: [['', 'The Deadeye of England has never missed a standing target. The Reveler has not stood still since breakfast.'],
+          ['huangzhong', 'Hold still, would you?'],
+          ['drunkfei', 'I am trying! The ground keeps moving!']],
+        post: [['huangzhong', 'Thirty arrows. Thirty! Not one. I need a drink.']] },
+      { foe: 'lubu', name: 'Paid to Frown',
+        pre: [['', 'The semi-final. The Halberdier of Switzerland has been hired to remove the Reveler by someone who is very tired of the singing.'],
+          ['lubu', 'I have been paid double to stop the noise.'],
+          ['drunkfei', 'Double! Then you can afford to buy the first round.']],
+        post: [['lubu', '…One drink. Then I go home.']] },
+      { foe: 'caocao', name: 'Whose Gods Are These',
+        pre: [['', 'The final. Rome took the gods of Greece, the theatre of Greece and the columns of Greece, and put its own name on all of them. The Reveler has come, at last, to collect.'],
+          ['caocao', 'This is the champion of Greece? Philosophy has made your people soft.'],
+          ['drunkfei', 'And borrowing has made yours forgetful. That is my great-grandfather\'s temple you are standing in front of.']],
+        post: [['caocao', '…Beaten by a drunk, in front of everyone. Jupiter help me.'], ['drunkfei', 'Zeus, actually. He was ours first.']] },
+    ],
+    end: [
+      'The Reveler wears the Golden Laurel at a tilt for exactly one night, then trades it to a tavern keeper in Athens for a lifetime of free wine.',
+      'It is, everyone agrees, the best deal ever made in Greece.',
+    ],
+  },
+  caocao: {
+    title: 'Glory of the Legion',
+    intro: [
+      'Once in a generation, the Arena of Nations opens its gates. For three games in a row, the Golden Laurel has not left Rome.',
+      'The Centurion has held it every time. This year the whole world has come to take it away, and the Centurion intends to send the whole world home.',
+    ],
+    fights: [
+      { foe: 'huangzhong', name: 'The First Challenger',
+        pre: [['', 'By ancient custom, the champion fights first. The Deadeye of England bows, a little too cheerfully.'],
+          ['huangzhong', 'They say you\'ve never taken a step back. I\'ve a quiver here that says otherwise.'],
+          ['caocao', 'Then empty it. I will still be standing here.']],
+        post: [['caocao', 'Good aim. Poor judgment.']] },
+      { foe: 'zhangfei', name: 'Barbarian at the Gate',
+        pre: [['', 'The Berserker of Norway does not bow. The Berserker roars, and half the front row spills its wine.'],
+          ['zhangfei', 'Rome! Big walls! Small swords! COME!'],
+          ['caocao', 'The sword is short so that you must come close. That is the lesson. Begin.']],
+        post: [['caocao', 'Courage, I grant you. Discipline, none.']] },
+      { foe: 'zhaoyun', name: 'The Oldest Kingdom',
+        pre: [['', 'The Medjay of Egypt guards tombs that were ancient before Rome had a name.'],
+          ['zhaoyun', 'My kings were building in stone when yours lived in huts, Roman.'],
+          ['caocao', 'And yet here we stand, in my arena. Show me what all those years taught you.']],
+        post: [['zhaoyun', 'The young empire has teeth. I will remember it.']] },
+      { foe: 'enforcer', name: 'The Unlisted Champion',
+        pre: [['', 'No scribe can find this fighter\'s country on any map. The stranger in red only shrugs, and taps a crooked stick on the sand.'],
+          ['enforcer', 'Big fan of the building. Great barn. No hard feelings about this next part.'],
+          ['caocao', '…I understood perhaps half of that. Defend yourself.']],
+        post: [['caocao', 'Whatever land made you, it makes them hard. Find a map and show me.']] },
+      { foe: 'drunkfei', name: 'The Thorn',
+        pre: [['', 'The semi-final. Every games, the Reveler of Greece turns up uninvited, insults Rome\'s poetry, and somehow reaches the late rounds.'],
+          ['drunkfei', 'Centurion! Still copying our statues? I brought you a real one. It is me.'],
+          ['caocao', 'Three games I have endured you. There will not be a fourth.']],
+        post: [['drunkfei', 'Same time next generation? …No? I will come anyway.']] },
+      { foe: 'lubu', name: 'The One That Would Not Break',
+        pre: [['', 'The final. Once, in a mountain pass, a single company of Swiss pikes stopped the Centurion\'s whole legion for a day and a night. Their captain stands across the sand.'],
+          ['lubu', 'You remember the pass. I can see it in your eyes.'],
+          ['caocao', 'I remember. I have spent ten years learning how I should have fought it.']],
+        post: [['lubu', '…You learned. The pass is yours. So is the Laurel.']] },
+    ],
+    end: [
+      'For the fourth time, the Golden Laurel stays in Rome. The crowd chants one name until the torches burn out.',
+      'The Centurion hangs the Laurel in the barracks, not the palace. It belongs, the Centurion says, to the legion.',
+    ],
+  },
+  zhaoyun: {
+    title: 'Guardian of the Sands',
+    intro: [
+      'Once in a generation, the Arena of Nations opens its gates. Its trophy vault holds treasures from every land the Empire ever marched through.',
+      'One of them is the Eye of the Sun, taken from a tomb the Medjay is sworn to guard. The champion may claim one prize from the vault. The Medjay has come for that, and nothing else.',
+    ],
+    fights: [
+      { foe: 'guanyu', name: 'The Giant from the Cold',
+        pre: [['', 'The first bout. The Highlander of Scotland is the largest person the Medjay has ever seen, holding the largest axe.'],
+          ['guanyu', 'Ye\'re a long way from yer sand, wee guardian.'],
+          ['zhaoyun', 'The desert taught me one thing about large beasts. They tire.']],
+        post: [['guanyu', 'Like fightin\' the wind. Away ye go, then. Get yer treasure back.']] },
+      { foe: 'drunkfei', name: 'The Uninvited God',
+        pre: [['', 'The Reveler of Greece claims to be descended from a god of wine. The Medjay has guarded real gods, and is not impressed.'],
+          ['drunkfei', 'A temple guard! Tell me, do your gods throw good parties?'],
+          ['zhaoyun', 'They weigh hearts against a feather. Yours would break the scale.']],
+        post: [['drunkfei', 'Heavy heart, light feet! Write that on my tomb. Then guard it for me!']] },
+      { foe: 'huangzhong', name: 'Line of Sight',
+        pre: [['', 'The Deadeye of England can put an arrow through a ring at two hundred paces. The Medjay intends to be somewhere else.'],
+          ['huangzhong', 'Stand still and this won\'t take a moment.'],
+          ['zhaoyun', 'The sandstorm does not stand still.']],
+        post: [['huangzhong', 'Couldn\'t draw a bead. Whatever you\'re after, I hope you get it.']] },
+      { foe: 'lubu', name: 'A Price on the Eye',
+        pre: [['', 'A collector in the stands has paid the Halberdier of Switzerland to make sure the Eye of the Sun never leaves the vault.'],
+          ['lubu', 'Someone rich wants your relic to stay where it is. I am what that costs.'],
+          ['zhaoyun', 'It was stolen once. It will not be bought.']],
+        post: [['lubu', '…I will return the fee. Some things are not for sale. I had forgotten.']] },
+      { foe: 'liubei', name: 'Two Winds',
+        pre: [['', 'The semi-final. Ten years ago, the Medjay\'s teacher beat the Shinobi\'s master on this sand. The Shinobi has carried that loss across the world.'],
+          ['liubei', 'My master lost here to yours. I am not here for the Laurel. I am here for you.'],
+          ['zhaoyun', 'Then we both guard something for the dead. Let them watch.']],
+        post: [['liubei', '…My master lost to a worthy school. That, I can carry home.']] },
+      { foe: 'caocao', name: 'The Hand of the Empire',
+        pre: [['', 'The final. It was the Centurion\'s own legion that carried the Eye of the Sun out of Egypt.'],
+          ['caocao', 'I remember that tomb. A fine campaign. You were not there to stop us.'],
+          ['zhaoyun', 'I was a child. I am not a child now.']],
+        post: [['caocao', '…Open the vault. Give the guardian what was taken.']] },
+    ],
+    end: [
+      'The Medjay asks for no gold, no crown and no laurel. Only one small amulet, wrapped in linen.',
+      'In a tomb beneath the western cliffs, the Eye of the Sun is set back in its place and the door is sealed again. The watch goes on.',
+    ],
+  },
+  lubu: {
+    title: 'The Price of a Pike',
+    intro: [
+      'Once in a generation, the Arena of Nations opens its gates. The Halberdier of Switzerland is not here for glory. Glory does not pay.',
+      'A banker in Zürich has bet a fortune on a Swiss victory, and hired the best pike in the Alps to deliver it. A job is a job.',
+    ],
+    fights: [
+      { foe: 'drunkfei', name: 'Unprofessional',
+        pre: [['', 'The first bout. The Halberdier arrives early and checks the footing. The Reveler of Greece arrives late and checks the wine.'],
+          ['drunkfei', 'So serious! Who pays you to frown like that?'],
+          ['lubu', 'A banker. By the hour. Let us be quick.']],
+        post: [['lubu', 'Sloppy. But harder to hit than expected. Noted.']] },
+      { foe: 'huangzhong', name: 'Range and Reach',
+        pre: [['', 'The Deadeye of England fights from far away. The Halberdier owns eight feet of ash and steel for exactly this reason.'],
+          ['huangzhong', 'A mercenary, eh? What\'s the going rate for getting shot?'],
+          ['lubu', 'More than you can afford.']],
+        post: [['huangzhong', 'Fair enough. Should\'ve asked for a discount.']] },
+      { foe: 'zhaoyun', name: 'The Guardian',
+        pre: [['', 'The Medjay of Egypt fights for a stolen relic. The Halberdier has been offered a bonus to see that fight end here.'],
+          ['zhaoyun', 'You guard nothing. You love nothing. How do you stand so firmly?'],
+          ['lubu', 'Practice.']],
+        post: [['zhaoyun', 'One day something will matter to you, mercenary. I hope you are ready for it.']] },
+      { foe: 'enforcer', name: 'A Fellow Professional',
+        pre: [['', 'The stranger in red, the Halberdier learns, is also paid to hit people. They shake hands before the bout.'],
+          ['enforcer', 'So you get paid to rough guys up too? Small world. Let\'s give \'em a show.'],
+          ['lubu', 'Agreed. A clean fight. The loser buys.']],
+        post: [['enforcer', 'Good tilt, big guy. First round\'s on me.']] },
+      { foe: 'zhangfei', name: 'What Weighs More',
+        pre: [['', 'The semi-final. The Berserker of Norway fights for a starving village, and thinks very little of anyone who fights for a banker.'],
+          ['zhangfei', 'A pike for hire! You would fight for the other side tomorrow if the purse were fatter!'],
+          ['lubu', '…Yes. I would have. Before today, I would have.']],
+        post: [['zhangfei', 'You hit like someone who finally means it! What changed, mountain?']] },
+      { foe: 'caocao', name: 'Not for Sale',
+        pre: [['', 'The final. Before the gates open, a Roman senator offers the Halberdier three times the banker\'s fee to lose.'],
+          ['caocao', 'I hear my Senate tried to buy you. I told them it was an insult to us both.'],
+          ['lubu', 'I told them the same. That surprised me more than it surprised them.']],
+        post: [['caocao', 'No coin in the world could have bought that fight. Well won.']] },
+    ],
+    end: [
+      'The Halberdier collects the fee, down to the last coin, and sends every bit of it north to a fjord full of hungry children.',
+      'The Golden Laurel goes home to the canton, carried on a pike. For the first time, the Halberdier fought for free. It will not be the last.',
+    ],
+  },
+  huangzhong: {
+    title: 'The Outlaw\'s Pardon',
+    intro: [
+      'Once in a generation, the Arena of Nations opens its gates, and the champion who wins it may ask one boon that no king can refuse.',
+      'In the greenwood of England, a band of outlaws is one bad winter away from the gallows. Their best archer has come to Rome to win a pardon for every one of them.',
+    ],
+    fights: [
+      { foe: 'enforcer', name: 'Friendly Fire',
+        pre: [['', 'The first bout. The Deadeye\'s opponent wears red, carries a bent stick, and says sorry before anything has happened.'],
+          ['enforcer', 'Sorry, bud. Gotta take the body here. Nothing personal.'],
+          ['huangzhong', 'Politest threat I\'ve ever had. Right then. Mind the arrows.']],
+        post: [['enforcer', 'Good hands. Seriously. You ever try shooting a puck?']] },
+      { foe: 'liubei', name: 'A Shadow in the Sights',
+        pre: [['', 'The Shinobi of Japan is hard to see and harder to hit. The Deadeye has shot sparrows in fog.'],
+          ['liubei', 'Your arrows are fast. I am already where they are not.'],
+          ['huangzhong', 'Everybody says that. Once.']],
+        post: [['liubei', '…You did not aim at me. You aimed at where I was going.']] },
+      { foe: 'zhaoyun', name: 'Desert Wind',
+        pre: [['', 'The Medjay of Egypt moves like a sandstorm. The Deadeye licks a finger and checks the wind.'],
+          ['zhaoyun', 'You are a thief, I am told. I guard the dead from thieves. We will not be friends.'],
+          ['huangzhong', 'I only rob the living. And only the ones who can spare it.']],
+        post: [['zhaoyun', 'A thief with a code. There are stranger things in my tombs. Go well.']] },
+      { foe: 'zhangfei', name: 'Big Game',
+        pre: [['', 'The Berserker of Norway charges like a bull. The Deadeye has hunted boar, and knows better than to stand in front of one.'],
+          ['zhangfei', 'Stop running, little bird! Fight me nose to nose!'],
+          ['huangzhong', 'With that nose? Not a chance.']],
+        post: [['zhangfei', 'HA! Stuck me like a hedgehog! Come north, bird. We will hunt together!']] },
+      { foe: 'guanyu', name: 'The Old Border',
+        pre: [['', 'The semi-final. The Highlander\'s family and the Deadeye\'s have raided each other across the border for three hundred years.'],
+          ['guanyu', 'An English archer. My granny warned me about ye.'],
+          ['huangzhong', 'Mine warned me about yours. Shall we give the old girls something new to argue about?']],
+        post: [['guanyu', 'Three hundred years, and it took a wee patch o\' sand in Rome. Go on. Win yer pardon.']] },
+      { foe: 'caocao', name: 'The Law Itself',
+        pre: [['', 'The final. The Centurion of Rome has spent a lifetime upholding the law. Across the sand stands someone who has spent a lifetime breaking it.'],
+          ['caocao', 'An outlaw, in the final of the games. You know I cannot let you win.'],
+          ['huangzhong', 'Never asked anyone to let me do anything.']],
+        post: [['caocao', '…The law says the champion names a boon. I uphold the law. Name it.']] },
+    ],
+    end: [
+      'The Deadeye asks for no gold. Only a single sheet of parchment, with a king\'s seal at the bottom and forty names at the top.',
+      'The greenwood throws a feast that lasts a week. The Golden Laurel is hung in the tallest oak, well out of the sheriff\'s reach.',
+    ],
+  },
+  enforcer: {
+    title: 'Third Period',
+    intro: [
+      'Once in a generation, the Arena of Nations opens its gates. This year, one champion arrives through no gate at all.',
+      'One moment the Enforcer was chasing a puck across a frozen lake in Canada. The ice cracked. The next moment: sand, sun, and fifty thousand people cheering in Latin.',
+      'The keepers of the Arena make an offer. Win the Golden Laurel, and they will send the Enforcer home in time for the third period.',
+    ],
+    fights: [
+      { foe: 'drunkfei', name: 'Rookie Night',
+        pre: [['', 'The first bout. Nobody has explained the rules. The Enforcer decides they are probably about the same as back home.'],
+          ['drunkfei', 'A red stranger with knives for shoes! Have a drink and tell me everything!'],
+          ['enforcer', 'After the game, bud. Coach says no.']],
+        post: [['enforcer', 'Sorry about that. You okay? Okay. Good game.']] },
+      { foe: 'liubei', name: 'Fast Hands',
+        pre: [['', 'The Shinobi of Japan is the quickest fighter in the games. The Enforcer has spent a whole career catching quick players along the boards.'],
+          ['liubei', 'You carry a farmer\'s tool. You stand on blades. I do not understand you.'],
+          ['enforcer', 'Don\'t have to understand it, bud. Just gotta keep your head up.']],
+        post: [['liubei', '…I looked down. Once.']] },
+      { foe: 'guanyu', name: 'Big Fella',
+        pre: [['', 'The Highlander of Scotland is built like a barn door. The Enforcer has dropped the gloves with bigger. Slightly bigger.'],
+          ['guanyu', 'What\'s that wee stick for? Herdin\' sheep?'],
+          ['enforcer', 'Mostly for this.']],
+        post: [['guanyu', 'Ach! Ye hit like a caber! Where\'s this Canada? I\'m movin\'.']] },
+      { foe: 'lubu', name: 'Contract Year',
+        pre: [['', 'The Halberdier of Switzerland is paid to fight. So, the Enforcer explains, is the Enforcer. They take a moment to compare contracts.'],
+          ['lubu', 'You are paid to hit anyone who touches your smaller friends? This is an honest trade.'],
+          ['enforcer', 'Right? Nobody back home gets it. Okay. Let\'s go.']],
+        post: [['lubu', 'A good, clean hit. I respect your profession.']] },
+      { foe: 'zhangfei', name: 'Battle of the North',
+        pre: [['', 'The semi-final. The Berserker of Norway has finally found somebody else who thinks this weather is far too warm.'],
+          ['zhangfei', 'You fight on frozen water! With knives on your feet! You are the best thing I have ever seen! Now I must crush you!'],
+          ['enforcer', 'Love the energy. Sorry about your ribs.']],
+        post: [['zhangfei', 'HA HA! When you get home, tell your village a Viking called you FAMILY!']] },
+      { foe: 'caocao', name: 'Sudden Death',
+        pre: [['', 'The final. One fight stands between the Enforcer and the way home. The Centurion of Rome has never lost in this building.'],
+          ['caocao', 'I do not know your country, your weapon or your gods. I know only that you are in my arena.'],
+          ['enforcer', 'Nice barn. Shame about the home record.']],
+        post: [['caocao', '…What is the name of your land? I wish never to invade it.']] },
+    ],
+    end: [
+      'The keepers keep their word. The sand turns white, the roar of the crowd turns into the scrape of skates, and the puck is right where the Enforcer left it.',
+      'Nobody on the bench believes the story. But there is a golden laurel hanging in the locker room now, and nobody can explain that either.',
+    ],
+  },
+};
+
+/* what to try after losing to each hero */
+const LOSS_TIPS = {
+  liubei: 'The Shinobi\'s third chain hit is LOW: block it crouching, then hit back.',
+  guanyu: 'The Highlander swings slowly. Start blocking at the last moment for a perfect parry, then press D to punish.',
+  zhangfei: 'Get inside the Berserker\'s spear: up close the shaft does half damage. Break the grabs with D.',
+  drunkfei: 'Finish it early: the Reveler hits harder the longer the fight lasts. Block the amphora standing up.',
+  caocao: 'Jump the pilum, and do not swing into the Centurion\'s counter stance: wait it out, then strike.',
+  zhaoyun: 'The Medjay has the least health, and every chain hit is mid: hold block, then hit back hard.',
+  lubu: 'Blocking the Halberdier still hurts. Dash through the swings, or parry them at the last moment.',
+  huangzhong: 'Hold ↓ to duck the arrows and close the distance. Up close the Deadeye has little to offer.',
+  enforcer: 'Block the puck crouching or jump over it, and stay away from the walls: the Enforcer\'s throws slam you into them.',
+};
+
+function sagaProgress() {
+  try { return JSON.parse(localStorage.getItem('bz_saga_v1')) || {}; } catch (e) { return {}; }
+}
+function sagaSave(id, n, force) {
+  const P = sagaProgress();
+  P[id] = force ? n : Math.max(P[id] | 0, n);
+  try { localStorage.setItem('bz_saga_v1', JSON.stringify(P)); } catch (e) { /* private mode */ }
+}
+const sagaNext = id => Math.min(SAGA_LEN - 1, sagaProgress()[id] | 0);
+
+/* the story screen for the selected hero */
+function buildSaga() {
+  const id = selectedChar, ch = CHAR[id], S = SAGA[id], n = Math.min(SAGA_LEN, sagaProgress()[id] | 0);
+  if (!sagaPv.p || sagaPv.p.c !== id) resetPv(sagaPv, id);
+  $('sagaTitle').textContent = `${ch.name}: ${S.title}`;
+  $('sagaProg').textContent = n >= SAGA_LEN ? 'Complete ★' : `${n} / ${SAGA_LEN}`;
+  $('sagaWho').innerHTML = `<img class="flag" alt="" src="${flagURL(ch.flag)}">${ch.name} of ${ch.country}`;
+  $('sagaPrologue').textContent = (n >= SAGA_LEN ? S.end : S.intro).join(' ');
+  const list = $('sagaLadder');
+  list.innerHTML = '';
+  S.fights.forEach((f, i) => {
+    const foe = CHAR[f.foe], li = document.createElement('li');
+    const state = i < n ? 'done' : i === n ? 'next' : 'locked';
+    li.className = state;
+    li.innerHTML = `<span class="no">${ROMAN[i]}</span><img class="flag" alt="" src="${flagURL(foe.flag)}"><span class="nm">${foe.name}</span>`
+      + `<span class="ti">${f.name}${i === SAGA_LEN - 2 ? ' · the rival' : i === SAGA_LEN - 1 ? ' · the final' : ''}</span>`
+      + `<span class="state">${state === 'done' ? 'Won ✓' : state === 'next' ? 'Next ▸' : 'Locked'}</span>`;
+    if (state !== 'locked') {
+      li.tabIndex = 0; li.style.cursor = 'pointer';
+      li.title = state === 'done' ? 'Fight this chapter again' : 'Fight this chapter';
+      const go = () => { Sound.init(); goFullscreen(); startSaga(id, i); };
+      li.addEventListener('click', go);
+      li.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+    }
+    list.appendChild(li);
+  });
+  const next = Math.min(n, SAGA_LEN - 1);
+  $('sagaFight').textContent = n >= SAGA_LEN ? 'Replay the final' : n ? `Continue: Chapter ${ROMAN[next]}` : 'Begin: Chapter I';
+  $('sagaNote').textContent = n >= SAGA_LEN
+    ? 'Champion of the Arena. Click any chapter to fight it again.'
+    : `Next: ${CHAR[S.fights[next].foe].name} of ${CHAR[S.fights[next].foe].country} · CPU ${AI_LEVELS[SAGA_LEVELS[next]].label} · first to ${next === SAGA_LEN - 1 ? 3 : 2} rounds`;
+  const rs = $('sagaReset');
+  delete rs.dataset.sure; rs.textContent = 'Start over';
+  rs.classList.toggle('hidden', !n);
+}
+
+/* dialogue box: story scenes before and after a fight */
+let talkState = null;
+function showTalk(lines, done) {
+  talkState = { lines, i: 0, done };
+  talkLine();
+}
+function talkLine() {
+  const T = talkState;
+  if (!T) return;
+  const line = T.lines[T.i];
+  if (!line) {
+    talkState = null;
+    $('talk').classList.add('hidden');
+    if (T.done) T.done();
+    return;
+  }
+  const ch = CHAR[line[0]], g = game, box = $('talkBox');
+  box.classList.toggle('narr', !ch);
+  $('talkName').textContent = ch ? `${ch.name} of ${ch.country}` : 'The Arena';
+  const fl = $('talkFlag');
+  if (ch) fl.src = flagURL(ch.flag); else fl.removeAttribute('src');
+  fl.classList.toggle('hidden', !ch);
+  $('talkText').textContent = line[1];
+  $('talkNext').textContent = FINE_POINTER ? 'Click or press Enter ▸' : 'Tap to continue ▸';
+  $('talk').classList.remove('hidden');
+  /* the box leans towards whoever is speaking, but always keeps a margin to the screen edge */
+  const side = !ch || !g ? 0 : g.players[0].c === ch.id ? -1 : 1;
+  const vw = window.innerWidth, room = (vw - box.offsetWidth) / 2 - Math.max(18, vw * 0.07);
+  box.style.transform = side ? `translateX(${(side * Math.max(0, Math.min(vw * 0.07, room))).toFixed(1)}px)` : '';
+}
+function talkNext() {
+  if (!talkState) return;
+  talkState.i++;
+  Sound.tone(660, 520, 0.05, 'sine', 0.06);
+  talkLine();
+}
+
+function startSaga(hero, i, lvl) {
+  const S = SAGA[hero], f = S.fights[i], last = i === SAGA_LEN - 1;
+  if (game) leaveGame('saga');
+  createGame({
+    mode: 'practice', me: 0, chars: [hero, f.foe], cpu: lvl || SAGA_LEVELS[i], winRounds: last ? 3 : 2, arena: SAGA_ARENAS[i],
+    label: `Story · Chapter ${ROMAN[i]} of ${ROMAN[SAGA_LEN - 1]} · ${f.name}`,
+  });
+  const g = game;
+  g.saga = { hero, i, hold: true, ended: false };
+  g.pt = IN_B; /* both fighters are already in place: the scene takes the place of the walk-in */
+  g.onMatchEnd = mw => { sagaMatchEnd(g, mw); return true; };
+  enterGame();
+  const lines = (i === 0 ? S.intro.map(t => ['', t]) : []).concat(f.pre);
+  showTalk(lines, () => { if (game === g) g.saga.hold = false; });
+}
+
+function sagaMatchEnd(g, mw) {
+  const S = g.saga;
+  if (S.ended) return;
+  S.ended = true; S.hold = true;
+  const D = SAGA[S.hero], f = D.fights[S.i], last = S.i === SAGA_LEN - 1;
+  if (mw !== 0) { showSagaResult(g, false, mw); return; }
+  sagaSave(S.hero, S.i + 1);
+  const lines = f.post.slice();
+  if (last) for (const t of D.end) lines.push(['', t]);
+  showTalk(lines, () => showSagaResult(g, true, mw));
+}
+
+function showSagaResult(g, won, mw) {
+  if (game !== g) return;
+  const S = g.saga, D = SAGA[S.hero], f = D.fights[S.i], last = S.i === SAGA_LEN - 1;
+  const hero = CHAR[S.hero], foe = CHAR[f.foe], me = g.players[0], cpu = g.players[1];
+  let title, sub;
+  if (won && last) {
+    title = 'Champion of the Arena';
+    sub = `${hero.name} of ${hero.country} holds the Golden Laurel. “${D.title}” is complete.`;
+    Sound.tone(392, 392, 0.18, 'triangle', 0.25);
+    setTimeout(() => Sound.tone(523, 523, 0.18, 'triangle', 0.25), 180);
+    setTimeout(() => Sound.tone(784, 784, 0.6, 'triangle', 0.28), 360);
+  } else if (won) {
+    const nf = D.fights[S.i + 1], nfoe = CHAR[nf.foe];
+    title = `Chapter ${ROMAN[S.i]} won`;
+    sub = `${me.wins} – ${cpu.wins} against the ${foe.name}. Next, chapter ${ROMAN[S.i + 1]}: the ${nfoe.name} of ${nfoe.country}, “${nf.name}”.`;
+    Sound.tone(523, 523, 0.14, 'triangle', 0.22);
+    setTimeout(() => Sound.tone(784, 784, 0.4, 'triangle', 0.24), 150);
+  } else {
+    title = mw < 0 ? 'A draw' : 'Defeated';
+    sub = `${mw < 0 ? 'Neither fighter is left standing' : `The ${foe.name} wins ${cpu.wins} – ${me.wins}`}. ${LOSS_TIPS[f.foe] || ''}`;
+  }
+  $('resultTitle').textContent = title;
+  $('resultSub').textContent = sub;
+  $('resultStats').innerHTML = '';
+  $('resultNext').classList.toggle('hidden', !won || last);
+  $('resultRetry').classList.toggle('hidden', won);
+  $('resultEasy').classList.toggle('hidden', won || g.ai.lvl === 'easy');
+  $('resultMenu').textContent = won && last ? 'Back to the story' : 'Story';
+  $('storyResult').classList.remove('hidden');
+  const btn = $('resultNext').classList.contains('hidden') ? (won ? $('resultMenu') : $('resultRetry')) : $('resultNext');
+  setTimeout(() => { if (game === g) btn.focus(); }, 450);
+}
+
+/* ----------------------------- intro trailer -----------------------------
+ * A short, skippable trailer. The fight shots run on the real engine with scripted fighters and no HUD;
+ * the title cards are drawn over it. Scene lengths are in sim ticks (48 a second). */
+const ROLL_LEN = 27, LOGO_HIT = 16;
+const ROLL_ORDER = ['liubei', 'guanyu', 'zhangfei', 'drunkfei', 'zhaoyun', 'lubu', 'huangzhong', 'enforcer', 'caocao'];
+const TRAILER = [
+  { k: 'title', len: 124 },
+  { k: 'roll', len: ROLL_ORDER.length * ROLL_LEN + 3 },
+  { k: 'fight', len: 150, cap: 'READ.  BLOCK.  PUNISH.', a: 'caocao', b: 'guanyu', arena: 'gate', x: [400, 560], run: shotParry },
+  { k: 'fight', len: 126, cap: 'LAUNCH.  JUGGLE.', a: 'zhaoyun', b: 'zhangfei', arena: 'dusk', x: [430, 512], run: shotLaunch },
+  { k: 'fight', len: 138, cap: 'UNLEASH YOUR SPECIAL.', a: 'lubu', b: 'huangzhong', arena: 'market', x: [372, 548], run: shotSpecial },
+  { k: 'fight', len: 150, cap: 'EARN THE EXECUTION.', a: 'enforcer', b: 'liubei', arena: 'night', x: [450, 506], run: shotExec },
+  { k: 'logo', len: 170 },
+];
+
+function startTrailer() {
+  Sound.init();
+  if (game) return;
+  const roll = ROLL_ORDER.map((id, n) => {
+    const p = makePlayer(0, id);
+    p.f = n % 2 ? -1 : 1;
+    if (CHAR[id].drunk) p.drunk = 60;
+    return p;
+  });
+  createGame({ mode: 'practice', me: 0, chars: ['caocao', 'guanyu'], cpu: 'normal', arena: 'gate' });
+  const T = game.trailer = { i: -1, t: 0, s: {}, roll };
+  acc = 0;
+  showScreen('intro');
+  trailerNext(T);
+}
+
+function endTrailer() {
+  if (!game || !game.trailer) return;
+  try { localStorage.setItem('bz_intro_seen', '1'); } catch (e) { /* private mode */ }
+  leaveGame('home');
+  firstVisitCard();
+}
+
+/* sets up the next scene */
+function trailerNext(T) {
+  T.i++; T.t = 0; T.s = { f: 0 }; T.cam = null;
+  const sc = TRAILER[T.i];
+  if (!sc) { endTrailer(); return; }
+  fx.stains.length = 0; fx.combo = null; fx.slow = 0; fx.cine = 0; fx.exec = 0;
+  clearFx();
+  if (sc.k === 'fight') {
+    createGame({ mode: 'practice', me: 0, chars: [sc.a, sc.b], cpu: 'normal', arena: sc.arena });
+    game.trailer = T;
+    game.players.forEach((p, n) => { p.x = p.rx = p.ox = sc.x[n]; });
+  } else {
+    /* title cards: nobody on the sand */
+    game.projs.length = 0;
+    for (const p of game.players) { resetPlayer(p); p.x = p.rx = p.ox = -600; }
+    if (sc.k === 'title') {
+      setArena('gate');
+      Sound.tone(98, 98, 2.4, 'triangle', 0.2); Sound.tone(147, 146, 2.4, 'sine', 0.1);
+    }
+  }
+  game.phase = PHASE.FIGHT; game.pt = FIGHT_BANNER + 1;
+}
+
+/* one tick of the trailer (in place of a normal game tick) */
+function trailerTick(g) {
+  const T = g.trailer, sc = TRAILER[T.i];
+  if (!sc || ++T.t >= sc.len) { trailerNext(T); return; }
+  if (sc.k === 'fight') {
+    for (const p of g.players) { p.ox = p.x; p.oy = p.y; }
+    simStep();
+    g.pending.length = 0;
+  } else if (sc.k === 'roll') {
+    if (T.t % ROLL_LEN === 1 && T.t < ROLL_ORDER.length * ROLL_LEN) { Sound.tone(150, 52, 0.24, 'sine', 0.5); Sound.noise(0.09, 1500, 500, 1.2, 0.22); }
+  } else if (sc.k === 'logo') {
+    if (T.t === LOGO_HIT) {
+      fx.shake = 24; fx.flash = 0.8;
+      Sound.tone(110, 34, 1.2, 'sine', 0.6); Sound.noise(0.7, 520, 90, 0.7, 0.5);
+      Sound.tone(220, 220, 1.3, 'triangle', 0.12); Sound.tone(330, 330, 1.3, 'triangle', 0.09);
+    }
+  }
+}
+
+/* fight shots are filmed closer than a normal match: the view follows the middle of the two fighters.
+ * Returns [x, y, zoom] (the picture grows about the point x, y), or null for an ordinary view. */
+function trailerCam(k) {
+  const T = game.trailer, sc = T && TRAILER[T.i];
+  if (!sc || sc.k !== 'fight') return null;
+  const P = game.players, mx = clamp((P[0].x + P[1].x) / 2, 250, W - 250);
+  if (T.cam == null) T.cam = mx;
+  T.cam += (mx - T.cam) * Math.min(1, 0.07 * k);
+  return [T.cam, GROUND + 80, sc.z || 1.4];
+}
+
+/* scripted inputs for the fight shots (runs where the CPU would think) */
+function trailerStep(g) {
+  const T = g.trailer, sc = TRAILER[T.i];
+  if (!sc || sc.k !== 'fight') return;
+  const A = g.players[0], B = g.players[1], ia = g.inputs[0], ib = g.inputs[1];
+  ia.l = ia.r = ia.b = ib.l = ib.r = ib.b = false;
+  sc.run(T.s, A, B, ia, ib);
+  T.s.f++;
+}
+
+/* the Highlander swings a heavy; the Centurion blocks it at the last moment, steps in and punishes */
+function shotParry(s, A, B, ia, ib) {
+  if (s.f === 10) ib.uc++;
+  const mv = B.af >= 0 ? moveOf(B) : null;
+  if (!s.pa && mv && mv.hits.length && B.af >= mv.hits[0].from - 5) { ia.l = true; A.backT = 0; }
+  if (!s.pa && B.dz > 0) s.pa = 1;
+  if (s.pa && !s.gr && A.af < 0 && A.st !== ST.BLOCK) {
+    if (Math.abs(B.x - A.x) > 52) ia.r = true;
+    else { ia.gc++; s.gr = 1; }
+  }
+}
+
+/* the Medjay launches the Berserker and juggles */
+function shotLaunch(s, A, B, ia) {
+  if (s.f >= 8 && s.f < 14) ia.b = true;
+  if (s.f === 9) ia.uc++;
+  if (A.lcn || s.go) { s.go = 1; if (s.f % 4 === 0) ia.ac++; }
+}
+
+/* the Halberdier spends a full gauge while the Deadeye is still drawing the bow */
+function shotSpecial(s, A, B, ia, ib) {
+  if (s.f === 0) A.mp = METER_MAX;
+  if (s.f >= 2 && s.f < 8) ib.r = true;
+  if (s.f === 3) ib.uc++;
+  if (s.f === 9) ia.sc++;
+}
+
+/* the Enforcer finishes a beaten Shinobi */
+function shotExec(s, A, B) {
+  if (s.f === 0) { B.fin = 1; B.hp = 0; B.st = ST.HIT; B.hit = B.dz = 200; }
+  if (s.f === 14) { startGrab(A, B, false); connectGrab(A, B, false); }
+}
+
+function fitFont(c, text, weight, size, maxW, family) {
+  c.font = `${weight} ${size}px ${family || SERIF}`;
+  const w = c.measureText(text).width;
+  if (w > maxW) { size = Math.floor(size * maxW / w); c.font = `${weight} ${size}px ${family || SERIF}`; }
+  return size;
+}
+
+function goldFill(c, y, size) {
+  const g = c.createLinearGradient(0, y - size * 0.5, 0, y + size * 0.5);
+  g.addColorStop(0, '#fff6d0'); g.addColorStop(0.36, '#f6d568'); g.addColorStop(0.64, '#d49a1c'); g.addColorStop(1, '#8a5a0a');
+  return g;
+}
+
+/* everything the trailer draws on top of the arena */
+function drawTrailer(c, now) {
+  const T = game.trailer, sc = TRAILER[T.i];
+  if (!sc) return;
+  const t = T.t + clamp(acc / SIM_MS, 0, 1), len = sc.len;
+  const cover = (col, a) => { c.globalAlpha = clamp(a, 0, 1); c.fillStyle = col; c.fillRect(-3000, -3000, W + 6000, H + 6000); c.globalAlpha = 1; };
+  c.save();
+  c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+  if (sc.k === 'title') {
+    cover('#0c0806', 1 - 0.45 * clamp(t / 34, 0, 1));
+    const out = clamp((len - 10 - t) / 12, 0, 1);
+    c.globalAlpha = clamp((t - 12) / 16, 0, 1) * out;
+    c.font = `700 20px ${SERIF}`; c.fillStyle = '#ecdcae';
+    c.fillText('O N C E   I N   A   G E N E R A T I O N', W / 2, H * 0.34);
+    const size = fitFont(c, 'THE ARENA OF NATIONS', 900, 62, W - 130);
+    c.lineWidth = 9; c.strokeStyle = '#2a0b09'; c.strokeText('THE ARENA OF NATIONS', W / 2, H * 0.46);
+    c.fillStyle = goldFill(c, H * 0.46, size); c.fillText('THE ARENA OF NATIONS', W / 2, H * 0.46);
+    c.fillStyle = '#d9ae3c'; c.fillRect(W / 2 - 250, H * 0.46 + size * 0.72, 500, 2);
+    c.globalAlpha = clamp((t - 46) / 16, 0, 1) * out;
+    c.font = `700 27px ${SERIF}`; c.fillStyle = '#f6eed8';
+    c.fillText('Nine champions.  One arena.', W / 2, H * 0.62);
+    c.globalAlpha = 1;
+    cover('#0c0806', 1 - (len - t) / 8);
+  } else if (sc.k === 'roll') {
+    cover('#120d0a', 1);
+    const n = Math.min(ROLL_ORDER.length - 1, Math.floor(t / ROLL_LEN)), lt = t - n * ROLL_LEN;
+    const ch = CHAR[ROLL_ORDER[n]], p = T.roll[n], left = n % 2 === 0;
+    const inn = clamp(lt / 5, 0, 1), e = 1 - (1 - inn) ** 3, out = clamp((ROLL_LEN - lt) / 3, 0, 1);
+    const y0 = 118, hgt = 268, sk = 50;
+    c.save();
+    c.translate((1 - e) * W * (left ? -1 : 1) + (1 - out) * W * (left ? 1 : -1), 0);
+    const band = () => { c.beginPath(); c.moveTo(-90, y0 + sk); c.lineTo(W + 90, y0); c.lineTo(W + 90, y0 + hgt); c.lineTo(-90, y0 + hgt + sk); c.closePath(); };
+    band(); c.fillStyle = ch.fx || '#a8322a'; c.fill();
+    c.save(); band(); c.clip();
+    c.fillStyle = 'rgba(20,16,14,0.2)'; c.fillRect(-90, y0 + hgt * 0.7, W + 180, hgt);
+    c.strokeStyle = 'rgba(255,248,230,0.36)'; c.lineWidth = 3;
+    for (let i = 0; i < 14; i++) {
+      const ly = y0 + 12 + ((i * 37) % (hgt + sk - 24));
+      const lx = (((i * 211 + renderFrame * (left ? 40 : -40)) % (W + 300)) + W + 300) % (W + 300) - 150;
+      c.beginPath(); c.moveTo(lx, ly); c.lineTo(lx + 170, ly - 9); c.stroke();
+    }
+    c.restore();
+    c.strokeStyle = '#f6eed8'; c.lineWidth = 5;
+    c.beginPath(); c.moveTo(-90, y0 + sk); c.lineTo(W + 90, y0); c.stroke();
+    /* the hero, large, in the middle of a heavy swing: the head may rise above the band, the legs are cut off by its lower edge */
+    const mv = ch.attack3;
+    p.mv = 'n3'; p.st = ST.ATK; p.g = true; p.vy = 0;
+    p.af = clamp(mv.hits.length ? mv.hits[0].from - 9 + lt * 0.85 : lt, 0, mv.total - 1);
+    c.save();
+    c.beginPath(); c.moveTo(-90, -800); c.lineTo(W + 90, -800); c.lineTo(W + 90, y0 + hgt); c.lineTo(-90, y0 + hgt + sk); c.closePath(); c.clip();
+    c.translate(left ? W * 0.23 : W * 0.77, y0 + hgt + sk + 56); c.scale(2.9, 2.9);
+    drawFighter(c, p, now, 0, 0, 1);
+    c.restore();
+    c.strokeStyle = '#f6eed8'; c.lineWidth = 5;
+    c.beginPath(); c.moveTo(-90, y0 + hgt + sk); c.lineTo(W + 90, y0 + hgt); c.stroke();
+    /* name, flag, country */
+    c.textAlign = left ? 'right' : 'left';
+    const tx = left ? W - 70 : 70, ty = y0 + hgt / 2 + 36;
+    const size = fitFont(c, ch.name.toUpperCase(), 900, 76, W * 0.5);
+    c.lineWidth = 9; c.strokeStyle = '#1f1a17'; c.strokeText(ch.name.toUpperCase(), tx, ty);
+    c.fillStyle = '#fbf3dc'; c.fillText(ch.name.toUpperCase(), tx, ty);
+    c.font = `700 22px ${SERIF}`; c.fillStyle = 'rgba(255,248,230,0.95)';
+    c.lineWidth = 5; c.strokeText(`${ch.country}  ·  ${ch.weaponName}`, tx, ty + size * 0.5 + 22);
+    c.fillText(`${ch.country}  ·  ${ch.weaponName}`, tx, ty + size * 0.5 + 22);
+    drawFlag(c, ch.flag, left ? tx - 84 : tx, ty - size * 0.5 - 62, 84, 56);
+    c.restore();
+    c.textAlign = 'center';
+    c.font = `700 15px ${SERIF}`; c.fillStyle = 'rgba(236,220,174,0.75)';
+    c.fillText(`${ROMAN_9[n]}  ·  IX`, W / 2, H - 20);
+    cover('#0c0806', Math.max(1 - t / 5, 1 - (len - t) / 4));
+  } else if (sc.k === 'fight') {
+    const a = Math.min(clamp((t - 8) / 10, 0, 1), clamp((len - t - 5) / 9, 0, 1));
+    if (a > 0) {
+      c.globalAlpha = a;
+      const y = H - 39 + (1 - a) * 6;
+      const size = fitFont(c, sc.cap, 900, 34, W - 160);
+      c.lineWidth = 8; c.strokeStyle = 'rgba(20,12,9,0.92)'; c.strokeText(sc.cap, W / 2, y);
+      c.fillStyle = goldFill(c, y, size); c.fillText(sc.cap, W / 2, y);
+      c.globalAlpha = 1;
+    }
+    cover('#0c0806', Math.max(1 - t / 6, 1 - (len - t) / 5));
+  } else if (sc.k === 'logo') {
+    cover('#0e0a08', 1);
+    const cx = W / 2, cy = H * 0.44, k = clamp(t / LOGO_HIT, 0, 1);
+    const glow = c.createRadialGradient(cx, cy, 0, cx, cy, 460);
+    glow.addColorStop(0, `rgba(170,36,30,${0.6 * clamp((t - LOGO_HIT) / 20, 0, 1)})`); glow.addColorStop(1, 'rgba(170,36,30,0)');
+    c.fillStyle = glow; c.fillRect(-3000, -3000, W + 6000, H + 6000);
+    c.save();
+    c.translate(cx + (Math.random() - 0.5) * fx.shake, cy + (Math.random() - 0.5) * fx.shake);
+    const s = 1 + (1 - k) * (1 - k) * 2.6;
+    c.scale(s, s);
+    c.globalAlpha = k;
+    /* mixed case on purpose: this typeface draws the capital B with a flourish and the rest as plain Roman capitals */
+    const size = fitFont(c, 'Brawlz', 900, 176, W - 220, `"Cinzel Decorative", ${SERIF}`);
+    c.lineWidth = 14; c.strokeStyle = '#3a0c0a'; c.strokeText('Brawlz', 0, 6);
+    c.fillStyle = goldFill(c, 0, size); c.fillText('Brawlz', 0, 0);
+    c.restore();
+    const a2 = clamp((t - LOGO_HIT - 10) / 16, 0, 1);
+    c.globalAlpha = a2;
+    c.fillStyle = '#d9ae3c'; c.fillRect(cx - 300 * a2, cy + 96, 600 * a2, 2);
+    c.font = `700 24px ${SERIF}`; c.fillStyle = '#ecdcae';
+    c.fillText('A R E N A   O F   N A T I O N S', cx, cy + 126);
+    c.globalAlpha = clamp((t - LOGO_HIT - 40) / 18, 0, 1);
+    c.font = `700 17px ${SERIF}`; c.fillStyle = 'rgba(246,238,216,0.85)';
+    c.fillText('Nine heroes  ·  A story for each  ·  Play a friend online', cx, cy + 172);
+    c.globalAlpha = 1;
+    cover('#0c0806', 1 - (len - t) / 14);
+  }
+  c.restore();
+}
+const ROMAN_9 = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'];
+
+/* ----------------------------- app icon (drawn in code) ----------------------------- */
 function makeAppleIcon() {
   const cv = document.createElement('canvas');
   cv.width = cv.height = 180;
   const c = cv.getContext('2d');
-  c.fillStyle = PAPER; c.fillRect(0, 0, 180, 180);
-  c.fillStyle = 'rgba(178,48,38,0.85)'; c.beginPath(); c.arc(132, 46, 22, 0, Math.PI * 2); c.fill();
-  const p = makePlayer(0, 'guanyu', false);
-  p.af = 25; p.st = ST.ATK;
-  c.setTransform(1.15, 0, 0, 1.15, 52, 168);
+  const g = c.createLinearGradient(0, 0, 0, 180);
+  g.addColorStop(0, '#9a1f1c'); g.addColorStop(1, '#5e1010');
+  c.fillStyle = g; c.fillRect(0, 0, 180, 180);
+  c.strokeStyle = '#d9ae3c'; c.lineWidth = 6; c.beginPath(); c.arc(90, 90, 76, 0, TAU); c.stroke();
+  c.fillStyle = 'rgba(243,234,210,0.92)'; c.beginPath(); c.arc(90, 90, 70, 0, TAU); c.fill();
+  const p = makePlayer(0, 'caocao');
+  p.mv = 'n3'; p.af = 22; p.st = ST.ATK;
+  c.setTransform(1.02, 0, 0, 1.02, 70, 158);
   drawFighter(c, p, 0, 0, 0, 1);
   $('appleIcon').href = cv.toDataURL('image/png');
 }
 
-/* ----------------------------- 시작 ----------------------------- */
+/* ----------------------------- start ----------------------------- */
 function boot() {
   setupPad();
   buildMenu();
   const cg = $('controlsGuide');
-  $('controlsBtn').addEventListener('click', () => cg.classList.remove('hidden'));
   $('controlsClose').addEventListener('click', () => cg.classList.add('hidden'));
-  window.addEventListener('keydown', e => { if (e.code === 'Escape') cg.classList.add('hidden'); });
-  if (matchMedia('(hover: hover) and (pointer: fine)').matches && !localStorage.getItem('sb_controls_v4')) {
-    localStorage.setItem('sb_controls_v4', '1');
-    cg.classList.remove('hidden');
-  }
+  cg.addEventListener('click', e => { if (e.target === cg) cg.classList.add('hidden'); });
+  window.addEventListener('keydown', e => {
+    if (e.code !== 'Escape') return;
+    const open = ['controlsGuide', 'charGuide', 'installGuide'].filter(id => !$(id).classList.contains('hidden'));
+    if (open.length) { for (const id of open) $(id).classList.add('hidden'); return; }
+    if (game) return;
+    if (curScreen === 'heroes') { menuMsg(''); showScreen('home'); }
+    else if (curScreen === 'saga') { menuMode = 'story'; showScreen('heroes'); }
+  });
+  bgThemeId = MENU_ARENA;
   resize();
   window.addEventListener('resize', resize);
   window.addEventListener('orientationchange', () => setTimeout(resize, 200));
   document.addEventListener('gesturestart', e => e.preventDefault());
   document.addEventListener('dblclick', e => e.preventDefault());
-  try { makeAppleIcon(); } catch (e) { /* ignore */ }
+  showScreen('loading');
   requestAnimationFrame(frame);
+  runLoading();
 }
 
 boot();

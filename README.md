@@ -1,241 +1,116 @@
-# Stick Brawl (스틱 브롤)
+# Brawlz · Arena of Nations
 
-A serverless, real-time P2P stickman fighting game optimized for mobile web browsers. Built entirely with HTML5 Canvas, Vanilla JavaScript, and PeerJS (WebRTC).
+A real-time 1v1 stickman fighting game that runs in the browser. Nine heroes from nine countries meet in a Roman arena. Play a friend online with a room code, fight the CPU, or play a six-chapter story for every hero.
 
-삼국지 영웅과 특수 캐릭터가 등장하는 **모바일 웹 기반 실시간 P2P 스틱맨 격투 게임**입니다.
-이미지·사운드 파일을 하나도 쓰지 않습니다. 모든 그래픽은 Canvas API(선·도형·베지어 곡선)로, 효과음은 Web Audio API로 코드에서 바로 생성합니다.
+There is nothing to install and no build step: the game is one HTML page, one stylesheet and one script. Every fighter, weapon, flag and arena is drawn in code on a canvas, and every sound is made in code with Web Audio. The repository holds no image or audio files.
 
-**Copyright © 2025–2026 Hwangjae Lee (meetrick).** Licensed under [Apache License 2.0](LICENSE).  
-포크·학습·개선은 환영합니다. 출처(저작권·라이선스·NOTICE)는 유지해 주세요. 상업적 리브랜딩은 먼저 연락 부탁드립니다.
+Play it: https://zmansharks-bit.github.io/stick_brawl/
 
-## 실행 방법
+## Modes
 
-| 모드 | 방법 |
+| Mode | What it is |
 | --- | --- |
-| **방 만들기 (Host)** | 캐릭터를 고르고 `방 만들기`를 누르면 4자리 방 코드가 표시됩니다. `초대 링크 복사`로 링크를 보낼 수도 있습니다. |
-| **참여 (Client)** | 캐릭터를 고르고 방 코드를 입력한 뒤 `참여`를 누릅니다. 초대 링크(`?room=CODE`)로 열면 코드가 자동으로 입력됩니다. |
-| **연습 (CPU)** | 혼자서 CPU를 상대로 연습합니다. 네트워크가 필요 없습니다. |
-| **스토리** | 혼자서 영웅별 이야기(각 3장)를 진행합니다. 병졸 무리를 쓰러뜨리고 마지막에 적장과 싸웁니다. |
-| **서바이벌** | 고른 영웅으로 쓰러질 때까지 끝없는 웨이브와 싸웁니다. 끝나면 이름을 남겨 랭킹에 기록합니다. |
-| **랭킹** | 영웅별 서바이벌 최고 기록(상위 10명)을 봅니다. |
+| **Play a Friend** | Pick a hero and create a room. Send your friend the 4-character room code or the invite link (`?room=CODE`). First to 3 rounds wins. |
+| **Versus CPU** | Fight the computer on Easy, Normal or Hard. Choose the opponent or leave it on Random. |
+| **Story** | Six chapters for each hero, with scenes before and after every fight. The fifth chapter is the hero's rival and the sixth is the final. Progress is saved in the browser. |
+| **Tutorial** | A guided practice fight against a dummy: moving, dashing, attack chains, the launcher, feints, blocking, grabs and executions. |
+| **Heroes** | The roster by faction, with each hero's playstyle, move list and tips. |
 
-라운드(合)는 한쪽이 K.O.되면 끝나고, 승리 횟수(勝)가 누적되며 다음 라운드가 자동으로 시작됩니다.
+On the first visit a short intro trailer plays after the loading screen. Skip it with the Skip button, Esc, Enter or Space. It can be replayed from the main menu with "Watch intro".
 
-## 조작
+## Controls
 
-| 동작 | 모바일 가상 패드 | 키보드 |
-| --- | --- | --- |
-| 4방향 이동 | 좌측 화면을 누르면 **그 자리에** 조이스틱 | `WASD` / `←↑↓→` |
-| 점프 | 우측 `점프` | `Space` |
-| 무기 (연속 콤보, 마지막은 발차기) | 우측 `무기` | `J` / `Z` |
-| 날아차기 | 점프 중 `무기` 또는 `체술` | 점프 중 `J` / `Z` / `I` / `V` |
-| 주먹 (빠른 잽) | 우측 `체술` | `I` / `V` |
-| 발차기 (막기 깨기) | 상대 쪽 방향 + `체술` | 상대 쪽 방향키 + `I` / `V` |
-| 대시 (회피, 무적 판정) | 우측 `대시` | `K` / `X` / `Shift` |
-| 필살기 (게이지가 가득 찼을 때) | 우측 `필살` | `L` / `C` |
-| 막기 | 상대 반대쪽 좌우 방향 유지 | 상대 반대쪽 좌우 키 |
-| 판정(Hitbox) 보기 토글 | 메뉴의 `판정 보기` | `H` |
+| Action | Keyboard |
+| --- | --- |
+| Move | `←` `→` |
+| Dash | tap `←` or `→` twice |
+| Jump | `↑` |
+| Crouch | `↓` |
+| Light attack | `A` (press again to continue the chain) |
+| Heavy attack | `S` |
+| Launcher | `↓` + `S` |
+| Projectile (heroes that have one) | back + `S` |
+| Grab, or feint during a heavy wind-up | `D` |
+| Special (when the gauge is full) | `F` |
+| Block | hold the arrow that points away from your opponent |
 
-- 스테이지는 **2.5D 4방향**: 좌우(`x`) + 전후(`z`)로 움직이고, 점프는 높이(`y`)입니다. 적도 같은 방식으로 움직입니다.
-- 좌측은 평소 숨겨 두고, 터치한 지점에 작은 조이스틱이 뜹니다. 우측은 `점프`·`체술`·`무기` 덩어리입니다.
-- 공중에서 대시는 착지 전까지 한 번만 쓸 수 있습니다. 대시 도중 상대를 통과할 수 있습니다.
-- 캐릭터는 항상 상대를 바라봅니다. 상대가 뒤로 넘어가면 공격 버튼을 누르고 있는 중에도 다음 공격 전에 자동으로 돌아섭니다.
+On phones and tablets a touch pad appears: a floating stick on the left and attack buttons on the right. The game is played in landscape.
 
-## 전투 시스템
+## How fights work
 
-| 기술 | 방법 | 효과 |
-| --- | --- | --- |
-| **막기** | 땅에서 상대 반대쪽 방향을 누르고 있기 | 데미지 없음(필살기는 25%만 받음). 뒤로 조금 밀리고 짧게 경직 |
-| **튕겨내기 (패리)** | 맞기 직전(약 0.1초 안)에 상대 반대쪽 방향을 새로 누르기 | 데미지 없음. 공격한 상대가 0.5초 동안 비틀거림(별 표시) + 필살 게이지 보너스 |
-| **가드 게이지** | 막을 때마다 줄고 쉬면 회복 (HP 바 아래 파란 선) | 다 떨어지면 **가드 브레이크**로 약 0.8초 무방비 |
-| **3단 무기 콤보** | 공격을 이어서 누르기: 1타 → 2타 → 3타(마무리) → **발차기** | 캐릭터마다 동작이 모두 다름(아래 표). 마무리 공격은 화면이 살짝 줌인되고 섬광이 커짐 |
-| **발차기 (콤보 끝)** | 3타 뒤에 한 번 더 | 사거리는 짧고 데미지는 작지만 멀리 밀어내고, 막는 상대의 가드 게이지를 크게 깎음 (막기 깨기) |
-| **날아차기** | 점프 중 공격 또는 체술 (점프당 1번) | 비스듬히 내려찍는 발차기. 착지하면 끝남 |
-| **체술: 주먹** | `체술` 버튼 | 가장 빠른 공격(데미지 3). 품 안에 들어온 상대나 큰 공격 준비 중인 상대를 끊음. 양손 무기(관우·장비·조자룡)는 한 손을 떼야 해서 조금 늦음 |
-| **체술: 발차기** | 상대 쪽 방향 + `체술` | 콤보를 기다리지 않고 바로 발차기. 막는 상대를 깨거나 밀어낼 때 |
-| **자루 타격** | 창·언월도의 날이 아닌 손 쪽 자루에 맞으면 | 데미지·넉백 절반. 긴 무기 상대는 품 안으로 파고들수록 유리 |
-| **필살 게이지** | 때리거나, 맞거나, 막을 때 차오름 (HP 바 아래 금색 바) | 가득 차면 `필살` 버튼이 빛나고 캐릭터별 필살기를 쓸 수 있음 |
+- **Block** by holding away from your opponent. **Overhead** attacks must be blocked standing, **low** attacks crouching, and **high** attacks can be ducked.
+- **Perfect parry:** start blocking at the last moment. The attacker is left dazed, and a grab on a dazed fighter becomes a punish.
+- **Grabs** beat blocking. Press `D` early to break free. After a grab, press `D` to strike or hold `←` / `→` to throw.
+- **Launcher:** `↓` + `S` pops the opponent into the air. Keep pressing `A` to juggle.
+- **Special:** hits given, taken and blocked fill the gauge. A full gauge unlocks the hero's special, which opens with a cut-in.
+- **Signature feat:** every hero has a feat of their own (for example, three perfect parries for the Centurion). Doing it three times fills the special gauge at once.
+- **Execution:** win a round with a heavy attack and the loser is left open for a finisher with `D`.
 
-막기·튕겨내기는 앞에서 오는 공격에만 통하고, 공격·대시·피격 중에는 할 수 없습니다.
+## Heroes
 
-### 캐릭터별 3단 콤보
-
-| 캐릭터 | 1타 | 2타 | 3타 (마무리) |
-| --- | --- | --- | --- |
-| 유비 | 쌍검 내려베기 | **쌍검 회전베기**: 두 검이 몸을 감싸며 돌아 앞뒤를 연속으로 벰 | **쌍룡 돌격**: 크게 뛰어들며 쌍검 X자 찌르기 |
-| 관우 | 언월도 내려찍기 | **횡소천군**: 뒤에서 아래로 크게 휩쓸어 올리기 | **청룡 도약참**: 뛰어올라 내려찍고 착지 충격파 |
-| 장비 | 뛰어들며 찌르기 | **사모 회전**: 자루 가운데를 잡고 두 바퀴 돌려 창끝·자루 끝으로 연속 타격 | **맹호 도약찌르기**: 뛰어올라 비스듬히 내리꽂기 |
-| 술취한 장비 | **취중 횡소**: 비틀리며 두 번 휩쓸기 | **항아리 내려찍기**: 뛰어올라 장창으로 크게 내려찍기 | (2단 콤보) |
-| 조조 | 칠성보도 베기 | **역베기**: 아래에서 위로 올려 베어 상대를 띄움 | **칠성 검기**: 베면서 앞으로 날아가는 검기 발사(관통) |
-| 조자룡 | 연속 찌르기 | **창 돌리기**: 가운데를 잡고 빠르게 돌려 연속 타격 | **용 승천**: 공중제비를 돌며 올려쳐 상대를 높이 띄움 |
-| 여포 | 찌르며 내려베기 | **방천 회전**: 가운데를 잡고 돌려 창끝·자루 끝으로 연속 타격 | **비장 일격**: 뛰어올라 방천화극으로 크게 내려찍기 |
-| 황충 | **활대 내려치기**: 가까이서 활로 가격 | **시위 당기기**: 화살 발사 | **강궁 내려찍기**: 뛰어올라 활대로 내려찍기 |
-
-- 무기 궤적은 캐릭터 색으로 빛나며, 빠르게 도는 동작도 끊기지 않게 중간 프레임을 보간해 그립니다.
-- 달리면서 점프하면 공중제비를 돌고, 빠르게 돌진할 때는 잔상이 남습니다.
-- 메뉴의 캐릭터 카드에서 1타 → 2타 → 3타 → 필살기를 차례로 미리 볼 수 있습니다.
-
-## 캐릭터
-
-| 캐릭터 | 무기 | HP | 특징 | 필살기 |
+| Hero | Country | Weapon | Faction | Style |
 | --- | --- | --- | --- | --- |
-| **유비 劉備** | 쌍고검 (양손 단검) | 1.0× | 밸런스형. 공격 한 번에 판정 두 번, 공격 속도 빠름 | **쌍룡난무**: 파고들며 다섯 번 연속 베기 |
-| **관우 關羽** | 청룡언월도 | 1.15× | 이동 느림. 느리지만 넓은 베기와 큰 데미지, 휘두르는 동안 경직 무시 | **청룡승천**: 한 바퀴 휘둘러 앞뒤를 베고 내려찍기 (경직 무시) |
-| **장비 張飛** | 장팔사모 (뱀 모양 창날) | 0.9× | 이동 빠름. 앞으로 뛰어들며 찌르는 긴 사거리 | **장판교의 포효**: 가까운 적을 1초간 기절시킴 (막기 불가) |
-| **술취한 장비 醉張飛** | 장팔사모 · 취중 | 1.18× | 둔하고 비틀거리지만 **취기 게이지**가 찰수록 강타. 가드가 약하고, 맞을수록 거칠어짐 | **만취난무**: 전방위 난무 뒤 포효 기절 |
-| **조조 曹操** | 칠성보도 | 1.0× | 쿨타임이 짧고 베기 궤적이 넓어 빈틈이 적음 | **간웅의 반격**: 받아치기 자세, 공격받으면 흘리고 강하게 반격 |
-| **조자룡 趙子龍** | 애각창 (십자형 창날) | 0.8× | 이동 속도·점프력 최상. 딜레이가 거의 없는 연속 찌르기 | **칠진칠출**: 무적 돌진하며 세 번 꿰뚫기 |
-| **여포 呂布** | 방천화극 (양쪽 초승달 날이 달린 극) | 1.1× | 천하무쌍의 맹장. 긴 사거리와 강한 베기, 고른 능력치. 자금관과 꿩깃 | **천하무쌍**: 방천화극을 쉴 새 없이 돌리며 돌진해 앞뒤를 휩쓸기 (경직 무시) |
-| **황충 黃忠** | 한왕궁 (장궁) | 0.95× | 멀리서는 화살, 가까이서는 활대 타격. 노장의 백발백중 | **백발백중**: 연속 세 발 사격 |
+| Highlander | Scotland | Lochaber Axe | Heavy Hitters | Bruiser |
+| Halberdier | Switzerland | Halberd | Heavy Hitters | Guard breaker |
+| Enforcer | Canada | Hockey Stick | Heavy Hitters | Brawler |
+| Berserker | Norway | Bearded Spear | Grapplers | Long-range poker |
+| Reveler | Greece | Hoplite Spear | Grapplers | Wildcard |
+| Centurion | Italy | Gladius | Ranged | Tactician |
+| Deadeye | England | Longbow | Ranged | Sharpshooter |
+| Shinobi | Japan | Twin Ninjato | Skirmishers | Rushdown |
+| Medjay | Egypt | Bronze Spear | Skirmishers | Hit and run |
 
-관절은 모두 `Math.sin` / `Math.cos` 기반 절차적 애니메이션과 2관절 IK로 계산합니다. 숨쉬기, 걷기, 공중 자세, 피격, K.O. 쓰러짐, 머리띠·수염·망토 흔들림이 여기에 포함됩니다.
+Factions share a perk:
 
-## 스토리 모드
+- **Heavy Hitters:** throws slam opponents into the arena wall and leave them dazed, and their big swings cannot be interrupted.
+- **Grapplers:** faster, longer grabs that are harder to break, and throws and grab strikes that hurt more.
+- **Ranged:** back + heavy launches a projectile.
+- **Skirmishers:** the quickest attacks, and dashes that recharge fast.
 
-영웅마다 3장씩, 모두 21개 스테이지가 있습니다. 한 장을 깨면 다음 장이 열리고, 진행 상황은 브라우저에 저장됩니다.
+## Playing online
 
-| 영웅 | 이야기 | 1장 | 2장 | 3장 |
-| --- | --- | --- | --- | --- |
-| 유비 | 인의의 길 | 황건적 토벌 (적장 장비) | 호뢰관 전투 (여포) | 서주 혈전 (조조) |
-| 관우 | 의리의 길 | 사수관 (화웅) | 백마 전투 (안량) | 오관돌파 (조조) |
-| 장비 | 호걸의 길 | 탁현의 들판 (관우) | 서주성 수비 (문추) | 장판교 (조조) |
-| 조조 | 패왕의 길 | 영천 토벌 (장각) | 서주 공략 (장비) | 장판 추격 (조자룡) |
-| 조자룡 | 충의의 길 | 반하 전투 (문추) | 장판파 단기돌파 (하후은) | 장판파 탈출 (조조) |
-| 여포 | 무쌍의 길 | 호뢰관 삼영전 (장비) | 서주 탈취 (유비) | 하비성 결전 (조조) |
-| 황충 | 노장의 길 | 한중 출진 (장합) | 정군산 (하후연) | 한수 결전 (조조) |
+Matches are peer to peer over WebRTC, using [PeerJS](https://github.com/peers/peerjs) to connect the two browsers. The player who creates the room runs the fight and sends the state to the other player.
 
-- **진행:** 대사 → 병졸 웨이브(2~3진) → 적장 등장 대사 → 적장전 → 엔딩 대사 → 결과(격파 수, 시간, 남은 체력).
-- **병졸:** 도병(칼), 창병(긴 창), 궁병(화살). 세력(황건적·동탁군·원소군·조조군·유비군)마다 투구·옷 색이 다릅니다.
-  - 한 번에 공격해 오는 병졸은 최대 2명이고 나머지는 주위를 맴돕니다.
-  - 공격 직전에는 머리 위에 빨간 `!`가 뜹니다.
-- **궁병의 화살:** 막기, 점프로 피하기, 공격으로 쳐내기 중 하나로 대처할 수 있습니다.
-- **적장:** 다른 영웅이거나 이름 있는 적장(화웅·안량·문추·장각·하후은)입니다. 막기·발차기·필살기를 씁니다. 적장이 쓰러지면 남은 병졸은 퇴각합니다.
-- **회복:** 병졸이 가끔 떨어뜨리는 만두(체력 +18), 웨이브 사이 20%, 적장 등장 전 30%.
-- **여러 명 판정:** 공격 한 번이 여러 적에게 각각 들어갑니다. 관우의 청룡승천이나 장비의 포효처럼 범위가 넓은 필살기가 특히 강합니다.
-- **핸디캡 체크:** `동생 핸디캡 모드`를 켜면 스토리에서도 본인이 보정을 받습니다.
+- There is no relay server, so a few mobile networks cannot connect to each other. Two computers on home internet, or two devices on the same Wi-Fi, work best.
+- If the host puts the game in a background tab, the browser pauses it and the match stops until they return.
+- The page needs an internet connection to load (PeerJS and the title font come from public CDNs). Versus CPU, Story and the Tutorial need no connection once the page is open.
 
-## 서바이벌 모드
-
-메뉴에서 영웅을 고르고 `서바이벌`을 누르면 시작합니다. 내 영웅이 쓰러질 때까지 **앞으로 가는 여정**이 이어집니다.
-
-- 구간 적을 쓸어내면 바로 다음 전쟁으로 이어지고, 배경 테마만 바뀝니다. 주막·중간 회복·화면 이동은 없습니다.
-
-- **웨이브:** 웨이브마다 적이 늘고 체력·공격력이 조금씩 강해집니다.
-  - 세력은 황건적 → 동탁군 → 원소군 → 조조군 → 유비군 순서로 바뀝니다.
-  - 4웨이브부터 이름 있는 적장(엘리트)이 섞여 나옵니다.
-  - **5웨이브마다** 다른 영웅이 보스로 나옵니다.
-- **점수:** 격파 점수 × 콤보 배율 + 웨이브 보너스입니다.
-  - 격파 점수: 도병 100, 창병 120, 궁병 150, 적장 400, 영웅 보스 1500.
-  - 콤보: 연속 타격(2.5초 안에 다음 타격)이 이어지면 `37 HITS`처럼 표시되고, 50콤보에서 점수가 최대 ×2가 됩니다. 맞으면 콤보가 끊깁니다.
-  - 웨이브 보너스: 웨이브를 넘길 때마다 (웨이브 수 × 100)점.
-- **회복:** 중간 휴식 없음. 필드 만두·당근만 체력/말 기운을 조금 채워 줍니다.
-- **필드 루팅:** 칼/창(임시 무기), **당근**, 드물게 **말**. 말은 희귀 아이템입니다.
-- **기마:** 이동·대시·점프·공격력↑, 피격 시 말 스태미나가 대신 닳음. **대시 = 돌격**. 달리면 갤럽, 멈추면 정지 자세.
-- **루팅 무기:** 자동 줍기 없음. 가까이서 **무기/체술**로 줍기. 이미 루팅 중이면 이전 루팅만 바닥에 떨어짐(고유 무기는 유지·복구 가능). 창=찌르기, 칼=베기. **제자리 체술**로 버리면 고유 무기로 돌아감.
-- **하마:** **점프를 빠르게 두 번**. 말이 바닥에 남으면 다시 탈 수 있고, 스태미나가 다 닳으면 강제 하마.
-- **게임 오버:** 점수·격파 수·웨이브·생존 시간·최대 콤보가 나오고, 이름(최대 10자)을 입력해 `기록 남기기`를 누르면 랭킹에 저장됩니다. 이름은 다음 판에도 기억합니다.
-
-### 랭킹
-
-- **이 기기:** 영웅별 상위 10개 기록을 이 브라우저에 저장합니다. 이름, 점수, 격파, 웨이브, 생존 시간, 기록 일시가 표시됩니다.
-- **전체:** 모든 접속자의 기록을 모으려면 점수를 저장할 서버가 필요합니다. 아래처럼 Firebase(무료)를 연결하면 켜집니다.
-
-### 전체 랭킹 설정 (Firebase Realtime Database)
-
-1. [Firebase 콘솔](https://console.firebase.google.com/)에서 프로젝트를 만들고, **Build → Realtime Database → 데이터베이스 만들기**를 누릅니다. 위치는 아시아(싱가포르)를 추천하며, 시작 모드는 아무거나 골라도 됩니다.
-2. 데이터베이스 주소(예: `https://프로젝트이름-default-rtdb.asia-southeast1.firebasedatabase.app`)를 복사합니다.
-3. **규칙** 탭에 아래 내용을 붙여넣고 게시합니다. 누구나 읽을 수 있고, 새 기록만 추가할 수 있으며(수정·삭제 불가), 기록의 형식을 검사합니다.
-
-```json
-{
-  "rules": {
-    "survival": {
-      "$char": {
-        ".read": true,
-        ".indexOn": ["score"],
-        "$id": {
-          ".write": "!data.exists()",
-          ".validate": "newData.hasChildren(['name','score','kills','wave','time','ts']) && newData.child('name').isString() && newData.child('name').val().length <= 10 && newData.child('score').isNumber() && newData.child('score').val() >= 0 && newData.child('score').val() < 10000000"
-        }
-      }
-    }
-  }
-}
-```
-
-4. `script.js`의 `RANK_DB_URL`에 2번 주소를 넣고 배포합니다.
-
-```js
-const RANK_DB_URL = 'https://프로젝트이름-default-rtdb.asia-southeast1.firebasedatabase.app';
-```
-
-설정하면 기록을 남길 때 이 기기와 전체 랭킹에 함께 저장되고, 랭킹 화면의 `전체` 탭에 모든 접속자의 상위 10명이 나옵니다. 브라우저에서 바로 기록을 보내는 방식이라 마음먹고 조작하면 가짜 점수를 넣을 수도 있습니다. 가족·친구끼리 즐기는 용도로 생각해 주세요.
-
-## 동생 핸디캡 모드
-
-방장(Host)의 체크박스 설정이 적용됩니다. 켜면 **나중에 접속한 플레이어(Client)** 가 다음 보정을 받습니다.
-
-- 최대 HP **1.5배**
-- 무기 Hitbox(사거리) **30% 확대**. 무기 그림도 함께 길어집니다.
-- 피격 Hurtbox **20% 축소**
-
-연습 모드에서 켜면 CPU가 아니라 **플레이어 본인**이 보정을 받습니다.
-
-## 네트워크 구조 (Host-Authoritative)
-
-```
-Client ──(패드 입력 60Hz: 누름 상태 + 누름 카운터)──▶ Host
-Client ◀──(게임 상태 60Hz: 위치/속도/HP/모션 프레임 + 이벤트)── Host
-```
-
-- PeerJS 공용 시그널링 서버로 연결한 뒤, 데이터는 WebRTC DataChannel로 기기끼리 직접 주고받습니다.
-- 물리 연산(중력, 착지, 경계, 충돌, 타격, 체력)은 **Host만** 계산합니다. Client는 입력만 보내고 받은 상태를 그립니다(위치 보간 포함).
-- 접속하면 `hello`(Client 캐릭터) → `init`(양측 캐릭터 + 핸디캡 여부) 순서로 정보를 교환합니다.
-- 채널은 순서를 보장하지 않는(unordered) 방식이라 지연이 적습니다. 오래된 상태 프레임은 버리고, 이벤트(타격·K.O.)는 ID로 중복을 걸러냅니다. 점프·공격·대시는 "누름 횟수 카운터"로 보내므로 짧게 톡 눌러도 입력이 빠지지 않습니다.
-- 타격 판정은 화면에 그리는 무기 포즈 그대로 계산합니다. 날 구간을 캡슐로 보고, 이전 프레임 위치와 현재 위치 사이를 보간해 빠르게 휘두르는 궤적까지 판정합니다.
-
-## GitHub Pages 배포
-
-1. 이 저장소를 GitHub에 push 합니다.
-2. **Settings → Pages → Build and deployment** 에서 Source를 `Deploy from a branch`로 바꾸고, `main` 브랜치의 `/ (root)`를 고릅니다.
-3. 잠시 뒤 `https://<사용자명>.github.io/<저장소명>/` 에서 실행됩니다. WebRTC가 동작하려면 HTTPS가 필요한데, GitHub Pages는 HTTPS로 제공됩니다.
-4. 휴대폰에서 열고 **홈 화면에 추가**를 하면 주소창 없이 가로 전체화면으로 실행됩니다(PWA standalone).
-5. 코드를 바꿔 다시 배포할 때는 `index.html`의 `style.css?v=10`, `script.js?v=10` 숫자를 하나씩 올립니다. GitHub Pages는 파일을 약 10분간 캐시하므로, 숫자를 올려야 새 HTML과 예전 CSS/JS가 섞이지 않습니다.
-
-## 로컬 테스트
+## Run it locally
 
 ```bash
 python3 -m http.server 8000
-# 브라우저에서 http://localhost:8000 접속
 ```
 
-브라우저 탭 두 개를 열어 한쪽은 `방 만들기`, 다른 쪽은 `참여`로 P2P 대전을 시험할 수 있습니다.
+Then open http://localhost:8000. To test an online match on one computer, open two tabs: create a room in one and join it from the other.
 
-## 알려진 제한
-
-- **네트워크 환경:** TURN 서버를 쓰지 않으므로 일부 모바일 데이터망(대칭형 NAT)끼리는 연결이 안 될 수 있습니다. 같은 Wi-Fi에서 가장 안정적입니다.
-- **오프라인:** 서비스 워커가 없어 오프라인 실행은 지원하지 않습니다. 연습 모드도 첫 로드에는 인터넷이 필요합니다.
-- **화면 회전 잠금:** Android Chrome에서는 게임을 시작할 때 전체화면과 가로 고정을 시도합니다. iOS Safari는 이를 지원하지 않으므로, 세로로 들면 "가로로 돌려주세요" 안내가 나옵니다.
-- **방장 탭:** 방장이 앱을 백그라운드로 보내면 브라우저가 연산을 멈추므로 게임도 멈춥니다.
-
-## 파일 구성
+## Files
 
 ```
-index.html     화면 구조, PWA 메타 태그, PeerJS 로드
-style.css      종이 질감 테마, 메뉴/대기실, 반투명 가상 패드
-script.js      캐릭터·무기 데이터, 포즈/IK, 렌더링, 물리, 타격 판정, 네트워크, 입력, CPU AI, 효과음
-manifest.json  PWA 설정 (standalone, landscape)
+index.html     page structure, screens, loading of PeerJS and the title font
+style.css      menus, hero roster, story screens, touch pad
+script.js      heroes, moves, drawing, physics, hit detection, CPU, story, intro trailer, network, sound
+manifest.json  install-to-home-screen settings
 LICENSE        Apache License 2.0
-NOTICE         저작권·출처 고지 및 제3자(PeerJS) 안내
+NOTICE         copyright and attribution notice of the original project, and third-party notices
 ```
 
-## 라이선스 · 저작권
+## Credits and license
 
-이 프로젝트는 **Apache License 2.0** 오픈소스입니다. 코드를 보고, 고치고, 배포할 수 있지만:
+Brawlz is a modified fork of **Stick Brawl (스틱 브롤)** by **Hwangjae Lee (meetrick)**, Copyright 2025–2026, published under the [Apache License 2.0](LICENSE): https://github.com/meetrick/stick_brawl
 
-- 저작권·라이선스·`NOTICE` 표기는 유지해야 합니다.
-- 수정한 파일에는 변경 사실을 밝혀 주세요.
-- 상표처럼 “Stick Brawl / 스틱 브롤” 이름을 내 제품인 척 쓰는 것은 라이선스가 허용하지 않습니다.
+The engine underneath Brawlz is that project's work: the canvas stickman drawing and posing, the physics and hit detection, the peer-to-peer netcode, the touch pad and the generated sound. The original copyright notice is kept in [`NOTICE`](NOTICE), and the license in [`LICENSE`](LICENSE). Brawlz is not affiliated with or endorsed by the original author.
 
-자세한 내용은 [`LICENSE`](LICENSE), [`NOTICE`](NOTICE)를 보세요.  
-상업 이용·리브랜딩이 필요하면 저장소 이슈 또는 작성자에게 문의해 주세요.
+Changes made in this fork (2026):
+
+- Renamed to Brawlz and restyled as a Roman arena; all text in English.
+- Nine heroes representing nine countries, grouped into four factions, including a new fighter, the Enforcer.
+- Duel mechanics: blocking heights, perfect parries, grabs with strikes and throws, punishes, a launcher and air juggles, signature feats, special cut-ins, executions, best of five, no stamina bar.
+- A loading screen, an intro trailer, a main menu, a hero roster with move lists, CPU difficulty levels, a tutorial and a six-chapter story for every hero.
+- A separate online room prefix, so Brawlz rooms never mix with rooms of the original game. Uploading scores to a global ranking is disabled.
+
+Third-party:
+
+- [PeerJS](https://github.com/peers/peerjs), MIT License, loaded from a CDN at runtime.
+- [Cinzel](https://fonts.google.com/specimen/Cinzel) and [Cinzel Decorative](https://fonts.google.com/specimen/Cinzel+Decorative) by Natanael Gama, SIL Open Font License, loaded from Google Fonts at runtime.
+
+This fork is released under the same Apache License 2.0. If you reuse it, keep the license, the `NOTICE` file and the credit above.

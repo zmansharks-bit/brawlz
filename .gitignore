@@ -21,3 +21,8 @@ package-lock.json
 *.tmp
 .cache/
 dist/
+
+# Local tool settings (never publish)
+.claude/
+.env
+.env.*

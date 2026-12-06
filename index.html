@@ -1,92 +1,175 @@
 <!DOCTYPE html>
-<!-- Modified fork of github.com/meetrick/stick_brawl (Apache-2.0): English text. See LICENSE and NOTICE. -->
+<!-- Brawlz. Modified fork of github.com/meetrick/stick_brawl (Apache-2.0): renamed, restyled, English text, new heroes and modes. See LICENSE and NOTICE. -->
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>Stick Brawl</title>
-  <meta name="description" content="Real-time 1v1 medieval stickman fighting game">
+  <title>Brawlz · Arena of Nations</title>
+  <meta name="description" content="Brawlz: real-time 1v1 stickman duels in the Arena of Nations. Nine heroes, a story for each, and online matches with a friend.">
 
   <!-- PWA -->
   <link rel="manifest" href="manifest.json">
-  <meta name="theme-color" content="#e6ddc5">
+  <meta name="theme-color" content="#17110e">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Stick Brawl">
-  <meta name="application-name" content="Stick Brawl">
+  <meta name="apple-mobile-web-app-title" content="Brawlz">
+  <meta name="application-name" content="Brawlz">
   <meta name="format-detection" content="telephone=no">
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='96' fill='%23e6ddc5'/%3E%3Ccircle cx='380' cy='130' r='60' fill='%23b8322a' opacity='.85'/%3E%3Cpath d='M300 250 L440 90' stroke='%238a9099' stroke-width='16' stroke-linecap='round'/%3E%3Cg stroke='%231f1a17' stroke-width='24' stroke-linecap='round' fill='none'%3E%3Ccircle cx='230' cy='140' r='42' fill='%23f3ead2'/%3E%3Cpath d='M230 182 L220 300 M220 300 L170 410 M220 300 L280 405 M226 215 L300 250 M226 215 L160 260'/%3E%3C/g%3E%3C/svg%3E">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='96' fill='%237c1614'/%3E%3Ccircle cx='256' cy='256' r='206' fill='none' stroke='%23d9ae3c' stroke-width='14'/%3E%3Cpath d='M296 262 L414 122' stroke='%23e9e2cf' stroke-width='16' stroke-linecap='round'/%3E%3Cg stroke='%23f3ead2' stroke-width='24' stroke-linecap='round' fill='none'%3E%3Ccircle cx='230' cy='160' r='42' fill='%237c1614'/%3E%3Cpath d='M230 202 L220 312 M220 312 L172 404 M220 312 L278 400 M226 232 L296 262 M226 232 L162 276'/%3E%3C/g%3E%3C/svg%3E">
   <link rel="apple-touch-icon" id="appleIcon" href="">
 
-  <link rel="stylesheet" href="style.css?v=40">
+  <!-- Roman capitals for titles and buttons; the game falls back to local serif fonts when offline -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=Cinzel+Decorative:wght@700;900&display=swap">
+
+  <link rel="stylesheet" href="style.css?v=70">
   <script src="https://unpkg.com/peerjs@1.5.1/dist/peerjs.min.js"></script>
 </head>
 <body>
   <div id="app">
     <canvas id="game"></canvas>
 
-    <!-- 모바일 가상 패드 (터치 좌표 기반 히트 테스트) -->
+    <!-- touch pad (hit-tested by touch position) -->
     <div id="pad" class="hidden">
-      <!-- 좌측 터치 시작점에 뜨는 플로팅 조이스틱 (평소엔 숨김) -->
+      <!-- floating joystick that appears where the left thumb lands -->
       <div class="stick" id="stick" aria-hidden="true">
         <div class="stick-base"></div>
         <div class="stick-knob" id="stickKnob"></div>
       </div>
       <div class="cluster right">
-        <div class="btn sp" id="spBtn" data-k="s" data-key="V">Special</div>
+        <div class="btn sp" id="spBtn" data-k="s" data-key="F">Special</div>
         <div class="btn dash" data-k="d" data-key="←←">Dash</div>
         <div class="btn jump" data-k="j" data-key="↑">Jump</div>
-        <div class="btn grab" data-k="g" data-key="B">Grab / Feint</div>
-        <div class="btn body" data-k="u" data-key="X">Heavy</div>
-        <div class="btn atk" data-k="a" data-key="Z">Light</div>
+        <div class="btn grab" data-k="g" data-key="D">Grab / Feint</div>
+        <div class="btn body" data-k="u" data-key="S">Heavy</div>
+        <div class="btn atk" data-k="a" data-key="A">Light</div>
       </div>
     </div>
-      <div id="keyHelp" aria-hidden="true"><kbd>←</kbd><kbd>→</kbd> move · tap twice to dash · <kbd>↑</kbd> jump · <kbd>↓</kbd> crouch · <kbd>Z</kbd> light · <kbd>X</kbd> heavy · <kbd>B</kbd> grab / feint · <kbd>V</kbd> special</div>
+    <div id="keyHelp" class="hidden" aria-hidden="true"><kbd>←</kbd><kbd>→</kbd> move · tap twice to dash · <kbd>↑</kbd> jump · <kbd>↓</kbd> crouch · <kbd>A</kbd> light · <kbd>S</kbd> heavy · <kbd>D</kbd> grab / feint · <kbd>F</kbd> special</div>
     <button id="exitBtn" class="hidden" type="button">Exit</button>
 
-    <!-- 시작 화면 -->
-    <section id="menu" class="screen">
-      <header class="title">
-        <h1>Stick Brawl</h1>
-        <p class="sub">One-on-one duels · Read, block, grab, execute</p>
-        <button id="controlsBtn" class="pill" type="button">Controls</button>
+    <!-- loading screen -->
+    <section id="loading" class="screen">
+      <div class="load-inner">
+        <h1 class="logo">Brawlz</h1>
+        <p class="logo-sub"><span>Arena of Nations</span></p>
+        <div class="load-bar" id="loadBar"><div id="loadFill"></div></div>
+        <p id="loadMsg">Raising the arena…</p>
+        <button id="enterBtn" class="primary hidden" type="button">Enter the Arena</button>
+        <p id="loadTip" class="load-tip"></p>
+      </div>
+    </section>
+
+    <!-- intro trailer: drawn on the game canvas, this layer only holds the skip button -->
+    <div id="intro" class="hidden">
+      <button id="introSkip" type="button">Skip ▸▸</button>
+    </div>
+
+    <!-- main menu -->
+    <section id="home" class="screen hidden">
+      <div class="home-col">
+        <h1 class="logo">Brawlz</h1>
+        <p class="logo-sub"><span>Arena of Nations</span></p>
+        <nav class="home-menu">
+          <button id="mFriend" class="primary" type="button">Play a Friend <small>online · room code</small></button>
+          <button id="mCpu" type="button">Versus CPU <small>easy · normal · hard</small></button>
+          <button id="mStory" type="button">Story <small>a saga for every hero</small></button>
+          <button id="mTutorial" type="button">Tutorial <small>learn to fight</small></button>
+          <button id="mHeroes" type="button">Heroes <small>factions · moves · tips</small></button>
+          <button id="mHow" type="button">How to Play <small>keyboard controls</small></button>
+        </nav>
+        <p id="menuMsg"></p>
+      </div>
+      <footer class="home-foot">
+        <label><input type="checkbox" id="soundOpt" checked> Sound</label>
+        <label><input type="checkbox" id="hitboxOpt"> Show hitboxes</label>
+        <button id="introBtn" class="pill" type="button">Watch intro</button>
         <button id="installBtn" class="pill hidden" type="button">Play fullscreen?</button>
+      </footer>
+    </section>
+
+    <!-- hero roster: used to pick a hero for every mode, and as the heroes list -->
+    <section id="heroes" class="screen hidden" data-mode="browse">
+      <header class="h-head">
+        <button id="heroesBack" class="back" type="button">◂ Menu</button>
+        <h2 id="heroesTitle">Choose your hero</h2>
+        <span id="heroesMode" class="mode-chip"></span>
       </header>
 
-      <div id="charList"></div>
+      <div id="roster"></div>
 
       <div id="charInfo">
+        <div class="stage"><canvas id="heroStage"></canvas></div>
         <div class="info-main">
-          <div id="infoName"></div>
+          <div class="info-top"><img id="infoFlag" class="flag" alt=""><span id="infoName"></span><span id="infoCountry"></span></div>
           <div id="infoWeapon"></div>
           <div id="infoDesc"></div>
           <div id="infoSpecial"></div>
+          <div id="infoSig"></div>
         </div>
         <div id="infoStats"></div>
       </div>
 
-      <div class="actions">
-        <button id="hostBtn" class="primary" type="button">Create Room</button>
-        <div class="join">
-          <input id="codeInput" type="text" maxlength="4" placeholder="CODE" autocomplete="off" autocapitalize="characters" spellcheck="false">
-          <button id="joinBtn" type="button">Join</button>
+      <div id="heroAction">
+        <div class="act act-friend">
+          <button id="hostBtn" class="primary" type="button">Create Room</button>
+          <span class="or">or join with a code</span>
+          <div class="join">
+            <input id="codeInput" type="text" maxlength="4" placeholder="CODE" autocomplete="off" autocapitalize="characters" spellcheck="false">
+            <button id="joinBtn" type="button">Join</button>
+          </div>
         </div>
-        <button id="practiceBtn" type="button">vs CPU</button>
-        <button id="storyBtn" class="primary story hidden" type="button">Story</button>
-        <button id="survivalBtn" class="primary survival hidden" type="button">Survival</button>
-        <button id="rankBtn" class="hidden" type="button">Rankings</button>
+        <div class="act act-cpu">
+          <div class="cpu-level" id="cpuLevel" role="group" aria-label="CPU difficulty">
+            <button type="button" data-lv="easy">Easy</button><button type="button" data-lv="normal">Normal</button><button type="button" data-lv="hard">Hard</button>
+          </div>
+          <label class="foe-pick">Opponent <select id="cpuFoe"><option value="">Random</option></select></label>
+          <button id="practiceBtn" class="primary" type="button">Fight!</button>
+        </div>
+        <div class="act act-story">
+          <button id="storyGo" class="primary" type="button">Open story</button>
+          <span id="storyProg"></span>
+        </div>
+        <div class="act act-tutorial">
+          <button id="tutorialBtn" class="primary" type="button">Start tutorial</button>
+          <span>A guided practice fight: about five minutes.</span>
+        </div>
+        <div class="act act-browse">
+          <button id="browseMoves" class="primary" type="button">Moves &amp; tips</button>
+          <button id="browseStory" type="button">Story</button>
+          <button id="browseCpu" type="button">Fight the CPU</button>
+        </div>
       </div>
-
-      <div class="options">
-        <label><input type="checkbox" id="handicap"> Handicap mode <small>(joiner gets 1.5× HP · +30% reach · 20% smaller hurtbox)</small></label>
-        <label><input type="checkbox" id="soundOpt" checked> Sound</label>
-        <label><input type="checkbox" id="hitboxOpt"> Show hitboxes</label>
-      </div>
-      <p id="menuMsg"></p>
+      <p id="heroMsg"></p>
     </section>
 
-    <!-- 대기실 -->
+    <!-- story hub for one hero -->
+    <section id="saga" class="screen hidden">
+      <header class="h-head">
+        <button id="sagaBack" class="back" type="button">◂ Heroes</button>
+        <h2 id="sagaTitle"></h2>
+        <span id="sagaProg" class="mode-chip"></span>
+      </header>
+      <div class="saga-body">
+        <div class="saga-hero">
+          <div class="stage"><canvas id="sagaCanvas"></canvas></div>
+          <div id="sagaWho"></div>
+        </div>
+        <div class="saga-main">
+          <p id="sagaPrologue"></p>
+          <ol id="sagaLadder"></ol>
+        </div>
+      </div>
+      <div class="saga-actions">
+        <button id="sagaFight" class="primary" type="button">Begin</button>
+        <span id="sagaNote"></span>
+        <button id="sagaReset" class="pill" type="button">Start over</button>
+      </div>
+    </section>
+
+    <!-- online lobby -->
     <section id="lobby" class="screen hidden">
       <div class="lobby-card">
         <h2 id="lobbyTitle">Create Room</h2>
@@ -100,77 +183,31 @@
       </div>
     </section>
 
-    <!-- 스토리 모드 -->
-    <section id="storyScreen" class="screen hidden">
-      <div class="story-head">
-        <button id="storyBack" type="button">← Menu</button>
-        <h2 id="storyTitle"></h2>
-      </div>
-      <div id="storyTabs"></div>
-      <div id="stageList"></div>
-      <p class="story-tip">Sweep away the soldiers and take down the enemy captain! Archer arrows can be blocked, jumped over, or knocked away with your weapon.</p>
-    </section>
-
-    <!-- 서바이벌 랭킹 -->
-    <section id="rankScreen" class="screen hidden">
-      <div class="story-head">
-        <button id="rankBack" type="button">← Menu</button>
-        <h2>Survival Rankings</h2>
-        <div class="rank-scope">
-          <button id="rankLocal" class="story-tab" type="button">This device</button>
-          <button id="rankGlobal" class="story-tab" type="button">Global</button>
-        </div>
-      </div>
-      <div id="rankTabs"></div>
-      <div class="rank-wrap">
-        <table class="rank-table">
-          <thead><tr><th>Rank</th><th>Name</th><th>Score</th><th>Kills</th><th>Wave</th><th>Survived</th><th>Date</th></tr></thead>
-          <tbody id="rankBody"></tbody>
-        </table>
-        <p id="rankNote"></p>
-      </div>
-    </section>
-
-    <div id="survResult" class="hidden">
-      <div class="result-card">
-        <h2 id="survTitle"></h2>
-        <p id="survSub"></p>
-        <div id="survStats" class="result-stats"></div>
-        <div class="surv-name">
-          <input id="survName" type="text" maxlength="10" placeholder="Name (max 10)" autocomplete="off" spellcheck="false">
-          <button id="survSave" class="primary" type="button">Save Score</button>
-        </div>
-        <p id="survMsg"></p>
-        <div class="result-actions">
-          <button id="survRetry" class="primary" type="button">Retry</button>
-          <button id="survRanking" type="button">Rankings</button>
-          <button id="survMenu" type="button">Menu</button>
-        </div>
-      </div>
-    </div>
-
+    <!-- story dialogue -->
     <div id="talk" class="hidden">
-      <div class="talk-box">
-        <div id="talkName"></div>
+      <div class="talk-box" id="talkBox">
+        <div class="talk-head"><img id="talkFlag" class="flag" alt=""><span id="talkName"></span></div>
         <div id="talkText"></div>
-        <div class="talk-next" id="talkNext">Tap to continue ▶</div>
+        <div class="talk-next" id="talkNext">Click or press Enter ▸</div>
       </div>
     </div>
 
+    <!-- story result card -->
     <div id="storyResult" class="hidden">
       <div class="result-card">
         <h2 id="resultTitle"></h2>
         <p id="resultSub"></p>
         <div id="resultStats"></div>
         <div class="result-actions">
-          <button id="resultNext" class="primary" type="button">Next Chapter</button>
+          <button id="resultNext" class="primary" type="button">Next chapter</button>
           <button id="resultRetry" type="button">Retry</button>
-          <button id="resultMenu" type="button">Story List</button>
+          <button id="resultEasy" type="button">Retry on Easy</button>
+          <button id="resultMenu" type="button">Story</button>
         </div>
       </div>
     </div>
 
-    <!-- iOS 홈 화면 추가 안내 -->
+    <!-- iOS: add to the Home Screen for fullscreen -->
     <div id="installGuide" class="hidden">
       <div class="guide-card">
         <h3>Add to Home Screen for fullscreen!</h3>
@@ -182,29 +219,37 @@
             <small>(if you can't see it, look in the <b>···</b> menu in the address bar)</small>
           </li>
           <li>Tap <b>Add to Home Screen</b></li>
-          <li>Open the game from the <b>Stick Brawl</b> icon on your Home Screen and it fills the screen, with no address bar or tabs</li>
+          <li>Open the game from the <b>Brawlz</b> icon on your Home Screen and it fills the screen, with no address bar or tabs</li>
         </ol>
         <button id="guideClose" class="primary" type="button">Got it</button>
+      </div>
+    </div>
+
+    <!-- Hero info: playstyle, move list, tips -->
+    <div id="charGuide" class="hidden">
+      <div class="guide-card">
+        <div id="charGuideBody"></div>
+        <button id="charGuideClose" class="primary" type="button">Got it</button>
       </div>
     </div>
 
     <!-- Keyboard controls -->
     <div id="controlsGuide" class="hidden">
       <div class="guide-card">
-        <h3>Keyboard controls</h3>
-        <p class="guide-sub">Right hand moves on the arrow keys, left hand fights.</p>
+        <h3>How to play</h3>
+        <p class="guide-sub">Right hand moves on the arrow keys. Left hand rests on <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd> to fight.</p>
         <table class="keys-table">
           <tr><td><kbd>←</kbd><kbd>→</kbd></td><td>Walk · hold <b>away</b> from your opponent to block · <b>tap twice</b> to dash</td></tr>
           <tr><td><kbd>↑</kbd> · <kbd>↓</kbd></td><td>Jump · Crouch <small>(ducks high attacks)</small></td></tr>
-          <tr><td><kbd>Z</kbd></td><td>Light attack · press again to chain <small>(every fighter's chain is different)</small></td></tr>
-          <tr><td><kbd>X</kbd></td><td>Heavy <small>(slow and strong · press <kbd>B</kbd> during the wind-up to <b>feint</b>)</small></td></tr>
-          <tr><td><kbd>↓</kbd>+<kbd>Z</kbd> / <kbd>X</kbd></td><td>Low poke / sweep <small>(beat a standing block)</small></td></tr>
-          <tr><td>back+<kbd>X</kbd></td><td>Projectile <small>(Tactician, Deadeye, Drunkard · slow to recover)</small></td></tr>
-          <tr><td><kbd>B</kbd></td><td>Grab <small>(beats any block · hold back to throw behind · press B to break free)</small></td></tr>
-          <tr><td><kbd>V</kbd></td><td>Special <small>(when your gauge is full)</small></td></tr>
+          <tr><td><kbd>A</kbd></td><td>Light attack · press again to chain <small>(every hero's chain is different)</small></td></tr>
+          <tr><td><kbd>S</kbd></td><td>Heavy <small>(slow and strong · press <kbd>D</kbd> during the wind-up to <b>feint</b>)</small></td></tr>
+          <tr><td><kbd>↓</kbd>+<kbd>A</kbd> / <kbd>S</kbd></td><td>Low poke / Launcher <small>(pops them into the air: keep pressing <kbd>A</kbd> to juggle)</small></td></tr>
+          <tr><td>back+<kbd>S</kbd></td><td>Projectile <small>(Centurion, Deadeye, Reveler, Enforcer · slow to recover)</small></td></tr>
+          <tr><td><kbd>D</kbd></td><td>Grab <small>(beats any block)</small> · then <kbd>D</kbd> again to strike, or hold <kbd>←</kbd> / <kbd>→</kbd> to throw them that way <small>(press D when grabbed to break free)</small></td></tr>
+          <tr><td><kbd>F</kbd></td><td>Special <small>(when your gauge is full · your hero's signature feat, done three times, fills it at once)</small></td></tr>
         </table>
-        <p class="guide-sub">Every attack shows a marker while it winds up: <b>OVERHEAD</b> block standing · <b>LOW</b> block crouching · <b>HIGH</b> duck or block. The blue bar is <b>stamina</b>: attacks spend it, and an empty bar leaves you winded.</p>
-        <p class="guide-sub"><b>Daze</b> an opponent (block at the last moment, broken guard, wall splat) and <kbd>B</kbd> punishes them. Win a round with a <b>heavy</b> and <kbd>B</kbd> executes them (<kbd>↓</kbd>+<kbd>B</kbd> for a second one).</p>
+        <p class="guide-sub">Every attack shows a marker while it winds up: <b>OVERHEAD</b> block standing · <b>LOW</b> block crouching · <b>HIGH</b> duck or block.</p>
+        <p class="guide-sub">Start blocking at the last moment for a <b>perfect parry</b>: the attacker is dazed, and <kbd>D</kbd> punishes them. Win a round with a <b>heavy</b> and <kbd>D</kbd> executes them (<kbd>↓</kbd>+<kbd>D</kbd> for a second execution).</p>
         <button id="controlsClose" class="primary" type="button">Got it</button>
       </div>
     </div>
@@ -217,6 +262,6 @@
     </div>
   </div>
 
-  <script src="script.js?v=40"></script>
+  <script src="script.js?v=70"></script>
 </body>
 </html>
