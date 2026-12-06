@@ -3175,9 +3175,8 @@ function setupPad() {
 }
 
 const KEYMAP = {
-  ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r',
-  /* flat 2D arena: up jumps, down crouches */
-  ArrowUp: 'j', KeyW: 'j', ArrowDown: 'b', KeyS: 'b',
+  /* movement is on the arrow keys only (right hand); flat 2D arena: up jumps, down crouches */
+  ArrowLeft: 'l', ArrowRight: 'r', ArrowUp: 'j', ArrowDown: 'b',
   Space: 'j',
   /* Laptop-friendly layout: the four actions sit in one order (Weapon, Strike, Dash, Special) on J K L I for WASD players
    * and Z X C V for arrow-key players. No modifier keys: on a Mac, Cmd/Ctrl/Option trigger system shortcuts. */
@@ -4514,9 +4513,9 @@ function drawPhaseBanner(c) {
 
 function drawControlsHint(c) {
   const lines = [
-    'A / D move · W jump · S crouch · hold away from your opponent to block',
-    'J Light combo · K Heavy (overhead) · S+J low poke · S+K sweep · L Dash · I Special',
-    'U Grab (beats blocking) · stand to block overheads, crouch to block lows',
+    '← → move · ↑ jump · ↓ crouch · hold away from your opponent to block',
+    'Z Light combo · X Heavy (overhead) · ↓+Z low poke · ↓+X sweep · C Dash · V Special',
+    'B Grab (beats blocking) · stand to block overheads, crouch to block lows',
   ];
   c.save();
   c.font = '700 14px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
@@ -4952,7 +4951,7 @@ function render(now, k) {
 
   if (g.mode !== 'story' && g.players.length === 2 && g.players[g.me]) {
     /* duel prompts: break a grab, punish a dazed opponent, execute a beaten one */
-    const mine = g.players[g.me], foe = g.players[1 - g.me], key = FINE_POINTER ? 'U' : 'GRAB';
+    const mine = g.players[g.me], foe = g.players[1 - g.me], key = FINE_POINTER ? 'B' : 'GRAB';
     if (mine.st === ST.HELD && foe.gp === GP.HOLD && foe.gt <= TECH_WINDOW) drawPrompt(ctx, mine.rx, GROUND - 178, key, 'Break free!', '#3d5a80', now, 1 - foe.gt / TECH_WINDOW);
     else if (foe.fin && foe.st === ST.HIT) drawPrompt(ctx, foe.rx, foe.ry - 160, key, 'EXECUTE', RED, now, foe.dz / FINISH_FRAMES);
     else if (foe.dz > 0 && foe.st === ST.HIT && foe.g && g.phase === PHASE.FIGHT) drawPrompt(ctx, foe.rx, foe.ry - 160, key, 'Punish', '#c98a12', now);
@@ -5422,8 +5421,8 @@ function boot() {
   $('controlsBtn').addEventListener('click', () => cg.classList.remove('hidden'));
   $('controlsClose').addEventListener('click', () => cg.classList.add('hidden'));
   window.addEventListener('keydown', e => { if (e.code === 'Escape') cg.classList.add('hidden'); });
-  if (matchMedia('(hover: hover) and (pointer: fine)').matches && !localStorage.getItem('sb_controls_v2')) {
-    localStorage.setItem('sb_controls_v2', '1');
+  if (matchMedia('(hover: hover) and (pointer: fine)').matches && !localStorage.getItem('sb_controls_v3')) {
+    localStorage.setItem('sb_controls_v3', '1');
     cg.classList.remove('hidden');
   }
   resize();
