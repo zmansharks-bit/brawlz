@@ -57,7 +57,7 @@ const WEAPONS = {
 /* 키프레임: [frame, handX, handY, weaponAngle] (어깨 기준, 오른쪽을 바라볼 때 좌표) */
 const CHARACTERS = [
   {
-    id: 'liubei', name: 'Liu Bei', hanja: '劉備', weapon: 'twin', weaponName: 'Twin Swords (雙股劍)',
+    id: 'liubei', name: 'Twinblade', hanja: '劉備', weapon: 'twin', weaponName: 'Twin Swords (雙股劍)',
     desc: 'Fast movement and attack speed · twin swords cut twice per attack',
     hp: 1.05, speed: 1.18, jump: 1.06, body: '#e0b422', accent: '#2e8b3d', fx: '#3aa655',
     stats: { HP: 3, Speed: 4, Power: 2, 'Atk Spd': 5, Reach: 2 },
@@ -89,7 +89,7 @@ const CHARACTERS = [
     },
   },
   {
-    id: 'guanyu', name: 'Guan Yu', hanja: '關羽', weapon: 'glaive', weaponName: 'Green Dragon Crescent Blade (靑龍偃月刀)',
+    id: 'guanyu', name: 'Reaver', hanja: '關羽', weapon: 'glaive', weaponName: 'Green Dragon Crescent Blade (靑龍偃月刀)',
     desc: 'Mid-grip crescent blade · heavy slashes, decent mobility · can\'t be staggered mid-swing',
     hp: 1.12, speed: 1.02, jump: 1.0, body: '#1f5e33', accent: '#2f8a4d', fx: '#1f9e7a',
     stats: { HP: 4, Speed: 3, Power: 5, 'Atk Spd': 3, Reach: 3 },
@@ -113,7 +113,7 @@ const CHARACTERS = [
     },
   },
   {
-    id: 'zhangfei', name: 'Zhang Fei', hanja: '張飛', weapon: 'serpent', weaponName: 'Serpent Spear (丈八蛇矛)',
+    id: 'zhangfei', name: 'Howler', hanja: '張飛', weapon: 'serpent', weaponName: 'Serpent Spear (丈八蛇矛)',
     desc: 'Quick feet · powerful long-range thrusts that lunge forward',
     hp: 0.92, speed: 1.12, jump: 1.05, body: '#151515', accent: '#c0392b', fx: '#d0392b',
     stats: { HP: 2, Speed: 4, Power: 4, 'Atk Spd': 3, Reach: 5 },
@@ -134,7 +134,7 @@ const CHARACTERS = [
     },
   },
   {
-    id: 'drunkfei', name: 'Drunk Zhang Fei', hanja: '醉張飛', weapon: 'serpent', weaponName: 'Serpent Spear · Drunk',
+    id: 'drunkfei', name: 'Drunkard', hanja: '醉張飛', weapon: 'serpent', weaponName: 'Serpent Spear · Drunk',
     desc: 'Slow and staggering, but hits harder the drunker he is · gets wilder with every hit taken',
     drunk: true, storyOf: 'zhangfei',
     hp: 1.18, speed: 0.86, jump: 0.92, body: '#151515', accent: '#c0392b', fx: '#e07028',
@@ -166,7 +166,7 @@ const CHARACTERS = [
     },
   },
   {
-    id: 'caocao', name: 'Cao Cao', hanja: '曹操', weapon: 'sevenstar', weaponName: 'Seven Star Blade (七星寶刀)',
+    id: 'caocao', name: 'Tactician', hanja: '曹操', weapon: 'sevenstar', weaponName: 'Seven Star Blade (七星寶刀)',
     desc: 'Tactical fighter whose basic slashes fire sword waves · short cooldowns',
     hp: 1.0, speed: 1.06, jump: 1.0, body: '#6a2c8f', accent: '#b22222', fx: '#8a44c8',
     stats: { HP: 3, Speed: 3, Power: 3, 'Atk Spd': 4, Reach: 4 },
@@ -187,7 +187,7 @@ const CHARACTERS = [
     },
   },
   {
-    id: 'zhaoyun', name: 'Zhao Yun', hanja: '趙子龍', weapon: 'spear', weaponName: 'Yajiao Spear (涯角槍)',
+    id: 'zhaoyun', name: 'Windlancer', hanja: '趙子龍', weapon: 'spear', weaponName: 'Yajiao Spear (涯角槍)',
     desc: 'Best mobility and jump height · rapid thrusts with no delay',
     hp: 0.82, speed: 1.28, jump: 1.2, body: '#f7f5ef', accent: '#2f6fd6', fx: '#3d7fe0',
     stats: { HP: 1, Speed: 5, Power: 2, 'Atk Spd': 5, Reach: 4 },
@@ -212,7 +212,7 @@ const CHARACTERS = [
     },
   },
   {
-    id: 'lubu', name: 'Lu Bu', hanja: '呂布', weapon: 'halberd', weaponName: 'Sky Piercer Halberd (方天畫戟)',
+    id: 'lubu', name: 'Juggernaut', hanja: '呂布', weapon: 'halberd', weaponName: 'Sky Piercer Halberd (方天畫戟)',
     desc: 'The unrivaled warrior · long reach, strong slashes, balanced stats',
     hp: 1.08, speed: 1.08, jump: 1.04, body: '#8b1a1a', accent: '#c9a227', fx: '#d4892a',
     stats: { HP: 4, Speed: 3, Power: 4, 'Atk Spd': 3, Reach: 4 },
@@ -241,7 +241,7 @@ const CHARACTERS = [
     },
   },
   {
-    id: 'huangzhong', name: 'Huang Zhong', hanja: '黃忠', weapon: 'longbow', weaponName: 'Hanwang Bow (寒王弓)',
+    id: 'huangzhong', name: 'Deadeye', hanja: '黃忠', weapon: 'longbow', weaponName: 'Hanwang Bow (寒王弓)',
     desc: 'Arrows from afar · strikes with the bow up close. The veteran never misses',
     hp: 0.95, speed: 0.98, jump: 0.94, body: '#5a4630', accent: '#c9a227', fx: '#d4a017',
     stats: { HP: 3, Speed: 3, Power: 4, 'Atk Spd': 3, Reach: 5 },
