@@ -3939,9 +3939,24 @@ const LEAF = [[0, -8.5], [1.7, -5.2], [3.4, -6], [2.7, -1.8], [5.2, -4.2], [5.8,
 /* the Enforcer's friend: a rap star from the cold north, drawn as a person and facing us. Braids with rainbow clips, a neat beard,
  * a puffer jacket, a gold maple leaf on a chain, a microphone */
 const CLIPS = ['#ff4d5e', '#ff9d2e', '#ffe04a', '#4fd06a', '#45b4ff', '#b06bff', '#ff7ac8'];
+/* what he says into the microphone on his way in: from, to, words */
+const ADLIBS = [[27, 45, 'THE SIX!'], [49, 67, 'ICEMAN!']];
+/* said out loud by a voice that is already on this device, if it has one. Nothing goes over the internet */
+function sayAdlib(txt) {
+  const V = window.speechSynthesis;
+  if (!V || !window.SpeechSynthesisUtterance) return;
+  try {
+    const vs = V.getVoices().filter(v => v.localService && /^en/i.test(v.lang)); /* the first call only makes the browser load its list */
+    if (!txt || !Sound.ok() || !vs.length) return;
+    const u = new SpeechSynthesisUtterance(txt);
+    u.voice = ['Alex', 'Reed', 'Daniel', 'David', 'Aaron', 'Fred'].map(n => vs.find(v => v.name.includes(n))).find(Boolean) || vs.find(v => v.default) || vs[0];
+    u.lang = u.voice.lang; u.pitch = 0.75; u.rate = 1.1; u.volume = 1;
+    V.cancel(); V.speak(u);
+  } catch (e) { /* no voice: the words are on the screen */ }
+}
 function drawRapStar(c, x, t) {
   if (t < 18) return;
-  const walk = t < 42, a = t * 0.42, st = walk ? Math.sin(a) : 0, up = ease01(part01(t, 48, 55)) * (1 - part01(t, 96, 102)), nod = walk ? 0 : Math.sin(t * 0.45), by = walk ? -Math.abs(Math.cos(a)) * 2.5 : Math.abs(nod) * 1.2;
+  const walk = t < 70, a = t * 0.42, st = walk ? Math.sin(a) : 0, up = ease01(part01(t, 76, 83)) * (1 - part01(t, 124, 130)), say = ADLIBS.some(l => t >= l[0] && t < l[1] - 6) ? 0.55 + 0.45 * Math.sin(t * 1.1) : 0, nod = walk ? 0 : Math.sin(t * 0.45), by = walk ? -Math.abs(Math.cos(a)) * 2.5 : Math.abs(nod) * 1.2;
   const skin = '#c98f62', shade = '#a87047', hair = '#1c1412', coat = '#22252e', roll = '#343947';
   const tube = (pts, col, w) => { for (const [k, v] of [[INK, w + 3], [col, w]]) { c.strokeStyle = k; c.lineWidth = v; c.beginPath(); pts.forEach((p, n) => (n ? c.lineTo(...p) : c.moveTo(...p))); c.stroke(); } };
   c.save(); c.translate(x, 0); c.scale(1.06, 1.06); c.lineJoin = c.lineCap = 'round'; c.globalAlpha *= part01(t, 18, 22);
@@ -3969,7 +3984,7 @@ function drawRapStar(c, x, t) {
   c.beginPath(); c.moveTo(-13, -8); c.bezierCurveTo(-14, 8, -10, 18, 0, 19); c.bezierCurveTo(10, 18, 14, 8, 13, -8); c.bezierCurveTo(12, -20, -12, -20, -13, -8); c.closePath(); c.fillStyle = skin; c.fill(); c.strokeStyle = INK; c.lineWidth = 2; c.stroke();
   /* beard: a thin line down the cheeks, full on the chin, joined to the moustache */
   c.fillStyle = hair; c.beginPath(); c.moveTo(-13.2, -3); c.bezierCurveTo(-13.6, 9, -10, 18.6, 0, 19.4); c.bezierCurveTo(10, 18.6, 13.6, 9, 13.2, -3); c.bezierCurveTo(11.6, 4, 10.4, 7, 7.4, 7.2); c.quadraticCurveTo(3.6, 5, 0, 6.2); c.quadraticCurveTo(-3.6, 5, -7.4, 7.2); c.bezierCurveTo(-10.4, 7, -11.6, 4, -13.2, -3); c.closePath(); c.fill();
-  blob(c, 0, 10, 5.2, 2.7, '#b8665a', 0); strokeLine(c, -4.8, 9.7, 4.8, 9.5, '#5a2a22', 1.1);
+  blob(c, 0, 10, 5.2, 2.7, '#b8665a', 0); if (say) blob(c, 0, 10.2, 3.8, 1 + 2.4 * say, '#3a1512', 0); else strokeLine(c, -4.8, 9.7, 4.8, 9.5, '#5a2a22', 1.1);
   /* hair: a sharp hairline and rows of braids running back */
   c.beginPath(); c.moveTo(-13.6, -4); c.lineTo(-11.6, -9.6); c.lineTo(11.6, -9.6); c.lineTo(13.6, -4); c.bezierCurveTo(16.4, -25, -16.4, -25, -13.6, -4); c.closePath(); c.fillStyle = hair; c.fill(); c.strokeStyle = INK; c.lineWidth = 1.6; c.stroke();
   for (let k = -2; k < 3; k++) strokeLine(c, k * 4.6, -10, k * 3.6, -18.6 + Math.abs(k) * 0.9, shade, 0.9);
@@ -4493,31 +4508,32 @@ const EXEC = {
       },
       cue: [[22, s => { Sound.hit(false); sand(s, 210, 8); sand(s, 260, 8); }], ...[30, 40, 46, 52].map(t => [t, () => knock(520)]), [76, whoosh], [86, () => { for (const f of [233, 294, 349]) Sound.tone(f, f, 1.0, 'sawtooth', 0.09); }]] },
     /* he makes one call. A rap star from back home strolls in and calls somebody bigger: an owl, who takes them away */
-    { name: 'Friends in the North', len: 132, ext: 190, gone: 1,
-      m: [[8, 4, 26, 0.9], [108, 4, 26, 0.9], [124, 4, 26, 0.9]],
-      o: [[6, 10, -20, 0], [26, 10, -20, 0], [34, 8, 18, 0], [98, 8, 18, 0], [104, 26, -30, 0], [109, 22, -22, 0], [114, 26, -30, 0], [119, 22, -22, 0], [126, 8, 18, 0]],
-      lean: [[6, -0.08], [28, -0.08], [36, 0], [98, -0.1], [104, 0.02], [110, -0.1], [116, 0.02], [124, 0]], ht: [[0, 0], [8, 0.16], [26, 0.16], [34, 0], [78, 0], [90, -0.4], [102, -0.3], [108, 0.1], [114, -0.05], [120, 0.1], [132, 0]],
-      v: [STAND, [10, 62, 4, 0, 4], [70, 62, 4, 0, 4], [74, 62, 10, 0, 4], [84, 66, 110, 0.12, 4], [94, 84, 330, -0.1, 4], [102, 100, 620, 0, 4]], vf: [[34, 1], [60, -1]],
-      tag: [[6, 'look'], [72, 'fling', 5]],
-      hits: [[71, 0, 'tap', 0, 100]], end: [102, 0, 0, 'soft', 40],
+    { name: 'Friends in the North', len: 160, ext: 190, gone: 1,
+      m: [[8, 4, 26, 0.9], [136, 4, 26, 0.9], [152, 4, 26, 0.9]],
+      o: [[6, 10, -20, 0], [26, 10, -20, 0], [34, 8, 18, 0], [126, 8, 18, 0], [132, 26, -30, 0], [137, 22, -22, 0], [142, 26, -30, 0], [147, 22, -22, 0], [154, 8, 18, 0]],
+      lean: [[6, -0.08], [28, -0.08], [36, 0], [126, -0.1], [132, 0.02], [138, -0.1], [144, 0.02], [152, 0]], ht: [[0, 0], [8, 0.16], [26, 0.16], [34, 0], [106, 0], [118, -0.4], [130, -0.3], [136, 0.1], [142, -0.05], [148, 0.1], [160, 0]],
+      v: [STAND, [10, 62, 4, 0, 4], [98, 62, 4, 0, 4], [102, 62, 10, 0, 4], [112, 66, 110, 0.12, 4], [122, 84, 330, -0.1, 4], [130, 100, 620, 0, 4]], vf: [[34, 1], [88, -1]],
+      tag: [[6, 'look'], [100, 'fling', 5]],
+      hits: [[99, 0, 'tap', 0, 100]], end: [130, 0, 0, 'soft', 40],
       draw(c, s, over) {
-        const t = s.t;
-        if (!over) { drawRapStar(c, mix(330, 148, ease01(part01(t, 18, 42))), t); return; }
+        const t = s.t, sx = mix(330, 148, 1 - Math.pow(1 - part01(t, 18, 70), 1.7));
+        if (!over) { drawRapStar(c, sx, t); return; }
         if (t < 30 && t > 4) { const h = s.a('oh'); at(c, h.x, h.y - 2, 0.25, () => shape(c, [[-2.5, -7], [2.5, -7], [2.5, 6], [-2.5, 6]], '#2b2f38', 1.2)); }
         if (t >= 8 && t < 28) sceneText(c, s, 'RING RING', -62, -104, 20, '#2b4a8c', Math.min((t - 7) / 3, (28 - t) / 4));
+        for (const [a, b, txt] of ADLIBS) if (t >= a && t < b) sceneText(c, s, txt, sx, -192 - part01(t, a, b) * 8, 30 * (0.75 + 0.25 * part01(t, a, a + 4)), '#2b4a8c', Math.min((t - a + 1) / 3, (b - t) / 4));
         /* down out of the sky, feet first, and up again with somebody hanging from them */
-        if (t >= 54 && t < 103) {
-          const k = part01(t, 54, 71), v = sampleKeys(s.S.v, t), x = t < 71 ? mix(300, 62, ease01(k)) : v[0], y = t < 71 ? mix(-430, -96, 1 - (1 - k) * (1 - k)) : -(v[1] + 92);
-          drawOwl(c, x, y, t, t < 71 ? -0.25 * (1 - k) : 0);
+        if (t >= 82 && t < 131) {
+          const k = part01(t, 82, 99), v = sampleKeys(s.S.v, t), x = t < 99 ? mix(300, 62, ease01(k)) : v[0], y = t < 99 ? mix(-430, -96, 1 - (1 - k) * (1 - k)) : -(v[1] + 92);
+          drawOwl(c, x, y, t, t < 99 ? -0.25 * (1 - k) : 0);
         }
-        if (t >= 58 && t < 76) sceneText(c, s, 'HOO!', 214, -206, 34, '#b3261e', Math.min((t - 57) / 3, (76 - t) / 4));
-        if (t > 84) for (let i = 0; i < 5; i++) { /* a few feathers */
-          const n = t - 84 - i * 3, a = clamp(n / 4, 0, 1); if (n <= 0) continue;
+        if (t >= 86 && t < 104) sceneText(c, s, 'HOO!', 214, -206, 34, '#b3261e', Math.min((t - 85) / 3, (104 - t) / 4));
+        if (t > 112) for (let i = 0; i < 5; i++) { /* a few feathers */
+          const n = t - 112 - i * 3, a = clamp(n / 4, 0, 1); if (n <= 0) continue;
           const y = Math.min(-3, -190 - i * 14 + n * 4.4); at(c, 40 + i * 17 + Math.sin(n * 0.2 + i) * 12, y, y < -4 ? Math.sin(n * 0.2 + i) * 0.7 : 0.1, () => { c.globalAlpha *= a; blob(c, 0, 0, 7, 2.3, '#1d1a1c', 1.1); strokeLine(c, -6, 0, 6, 0, '#d9a93a', 1.2); });
         }
       },
-      cue: [...[8, 15].map(t => [t, () => { for (let i = 0; i < 4; i++) setTimeout(() => Sound.tone(i % 2 ? 880 : 1040, i % 2 ? 880 : 1040, 0.05, 'triangle', 0.14), i * 55); }]), ...[22, 28, 34, 40].map((t, i) => [t, () => { Sound.tone(80, 42, 0.16, 'sine', 0.5); if (i % 2) Sound.noise(0.07, 1300, 700, 1.2, 0.25); }]),
-        [57, () => { Sound.tone(330, 300, 0.2, 'sine', 0.34); setTimeout(() => Sound.tone(310, 250, 0.45, 'sine', 0.38), 260); }], [66, whoosh], [72, s => { whoosh(); sand(s, 40, 12); sand(s, 90, 12); }], [80, whoosh], [88, whoosh], [108, () => knock(300)]] },
+      cue: [[2, () => sayAdlib()], ...ADLIBS.map(l => [l[0], () => sayAdlib(l[2].toLowerCase())]), ...[8, 15].map(t => [t, () => { for (let i = 0; i < 4; i++) setTimeout(() => Sound.tone(i % 2 ? 880 : 1040, i % 2 ? 880 : 1040, 0.05, 'triangle', 0.14), i * 55); }]), ...[22, 28, 34, 40, 46, 52, 58, 64].map((t, i) => [t, () => { Sound.tone(80, 42, 0.16, 'sine', 0.5); if (i % 2) Sound.noise(0.07, 1300, 700, 1.2, 0.25); }]),
+        [85, () => { Sound.tone(330, 300, 0.2, 'sine', 0.34); setTimeout(() => Sound.tone(310, 250, 0.45, 'sine', 0.38), 260); }], [94, whoosh], [100, s => { whoosh(); sand(s, 40, 12); sand(s, 90, 12); }], [108, whoosh], [116, whoosh], [136, () => knock(300)]] },
   ],
 
   matador: [
