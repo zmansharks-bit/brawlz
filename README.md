@@ -13,7 +13,7 @@ Play it: https://zmansharks-bit.github.io/stick_brawl/
 | **Play a Friend** | Pick a hero and create a room. Send your friend the 4-character room code or the invite link (`?room=CODE`). Best of 3: first to 2 rounds wins. |
 | **Versus CPU** | Fight the computer on Easy, Normal or Hard. Choose the opponent or leave it on Random. |
 | **Story** | Six chapters for each hero, with scenes before and after every fight. The fifth chapter is the hero's rival and the sixth is the final. Progress is saved in the browser. |
-| **Tutorial** | Basics: seven short steps, then one round against an Easy opponent with half their health. Advanced: everything else every hero can do, from throws to combos, parries, feints and executions. It remembers where you stopped. |
+| **Tutorial** | Basics: seven short steps, then one round against an Easy opponent with half their health. Advanced: everything else every hero can do, from throws to combos, parries and executions. It remembers where you stopped. |
 | **Hero Tutorials** | Only what the picked hero does differently: their trick, their special and their own way to fill the gauge. |
 | **Training** | A practice dummy that gets its health back after your combo. Make it stand, block, attack or fight back, fill the special gauge, and practise executions. |
 | **Heroes** | The roster by faction, with each hero's playstyle, move list and tips. |
@@ -44,11 +44,11 @@ On every visit a short intro trailer plays after the loading screen. Skip it wit
 | Launcher | `↓` + `S` |
 | Air attacks | `↑` then `A` or `S` |
 | Air grab (Grapplers only) | `↑` then `D` |
-| Grab, or feint during a heavy wind-up | `D` |
-| Feint, then grab | `S`, `D`, `D` |
-| Feint, then low | `S`, `D`, then `↓` + `A` |
+| Grab | `D` |
+| Feint (Shinobi and Matador only) | `D` during the wind-up of `S` |
 | Combo | land `A`, then `S`, then dash at them and go on with `A` |
-| Red finisher | `A`, `A`, `S` if they block |
+| More chains | mix `A` and `S`, different for every hero |
+| Long grab (Highlander, Berserker, Reveler, Enforcer) | `D` while your chain glows red |
 | Special (when the gauge is full) | `W` |
 | Block | hold the arrow that points away from your opponent |
 
@@ -71,8 +71,10 @@ On phones and tablets a touch pad appears: a floating stick on the left and atta
 - **Charge:** toward + `S`. If it is blocked, you still move first.
 - **Perfect parry:** tap away once, just before the hit. It stuns them just long enough for one light, not for a heavy or a grab.
 - **Combos:** if a light lands, the heavy or launcher after it lands too, twice a combo. `A` with each arrow fits in once. After a heavy you can dash at them once and go on. In the air up to 6 hits connect. Later hits do less damage.
-- **Feints:** `D` during the wind-up of a heavy calls it off. Then `D` again grabs at once and `↓` + `A` goes low at once. A feinted low that lands can be followed with `A`.
-- **Red attacks** cannot be blocked or parried. The attacker glows, then flashes red with the word DODGE: jump or dash, you have half a second. `A`, `A`, `S` is a red finisher when they block the first two. The Berserker's and the Reveler's roars and the Centurion's catapult are red too.
+- **Chains:** every hero has four or five of their own, made of plain `A` and `S` presses. `A`, `A`, `A` works for everybody. Some start with a heavy; those only go on if the last blow touched, hit or block. The Moves screen lists them.
+- **Feints:** only the Shinobi and the Matador have them. `D` during the wind-up of a heavy calls it off. Then `D` again grabs at once and `↓` + `A` goes low at once. A feinted low that lands can be followed with `A`.
+- **Red attacks** cannot be blocked or parried. The attacker glows, then flashes red with the word DODGE: jump or dash, you have half a second. The Highlander, the Berserker, the Reveler and the Enforcer end their heavy chains with one. The Berserker's and the Reveler's roars and the Centurion's catapult are red too.
+- **The long grab:** while one of those four glows red at the end of a chain, `D` drops the swing and he runs in to grab from far away. Blocking and crouching do not help. Jump it, or press `D` early to break free. If he misses, hit him.
 - **Markers:** one dark arrow is a light attack, two amber arrows a heavy.
 - **Rings on the sand** show where the Centurion's arrows or catapult stone will land. Step out of an amber ring or block. Jump or dash out of a red one.
 - **Grabs** beat a standing block. They are high, so crouching ducks them. Press `D` early to break free. After a grab, press `D` to strike or hold `←` / `→` to throw. Grapplers can also catch a jumping opponent: `D` in the air.
