@@ -4,7 +4,7 @@
   --ink: #1f1a17;
   --ink-soft: rgba(31, 26, 23, 0.55);
   --red: #a8322a;
-  --serif: "Luminari", "Palatino Linotype", "Palatino", "Book Antiqua", Georgia, serif;
+  --head: "Barlow Condensed", "Avenir Next Condensed", "DIN Condensed", "Roboto Condensed", "Arial Narrow", sans-serif;
 }
 
 * {
@@ -105,7 +105,7 @@ button:disabled {
 
 .title h1 {
   margin: 0;
-  font-family: var(--serif);
+  font-family: var(--head);
   font-weight: 900;
   font-size: clamp(22px, 8vh, 48px);
   letter-spacing: 0.02em;
@@ -119,7 +119,7 @@ button:disabled {
 
 .title .sub {
   margin: 0;
-  font-family: var(--serif);
+  font-family: var(--head);
   font-size: clamp(11px, 3.2vh, 16px);
   color: var(--ink-soft);
 }
@@ -154,7 +154,7 @@ button:disabled {
 
 .card .label {
   text-align: center;
-  font-family: var(--serif);
+  font-family: var(--head);
   font-weight: 900;
   font-size: clamp(10px, min(3vh, 1.7vw), 16px);
   line-height: 1.15;
@@ -212,7 +212,7 @@ button:disabled {
 }
 
 #infoName {
-  font-family: var(--serif);
+  font-family: var(--head);
   font-weight: 900;
   font-size: clamp(14px, 4.4vh, 22px);
 }
@@ -355,7 +355,7 @@ button:disabled {
 
 .lobby-card h2 {
   margin: 0;
-  font-family: var(--serif);
+  font-family: var(--head);
   font-size: clamp(16px, 5vh, 26px);
 }
 
@@ -580,7 +580,7 @@ button.story {
 
 .story-head h2 {
   margin: 0;
-  font-family: var(--serif);
+  font-family: var(--head);
   font-size: clamp(16px, 5.5vh, 28px);
 }
 
@@ -637,13 +637,13 @@ button.story {
 }
 
 .stage-no {
-  font-family: var(--serif);
+  font-family: var(--head);
   color: var(--red);
   font-size: clamp(12px, 3.6vh, 17px);
 }
 
 .stage-name {
-  font-family: var(--serif);
+  font-family: var(--head);
   font-weight: 900;
   font-size: clamp(16px, 5.4vh, 26px);
 }
@@ -724,7 +724,7 @@ button.story {
 }
 
 #talkName {
-  font-family: var(--serif);
+  font-family: var(--head);
   font-weight: 900;
   color: var(--red);
   font-size: clamp(14px, 4.4vh, 20px);
@@ -732,7 +732,7 @@ button.story {
 
 #talkText {
   margin-top: 0.6vh;
-  font-family: var(--serif);
+  font-family: var(--head);
   font-weight: 700;
   font-size: clamp(14px, 4.6vh, 22px);
   line-height: 1.45;
@@ -773,7 +773,7 @@ button.story {
 
 .result-card h2 {
   margin: 0;
-  font-family: var(--serif);
+  font-family: var(--head);
   font-size: clamp(22px, 8vh, 40px);
   color: var(--red);
 }
@@ -799,7 +799,7 @@ button.story {
 }
 
 #resultStats b {
-  font-family: var(--serif);
+  font-family: var(--head);
   font-size: clamp(16px, 5vh, 24px);
 }
 
@@ -855,7 +855,7 @@ button.survival {
 }
 
 .result-stats b {
-  font-family: var(--serif);
+  font-family: var(--head);
   font-size: clamp(15px, 4.6vh, 22px);
 }
 
@@ -935,7 +935,7 @@ button.survival {
 }
 
 .rank-table td.sc {
-  font-family: var(--serif);
+  font-family: var(--head);
   font-weight: 900;
   color: var(--red);
 }
@@ -996,7 +996,7 @@ button.pill {
 
 .guide-card h3 {
   margin: 0;
-  font-family: var(--serif);
+  font-family: var(--head);
   font-size: 19px;
   color: var(--red);
 }
@@ -1044,7 +1044,7 @@ button.pill {
   align-items: center;
   justify-content: center;
   text-align: center;
-  font-family: var(--serif);
+  font-family: var(--head);
   font-weight: 900;
   font-size: 22px;
 }
@@ -1203,8 +1203,9 @@ kbd {
    Everything below overrides the older rules above.
    ===================================================================== */
 :root {
-  --serif: "Cinzel", "Trajan Pro", "Copperplate", "Palatino Linotype", "Palatino", "Book Antiqua", Georgia, serif;
-  --book: "Palatino Linotype", "Palatino", "Book Antiqua", Georgia, serif;
+  /* type: a bold condensed sans for titles, buttons and labels; the system font for running text */
+  --head: "Barlow Condensed", "Avenir Next Condensed", "DIN Condensed", "Roboto Condensed", "Arial Narrow", sans-serif;
+  --text: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --gold: #d9ae3c;
   --gold-hi: #f6d568;
   --gold-deep: #4f3a10;
@@ -1217,8 +1218,11 @@ body { background-color: var(--night); }
 
 /* ---------- buttons ---------- */
 button {
-  font-family: var(--serif);
-  letter-spacing: 0.02em;
+  font-family: var(--head);
+  font-weight: 700;
+  font-size: clamp(14px, 4.1vh, 20px);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
   background: linear-gradient(180deg, #fbf3dc 0%, #e7d7ae 100%);
 }
 button.primary {
@@ -1249,7 +1253,7 @@ select:focus-visible,
 }
 button.pill {
   margin-left: 0;
-  font-family: var(--serif);
+  font-family: var(--head);
   background: rgba(23, 17, 14, 0.55);
   color: var(--sand);
   border: 1.5px solid rgba(217, 174, 60, 0.7);
@@ -1260,43 +1264,30 @@ button.pill {
 /* ---------- screens ---------- */
 .screen { background: radial-gradient(ellipse at 50% 40%, rgba(32, 23, 18, 0.74) 0%, rgba(13, 9, 7, 0.94) 100%); }
 
-/* logo */
+/* logo: heavy slanted capitals with a hard two-step shadow */
 .logo {
   margin: 0;
-  font-family: "Cinzel Decorative", "Cinzel", "Trajan Pro", "Copperplate", Georgia, serif;
+  font-family: var(--head);
   font-weight: 900;
-  line-height: 1;
-  letter-spacing: 0.03em;
-  font-size: clamp(40px, min(17vh, 16vw), 120px);
-  color: #f2c94c;
-  background: linear-gradient(180deg, #fff6d0 0%, #f6d568 34%, #d49a1c 62%, #8a5a0a 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  filter: drop-shadow(0 0.04em 0 #4a0f0d) drop-shadow(0 0.1em 0.16em rgba(0, 0, 0, 0.7));
+  font-style: italic;
+  line-height: 0.9;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  font-size: clamp(54px, min(26vh, 22vw), 168px);
+  color: #f6ecd0;
+  text-shadow: 0.035em 0.04em 0 #b3261e, 0.07em 0.08em 0 #120c0a;
 }
 .logo-sub {
-  display: flex;
-  align-items: center;
-  gap: 0.9em;
   margin: 0.5em 0 0;
-  font-family: var(--serif);
+  font-family: var(--head);
   font-weight: 700;
-  font-size: clamp(9px, 2.6vh, 16px);
-  letter-spacing: 0.42em;
+  font-style: italic;
+  font-size: clamp(12px, 3.6vh, 24px);
+  letter-spacing: 0.16em;
   text-transform: uppercase;
   white-space: nowrap;
-  color: var(--sand);
+  color: #e9c04c;
 }
-.logo-sub::before,
-.logo-sub::after {
-  content: "";
-  flex: 1;
-  height: 1px;
-  background: linear-gradient(90deg, rgba(217, 174, 60, 0), rgba(217, 174, 60, 0.9));
-}
-.logo-sub::after { transform: scaleX(-1); }
-.logo-sub span { margin-right: -0.42em; }
 
 /* ---------- loading ---------- */
 #loading {
@@ -1332,22 +1323,15 @@ button.pill {
   font-weight: 600;
 }
 #enterBtn {
-  margin-top: 4vh;
-  height: clamp(40px, 11vh, 58px);
-  padding: 0 1.8em;
-  font-size: clamp(15px, 4.4vh, 22px);
+  margin-top: 5vh;
+  height: clamp(42px, 11.5vh, 62px);
+  padding: 0 1.9em;
+  font-size: clamp(17px, 5vh, 26px);
   animation: bzPulse 1.6s ease-in-out infinite;
 }
 @keyframes bzPulse {
   0%, 100% { box-shadow: 0 3px 0 var(--gold-deep), 0 0 0 0 rgba(246, 213, 104, 0.6); }
   50% { box-shadow: 0 3px 0 var(--gold-deep), 0 0 0 12px rgba(246, 213, 104, 0); }
-}
-.load-tip {
-  margin: 2.6vh 0 0;
-  min-height: 2.8em;
-  color: #a8997a;
-  font-size: clamp(10px, 2.6vh, 13px);
-  line-height: 1.4;
 }
 
 /* ---------- intro trailer layer ---------- */
@@ -1387,7 +1371,7 @@ button.pill {
   flex-direction: column;
   justify-content: center;
 }
-#home .logo { font-size: clamp(34px, min(15vh, 9.4vw), 92px); }
+#home .logo { font-size: clamp(46px, min(21vh, 12.5vw), 128px); }
 .home-menu {
   display: flex;
   flex-direction: column;
@@ -1402,14 +1386,15 @@ button.pill {
   width: 100%;
   height: clamp(32px, 8.6vh, 50px);
   padding: 0 1em;
-  font-size: clamp(13px, 3.6vh, 19px);
+  font-size: clamp(15px, 4.4vh, 24px);
   text-align: left;
   white-space: nowrap;
   transition: transform 0.08s;
 }
 .home-menu button small {
-  font: 600 0.62em -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  letter-spacing: 0.02em;
+  font: 600 0.56em var(--text);
+  letter-spacing: 0.01em;
+  text-transform: none;
   opacity: 0.7;
   text-shadow: none;
 }
@@ -1472,11 +1457,12 @@ button.pill {
   flex: 1;
   min-width: 0;
   margin: 0;
-  font-family: var(--serif);
-  font-weight: 900;
-  font-size: clamp(16px, 5.4vh, 32px);
+  font-family: var(--head);
+  font-weight: 800;
+  font-size: clamp(18px, 6.4vh, 40px);
   line-height: 1.1;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
   color: var(--gold-hi);
   text-shadow: 0 2px 0 #3a0c0a;
   white-space: nowrap;
@@ -1486,17 +1472,17 @@ button.pill {
 button.back {
   height: clamp(28px, 7.4vh, 40px);
   padding: 0 0.9em;
-  font-size: clamp(11px, 3vh, 15px);
+  font-size: clamp(12px, 3.4vh, 17px);
 }
 .mode-chip {
   padding: 0.3em 0.9em;
   border-radius: 999px;
   background: var(--gold);
   color: #1f1a17;
-  font-family: var(--serif);
+  font-family: var(--head);
   font-weight: 700;
-  font-size: clamp(10px, 2.8vh, 14px);
-  letter-spacing: 0.12em;
+  font-size: clamp(11px, 3.2vh, 16px);
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   white-space: nowrap;
 }
@@ -1518,7 +1504,7 @@ button.back {
   margin-bottom: clamp(2px, 0.8vh, 6px);
   padding-bottom: 2px;
   border-bottom: 1px solid rgba(217, 174, 60, 0.55);
-  font-family: var(--serif);
+  font-family: var(--head);
   font-weight: 700;
   font-size: clamp(8px, 2.4vh, 13px);
   letter-spacing: 0.12em;
@@ -1557,8 +1543,9 @@ button.back {
   background: #1f1a17;
   color: #f3ead2;
   font-weight: 700;
-  font-size: clamp(7.5px, min(2.7vh, 1.25vw), 14px);
-  letter-spacing: 0.02em;
+  font-size: clamp(9px, min(3.2vh, 1.5vw), 17px);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   white-space: nowrap;
 }
 #roster .card.selected {
@@ -1654,9 +1641,9 @@ img.flag {
   gap: 0.7em;
   white-space: nowrap;
 }
-#infoName { letter-spacing: 0.03em; font-size: clamp(14px, min(4.4vh, 2.7vw), 22px); }
+#infoName { font-weight: 800; letter-spacing: 0.03em; text-transform: uppercase; font-size: clamp(16px, min(5.2vh, 3.1vw), 27px); }
 #infoCountry {
-  font-family: var(--serif);
+  font-family: var(--head);
   font-weight: 700;
   font-size: clamp(9px, min(2.8vh, 1.5vw), 14px);
   letter-spacing: 0.12em;
@@ -1758,7 +1745,7 @@ select {
   padding: 0.4em 0.3em;
   background: #1f1a17;
   color: #f3ead2;
-  font-family: var(--serif);
+  font-family: var(--head);
   font-weight: 700;
   font-size: clamp(9px, min(2.8vh, 1.6vw), 14px);
   letter-spacing: 0.06em;
@@ -1783,7 +1770,7 @@ select {
   max-height: 36%;
   overflow: auto;
   color: #efe3c0;
-  font: italic 500 clamp(11px, 3vh, 15.5px)/1.42 var(--book);
+  font: italic 500 clamp(11px, 3vh, 15.5px)/1.42 var(--text);
 }
 #sagaLadder {
   flex: 1;
@@ -1812,7 +1799,7 @@ select {
 #sagaLadder .no {
   flex: none;
   width: 1.5em;
-  font-family: var(--serif);
+  font-family: var(--head);
   font-weight: 900;
   font-size: 1.1em;
   color: var(--crimson);
@@ -1820,7 +1807,7 @@ select {
 #sagaLadder img.flag { width: 1.9em; height: auto; aspect-ratio: 3 / 2; }
 #sagaLadder .nm {
   flex: none;
-  font-family: var(--serif);
+  font-family: var(--head);
   font-weight: 700;
 }
 #sagaLadder .ti {
@@ -1828,7 +1815,7 @@ select {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-family: var(--book);
+  font-family: var(--text);
   font-style: italic;
   color: rgba(31, 26, 23, 0.72);
 }
@@ -1867,7 +1854,10 @@ select {
 }
 .lobby-card h2,
 .result-card h2,
-.guide-card h3 { letter-spacing: 0.04em; }
+.guide-card h3 { font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; }
+.guide-card h3 { font-size: 24px; }
+#talkName { font-weight: 800; text-transform: uppercase; }
+#sagaLadder .nm { font-size: 1.12em; letter-spacing: 0.02em; }
 #roomCode { color: var(--crimson); }
 #installGuide,
 #controlsGuide,
@@ -1878,7 +1868,7 @@ select {
 #resultSub {
   max-width: 34em;
   margin: 1vh auto 2vh;
-  font: 600 clamp(12px, 3.4vh, 16px)/1.45 var(--book);
+  font: 600 clamp(12px, 3.4vh, 16px)/1.45 var(--text);
   color: rgba(31, 26, 23, 0.8);
 }
 #resultStats:empty { display: none; }
@@ -1897,12 +1887,33 @@ select {
 #talkFlag[src=""] { display: none; }
 #talkName { color: var(--crimson); letter-spacing: 0.04em; }
 #talkText {
-  font-family: var(--book);
+  font-family: var(--text);
   font-weight: 600;
   font-size: clamp(13px, 4.1vh, 20px);
   line-height: 1.42;
 }
 .talk-box.narr #talkText { font-style: italic; font-weight: 500; }
+
+/* How to Play lives behind a small round button in the corner of the menu */
+#home .corner-help {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  right: max(14px, env(safe-area-inset-right));
+  z-index: 2;
+  width: clamp(30px, 8vh, 42px);
+  height: clamp(30px, 8vh, 42px);
+  padding: 0;
+  border-radius: 50%;
+  font-size: clamp(17px, 4.8vh, 25px);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0;
+  background: rgba(23, 17, 14, 0.62);
+  color: var(--sand);
+  border: 1.5px solid rgba(217, 174, 60, 0.75);
+  box-shadow: none;
+}
+#home .corner-help:active { transform: none; box-shadow: none; }
 .talk-box.narr #talkName { color: rgba(31, 26, 23, 0.6); }
 
 #charGuide h3 img.flag {
@@ -1933,3 +1944,24 @@ select {
 @media (min-height: 440px) {
   .info-top { flex-wrap: wrap; row-gap: 0; }
 }
+
+/* ---------- win screen buttons (the words and the fighter are drawn on the canvas) ---------- */
+#winUi {
+  position: absolute;
+  z-index: 44;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.45em;
+  transform: translateX(-50%);
+}
+#winUi button {
+  min-width: 0;
+  padding: 0.5em 0.3em;
+  font-size: 1em;
+  white-space: nowrap;
+  border-color: #b98f2b;
+  box-shadow: 0 3px 0 var(--gold-deep);
+}
+#winUi button:active { box-shadow: 0 1px 0 var(--gold-deep); }
+#winUi #winAgain { grid-column: 1 / -1; padding: 0.42em 0.3em; font-size: 1.3em; }
+#winUi.solo #winMenu { grid-column: 1 / -1; }

@@ -41,10 +41,11 @@ On phones and tablets a touch pad appears: a floating stick on the left and atta
 - **Block** by holding away from your opponent. **Overhead** attacks must be blocked standing, **low** attacks crouching, and **high** attacks can be ducked.
 - **Perfect parry:** start blocking at the last moment. The attacker is left dazed, and a grab on a dazed fighter becomes a punish.
 - **Grabs** beat blocking. Press `D` early to break free. After a grab, press `D` to strike or hold `←` / `→` to throw.
-- **Launcher:** `↓` + `S` pops the opponent into the air. Keep pressing `A` to juggle.
+- **Launcher:** `↓` + `S` pops the opponent into the air. Keep pressing `A` to juggle: they float at first and fall faster with every hit. It is the only attack that launches, and it recovers slowly, so a launcher that misses or is blocked can be punished.
 - **Special:** hits given, taken and blocked fill the gauge. A full gauge unlocks the hero's special, which opens with a cut-in.
 - **Signature feat:** every hero has a feat of their own (for example, three perfect parries for the Centurion). Doing it three times fills the special gauge at once.
 - **Execution:** win a round with a heavy attack and the loser is left open for a finisher with `D`.
+- **Win screen:** when a match ends, the winner does their own victory move and you choose Rematch, Change hero or Main menu. Nothing restarts by itself.
 
 ## Heroes
 
@@ -104,13 +105,13 @@ Changes made in this fork (2026):
 
 - Renamed to Brawlz and restyled as a Roman arena; all text in English.
 - Nine heroes representing nine countries, grouped into four factions, including a new fighter, the Enforcer.
-- Duel mechanics: blocking heights, perfect parries, grabs with strikes and throws, punishes, a launcher and air juggles, signature feats, special cut-ins, executions, best of five, no stamina bar.
+- Duel mechanics: blocking heights, perfect parries, grabs with strikes and throws, punishes, a launcher and air juggles, signature feats, special cut-ins, executions, a win screen with a victory move for every hero, best of five, no stamina bar.
 - A loading screen, an intro trailer, a main menu, a hero roster with move lists, CPU difficulty levels, a tutorial and a six-chapter story for every hero.
 - A separate online room prefix, so Brawlz rooms never mix with rooms of the original game. Uploading scores to a global ranking is disabled.
 
 Third-party:
 
 - [PeerJS](https://github.com/peers/peerjs), MIT License, loaded from a CDN at runtime.
-- [Cinzel](https://fonts.google.com/specimen/Cinzel) and [Cinzel Decorative](https://fonts.google.com/specimen/Cinzel+Decorative) by Natanael Gama, SIL Open Font License, loaded from Google Fonts at runtime.
+- [Barlow Condensed](https://fonts.google.com/specimen/Barlow+Condensed) by Jeremy Tribby, SIL Open Font License, loaded from Google Fonts at runtime.
 
 This fork is released under the same Apache License 2.0. If you reuse it, keep the license, the `NOTICE` file and the credit above.

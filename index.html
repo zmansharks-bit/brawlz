@@ -19,12 +19,12 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='96' fill='%237c1614'/%3E%3Ccircle cx='256' cy='256' r='206' fill='none' stroke='%23d9ae3c' stroke-width='14'/%3E%3Cpath d='M296 262 L414 122' stroke='%23e9e2cf' stroke-width='16' stroke-linecap='round'/%3E%3Cg stroke='%23f3ead2' stroke-width='24' stroke-linecap='round' fill='none'%3E%3Ccircle cx='230' cy='160' r='42' fill='%237c1614'/%3E%3Cpath d='M230 202 L220 312 M220 312 L172 404 M220 312 L278 400 M226 232 L296 262 M226 232 L162 276'/%3E%3C/g%3E%3C/svg%3E">
   <link rel="apple-touch-icon" id="appleIcon" href="">
 
-  <!-- Roman capitals for titles and buttons; the game falls back to local serif fonts when offline -->
+  <!-- Barlow Condensed for titles, buttons and labels; the game falls back to local condensed fonts when offline -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=Cinzel+Decorative:wght@700;900&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,600;0,700;0,800;1,700;1,800;1,900&display=swap">
 
-  <link rel="stylesheet" href="style.css?v=70">
+  <link rel="stylesheet" href="style.css?v=79">
   <script src="https://unpkg.com/peerjs@1.5.1/dist/peerjs.min.js"></script>
 </head>
 <body>
@@ -54,11 +54,10 @@
     <section id="loading" class="screen">
       <div class="load-inner">
         <h1 class="logo">Brawlz</h1>
-        <p class="logo-sub"><span>Arena of Nations</span></p>
+        <p class="logo-sub">Arena of Nations</p>
         <div class="load-bar" id="loadBar"><div id="loadFill"></div></div>
-        <p id="loadMsg">Raising the arena…</p>
+        <p id="loadMsg">Loading…</p>
         <button id="enterBtn" class="primary hidden" type="button">Enter the Arena</button>
-        <p id="loadTip" class="load-tip"></p>
       </div>
     </section>
 
@@ -69,16 +68,16 @@
 
     <!-- main menu -->
     <section id="home" class="screen hidden">
+      <button id="mHow" class="corner-help" type="button" aria-label="How to play" title="How to play">?</button>
       <div class="home-col">
         <h1 class="logo">Brawlz</h1>
-        <p class="logo-sub"><span>Arena of Nations</span></p>
+        <p class="logo-sub">Arena of Nations</p>
         <nav class="home-menu">
           <button id="mFriend" class="primary" type="button">Play a Friend <small>online · room code</small></button>
           <button id="mCpu" type="button">Versus CPU <small>easy · normal · hard</small></button>
           <button id="mStory" type="button">Story <small>a saga for every hero</small></button>
           <button id="mTutorial" type="button">Tutorial <small>learn to fight</small></button>
           <button id="mHeroes" type="button">Heroes <small>factions · moves · tips</small></button>
-          <button id="mHow" type="button">How to Play <small>keyboard controls</small></button>
         </nav>
         <p id="menuMsg"></p>
       </div>
@@ -207,6 +206,13 @@
       </div>
     </div>
 
+    <!-- win screen buttons: laid over the winner's victory move when a match ends -->
+    <div id="winUi" class="hidden">
+      <button id="winAgain" class="primary" type="button">Rematch</button>
+      <button id="winHero" type="button">Change hero</button>
+      <button id="winMenu" type="button">Main menu</button>
+    </div>
+
     <!-- iOS: add to the Home Screen for fullscreen -->
     <div id="installGuide" class="hidden">
       <div class="guide-card">
@@ -262,6 +268,6 @@
     </div>
   </div>
 
-  <script src="script.js?v=70"></script>
+  <script src="script.js?v=79"></script>
 </body>
 </html>

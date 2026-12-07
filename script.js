@@ -34,19 +34,30 @@ const STA = { n: 12, n2: 12, n3: 24, lp: 12, sw: 18, j: 8, k: 12, p: 6, bh: 20, 
 const KO_SLOW = 30; /* the first sim frames after a knockout run at half speed (slow-motion finish) */
 const HURT_W = 36, HURT_H = 114;
 const NET_TIMEOUT = 8000;
-const PHASE = { INTRO: 0, FIGHT: 1, KO: 2 };
+const PHASE = { INTRO: 0, FIGHT: 1, KO: 2, WIN: 3 };
+/* a finished match leaves the knockout banner up for WIN_AT frames, then the win screen takes over;
+ * its buttons appear WIN_UI_AT frames into the winner's victory move */
+const WIN_AT = 112, WIN_UI_AT = 64;
 const ST = { IDLE: 0, WALK: 1, AIR: 2, ATK: 3, HIT: 4, DASH: 5, KO: 6, GUARD: 7, BLOCK: 8, GRAB: 9, HELD: 10, DOWN: 11 };
 /* Duel moves: grab phases. REACH = trying to grab, HOLD = got them (can be broken), FWD/BACK = throws,
  * PUNISH = lift-and-slam on a dazed opponent, EXEC/EXEC2 = executions on a beaten opponent. */
 const GP = { REACH: 1, HOLD: 2, FWD: 3, BACK: 4, PUNISH: 5, EXEC: 6, EXEC2: 7, STRIKE: 8 };
 /* a match is best of 5 (first to 3 rounds); a launched fighter can be juggled a few times before dropping */
 const WIN_ROUNDS = 3, MATCH_END_FRAMES = 150, JUGGLE_MAX = 4;
+/* Air combos. A launched fighter shoots up fast (LAUNCH_V, with LAUNCH_RISE times normal gravity), then drifts down
+ * slowly: never faster than LAUNCH_FALL, plus JUGGLE_SINK for every juggle hit after the first, so long juggles end
+ * by themselves. Each juggle hit pops them back up by JUGGLE_POP (a little less every time). While helpless in the
+ * air their hit area stretches down and out by JUGGLE_BOX, so follow-ups connect. */
+const LAUNCH_V = 19.6, LAUNCH_RISE = 1.6, LAUNCH_FLOAT = 0.5, LAUNCH_FALL = 3.2, JUGGLE_SINK = 1.3;
+const JUGGLE_POP = 8.2, JUGGLE_POP_STEP = 0.8, JUGGLE_BOX_X = 12, JUGGLE_BOX_Y = 45;
 const GRAB_FROM = 16, GRAB_TO = 21, GRAB_TOTAL = 46, GRAB_RANGE = 62, HOLD_FRAMES = 64, TECH_WINDOW = 24;
 const FWD_REL = 15, FWD_TOTAL = 42, BACK_REL = 30, BACK_TOTAL = 54, LIFT_TOTAL = 62, EXEC_TOTAL = 84, DOWN_FRAMES = 36, FINISH_FRAMES = 200;
 const METER_MAX = 100, GUARD_MAX = 100, PARRY_WINDOW = 10, GUARD_RANGE = 280;
 const SK = { hip: 52, torso: 40, neck: 5, headR: 11, upper: 22, fore: 22, thigh: 28, shin: 27 };
 const INK = '#1f1a17', PAPER = '#e6ddc5', PAPER_LIGHT = '#f3ead2', RED = '#a8322a';
-const SERIF = '"Cinzel","Trajan Pro","Copperplate","Palatino Linotype","Palatino","Book Antiqua",Georgia,serif';
+/* type: a bold condensed sans for titles, banners and labels; the system font for running text */
+const HEAD = '"Barlow Condensed","Avenir Next Condensed","DIN Condensed","Roboto Condensed","Arial Narrow",sans-serif';
+const SANS = 'system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif';
 const TAU = Math.PI * 2;
 
 /* ----------------------------- 무기 / 캐릭터 정의 -----------------------------
@@ -597,7 +608,8 @@ const SWEEP = {
   legs: [[3, 10, -8], [8, 58, -3], [14, 56, -3]], legBase: [14, 0],
   hits: [{ from: 7, to: 12, arm: 'foot', dmg: 7, kb: 5, up: 6, lv: 'l', trip: true }],
 };
-/* down + heavy: a rising swing that pops the opponent into the air, where further hits juggle them */
+/* down + heavy: a rising swing that pops the opponent into the air, where further hits juggle them.
+ * It is the only attack that launches, and its recovery is long: missed or blocked, it leaves a real opening. */
 const LAUNCHER = {
   total: 30, noWeak: true, lunge: [6, 3],
   main: [[4, -8, 30, 1.0], [8, 30, -6, -0.7], [11, 22, -36, -1.35], [16, 18, -36, -1.4]],
@@ -743,7 +755,7 @@ for (const ch of [...CHARACTERS, ...SOLDIERS]) {
   ch.punch = buildMoveKeys(ch, JSON.parse(JSON.stringify(WEAPONS[ch.weapon].grip2 !== null ? { ...PUNCH, ...PUNCH_TWO_HANDED } : { ...PUNCH })));
   ch.lowPoke = buildMoveKeys(ch, tm({ ...LOW_POKE }, (kit && kit.t.lp) || 16, 2));
   ch.sweep = buildMoveKeys(ch, tm({ ...SWEEP }, 26, 6));
-  ch.launcher = buildMoveKeys(ch, tm({ ...LAUNCHER }, 20, 4));
+  ch.launcher = buildMoveKeys(ch, tm({ ...LAUNCHER }, 20, 18));
   ch.fac = FACTION_OF[ch.id] || null;
   if (NATION[ch.id]) { ch.flag = NATION[ch.id][0]; ch.country = NATION[ch.id][1]; }
   if (kit) {
@@ -759,8 +771,8 @@ for (const ch of [...CHARACTERS, ...SOLDIERS]) {
   const lvl = (mv, lv, hv) => { if (mv) for (const h of mv.hits) { if (!h.lv) h.lv = lv; if (hv) h.hv = true; } };
   lvl(ch.attack, 'h'); lvl(ch.attack2, 'm'); lvl(ch.attack3, 'o', true); lvl(ch.special, 'm', true);
   lvl(ch.kick, 'm'); lvl(ch.airKick, 'o'); lvl(ch.punch, 'h');
-  /* any hero hit that throws the opponent high counts as a launcher */
-  if (kit) for (const k of Object.values(MOVE_PROP)) if (ch[k] && k !== 'special') for (const h of ch[k].hits) if ((h.up ?? 3) >= 11) h.launch = true;
+  /* only the launcher throws the opponent into the air: no other attack pops them up high */
+  if (kit) for (const k of Object.values(MOVE_PROP)) if (ch[k] && k !== 'special' && k !== 'launcher') for (const h of ch[k].hits) { delete h.launch; if ((h.up ?? 3) > 8) h.up = 8; }
   if (!ch.guard.off) ch.guard.off = ch.idle.off;
   CHAR[ch.id] = ch;
 }
@@ -896,7 +908,10 @@ function computePose(p, now) {
   const style = kit || ch;
   const A = p.af >= 0 ? moveOf(p) : null;
   let m, o, lean, GA = null;
-  if (A && A.guardArms) {
+  const VD = victoryOf(p), VP = VD ? victoryPose(p, VD, style, now) : null;
+  if (VP) {
+    m = VP.m; o = VP.o; lean = VP.lean; GA = VP;
+  } else if (A && A.guardArms) {
     m = style.guard.main.slice();
     o = A.offPunch ? sampleKeys(A.offK, p.af) : (style.guard.off || style.idle.off).slice();
     lean = sampleKeys(A.leanK, p.af)[0];
@@ -959,7 +974,7 @@ function computePose(p, now) {
   const low = (p.cr && p.st !== ST.HIT && p.st !== ST.KO) || (A && A.crouch);
   if (low) { crouch += 24; lean += 0.1; }
 
-  const hip = { x: 0, y: -SK.hip + crouch + bob };
+  const hip = { x: 0, y: -SK.hip + crouch + bob - (VP ? VP.hop : 0) };
   const sh = { x: hip.x + Math.sin(lean) * SK.torso, y: hip.y - Math.cos(lean) * SK.torso };
   const hd = { x: sh.x + Math.sin(lean * 1.1) * (SK.neck + SK.headR), y: sh.y - Math.cos(lean * 1.1) * (SK.neck + SK.headR) };
 
@@ -971,7 +986,7 @@ function computePose(p, now) {
     if (Math.sin(w) * wd.rest > room) w = Math.asin(clamp(room / wd.rest, -1, 1));
   }
   let offArm, ow;
-  if (wd.grip2 !== null && p.st !== ST.HIT && p.st !== ST.KO && p.st !== ST.DOWN && p.st !== ST.HELD && !(A && A.offPunch) && !(p.st === ST.GRAB && !(GA && GA.two))) {
+  if (wd.grip2 !== null && p.st !== ST.HIT && p.st !== ST.KO && p.st !== ST.DOWN && p.st !== ST.HELD && !(A && A.offPunch) && !((p.st === ST.GRAB || VP) && !(GA && GA.two))) {
     ow = w;
     const g2 = grip > 0 ? -14 : wd.grip2;
     offArm = ik(sh.x, sh.y, mainArm.hx + Math.cos(w) * g2, mainArm.hy + Math.sin(w) * g2, SK.upper, SK.fore, 1);
@@ -1004,6 +1019,7 @@ function computePose(p, now) {
     fb = A.tuck ? A.tuck.slice() : [-16, 0];
   }
   if (GA && GA.ff && p.g) { ff = GA.ff; fb = GA.fb || [-16, 0]; }
+  if (VP && VP.hop) { ff = [ff[0], ff[1] - VP.hop]; fb = [fb[0], fb[1] - VP.hop]; }
   if (p.st === ST.HELD) { ff = [8, 0]; fb = [-10, 0]; const hp = heldPath(game && game.players[1 - p.idx]); if (hp && hp.tag === 'kneel') { ff = [22, 0]; fb = [-24, 0]; } }
   const legF = ik(hip.x, hip.y, ff[0], ff[1], SK.thigh, SK.shin, -1);
   const legB = ik(hip.x, hip.y, fb[0], fb[1], SK.thigh, SK.shin, -1);
@@ -1015,6 +1031,8 @@ function computePose(p, now) {
     kf: { x: legF.ex, y: legF.ey }, ff: { x: legF.hx, y: legF.hy },
     kb: { x: legB.ex, y: legB.ey }, fb: { x: legB.hx, y: legB.hy },
   };
+  if (GA && GA.drop) pose.drop = GA.drop;
+  if (VP) pose.vic = VP;
   const rot = A && A.rotK ? sampleKeys(A.rotK, p.af)[0] : GA && GA.rot ? GA.rot : 0;
   if (rot) rotatePose(pose, rot);
   return pose;
@@ -1059,7 +1077,7 @@ function hurtbox(p, ox = p.x, oy = p.y) {
   const hh = HURT_H * (p.cr ? 0.62 : 1);
   const s = p.hs, w = HURT_W * s, h = hh * s, cy = oy - hh / 2;
   /* a launched fighter is easier to reach: the box stretches down and out a little, so juggles connect */
-  const jx = p.lau && !p.g && p.st === ST.HIT ? 10 : 0, jy = jx ? 70 : 0;
+  const jx = p.lau && !p.g && p.st === ST.HIT ? JUGGLE_BOX_X : 0, jy = jx ? JUGGLE_BOX_Y : 0;
   return { x0: ox - w / 2 - jx, x1: ox + w / 2 + jx, y0: cy - h / 2, y1: cy + h / 2 + jy };
 }
 
@@ -1170,7 +1188,11 @@ function simStep() {
   } else g.projs.length = 0;
   for (const p of P) storePrevSeg(p);
 
-  if (g.phase === PHASE.KO && g.pt >= KO_FRAMES + (matchWinner(g) !== -2 ? MATCH_END_FRAMES : 0)) { if (g.tut) g.tut.exit = 1; else if (!g.trailer) nextRound(); }
+  if (g.phase === PHASE.KO) {
+    /* a round ends after the knockout banner; a finished match goes to the win screen sooner (a story chapter keeps its longer banner) */
+    const mw = matchWinner(g), end = mw === -2 ? KO_FRAMES : g.onMatchEnd ? KO_FRAMES + MATCH_END_FRAMES : WIN_AT;
+    if (g.pt >= end) { if (g.tut) g.tut.exit = 1; else if (!g.trailer) nextRound(); }
+  } else if (g.phase === PHASE.WIN && g.again) { g.again = 0; rematch(g); }
 }
 
 /* who has won the match: 0 or 1, -1 for a draw, -2 while it is still going */
@@ -1184,13 +1206,31 @@ function nextRound() {
   const g = game, mw = matchWinner(g);
   if (mw !== -2) {
     if (g.onMatchEnd && g.onMatchEnd(mw)) return;
-    /* rematch: scores wiped, the fighters walk in again */
-    g.round = 0;
-    for (const p of g.players) { p.wins = 0; p.mp = 0; p.sig = 0; p.drunk = 0; }
+    startVictory(g, mw);
+    return;
   }
   g.round++;
   g.phase = PHASE.INTRO; g.pt = 0; g.winner = -1;
   for (const p of g.players) resetPlayer(p);
+}
+
+/* the match is over: the winner turns to the crowd and celebrates on the win screen until somebody asks for a rematch or leaves */
+function startVictory(g, mw) {
+  g.phase = PHASE.WIN; g.pt = 0; g.again = 0;
+  const w = g.players[mw];
+  if (w && w.st !== ST.KO) {
+    w.af = -1; w.mv = 'n'; w.df = 0; w.dz = 0; w.ex = 0; w.cr = 0; w.hit = 0; w.bs = 0; w.gp = 0; w.vx = 0; w.vz = 0;
+    w.st = ST.IDLE; w.f = w.x < W / 2 ? 1 : -1;
+  }
+  emit({ k: 'win', w: mw });
+}
+
+/* rematch: scores wiped, the fighters walk in again */
+function rematch(g) {
+  g.round = 1;
+  for (const p of g.players) { p.wins = 0; p.mp = 0; p.sig = 0; p.drunk = 0; resetPlayer(p); }
+  g.phase = PHASE.INTRO; g.pt = 0; g.winner = -1;
+  emit({ k: 'again' });
 }
 
 /* first round: the fighters walk in from the sides one after the other */
@@ -1326,6 +1366,8 @@ function updatePlayer(p, inp, opp, ctrl) {
     let mv = moveOf(p);
     if (p.af >= 0) {
       p.af++;
+      /* a launcher that landed recovers twice as fast, so the juggle can start */
+      if (p.mv === 'la' && p.lcn && p.af > mv.lastHitEnd && p.af < mv.total - 1) p.af++;
       if (p.g) for (const [f, v] of mv.lunges) if (p.af === f) p.vx = p.f * v * ch.speed;
       if (mv.roar && p.af === mv.roar.f) doRoar(p, opp);
       if (fireFrames(mv).includes(p.af)) fireArrow(p, mv.arrow);
@@ -1352,7 +1394,7 @@ function updatePlayer(p, inp, opp, ctrl) {
     }
 
     // 새 동작을 시작하기 전에 먼저 상대 쪽으로 돌아선다 (공격 버튼을 누르고 있어도 뒤로 돌 수 있게)
-    if (p.af < 0 && p.df <= 0 && Math.abs(opp.x - p.x) > 6) p.f = toward;
+    if (p.af < 0 && p.df <= 0 && Math.abs(opp.x - p.x) > 6 && game.phase !== PHASE.WIN) p.f = toward;
 
     /* duels: an attack cannot be dashed out of, its recovery has to be sat through */
     const canDash = p.bd > 0 && p.dcd <= 0 && p.df <= 0 && (p.af < 0 || (!duel && p.af > mv.lastHitEnd)) && (p.g || !p.ad) && !(duel && (p.ex || p.lk > 0));
@@ -1367,7 +1409,7 @@ function updatePlayer(p, inp, opp, ctrl) {
     const free = p.af < 0 && p.df <= 0 && !(p.lk > 0);
     /* light chains: the next attack can be started from the recovery of the last one */
     const chainOK = duel && ctrl && p.af >= 0 && p.g && p.df <= 0 && p.af > mv.lastHitEnd + 2
-      && ((p.cs >= 0 && ch.chainSeq && p.cs < ch.chainSeq.length - 1) || (p.mv === 'la' && p.lcn)); /* a launcher that landed can be followed up at once */
+      && p.cs >= 0 && ch.chainSeq && p.cs < ch.chainSeq.length - 1;
     if (free && ctrl && p.bsp > 0 && p.g) {
       p.bsp = 0;
       if (p.mp >= METER_MAX) {
@@ -1446,16 +1488,22 @@ function updatePlayer(p, inp, opp, ctrl) {
     p.cr = p.af >= 0 ? (moveOf(p).crouch ? 1 : 0) : (down && p.g && p.df <= 0 ? 1 : 0);
     if (duel && ctrl && p.bg > 0 && p.g && p.af < 0 && p.df <= 0 && !p.mount && !(p.lk > 0)) { p.bg = 0; p.cs = -1; p.cw = 0; startGrab(p, opp, down); }
   }
-  if (p.bj > 0) p.bj--;
-  if (p.ba > 0) p.ba--;
+  /* a button pressed while a launcher that landed is still recovering is remembered until the fighter can move again */
+  const keep = p.mv === 'la' && p.lcn && p.af >= 0;
+  if (p.bj > 0 && !keep) p.bj--;
+  if (p.ba > 0 && !keep) p.ba--;
   if (p.bd > 0) p.bd--;
   if (p.bsp > 0) p.bsp--;
-  if (p.bu > 0) p.bu--;
+  if (p.bu > 0 && !keep) p.bu--;
   if (p.bg > 0) p.bg--;
   if (p.jTap > 0) p.jTap--;
 
   if (p.st === ST.HIT || p.st === ST.KO || p.st === ST.BLOCK || p.st === ST.DOWN) { p.vx *= p.g ? 0.85 : 0.99; p.vz *= p.g ? 0.85 : 0.99; }
-  if (!(p.df > 0 && !p.g)) p.vy += GRAVITY * (p.lau && p.st === ST.HIT ? 0.72 : 1); /* a launched fighter hangs in the air a little */
+  if (p.lau && p.st === ST.HIT && !p.g) {
+    /* launched: up fast, then a slow drift down that gets quicker with every juggle hit (a spike at the end drops them at once) */
+    p.vy += GRAVITY * (p.vy < 0 ? LAUNCH_RISE : LAUNCH_FLOAT);
+    if ((p.jg || 0) < JUGGLE_MAX) p.vy = Math.min(p.vy, LAUNCH_FALL + JUGGLE_SINK * Math.max(0, (p.jg || 0) - 1));
+  } else if (!(p.df > 0 && !p.g)) p.vy += GRAVITY;
   p.x += p.vx; p.y += p.vy; p.z += p.vz;
   if (p.z < Z_MIN) { p.z = Z_MIN; if (p.vz < 0) p.vz = 0; }
   if (p.z > Z_MAX) { p.z = Z_MAX; if (p.vz > 0) p.vz = 0; }
@@ -1663,9 +1711,9 @@ function damage(att, def, h, pt) {
         /* juggle: a launched fighter who is hit again pops back up, a little lower each time */
         def.jg = (def.jg || 0) + 1;
         if (def.jg >= JUGGLE_MAX) { def.vy = 7; def.vx = dir * 6; } /* spiked down: the juggle is over */
-        else { def.vy = -Math.max(5.5, 9 - def.jg * 1.2); def.vx = dir * Math.min(h.kb, 1.4); }
+        else { def.vy = -(JUGGLE_POP - def.jg * JUGGLE_POP_STEP); def.vx = dir * Math.min(h.kb, 1.2); }
       } else if (h.launch && def.hp > 0) {
-        def.lau = 1; def.jg = 0; def.vx = dir * 0.8; def.vy = -Math.min(h.up ?? 12, 13);
+        def.lau = 1; def.jg = 0; def.vx = dir * 0.6; def.vy = -LAUNCH_V;
         if (att.af >= 0) att.lcn = 1;
       } else if (att.af >= 0 && !h.proj) {
         /* stagger: hit by one part of a move or chain, they reel long enough for the next part to connect */
@@ -1783,6 +1831,101 @@ function connectGrab(p, opp, down) {
 
 const ease01 = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 const mix = (a, b, t) => a + (b - a) * t;
+
+/* ----------------------------- victory moves: what the winner of a match does on the win screen -----------------------------
+ * Same keyframes as an attack: m / o = main and off hand [frame, x, y, weapon angle] from the shoulder, lean, cr (crouch),
+ * hop (height off the sand), ff / fb (feet). Frame ranges: two = both hands on the weapon, hide = weapons put away,
+ * aim / nock = the bow points at the sky / an arrow is on the string, cup = the wineskin is out, shake = arms trembling.
+ * snd = [frame, sound]. After the last keyframe the pose is simply held. quote = the line under the winner's name. */
+const VICTORY = {
+  /* Shinobi: flicks both blades clean, slides them home on his back, then a hand seal and a short bow */
+  liubei: { quote: 'The wind does not announce itself.',
+    m: [[8, 30, 16, 0.55], [12, 34, 22, 0.75], [20, 20, 2, -0.6], [30, -2, -28, 1.95], [36, -6, -22, 2.0], [46, 12, 6, 2.0]],
+    o: [[10, 26, 18, 0.4], [16, 30, 24, 0.7], [24, 16, 0, -0.5], [34, -4, -26, 2.05], [40, -8, -20, 2.1], [48, 13, 7, 2.1]],
+    lean: [[8, 0.12], [16, 0.16], [30, -0.06], [46, 0], [72, 0], [84, 0.36], [106, 0.36], [120, 0]],
+    hide: [38, 1e9], snd: [[10, 'swing'], [14, 'swing'], [38, 'click'], [41, 'click']] },
+  /* Highlander: plants the axe, beats his chest twice, then roars at the sky with a fist in the air */
+  guanyu: { quote: 'Tell the hills who won today.',
+    m: [[10, 14, 36, -1.5], [14, 12, 42, -1.52]],
+    o: [[10, 12, 12, 0], [18, 16, -4, 0], [22, 4, 2, 0], [27, 16, -6, 0], [31, 4, 2, 0], [37, 14, -4, 0], [46, 8, -42, 0], [104, 8, -42, 0], [120, 14, 14, 0]],
+    lean: [[10, 0], [22, 0.06], [37, 0], [46, -0.22], [104, -0.22], [120, 0]],
+    shake: [46, 100], snd: [[14, 'thud'], [22, 'thump'], [31, 'thump'], [46, 'roar']] },
+  /* Berserker: throws both arms wide and howls at the stands, then stamps forward */
+  zhangfei: { quote: 'Bring a bigger one tomorrow.',
+    m: [[10, 16, -30, -1.2], [18, 6, -42, -1.75], [74, 6, -42, -1.75], [84, 26, -8, -0.5]],
+    o: [[10, -6, -24, 0], [18, -22, -34, 0], [74, -22, -34, 0], [84, -16, 10, 0]],
+    lean: [[10, -0.05], [18, -0.3], [74, -0.3], [84, 0.22], [120, 0.16]],
+    cr: [[0, 0], [74, 0], [84, 10], [120, 7]],
+    shake: [18, 74], snd: [[18, 'roar'], [84, 'thud']] },
+  /* Reveler: uncorks his wineskin, drinks deep, wipes his mouth and toasts the crowd */
+  drunkfei: { quote: 'To the loser! He is buying.',
+    m: [[12, 14, 30, -1.5]],
+    o: [[10, 10, 8, 0], [22, 12, -22, 0], [70, 12, -24, 0], [80, 20, -6, 0], [90, 8, -18, 0], [98, 22, -10, 0], [112, 22, -40, 0], [150, 22, -40, 0], [170, 20, -36, 0]],
+    lean: [[10, 0], [22, -0.3], [70, -0.34], [80, 0.05], [98, 0.08], [112, -0.12], [170, -0.1]],
+    tilt: [[14, 0], [22, -2.65], [70, -2.65], [80, -0.3], [112, 0]],
+    cup: [12, 1e9], sway: 1, snd: [[26, 'gulp'], [38, 'gulp'], [50, 'gulp'], [62, 'gulp'], [112, 'cheer']] },
+  /* Centurion: fist to the chest, then the gladius straight up for Rome */
+  caocao: { quote: 'Discipline wins. It always has.',
+    m: [[12, 16, 10, -1.0], [32, 16, 8, -1.1], [44, 8, -42, -1.57]],
+    o: [[8, 14, 6, 0], [14, 5, 3, 0], [36, 5, 3, 0], [46, -8, 24, 0]],
+    lean: [[12, 0.04], [32, 0.04], [44, -0.1], [120, -0.08]],
+    snd: [[14, 'thump'], [44, 'ring']] },
+  /* Medjay: spins the weapon overhead, snaps it behind the back and holds an open palm out */
+  zhaoyun: { quote: 'Fast enough to be forgiven.',
+    m: [[8, 8, -36, -1.6], [16, 6, -40, -4.7], [24, 6, -40, -7.9], [32, 6, -40, -11.0], [40, 6, -40, -14.1], [50, -14, 10, -16.2]],
+    o: [[8, 10, 4, 0], [40, 6, -8, 0], [50, 32, -12, 0]],
+    lean: [[8, -0.05], [40, -0.08], [50, 0.1], [120, 0.08]],
+    cr: [[0, 0], [40, 0], [50, 10], [120, 9]],
+    ff: [[0, 14, 0], [40, 14, 0], [50, 24, 0]], fb: [[0, -12, 0], [40, -12, 0], [50, -22, 0]],
+    snd: [[10, 'whirl'], [20, 'whirl'], [30, 'whirl'], [50, 'thud']] },
+  /* Halberdier: one great overhead sweep, then the halberd comes to rest across his shoulders */
+  lubu: { quote: 'Next.',
+    m: [[10, 12, -30, -1.3], [18, 0, -44, -1.9], [26, -10, -36, -2.7], [34, 14, -12, -3.14]],
+    o: [[10, 0, 0, 0], [26, -10, -30, 0], [36, -24, -12, 0]],
+    two: [0, 26],
+    lean: [[10, -0.1], [26, -0.16], [36, -0.05], [120, -0.06]],
+    snd: [[18, 'heavy'], [36, 'thud']] },
+  /* Deadeye: looses one arrow straight up, shades his eyes to watch it, and flinches when it comes back down */
+  huangzhong: { quote: 'I was aiming for the laurels.',
+    m: [[10, 16, -10, -0.6], [22, 10, -36, -1.35], [60, 10, -36, -1.35], [76, 18, -2, -0.3], [150, 20, 4, -0.2]],
+    o: [[10, 10, 6, 0], [22, 9, -30, 0], [34, 4, -11, 0], [44, 4, -11, 0], [46, 8, -22, 0], [60, 10, -30, 0], [70, 6, -34, 0], [122, 6, -34, 0], [136, 8, 14, 0]],
+    lean: [[10, -0.05], [22, -0.2], [60, -0.24], [76, -0.12], [124, -0.14], [130, -0.32], [142, 0]],
+    aim: [20, 62], nock: [24, 44], shot: 44,
+    snd: [[44, 'twang'], [128, 'thud']] },
+  /* Enforcer: stick over his head in both hands, three jumps, then a big pull-down fist pump */
+  enforcer: { quote: 'Scoreboard.',
+    m: [[10, 14, -20, -0.2], [18, 12, -42, 0], [26, 12, -36, 0], [34, 12, -43, 0], [42, 12, -36, 0], [50, 12, -43, 0], [64, 16, 24, 1.0]],
+    o: [[10, 0, 0, 0], [58, 0, 0, 0], [66, 14, -38, 0], [74, 12, -2, 0], [92, 12, 0, 0], [112, 10, 12, 0]],
+    two: [0, 56],
+    hop: [[14, 0], [20, 13], [26, 0], [30, 0], [36, 13], [42, 0], [46, 0], [52, 11], [58, 0]],
+    lean: [[10, 0], [50, -0.08], [64, 0], [66, -0.1], [74, 0.3], [92, 0.28], [112, 0.05]],
+    cr: [[0, 0], [66, 0], [74, 12], [92, 12], [112, 0]],
+    snd: [[20, 'cheer'], [74, 'thump']] },
+};
+
+/* the winner's victory move: only on the win screen */
+function victoryOf(p) {
+  const g = game;
+  if (!g || g.phase !== PHASE.WIN || p.st === ST.KO || matchWinner(g) !== p.idx) return null;
+  return VICTORY[p.c] || null;
+}
+
+function victoryPose(p, V, style, now) {
+  const t = game.pt, i = style.idle.main, io = style.idle.off || [0, 0, 0];
+  const m = sampleKeys([[0, i[0], i[1], nearAngle(i[2], V.m[0][3])], ...V.m], t);
+  const o = sampleKeys([[0, io[0], io[1], io[2] || 0], ...V.o], t);
+  const inR = r => !!r && t >= r[0] && t <= r[1];
+  if (inR(V.shake)) { m[0] += Math.sin(t * 1.9) * 1.5; o[0] += Math.cos(t * 2.3) * 1.5; o[1] += Math.sin(t * 2.9) * 1.2; }
+  const br = Math.sin(now * 0.004 + p.idx * 2);
+  m[1] += br * 1.2; o[1] += br;
+  return {
+    m, o, lean: sampleKeys([[0, style.idle.lean || 0], ...V.lean], t)[0] + (V.sway ? Math.sin(now * 0.004) * 0.05 : 0),
+    cr: V.cr ? sampleKeys(V.cr, t)[0] : 0, hop: V.hop ? sampleKeys(V.hop, t)[0] : 0,
+    ff: V.ff ? sampleKeys(V.ff, t) : null, fb: V.fb ? sampleKeys(V.fb, t) : null,
+    tilt: V.tilt ? sampleKeys(V.tilt, t)[0] : 0,
+    two: inR(V.two), hide: inR(V.hide), aim: inR(V.aim), nock: inR(V.nock), cup: inR(V.cup),
+  };
+}
 
 /* ----------------------------- scenes: every fighter's own grab strike / punish (p) and execution (x) -----------------------------
  * Times are sim frames from the start of the scene. All positions are in the attacker's space (x forward, y up from the ground).
@@ -1931,10 +2074,12 @@ const SCN = {
       hits: [[9, 0, 'bam'], [37, 0, 'shot'], [45, 0, 'shot']], end: [52, 10, -6, 'shot'] },
   },
   enforcer: {
-    p: { name: 'Drop the Gloves', len: 58, ext: 80,
-      m: [[6, -10, -6, -2.7], [44, -10, -6, -2.7]],
-      o: [[6, 30, -10, 0], [9, 6, -4, 0], [11, 38, -12, 0], [15, 8, -2, 0], [18, 38, -10, 0], [22, 6, -2, 0], [25, 38, -12, 0], [31, -8, 12, 0], [36, 26, -44, 0], [44, 18, -36, 0]],
-      lean: [[6, 0.1], [11, 0.35], [15, 0.1], [18, 0.38], [22, 0.1], [25, 0.4], [31, -0.25], [36, 0.3], [46, 0.05]],
+    /* stick and gloves hit the sand (`drop`: from which frame to which), both fists fly, then he scoops the stick back up */
+    p: { name: 'Drop the Gloves', len: 64, ext: 80, drop: [3, 55],
+      m: [[6, 12, -8, -1.3], [15, 10, -6, -1.3], [18, 40, -12, -1.3], [22, 10, -4, -1.3], [31, 12, -8, -1.3], [45, 12, -10, -1.0], [51, 0, 40, 0], [55, 0, 42, 0], [60, 14, 22, 0.6]],
+      o: [[6, 30, -10, 0], [9, 6, -4, 0], [11, 38, -12, 0], [15, 8, -2, 0], [22, 6, -2, 0], [25, 38, -12, 0], [31, -8, 12, 0], [36, 26, -44, 0], [44, 18, -36, 0], [52, 4, 12, 0]],
+      lean: [[6, 0.1], [11, 0.35], [15, 0.1], [18, 0.38], [22, 0.1], [25, 0.4], [31, -0.25], [36, 0.3], [46, 0.05], [51, 0.6], [55, 0.62], [61, 0.1]],
+      cr: [[0, 0], [45, 0], [51, 38], [55, 40], [62, 0]],
       v: [[0, 38, 60, 0, 60], [8, 30, 60, 0, 60], [11, 32, 60, -0.1, 60], [17, 30, 60, 0.02, 60], [18, 32, 60, -0.12, 60], [24, 30, 60, 0, 60], [25, 33, 60, -0.14, 60], [35, 32, 60, 0, 60], [36, 36, 70, -0.5, 60]],
       hits: [[11, 0.2, 'bam'], [18, 0.2, 'bam'], [25, 0.2, 'bam']], end: [36, 4, -11, 'bam'] },
     x: { name: 'Top Shelf', len: 84, ext: 80, two: [16, 84],
@@ -2008,6 +2153,7 @@ function sceneAnim(p, style, S) {
     ff: S.ff ? sampleKeys(S.ff, t) : null, fb: S.fb ? sampleKeys(S.fb, t) : null,
     cr: S.cr ? sampleKeys(S.cr, t)[0] : 0, rot: S.rot ? sampleKeys(S.rot, t)[0] : 0,
     two: !!S.two && t >= S.two[0] && t <= S.two[1],
+    drop: S.drop && t >= S.drop[0] && t < S.drop[1] ? t - S.drop[0] + 1 : 0,
   };
 }
 
@@ -2501,12 +2647,12 @@ function drawTutorial(c) {
     : (FINE_POINTER ? S.d : S.dt || S.d).replace(/\{([ASD])\}/g, (m, k) => K[k]);
   const bw = 600, bx = (W - bw) / 2, by = 112;
   c.save();
-  c.font = '600 15px sans-serif';
+  c.font = `600 15px ${SANS}`;
   const lines = wrapText(c, text, bw - 36), bh = 40 + lines.length * 20 + 8;
   c.fillStyle = 'rgba(243,234,210,0.94)'; c.strokeStyle = INK; c.lineWidth = 2.5;
   c.beginPath(); c.roundRect(bx, by, bw, bh, 10); c.fill(); c.stroke();
   c.textBaseline = 'alphabetic'; c.textAlign = 'left';
-  c.font = `900 19px ${SERIF}`; c.fillStyle = RED;
+  c.font = `800 23px ${HEAD}`; c.fillStyle = RED;
   c.fillText(done ? 'Tutorial complete' : `${T.i + 1} / ${N}  ·  ${S.t}`, bx + 18, by + 26);
   if (!done) {
     /* progress pips for this step */
@@ -2516,13 +2662,13 @@ function drawTutorial(c) {
       c.strokeStyle = INK; c.lineWidth = 1.5; c.stroke();
     }
   }
-  c.font = '600 15px sans-serif'; c.fillStyle = INK;
+  c.font = `600 15px ${SANS}`; c.fillStyle = INK;
   lines.forEach((ln, i) => c.fillText(ln, bx + 18, by + 50 + i * 20));
-  if (FINE_POINTER && !done) { c.font = '700 11px sans-serif'; c.fillStyle = 'rgba(31,26,23,0.5)'; c.textAlign = 'right'; c.fillText('Enter: skip this step', bx + bw - 4, by + bh + 14); }
+  if (FINE_POINTER && !done) { c.font = `700 11px ${SANS}`; c.fillStyle = 'rgba(31,26,23,0.5)'; c.textAlign = 'right'; c.fillText('Enter: skip this step', bx + bw - 4, by + bh + 14); }
   if (T.ok > 0) {
     const a = clamp(T.ok / 20, 0, 1);
     c.globalAlpha = a; c.textAlign = 'center';
-    c.font = `900 40px ${SERIF}`; c.lineWidth = 6; c.strokeStyle = PAPER_LIGHT; c.strokeText('Nice!', W / 2, by + bh + 54);
+    c.font = `italic 900 50px ${HEAD}`; c.lineWidth = 6; c.strokeStyle = PAPER_LIGHT; c.strokeText('Nice!', W / 2, by + bh + 54);
     c.fillStyle = '#2e7d4f'; c.fillText('Nice!', W / 2, by + bh + 54);
   }
   c.restore();
@@ -3727,6 +3873,10 @@ function onHostData(d) {
         inp.jc = d.jc | 0; inp.ac = d.ac | 0; inp.dc = d.dc | 0; inp.sc = d.sc | 0; inp.uc = d.uc | 0; inp.g = !!d.g; inp.gc = d.gc | 0; inp.dx = Math.sign(d.dx | 0);
       }
       break;
+    case 'again':
+      /* the guest pressed Rematch on the win screen */
+      if (game && game.phase === PHASE.WIN) game.again = 1;
+      break;
     case 'bye':
       if (game) onDisconnect('Opponent left.');
       else { net.conn = null; lobbyMsg('Opponent cancelled. Still waiting...'); }
@@ -4061,6 +4211,11 @@ window.addEventListener('keydown', e => {
     return;
   }
   if (e.code === 'Enter' && !e.repeat && game && game.tut) { tutSkip(); return; }
+  if (winUiOn) {
+    /* win screen: Enter asks for a rematch, the fight keys do nothing */
+    if (e.code === 'Enter' && !e.repeat) { e.preventDefault(); $('winAgain').click(); }
+    return;
+  }
   const k = KEYMAP[e.code];
   if (!k || !game) return;
   e.preventDefault();
@@ -4383,6 +4538,17 @@ function handleEvent(ev) {
       sparks(ev.x, ev.y, 10, 'rgba(31,26,23,', 5);
       fx.shake = Math.max(fx.shake, 8);
       break;
+    case 'win':
+      /* the win screen opens with a fanfare and the crowd */
+      Sound.tone(392, 392, 0.16, 'triangle', 0.24);
+      setTimeout(() => Sound.tone(523, 523, 0.16, 'triangle', 0.24), 150);
+      setTimeout(() => Sound.tone(784, 784, 0.5, 'triangle', 0.26), 300);
+      Sound.noise(1.6, 700, 1500, 0.4, 0.22);
+      fx.combo = null;
+      break;
+    case 'again':
+      fx.flash = Math.max(fx.flash, 0.55); fx.parts.length = 0;
+      break;
     case 'execd':
       Sound.hit(true);
       fx.flash = 0.8;
@@ -4516,6 +4682,7 @@ function resize() {
   buildBackground();
   cachePadRects();
   sizePreviews();
+  if (winUiOn) placeWinUi();
 }
 
 function currentTheme() {
@@ -4942,6 +5109,20 @@ function drawBow(c, p, pose, ink) {
   const drawing = nextFire != null && p.af < nextFire;
   const long = weaponId(p) === 'longbow';
   const span = long ? 36 : 30, belly = long ? 18 : 14;
+  if (pose.vic && pose.vic.aim) {
+    /* victory shot: the bow points at the sky, the string hand holds the arrow until it is let go */
+    const ang = SKY_SHOT, ca = Math.cos(ang), sa = Math.sin(ang);
+    c.save(); c.translate(mh.x, mh.y); c.rotate(ang);
+    c.strokeStyle = '#8a6230'; c.lineWidth = 3.6; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(-4, -span); c.quadraticCurveTo(belly, 0, -4, span); c.stroke();
+    c.restore();
+    const tip = s => [mh.x - 4 * ca - s * span * sa, mh.y - 4 * sa + s * span * ca];
+    const [ax, ay] = tip(-1), [bx, by] = tip(1);
+    c.strokeStyle = 'rgba(60,50,40,0.8)'; c.lineWidth = 1;
+    c.beginPath(); c.moveTo(ax, ay); if (pose.vic.nock) c.lineTo(oh.x, oh.y); c.lineTo(bx, by); c.stroke();
+    if (pose.vic.nock) drawArrow(c, { x: oh.x + ca * 26, y: oh.y + sa * 26, vx: ca, vy: sa });
+    return;
+  }
   const swinging = !drawing && p.af >= 0 && mv && mv.hits && mv.hits.length;
   c.save();
   c.translate(mh.x, mh.y);
@@ -5328,7 +5509,7 @@ function drawPrompt(c, x, y, key, text, col, now, timer) {
   c.save();
   const pulse = 1 + Math.sin(now * 0.014) * 0.06;
   c.translate(clamp(x, 90, W - 90), Math.max(60, y)); c.scale(pulse, pulse);
-  c.font = '900 15px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.font = `900 15px ${SANS}`; c.textAlign = 'center'; c.textBaseline = 'middle';
   const kw = c.measureText(key).width + 14, tw = c.measureText(text).width, w = kw + tw + 22;
   c.fillStyle = 'rgba(243,234,210,0.94)'; c.strokeStyle = col; c.lineWidth = 2.5;
   c.beginPath(); c.roundRect(-w / 2, -14, w, 28, 8); c.fill(); c.stroke();
@@ -5412,6 +5593,17 @@ function drawSkate(c, knee, foot, col) {
 
 /* things worn on the back, drawn before the body: cape, quiver */
 function drawBackGear(c, ch, p, pose, now, ink) {
+  if (pose.vic && pose.vic.hide && weaponId(p) === 'twin') {
+    /* blades put away: two lacquered scabbards cross his back, the hilts stand up behind the shoulders */
+    for (const [dx, dy, ang] of [[-5, 2, 2.05], [-1, 3, 2.4]]) {
+      drawWeapon(c, 'twin', pose.sh.x + dx, pose.sh.y + dy, ang, p.ws, now, ink);
+      c.save(); c.translate(pose.sh.x + dx, pose.sh.y + dy); c.rotate(ang); c.scale(p.ws, p.ws);
+      c.fillStyle = '#23262c'; c.strokeStyle = ink; c.lineWidth = 1;
+      c.beginPath(); c.roundRect(2.2, -3, 37, 6, 2.4); c.fill(); c.stroke();
+      c.fillStyle = '#b3261e'; c.fillRect(8, -3, 3, 6);
+      c.restore();
+    }
+  }
   if (ch.id === 'caocao') drawCape(c, p, pose, now);
   if (ch.id === 'huangzhong') {
     const { hip, sh } = pose;
@@ -5584,7 +5776,8 @@ function drawFighter(c, p, now, ox, oy, alpha) {
   if (amv && amv.puck && p.af < amv.puck.f) { c.fillStyle = '#17171a'; c.beginPath(); c.ellipse(52, -5, 8, 3.6, 0, 0, TAU); c.fill(); }
 
   /* back arm (and the second sword of a twin-blade fighter) */
-  if (weaponId(p) === 'twin' && !rag) drawWeapon(c, 'twin', pose.oh.x, pose.oh.y, pose.ow, p.ws, now, ink);
+  const away = !!(pose.vic && pose.vic.hide); /* weapons put away during a victory move */
+  if (weaponId(p) === 'twin' && !rag && !away) drawWeapon(c, 'twin', pose.oh.x, pose.oh.y, pose.ow, p.ws, now, ink);
   limb(c, pose.sh, pose.oe, pose.oh, softInk, 4.2);
 
   limb(c, pose.hip, pose.kb, pose.fb, softInk, 4.6);
@@ -5603,18 +5796,44 @@ function drawFighter(c, p, now, ox, oy, alpha) {
   /* main weapon and front arm */
   const wid = weaponId(p);
   if (wid === 'bow' || wid === 'longbow') drawBow(c, p, pose, ink);
-  else if (!rag) drawWeapon(c, wid, pose.mh.x, pose.mh.y, pose.w, p.ws, now, ink, pose.grip);
+  else if (!rag && pose.drop) drawDropped(c, ch, wid, pose, p, now, ink);
+  else if (!rag && !away) drawWeapon(c, wid, pose.mh.x, pose.mh.y, pose.w, p.ws, now, ink, pose.grip);
   limb(c, pose.sh, pose.me, pose.mh, ink, 4.6);
 
-  const glove = ch.id === 'enforcer';
+  const glove = ch.id === 'enforcer' && !pose.drop;
   c.fillStyle = glove ? ch.body : ink;
   c.beginPath(); c.arc(pose.mh.x, pose.mh.y, glove ? 4.6 : 3.2, 0, TAU); c.fill();
   if (glove) { c.strokeStyle = ink; c.lineWidth = 1.2; c.stroke(); }
   c.beginPath(); c.arc(pose.oh.x, pose.oh.y, glove ? 4.2 : 2.8, 0, TAU); c.fill();
   if (glove) c.stroke();
+  if (pose.vic && pose.vic.cup) drawWineskin(c, pose.oh.x, pose.oh.y, pose.vic.tilt, ink);
 
   c.restore();
   return pose;
+}
+
+/* A weapon thrown down for a fist fight: it falls out of the hand and lies flat on the sand until the fighter
+ * picks it up again. `pose.drop` counts the frames since it was let go. The Enforcer's gloves land next to it. */
+const DROP_AT = [23, -2.6];
+function drawDropped(c, ch, wid, pose, p, now, ink) {
+  const k = clamp(pose.drop / 7, 0, 1), e = k * k, wd = WEAPONS[wid];
+  /* its shadow on the sand, so a pale shaft does not vanish against the ground */
+  c.fillStyle = `rgba(30,18,10,${0.28 * e})`;
+  c.beginPath(); c.ellipse(DROP_AT[0] + (wd.to + (wd.back || wd.from)) / 2, 1.5, (wd.to - (wd.back || wd.from)) / 2 + 6, 3.4, 0, 0, TAU); c.fill();
+  c.save();
+  c.translate(mix(pose.mh.x, DROP_AT[0], k), mix(pose.mh.y, DROP_AT[1], e));
+  c.scale(1, mix(1, 0.8, e));
+  drawWeapon(c, wid, 0, 0, pose.w * (1 - k), p.ws, now, ink);
+  c.restore();
+  if (ch.id !== 'enforcer') return;
+  for (const [gx, sx, sy, r] of [[-20, pose.oh.x, pose.oh.y, 0.5], [-7, pose.mh.x, pose.mh.y, -0.4]]) {
+    c.save();
+    c.translate(mix(sx, gx, k), mix(sy, -3.4, e)); c.rotate(r * k);
+    c.fillStyle = ch.body; c.strokeStyle = ink; c.lineWidth = 1.2;
+    c.beginPath(); c.roundRect(-5.2, -3.4, 10.4, 6.8, 3); c.fill(); c.stroke();
+    c.fillStyle = ch.accent; c.fillRect(-5.2, -1.2, 3.2, 2.4);
+    c.restore();
+  }
 }
 
 /* ----------------------------- 렌더링 ----------------------------- */
@@ -5630,9 +5849,10 @@ function drawBanner(c, text, sub, size, col, popT) {
   c.scale(s, s);
   c.globalAlpha = clamp(popT * 2, 0, 1);
   c.textAlign = 'center'; c.textBaseline = 'middle';
-  c.font = `900 ${size}px ${SERIF}`;
+  text = String(text).toUpperCase(); size = Math.round(size * 1.16);
+  c.font = `italic 900 ${size}px ${HEAD}`;
   let tw = c.measureText(text).width;
-  if (tw > W - 170) { size = Math.max(22, Math.floor(size * (W - 170) / tw)); c.font = `900 ${size}px ${SERIF}`; tw = c.measureText(text).width; }
+  if (tw > W - 170) { size = Math.max(22, Math.floor(size * (W - 170) / tw)); c.font = `italic 900 ${size}px ${HEAD}`; tw = c.measureText(text).width; }
   const bw = Math.max(420, tw + 110), bh = size * 1.32, dark = col === '#e0463a';
   const g = c.createLinearGradient(0, -bh / 2, 0, bh / 2);
   if (dark) { g.addColorStop(0, 'rgba(30,22,18,0.95)'); g.addColorStop(1, 'rgba(14,10,8,0.95)'); }
@@ -5649,7 +5869,7 @@ function drawBanner(c, text, sub, size, col, popT) {
   c.fillText(text, 0, 3);
   if (sub) {
     const fs = Math.round(Math.max(15, size * 0.34));
-    c.font = `700 ${fs}px ${SERIF}`;
+    c.font = `700 ${fs}px ${HEAD}`;
     const sw = c.measureText(sub).width + 40, sy = bh / 2 + fs * 1.05;
     c.fillStyle = 'rgba(24,18,14,0.9)'; c.beginPath(); c.roundRect(-sw / 2, sy - fs * 0.85, sw, fs * 1.7, 4); c.fill();
     c.fillStyle = '#f0dfae'; c.fillText(sub, 0, sy + 1);
@@ -5669,46 +5889,46 @@ function drawHUD(c) {
   if (g.mode === 'story') { drawStoryHUD(c); return; }
   for (let i = 0; i < 2; i++) drawPlayerBar(c, P[i], i === 0, i === g.me);
   c.textAlign = 'center'; c.textBaseline = 'alphabetic';
-  hudText(c, `Round ${g.round}`, W / 2, 80, `900 22px ${SERIF}`);
+  hudText(c, `ROUND ${g.round}`, W / 2, 80, `800 26px ${HEAD}`);
   const sub = g.label || (g.code ? `Room ${g.code}` : g.tut ? 'Tutorial' : g.mode === 'practice' ? `Versus CPU · ${(AI_LEVELS[g.ai.lvl] || AI_LEVELS.normal).label}` : '');
-  if (sub) hudText(c, sub, W / 2, 98, '700 12px sans-serif', 'rgba(31,26,23,0.85)');
+  if (sub) hudText(c, sub, W / 2, 98, `700 12px ${SANS}`, 'rgba(31,26,23,0.85)');
   if (fx.combo && fx.combo.n >= 2) {
     const cb = fx.combo, left = cb.t === 1; /* shown on the attacker's side */
     c.save();
     c.translate(left ? 64 : W - 64, 196); c.rotate(left ? -0.08 : 0.08);
     const sc = 1 + cb.pop * 0.5; c.scale(sc, sc);
     c.textAlign = 'center'; c.globalAlpha = clamp(cb.gap / 15, 0, 1);
-    hudText(c, String(cb.n), 0, 0, `900 46px ${SERIF}`, RED);
-    hudText(c, 'HITS', 0, 18, '900 14px sans-serif', INK);
+    hudText(c, String(cb.n), 0, 0, `italic 900 56px ${HEAD}`, RED);
+    hudText(c, 'HITS', 0, 18, `900 14px ${SANS}`, INK);
     c.restore();
   }
-  if (g.link) hudText(c, g.link, W / 2, 114, '700 11px sans-serif', 'rgba(31,26,23,0.85)');
+  if (g.link) hudText(c, g.link, W / 2, 114, `700 11px ${SANS}`, 'rgba(31,26,23,0.85)');
 }
 
 function drawStoryHUD(c) {
   const g = game, S = g.story, me = g.players[0];
   drawPlayerBar(c, me, true, true);
   c.textAlign = 'left'; c.textBaseline = 'alphabetic';
-  c.font = `900 16px ${SERIF}`; c.fillStyle = RED;
+  c.font = `800 20px ${HEAD}`; c.fillStyle = RED;
   c.fillText(`Kills ${S.kills}`, 26, 104);
   if (S.boss) {
     drawPlayerBar(c, S.boss, false, false);
   } else {
     const left = S.queue.length + storyFoes().length;
-    c.textAlign = 'right'; c.font = `900 18px ${SERIF}`; c.fillStyle = INK;
+    c.textAlign = 'right'; c.font = `800 22px ${HEAD}`; c.fillStyle = INK;
     c.fillText(FACTIONS[S.st.faction].name, W - 26, 30);
-    c.font = '700 13px sans-serif'; c.fillStyle = 'rgba(31,26,23,0.7)';
+    c.font = `700 13px ${SANS}`; c.fillStyle = 'rgba(31,26,23,0.7)';
     c.fillText(`Enemies left ${left}`, W - 26, 50);
   }
   c.textAlign = 'center'; c.fillStyle = INK;
   if (S.survival) {
-    c.font = `900 26px ${SERIF}`; c.fillStyle = RED;
+    c.font = `800 32px ${HEAD}`; c.fillStyle = RED;
     c.fillText(`${S.score.toLocaleString()} pts`, W / 2, 82);
-    c.font = '700 12px sans-serif'; c.fillStyle = 'rgba(31,26,23,0.65)';
+    c.font = `700 12px ${SANS}`; c.fillStyle = 'rgba(31,26,23,0.65)';
     const th = JOURNEY_THEMES[S.theme || 0];
     c.fillText(`Survival · ${th.title} · Stage ${Math.max(1, S.wave + 1)}`, W / 2, 100);
     if (me.mount) {
-      c.font = '700 12px sans-serif'; c.fillStyle = 'rgba(107,90,69,0.9)';
+      c.font = `700 12px ${SANS}`; c.fillStyle = 'rgba(107,90,69,0.9)';
       c.fillText('Mounted · Dash to charge · Jump ×2 to dismount', W / 2, 134);
     }
     if (S.combo >= 3) {
@@ -5716,11 +5936,11 @@ function drawStoryHUD(c) {
       const pop = 1 + Math.max(0, S.comboT - COMBO_KEEP + 8) * 0.04;
       c.save();
       c.translate(W - 120, 150); c.scale(pop, pop);
-      c.font = `900 34px ${SERIF}`; c.textAlign = 'center';
+      c.font = `italic 900 40px ${HEAD}`; c.textAlign = 'center';
       c.lineWidth = 5; c.strokeStyle = PAPER_LIGHT;
       c.strokeText(`${S.combo} HITS`, 0, 0);
       c.fillStyle = S.combo >= 50 ? '#c98a12' : RED; c.fillText(`${S.combo} HITS`, 0, 0);
-      c.font = '900 14px sans-serif'; c.fillStyle = INK;
+      c.font = `900 14px ${SANS}`; c.fillStyle = INK;
       c.fillText(`Score ×${mult.toFixed(1)}`, 0, 20);
       const bar = S.comboT / COMBO_KEEP;
       c.fillStyle = 'rgba(31,26,23,0.15)'; c.fillRect(-50, 28, 100, 4);
@@ -5729,9 +5949,9 @@ function drawStoryHUD(c) {
     }
     return;
   }
-  c.font = `900 22px ${SERIF}`;
+  c.font = `800 26px ${HEAD}`;
   c.fillText(S.st.name, W / 2, 80);
-  c.font = '700 12px sans-serif'; c.fillStyle = 'rgba(31,26,23,0.6)';
+  c.font = `700 12px ${SANS}`; c.fillStyle = 'rgba(31,26,23,0.6)';
   const wave = S.bossSpawned ? 'Boss Fight' : `Wave ${Math.max(1, S.wave + 1)} / ${S.st.waves.length}`;
   c.fillText(`${S.st.name} · ${wave}`, W / 2, 98);
 }
@@ -5752,12 +5972,12 @@ function drawPlayerBar(c, p, left, isMe) {
   let tx = ax;
   if (ch.flag) { drawFlag(c, ch.flag, edge(tx, 23), 13, 23, 15); tx += dir * 29; }
   c.textAlign = left ? 'left' : 'right';
-  c.font = `900 18px ${SERIF}`; c.fillStyle = INK;
-  const name = fighterName(p).name;
+  c.font = `800 22px ${HEAD}`; c.fillStyle = INK;
+  const name = fighterName(p).name.toUpperCase();
   c.fillText(name, tx, by - 8);
   tx += dir * (c.measureText(name).width + 8);
   const tag = (label, col) => {
-    c.font = '700 11px sans-serif';
+    c.font = `700 11px ${SANS}`;
     const tw = c.measureText(label).width + 10, x = edge(tx, tw);
     c.fillStyle = col; c.fillRect(x, by - 22, tw, 16);
     c.fillStyle = PAPER_LIGHT; c.textAlign = 'center'; c.fillText(label, x + tw / 2, by - 10);
@@ -5784,7 +6004,7 @@ function drawPlayerBar(c, p, left, isMe) {
   bar(lag, '#f0d98a');
   bar(frac, frac > 0.3 ? RED : '#d3541c');
   c.strokeStyle = INK; c.lineWidth = 2.5; c.strokeRect(bx, by, bw, bh);
-  c.font = '700 11px sans-serif'; c.fillStyle = PAPER_LIGHT; c.textAlign = left ? 'left' : 'right';
+  c.font = `700 11px ${SANS}`; c.fillStyle = PAPER_LIGHT; c.textAlign = left ? 'left' : 'right';
   c.fillText(`${Math.min(p.maxHp, Math.ceil(p.hp))} / ${p.maxHp}`, left ? bx + 6 : bx + bw - 6, by + 12);
 
   /* special gauge */
@@ -5795,7 +6015,7 @@ function drawPlayerBar(c, p, left, isMe) {
   c.fillRect(left ? bx : bx + bw * (1 - mfrac), my, bw * mfrac, mh);
   c.strokeStyle = INK; c.lineWidth = 1.2; c.strokeRect(bx, my, bw, mh);
   if (full) {
-    c.font = '900 12px sans-serif'; c.fillStyle = '#9a6a08'; c.textAlign = left ? 'right' : 'left';
+    c.font = `900 12px ${SANS}`; c.fillStyle = '#9a6a08'; c.textAlign = left ? 'right' : 'left';
     c.fillText('SPECIAL READY', left ? bx + bw : bx, my + mh + 13);
   }
   if (duel && SIG[p.c]) {
@@ -5817,7 +6037,7 @@ function drawPlayerBar(c, p, left, isMe) {
     c.fillStyle = hot ? `rgba(142,68,173,${0.7 + Math.sin(renderFrame * 0.22) * 0.25})` : '#7d3c98';
     c.fillRect(left ? bx : bx + bw * (1 - df), dy, bw * df, 5);
     c.strokeStyle = INK; c.lineWidth = 1; c.strokeRect(bx, dy, bw, 5);
-    c.font = '700 10px sans-serif'; c.fillStyle = '#5b2c6f';
+    c.font = `700 10px ${SANS}`; c.fillStyle = '#5b2c6f';
     c.textAlign = left ? 'left' : 'right';
     c.fillText(df >= 1 ? 'Frenzy!' : 'Revelry', left ? bx : bx + bw, dy + 14);
     extraY += 18;
@@ -5828,10 +6048,10 @@ function drawPlayerBar(c, p, left, isMe) {
     c.fillStyle = hf < 0.25 ? '#d3541c' : '#8a7355';
     c.fillRect(left ? bx : bx + bw * (1 - hf), hy, bw * hf, 5);
     c.strokeStyle = INK; c.lineWidth = 1; c.strokeRect(bx, hy, bw, 5);
-    c.font = '700 10px sans-serif'; c.fillStyle = INK; c.textAlign = left ? 'left' : 'right';
+    c.font = `700 10px ${SANS}`; c.fillStyle = INK; c.textAlign = left ? 'left' : 'right';
     c.fillText(p.lootWep ? `Mounted · ${LOOT_LABEL[p.lootWep] || p.lootWep}` : 'Mounted', left ? bx : bx + bw, hy + 14);
   } else if (p.lootWep) {
-    c.font = '700 11px sans-serif'; c.fillStyle = '#3d5a80'; c.textAlign = left ? 'left' : 'right';
+    c.font = `700 11px ${SANS}`; c.fillStyle = '#3d5a80'; c.textAlign = left ? 'left' : 'right';
     c.fillText(`Loot: ${LOOT_LABEL[p.lootWep] || p.lootWep}`, left ? bx : bx + bw, extraY + 10);
   }
 }
@@ -5865,6 +6085,7 @@ function drawPhaseBanner(c) {
   } else if (g.phase === PHASE.KO) {
     const mw = matchWinner(g);
     if (g.pt < 80) drawBanner(c, fx.exec > 0 ? 'EXECUTED' : 'K.O.', null, fx.exec > 0 ? 66 : 86, '#e0463a', g.pt / 10);
+    else if (mw !== -2 && !g.onMatchEnd) { /* the match is over: the win screen is about to say so */ }
     else if (mw !== -2 && g.pt >= 150) {
       const txt = mw < 0 ? 'Draw!' : `${CHAR[P[mw].c].name} wins the match!`;
       const sub = `${P[0].wins} – ${P[1].wins}` + (mw < 0 ? '' : mw === g.me ? '  ·  Victory!' : '  ·  Defeat');
@@ -5886,10 +6107,10 @@ function drawIntroCard(c, p, left, t, dur) {
   c.save();
   c.globalAlpha = e; c.textAlign = left ? 'left' : 'right'; c.textBaseline = 'alphabetic';
   c.fillStyle = ch.fx || RED; c.fillRect(left ? x - 16 : x + 10, y - 44, 6, 70);
-  c.font = `900 54px ${SERIF}`; c.lineWidth = 7; c.strokeStyle = PAPER_LIGHT; c.strokeText(ch.name, x, y);
-  c.fillStyle = INK; c.fillText(ch.name, x, y);
+  c.font = `italic 900 66px ${HEAD}`; c.lineWidth = 7; c.strokeStyle = PAPER_LIGHT; c.strokeText(ch.name.toUpperCase(), x, y);
+  c.fillStyle = INK; c.fillText(ch.name.toUpperCase(), x, y);
   const line = `${ch.country ? ch.country + '  ·  ' : ''}${ch.weaponName}  ·  ${who}`;
-  c.font = '800 15px sans-serif'; c.lineWidth = 4; c.strokeText(line, x, y + 22);
+  c.font = `800 15px ${SANS}`; c.lineWidth = 4; c.strokeText(line, x, y + 22);
   c.fillStyle = RED; c.fillText(line, x, y + 22);
   if (ch.flag) drawFlag(c, ch.flag, left ? x : x - 48, y - 86, 48, 32);
   c.restore();
@@ -5902,7 +6123,7 @@ function drawControlsHint(c) {
     'B Grab (beats blocking) · stand to block overheads, crouch to block lows',
   ];
   c.save();
-  c.font = '700 14px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.font = `700 14px ${SANS}`; c.textAlign = 'center'; c.textBaseline = 'middle';
   const w = Math.max(...lines.map(l => c.measureText(l).width)) + 30;
   const bh = lines.length * 22 + 6;
   c.fillStyle = 'rgba(243,234,210,0.88)';
@@ -5947,13 +6168,14 @@ function drawCutin(c) {
   c.beginPath(); c.moveTo(-80, y0 + hgt + sk); c.lineTo(W + 80, y0 + hgt); c.stroke();
   c.textAlign = left ? 'right' : 'left'; c.textBaseline = 'middle';
   const tx = left ? W - 60 : 60, ty = y0 + hgt / 2 + 30;
-  let size = 60;
-  c.font = `900 ${size}px ${SERIF}`;
-  const tw = c.measureText(ci.name).width;
-  if (tw > W * 0.56) { size = Math.floor(size * W * 0.56 / tw); c.font = `900 ${size}px ${SERIF}`; }
-  c.lineWidth = 8; c.strokeStyle = INK; c.lineJoin = 'round'; c.strokeText(ci.name, tx, ty);
-  c.fillStyle = PAPER_LIGHT; c.fillText(ci.name, tx, ty);
-  c.font = '800 19px sans-serif'; c.fillStyle = 'rgba(255,248,230,0.92)';
+  let size = 74;
+  const nm = String(ci.name).toUpperCase();
+  c.font = `italic 900 ${size}px ${HEAD}`;
+  const tw = c.measureText(nm).width;
+  if (tw > W * 0.56) { size = Math.floor(size * W * 0.56 / tw); c.font = `italic 900 ${size}px ${HEAD}`; }
+  c.lineWidth = 8; c.strokeStyle = INK; c.lineJoin = 'round'; c.strokeText(nm, tx, ty);
+  c.fillStyle = PAPER_LIGHT; c.fillText(nm, tx, ty);
+  c.font = `800 19px ${SANS}`; c.fillStyle = 'rgba(255,248,230,0.92)';
   c.fillText(`${(ch.name || '').toUpperCase()}  ·  SPECIAL`, tx, ty - 48);
   c.restore();
 }
@@ -5978,7 +6200,7 @@ function drawImpactFrame(c) {
 function drawWarn(c, p, pose, now) {
   const x = p.rx + p.f * pose.hd.x, y = p.ry + pose.hd.y - 30 + Math.sin(now * 0.03) * 2;
   c.save();
-  c.font = `900 22px ${SERIF}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.font = `800 28px ${HEAD}`; c.textAlign = 'center'; c.textBaseline = 'middle';
   c.lineWidth = 4; c.strokeStyle = PAPER_LIGHT; c.strokeText('!', x, y);
   c.fillStyle = '#d3241c'; c.fillText('!', x, y);
   c.restore();
@@ -6156,7 +6378,7 @@ function drawItem(c, it, now) {
     c.beginPath(); c.moveTo(x + 16, y - 8); c.lineTo(x + 22, y - 14); c.lineTo(x + 10, y - 10); c.closePath(); c.fill();
     const me = game && game.players[game.me];
     if (me && Math.abs(me.x - it.x) < LOOT_PICK_XZ && Math.abs((me.z || 0) - (it.z || 0)) < Z_HIT) {
-      c.font = '700 12px sans-serif'; c.fillStyle = RED; c.textAlign = 'center';
+      c.font = `700 12px ${SANS}`; c.fillStyle = RED; c.textAlign = 'center';
       c.fillText('Weapon/Strike · pick up', x, y - 28);
     }
   } else if (kind === 'horse') {
@@ -6266,7 +6488,7 @@ function drawTell(c, p) {
   c.beginPath(); c.moveTo(s, 0); c.lineTo(-s * 0.7, -s * 0.9); c.lineTo(-s * 0.2, 0); c.lineTo(-s * 0.7, s * 0.9); c.closePath();
   c.fillStyle = col; c.fill(); c.lineWidth = 2; c.strokeStyle = PAPER_LIGHT; c.stroke();
   c.restore();
-  c.font = '900 11px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.font = `900 11px ${SANS}`; c.textAlign = 'center'; c.textBaseline = 'middle';
   c.lineWidth = 3; c.strokeStyle = PAPER_LIGHT; c.strokeText(label, 0, -s - 9);
   c.fillStyle = col; c.fillText(label, 0, -s - 9);
   c.restore();
@@ -6308,7 +6530,7 @@ function drawPuck(c, a) {
 function render(now, k) {
   const { dpr, scale, ox, oy } = view;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  const cam = game && game.trailer ? trailerCam(k) : null;
+  const cam = !game ? null : game.trailer ? trailerCam(k) : game.phase === PHASE.WIN ? winCam(k) : null;
   if (cam) {
     /* the arena is one painted picture: enlarge it about the same point as the fighters */
     const px = dpr * (ox + cam[0] * scale), py = dpr * (oy + cam[1] * scale);
@@ -6319,6 +6541,7 @@ function render(now, k) {
   if (!game) { drawMenuScene(now, k); return; }
   const g = game;
   renderFrame++;
+  if (g.phase === PHASE.WIN) winFx(g, k); else g.wcam = null;
 
   for (const p of g.players) {
     if (g.mode === 'client') {
@@ -6438,6 +6661,7 @@ function render(now, k) {
   }
 
   if (g.projs) for (const a of g.projs) { if (a.kind === 'wave') drawWave(ctx, a); else if (a.kind === 'jar') drawJar(ctx, a); else if (a.kind === 'puck') drawPuck(ctx, a); else drawArrow(ctx, a); }
+  if (g.phase === PHASE.WIN) drawVictoryProps(ctx, g);
 
   if (g.mode !== 'story' && g.players.length === 2 && g.players[g.me] && !g.trailer) {
     /* duel prompts: break a grab, punish a dazed opponent, execute a beaten one */
@@ -6454,7 +6678,7 @@ function render(now, k) {
 
   // 내 캐릭터 표시
   const me = g.players[g.me];
-  if (me && me.st !== ST.KO && !g.trailer && !(g.saga && g.saga.hold)) {
+  if (me && me.st !== ST.KO && !g.trailer && !(g.saga && g.saga.hold) && g.phase !== PHASE.WIN) {
     const mscr = toScreen(me.rx, me.ry, me.rz || 0);
     const yy = mscr.sy - 150 + Math.sin(now * 0.006) * 3;
     ctx.fillStyle = RED;
@@ -6496,7 +6720,7 @@ function render(now, k) {
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (const t of fx.texts) {
     ctx.globalAlpha = Math.min(1, t.life / 15);
-    ctx.font = `900 ${t.size}px ${SERIF}`;
+    ctx.font = `italic 800 ${Math.round(t.size * 1.2)}px ${HEAD}`;
     ctx.lineWidth = 4; ctx.strokeStyle = PAPER_LIGHT; ctx.strokeText(t.txt, t.x, t.y);
     ctx.fillStyle = t.col || RED; ctx.fillText(t.txt, t.x, t.y);
     ctx.globalAlpha = 1;
@@ -6504,13 +6728,13 @@ function render(now, k) {
 
   ctx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * ox, dpr * oy);
   /* a scene: the intro trailer, or a story dialogue before or after the fight (wide black bars, no HUD) */
-  const scene = !!game.trailer || !!(game.saga && game.saga.hold);
+  const scene = !!game.trailer || !!(game.saga && game.saga.hold) || game.phase === PHASE.WIN;
   /* no touch buttons or key hints over a story scene */
   if (scene !== padScene) { padScene = scene; $('pad').classList.toggle('off', scene); $('keyHelp').classList.toggle('off', scene); }
   fx.bars += ((scene ? 42 : fx.slow > 8 || fx.cine > 8 || (inIntro1() && game.pt < IN_B) ? 30 : 0) - fx.bars) * Math.min(1, 0.22 * k);
   if (fx.bars > 0.5) {
     /* the trailer's fight shots keep a taller lower bar: the caption is written on it */
-    const bh = fx.bars, bb = bh + (cam ? 34 : 0);
+    const bh = fx.bars, bb = bh + (cam && game.trailer ? 34 : 0);
     ctx.fillStyle = 'rgba(20,16,14,0.92)';
     ctx.fillRect(-500, -500, W + 1000, 500 + bh); ctx.fillRect(-500, H - bb, W + 1000, 500 + bb);
   }
@@ -6520,13 +6744,14 @@ function render(now, k) {
   if (game.tut) drawTutorial(ctx);
   if (game.trailer ? game.phase === PHASE.KO && game.pt < 80 : !(game.saga && game.saga.ended)) drawPhaseBanner(ctx);
   if (game.trailer) drawTrailer(ctx, now);
+  if (game.phase === PHASE.WIN) drawWinScreen(ctx, game);
   if (me) {
     const ready = me.mp >= METER_MAX;
     if (ready !== spReady) { spReady = ready; $('spBtn').classList.toggle('ready', ready); }
   }
 
   if (g.mode === 'client' && performance.now() - g.lastRecv > 1500) {
-    ctx.textAlign = 'center'; ctx.font = '700 16px sans-serif'; ctx.fillStyle = RED;
+    ctx.textAlign = 'center'; ctx.font = `700 16px ${SANS}`; ctx.fillStyle = RED;
     ctx.fillText('Connection unstable...', W / 2, 120);
   }
 
@@ -6535,6 +6760,134 @@ function render(now, k) {
     ctx.fillStyle = `rgba(255,250,235,${fx.flash})`;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
+}
+
+/* ----------------------------- win screen -----------------------------
+ * When a match ends the camera pushes in on the winner, who does their own victory move, their name comes up on the
+ * open side of the screen, and three buttons let the player go again, pick another hero or leave. Nothing restarts by itself. */
+const SKY_SHOT = -1.35; /* the angle of the Deadeye's victory shot */
+const WIN_ZOOM = 1.8;   /* how far the camera pushes in on the winner */
+
+/* which side the winner stands on: -1 = left (the words go on the right), 1 = right, 0 = nobody won */
+function winSide(g) {
+  const mw = matchWinner(g);
+  if (mw < 0) return 0;
+  return g.wcam ? g.wcam.s : g.players[mw].x < W / 2 ? -1 : 1;
+}
+
+function winCam(k) {
+  const g = game, mw = matchWinner(g);
+  if (mw < 0) return null;
+  const w = g.players[mw];
+  if (!g.wcam) g.wcam = { x: w.rx, s: w.rx < W / 2 ? -1 : 1, z: 0 };
+  const C = g.wcam;
+  C.z += (clamp(g.pt / 30, 0, 1) - C.z) * Math.min(1, 0.14 * k);
+  const z = 1 + (WIN_ZOOM - 1) * ease01(C.z);
+  if (z < 1.002) return null;
+  /* zoom about a point that carries the winner to a quarter of the screen, feet a little above the lower bar */
+  const tx = C.s < 0 ? W * 0.25 : W * 0.75, ty = H - 60, d = WIN_ZOOM - 1;
+  return [clamp(C.x - (tx - C.x) / d, 0, W), clamp(GROUND - (ty - GROUND) / d, 0, H), z];
+}
+
+/* sounds of the victory move, petals thrown from the stands, the dust where the Deadeye's arrow lands */
+const VSND = {
+  swing: () => Sound.swing(false), heavy: () => Sound.swing(true), whirl: () => Sound.noise(0.14, 900, 2600, 0.9, 0.16),
+  thud: () => { Sound.noise(0.16, 300, 90, 0.8, 0.5); Sound.tone(90, 50, 0.16, 'sine', 0.4); },
+  thump: () => Sound.tone(130, 60, 0.12, 'sine', 0.5), roar: () => Sound.roar(),
+  gulp: () => Sound.tone(260, 170, 0.1, 'sine', 0.22), cheer: () => Sound.noise(1.2, 800, 1700, 0.4, 0.22),
+  ring: () => { Sound.tone(1500, 1900, 0.3, 'triangle', 0.16); Sound.tone(2250, 2250, 0.4, 'sine', 0.07); },
+  twang: () => Sound.tone(520, 170, 0.22, 'triangle', 0.3), click: () => Sound.tone(900, 700, 0.05, 'square', 0.08),
+};
+const PETALS = ['rgba(179,38,30,', 'rgba(246,236,208,', 'rgba(233,192,76,'];
+function winFx(g, k) {
+  const w = g.players[matchWinner(g)];
+  if (g.vT == null || g.vT > g.pt) g.vT = -1;
+  if (w && w.st !== ST.KO) {
+    const V = VICTORY[w.c];
+    for (let t = g.vT + 1; t <= g.pt; t++) {
+      if (V && V.snd) for (const [f, kind] of V.snd) if (f === t && VSND[kind]) VSND[kind]();
+      if (V && V.shot && t === V.shot + 84) for (let i = 0; i < 8; i++) fx.parts.push({ x: w.x + w.f * 64, y: GROUND - 2, vx: (Math.random() - 0.5) * 4, vy: -Math.random() * 2.2, r: 2 + Math.random() * 3, life: 22, max: 22, col: 'rgba(120,100,80,', g: 0.08 });
+    }
+    if (g.pt > 10 && g.pt < 280 && Math.random() < 0.55 * k) {
+      fx.parts.push({ x: w.rx + (Math.random() - 0.5) * 560, y: GROUND - 330 - Math.random() * 40, vx: (Math.random() - 0.5) * 1.2, vy: 1 + Math.random() * 1.4, r: 1.6 + Math.random() * 2, life: 170, max: 170, col: PETALS[(Math.random() * 3) | 0], g: 0.004 });
+    }
+  }
+  g.vT = g.pt;
+}
+
+/* props of a victory move that live in the arena, not in a hand: the Deadeye's arrow going up and coming back down */
+function drawVictoryProps(c, g) {
+  const w = g.players[matchWinner(g)], V = w && VICTORY[w.c];
+  if (!V || !V.shot || w.st === ST.KO) return;
+  const t = g.pt + clamp(acc / SIM_MS, 0, 1) - V.shot, f = w.f, ca = Math.cos(SKY_SHOT), sa = Math.sin(SKY_SHOT);
+  if (t >= 0 && t < 30) drawArrow(c, { x: w.rx + f * (6 + ca * 20 * t), y: w.ry - 147 + sa * 20 * t, vx: f * ca, vy: sa });
+  const lx = w.rx + f * 64, t2 = t - 74; /* it lands a second and a half later, a step in front of him */
+  if (t2 >= 0 && t2 < 10) drawArrow(c, { x: lx - f * 1.6 * (10 - t2), y: GROUND + 4 - (10 - t2) * 46, vx: f * 0.04, vy: 1 });
+  else if (t2 >= 10) drawArrow(c, { x: lx, y: GROUND + 4, vx: f * 0.04, vy: 1 });
+}
+
+/* the Reveler's wineskin, in his off hand on the win screen (tipped up while he drinks) */
+function drawWineskin(c, x, y, tilt, ink) {
+  c.save(); c.translate(x, y); c.rotate(tilt || 0);
+  c.fillStyle = '#7a4a26'; c.strokeStyle = ink; c.lineWidth = 1.4;
+  c.beginPath(); c.moveTo(-2.4, -9); c.lineTo(2.4, -9); c.lineTo(3, -4); c.bezierCurveTo(10, 0, 9, 12, 0, 12); c.bezierCurveTo(-9, 12, -10, 0, -3, -4); c.closePath(); c.fill(); c.stroke();
+  c.fillStyle = '#d9ae3c'; c.fillRect(-3, -10.6, 6, 2.4);
+  c.restore();
+}
+
+/* the words of the win screen: victory or defeat, the winner's name, the score and the winner's line */
+function drawWinScreen(c, g) {
+  const mw = matchWinner(g), t = g.pt + clamp(acc / SIM_MS, 0, 1), a = clamp((t - 16) / 14, 0, 1);
+  if (a <= 0 || mw === -2) return;
+  const side = winSide(g), cx = side < 0 ? W * 0.68 : side > 0 ? W * 0.32 : W / 2, P = g.players;
+  const x = cx - (1 - ease01(a)) * 46 * side;
+  c.save();
+  c.globalAlpha = a; c.textAlign = 'center'; c.textBaseline = 'middle';
+  /* a soft dark band keeps the words readable over the crowd */
+  const gr = c.createLinearGradient(cx - 280, 0, cx + 280, 0);
+  gr.addColorStop(0, 'rgba(14,10,8,0)'); gr.addColorStop(0.24, 'rgba(14,10,8,0.6)'); gr.addColorStop(0.76, 'rgba(14,10,8,0.6)'); gr.addColorStop(1, 'rgba(14,10,8,0)');
+  c.fillStyle = gr; c.fillRect(cx - 280, 0, 560, H);
+  if (mw < 0) {
+    drawSlab(c, 'DRAW', x, 150, 112);
+    c.font = `700 23px ${HEAD}`; c.fillStyle = '#f6ecd0';
+    spacedText(c, `NOBODY IS LEFT STANDING   ${P[0].wins} – ${P[1].wins}`, x, 212, 2);
+  } else {
+    const ch = CHAR[P[mw].c], mine = mw === g.me, V = VICTORY[ch.id];
+    c.font = `800 22px ${HEAD}`; c.fillStyle = mine ? '#e9c04c' : '#e0463a';
+    spacedText(c, mine ? 'VICTORY' : 'DEFEAT', x, 92, 8);
+    const name = ch.name.toUpperCase();
+    drawSlab(c, name, x, 150, fitFont(c, name, 'italic 900', 100, 400));
+    c.font = `700 23px ${HEAD}`; c.fillStyle = '#f6ecd0';
+    spacedText(c, `WINS THE MATCH   ${P[mw].wins} – ${P[1 - mw].wins}`, x, 210, 2);
+    if (V && V.quote) { c.font = `italic 600 17px ${SANS}`; c.fillStyle = 'rgba(246,236,208,0.88)'; c.fillText(`“${V.quote}”`, x, 246); }
+  }
+  c.restore();
+}
+
+/* the win screen's buttons are page buttons laid over the canvas, under the winner's name */
+let winUiOn = false;
+function placeWinUi() {
+  const g = game, el = $('winUi');
+  if (!g) return;
+  const side = winSide(g), cx = side < 0 ? W * 0.68 : side > 0 ? W * 0.32 : W / 2;
+  el.style.left = (view.ox + cx * view.scale).toFixed(1) + 'px';
+  el.style.top = (view.oy + 284 * view.scale).toFixed(1) + 'px';
+  el.style.width = (350 * view.scale).toFixed(1) + 'px';
+  el.style.fontSize = Math.max(11, 19 * view.scale).toFixed(1) + 'px';
+}
+function syncWinUi() {
+  const g = game;
+  const on = !!g && g.phase === PHASE.WIN && g.pt >= WIN_UI_AT && !g.trailer && !g.saga && !g.tut && g.mode !== 'story';
+  if (on === winUiOn) return;
+  winUiOn = on;
+  const el = $('winUi');
+  el.classList.toggle('hidden', !on);
+  if (!on) return;
+  const online = g.mode === 'host' || g.mode === 'client';
+  $('winHero').classList.toggle('hidden', online);
+  el.classList.toggle('solo', online);
+  $('winMenu').textContent = online ? 'Leave match' : 'Main menu';
+  placeWinUi();
 }
 
 /* ----------------------------- 메인 루프 ----------------------------- */
@@ -6581,6 +6934,7 @@ function frame(ts) {
   updateEffects(k);
   render(ts, k);
   if (!game) menuFrame(ts, k);
+  syncWinUi();
 }
 
 /* ----------------------------- screens and menus ----------------------------- */
@@ -6599,7 +6953,7 @@ function showScreen(name) {
   curScreen = name;
   for (const s of SCREENS) $(s).classList.toggle('hidden', s !== name);
   $('intro').classList.toggle('hidden', name !== 'intro');
-  if (name !== 'game') { talkState = null; $('talk').classList.add('hidden'); $('storyResult').classList.add('hidden'); }
+  if (name !== 'game') { talkState = null; $('talk').classList.add('hidden'); $('storyResult').classList.add('hidden'); $('winUi').classList.add('hidden'); winUiOn = false; }
   const inGame = name === 'game';
   $('pad').classList.toggle('hidden', !inGame);
   $('exitBtn').classList.toggle('hidden', !inGame);
@@ -6772,9 +7126,9 @@ function buildMenu() {
   const go = (id, fn) => $(id).addEventListener('click', () => { Sound.init(); fn(); });
 
   /* main menu */
-  go('mFriend', () => openHeroes('friend'));
-  go('mCpu', () => openHeroes('cpu'));
-  go('mStory', () => openHeroes('story'));
+  go('mFriend', () => { openHeroes('friend'); firstGameCard(); });
+  go('mCpu', () => { openHeroes('cpu'); firstGameCard(); });
+  go('mStory', () => { openHeroes('story'); firstGameCard(); });
   go('mTutorial', () => openHeroes('tutorial'));
   go('mHeroes', () => openHeroes('browse'));
   go('mHow', () => $('controlsGuide').classList.remove('hidden'));
@@ -6823,6 +7177,14 @@ function buildMenu() {
   $('resultRetry').addEventListener('click', () => { const S = game.saga, lv = game.ai.lvl; leaveGame('saga'); startSaga(S.hero, S.i, lv); });
   $('resultEasy').addEventListener('click', () => { const S = game.saga; leaveGame('saga'); startSaga(S.hero, S.i, 'easy'); });
   $('resultMenu').addEventListener('click', () => leaveGame('saga'));
+  /* win screen: a rematch is asked of whoever runs the fight (the host, when playing a friend) */
+  $('winAgain').addEventListener('click', () => {
+    const g = game;
+    if (!g || g.phase !== PHASE.WIN) return;
+    if (g.mode === 'client') netSend({ t: 'again' }); else g.again = 1;
+  });
+  $('winHero').addEventListener('click', () => leaveGame('heroes'));
+  $('winMenu').addEventListener('click', () => leaveGame('home'));
 
   /* tutorial */
   go('tutorialBtn', () => { goFullscreen(); menuMsg(''); startTutorial(); });
@@ -6903,7 +7265,7 @@ const GUIDE = {
     play: 'Hit and run. The fastest walker and the highest jumper, but the lowest health.',
     trait: 'Skirmisher: dashes recharge faster than anyone else\'s.',
     nm: { n: 'Quick Thrust' },
-    tips: ['Dash in, poke, dash out. Do not stand still and trade hits.', 'Every chain hit is mid: it cannot be ducked, but any block stops it. Use the low poke, the sweep and grabs to open up a blocker.', 'The heavy launches them into the air.'],
+    tips: ['Dash in, poke, dash out. Do not stand still and trade hits.', 'Every chain hit is mid: it cannot be ducked, but any block stops it. Use the low poke, the sweep and grabs to open up a blocker.', 'Hold ↓ and press the heavy key to launch them, then keep hitting before they land.'],
   },
   lubu: {
     play: 'Make them afraid to block. Your hits hurt even through a guard.',
@@ -7101,46 +7463,19 @@ function drawMenuScene(now, k) {
 }
 
 /* ----------------------------- loading screen ----------------------------- */
-const LOAD_TIPS = [
-  'Hold the arrow that points away from your opponent to block.',
-  'Start blocking at the last moment for a perfect parry, then press D to punish.',
-  'A grab beats any block. When a red ! appears, press D to break free.',
-  'OVERHEAD: block standing. LOW: block crouching. HIGH: duck under it.',
-  'Hold ↓ and press S to launch them into the air, then keep pressing A to juggle.',
-  'Win a round with a heavy attack, then press D for an execution.',
-  'Every hero has a signature feat. Do it three times and your special is ready at once.',
-  'Tap ← or → twice to dash. A dash slips straight through attacks.',
-  'Heavy Hitters slam you into the arena wall with their throws. Stay in the middle.',
-];
-/* the same tips in touch-pad words (phones and tablets) */
-const LOAD_TIPS_TOUCH = [
-  'Hold the stick away from your opponent to block.',
-  'Start blocking at the last moment for a perfect parry, then press Grab to punish.',
-  'A grab beats any block. When a red ! appears, press Grab to break free.',
-  'OVERHEAD: block standing. LOW: block crouching. HIGH: duck under it.',
-  'Pull the stick down and press Heavy to launch them into the air, then keep pressing Light to juggle.',
-  'Win a round with a heavy attack, then press Grab for an execution.',
-  'Every hero has a signature feat. Do it three times and your special is ready at once.',
-  'Press Dash to slip straight through attacks.',
-  'Heavy Hitters slam you into the arena wall with their throws. Stay in the middle.',
-];
-
 function runLoading() {
   const t0 = performance.now();
   const fill = n => { $('loadFill').style.width = Math.round(n * 100) + '%'; };
-  const msg = t => { $('loadMsg').textContent = t; };
   const wait = ms => new Promise(r => setTimeout(r, ms));
-  const tips = FINE_POINTER ? LOAD_TIPS : LOAD_TIPS_TOUCH;
-  $('loadTip').textContent = 'Tip: ' + tips[(Math.random() * tips.length) | 0];
+  const faces = ['italic 900', 'italic 800', '800', '700', '600'].map(f => `${f} 20px "Barlow Condensed"`);
   const fonts = document.fonts && document.fonts.load
-    ? Promise.race([Promise.all(['900 20px Cinzel', '700 20px Cinzel', '900 20px "Cinzel Decorative"'].map(f => document.fonts.load(f))), wait(2500)]).catch(() => {})
+    ? Promise.race([Promise.all(faces.map(f => document.fonts.load(f))), wait(2500)]).catch(() => {})
     : Promise.resolve();
   (async () => {
-    fill(0.08); msg('Carving the letters…');
+    fill(0.08);
     await fonts;
     fill(0.3);
     for (let i = 0; i < JOURNEY_THEMES.length; i++) {
-      msg(`Raising the arena: ${JOURNEY_THEMES[i].title}…`);
       await wait(40);
       bgThemeId = JOURNEY_THEMES[i].id;
       buildBackground();
@@ -7148,23 +7483,23 @@ function runLoading() {
     }
     bgThemeId = MENU_ARENA;
     buildBackground();
-    msg('Calling the champions…');
     try { makeAppleIcon(); } catch (e) { /* ignore */ }
     const left = 900 - (performance.now() - t0);
     if (left > 0) await wait(left);
-    fill(1); msg('The arena is ready.');
-    $('loadBar').style.visibility = 'hidden';
+    fill(1);
+    /* loaded: the bar and the "Loading" line make way for the button */
+    $('loadBar').classList.add('hidden'); $('loadMsg').classList.add('hidden');
     $('enterBtn').classList.remove('hidden');
     $('enterBtn').focus();
   })();
 }
 
-/* first visit on a computer: show the controls once */
-function firstVisitCard() {
-  if (FINE_POINTER && !localStorage.getItem('sb_controls_v5')) {
-    localStorage.setItem('sb_controls_v5', '1');
-    $('controlsGuide').classList.remove('hidden');
-  }
+/* How to Play opens by itself once, when a player on a computer heads into their first game.
+ * After that it lives behind the small ? button in the corner of the menu. */
+function firstGameCard() {
+  let seen = true;
+  try { seen = !!localStorage.getItem('sb_controls_v5'); if (!seen) localStorage.setItem('sb_controls_v5', '1'); } catch (e) { /* private mode */ }
+  if (FINE_POINTER && !seen) $('controlsGuide').classList.remove('hidden');
 }
 
 /* the button on the loading screen: this click also lets the browser play sound */
@@ -7177,9 +7512,9 @@ function enterArena() {
     showScreen('heroes');
     $('codeInput').value = room;
     menuMsg('Invite code filled in. Pick a hero and press Join.');
-    firstVisitCard();
+    firstGameCard();
   } else if (!localStorage.getItem('bz_intro_seen')) startTrailer();
-  else { showScreen('home'); firstVisitCard(); }
+  else showScreen('home');
 }
 
 /* ----------------------------- story mode -----------------------------
@@ -7740,30 +8075,42 @@ function showSagaResult(g, won, mw) {
 
 /* ----------------------------- intro trailer -----------------------------
  * A short, skippable trailer. The fight shots run on the real engine with scripted fighters and no HUD;
- * the title cards are drawn over it. Scene lengths are in sim ticks (48 a second). */
-const ROLL_LEN = 27, LOGO_HIT = 16;
-const ROLL_ORDER = ['liubei', 'guanyu', 'zhangfei', 'drunkfei', 'zhaoyun', 'lubu', 'huangzhong', 'enforcer', 'caocao'];
+ * the title cards are drawn over it. Scene lengths are in sim ticks (48 a second).
+ * It ends on the cover: every hero in two groups that face each other across the sand, with the logo above them. */
+const COVER_HIT = 92;
 const TRAILER = [
-  { k: 'title', len: 124 },
-  { k: 'roll', len: ROLL_ORDER.length * ROLL_LEN + 3 },
+  { k: 'title', len: 112 },
   { k: 'fight', len: 150, cap: 'READ.  BLOCK.  PUNISH.', a: 'caocao', b: 'guanyu', arena: 'gate', x: [400, 560], run: shotParry },
   { k: 'fight', len: 126, cap: 'LAUNCH.  JUGGLE.', a: 'zhaoyun', b: 'zhangfei', arena: 'dusk', x: [430, 512], run: shotLaunch },
   { k: 'fight', len: 138, cap: 'UNLEASH YOUR SPECIAL.', a: 'lubu', b: 'huangzhong', arena: 'market', x: [372, 548], run: shotSpecial },
   { k: 'fight', len: 150, cap: 'EARN THE EXECUTION.', a: 'enforcer', b: 'liubei', arena: 'night', x: [450, 506], run: shotExec },
-  { k: 'logo', len: 170 },
+  { k: 'cover', len: 270 },
 ];
+const NUM_WORD = ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'];
+
+/* Where everyone stands on the cover. Heroes alternate between the left group and the right group; each group
+ * is two staggered rows (the front row is drawn larger and lower), and the middle of the sand stays open.
+ * t0 is the tick a hero runs in: back rows first, the outermost fighters leading. */
+function coverSlots(n) {
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const left = i % 2 === 0, k = (i / 2) | 0, front = k % 2 === 1;
+    const dx = front ? 150 + (k >> 1) * 172 : 66 + (k >> 1) * 172; /* distance from that group's edge of the screen */
+    out.push({ i, left, front, x: left ? dx : W - dx, y: front ? GROUND + 26 : GROUND - 6, sc: front ? 1.4 : 1.12, t0: 6 + (front ? 30 : 0) + (k >> 1) * 8 + (left ? 0 : 4) });
+  }
+  return out.sort((a, b) => a.front - b.front || a.t0 - b.t0);
+}
 
 function startTrailer() {
   Sound.init();
   if (game) return;
-  const roll = ROLL_ORDER.map((id, n) => {
-    const p = makePlayer(0, id);
-    p.f = n % 2 ? -1 : 1;
-    if (CHAR[id].drunk) p.drunk = 60;
+  const cast = CHARACTERS.map(ch => {
+    const p = makePlayer(0, ch.id);
+    if (ch.drunk) p.drunk = 60;
     return p;
   });
   createGame({ mode: 'practice', me: 0, chars: ['caocao', 'guanyu'], cpu: 'normal', arena: 'gate' });
-  const T = game.trailer = { i: -1, t: 0, s: {}, roll };
+  const T = game.trailer = { i: -1, t: 0, s: {}, cast, slots: coverSlots(cast.length) };
   acc = 0;
   showScreen('intro');
   trailerNext(T);
@@ -7773,7 +8120,6 @@ function endTrailer() {
   if (!game || !game.trailer) return;
   try { localStorage.setItem('bz_intro_seen', '1'); } catch (e) { /* private mode */ }
   leaveGame('home');
-  firstVisitCard();
 }
 
 /* sets up the next scene */
@@ -7791,10 +8137,8 @@ function trailerNext(T) {
     /* title cards: nobody on the sand */
     game.projs.length = 0;
     for (const p of game.players) { resetPlayer(p); p.x = p.rx = p.ox = -600; }
-    if (sc.k === 'title') {
-      setArena('gate');
-      Sound.tone(98, 98, 2.4, 'triangle', 0.2); Sound.tone(147, 146, 2.4, 'sine', 0.1);
-    }
+    setArena('gate');
+    if (sc.k === 'title') { Sound.tone(98, 98, 2.4, 'triangle', 0.2); Sound.tone(147, 146, 2.4, 'sine', 0.1); }
   }
   game.phase = PHASE.FIGHT; game.pt = FIGHT_BANNER + 1;
 }
@@ -7807,10 +8151,10 @@ function trailerTick(g) {
     for (const p of g.players) { p.ox = p.x; p.oy = p.y; }
     simStep();
     g.pending.length = 0;
-  } else if (sc.k === 'roll') {
-    if (T.t % ROLL_LEN === 1 && T.t < ROLL_ORDER.length * ROLL_LEN) { Sound.tone(150, 52, 0.24, 'sine', 0.5); Sound.noise(0.09, 1500, 500, 1.2, 0.22); }
-  } else if (sc.k === 'logo') {
-    if (T.t === LOGO_HIT) {
+  } else if (sc.k === 'cover') {
+    /* a thud as each hero runs in, then the logo lands */
+    if (T.slots.some(sl => sl.t0 + 12 === T.t)) { Sound.tone(140, 56, 0.2, 'sine', 0.34); Sound.noise(0.07, 1400, 500, 1.2, 0.16); }
+    if (T.t === COVER_HIT) {
       fx.shake = 24; fx.flash = 0.8;
       Sound.tone(110, 34, 1.2, 'sine', 0.6); Sound.noise(0.7, 520, 90, 0.7, 0.5);
       Sound.tone(220, 220, 1.3, 'triangle', 0.12); Sound.tone(330, 330, 1.3, 'triangle', 0.09);
@@ -7873,16 +8217,27 @@ function shotExec(s, A, B) {
 }
 
 function fitFont(c, text, weight, size, maxW, family) {
-  c.font = `${weight} ${size}px ${family || SERIF}`;
+  c.font = `${weight} ${size}px ${family || HEAD}`;
   const w = c.measureText(text).width;
-  if (w > maxW) { size = Math.floor(size * maxW / w); c.font = `${weight} ${size}px ${family || SERIF}`; }
+  if (w > maxW) { size = Math.floor(size * maxW / w); c.font = `${weight} ${size}px ${family || HEAD}`; }
   return size;
 }
 
-function goldFill(c, y, size) {
-  const g = c.createLinearGradient(0, y - size * 0.5, 0, y + size * 0.5);
-  g.addColorStop(0, '#fff6d0'); g.addColorStop(0.36, '#f6d568'); g.addColorStop(0.64, '#d49a1c'); g.addColorStop(1, '#8a5a0a');
-  return g;
+/* the logo as it is on the menu: heavy slanted capitals, cream, with a hard red and black shadow */
+function drawLogo(c, x, y, size) { drawSlab(c, 'BRAWLZ', x, y, size); }
+function drawSlab(c, txt, x, y, size) {
+  c.save();
+  c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+  c.font = `italic 900 ${size}px ${HEAD}`;
+  c.fillStyle = '#120c0a'; c.fillText(txt, x + size * 0.07, y + size * 0.08);
+  c.fillStyle = '#b3261e'; c.fillText(txt, x + size * 0.035, y + size * 0.04);
+  c.fillStyle = '#f6ecd0'; c.fillText(txt, x, y);
+  c.restore();
+}
+
+/* text with wide letter-spacing where the browser supports it on a canvas */
+function spacedText(c, txt, x, y, px) {
+  if ('letterSpacing' in c) { c.letterSpacing = px + 'px'; c.fillText(txt, x + px / 2, y); c.letterSpacing = '0px'; } else c.fillText(txt, x, y);
 }
 
 /* everything the trailer draws on top of the arena */
@@ -7891,111 +8246,80 @@ function drawTrailer(c, now) {
   if (!sc) return;
   const t = T.t + clamp(acc / SIM_MS, 0, 1), len = sc.len;
   const cover = (col, a) => { c.globalAlpha = clamp(a, 0, 1); c.fillStyle = col; c.fillRect(-3000, -3000, W + 6000, H + 6000); c.globalAlpha = 1; };
+  const outlined = (txt, x, y, fill) => { c.lineWidth = 8; c.strokeStyle = 'rgba(18,12,10,0.92)'; c.strokeText(txt, x, y); c.fillStyle = fill; c.fillText(txt, x, y); };
   c.save();
   c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
   if (sc.k === 'title') {
     cover('#0c0806', 1 - 0.45 * clamp(t / 34, 0, 1));
     const out = clamp((len - 10 - t) / 12, 0, 1);
     c.globalAlpha = clamp((t - 12) / 16, 0, 1) * out;
-    c.font = `700 20px ${SERIF}`; c.fillStyle = '#ecdcae';
-    c.fillText('O N C E   I N   A   G E N E R A T I O N', W / 2, H * 0.34);
-    const size = fitFont(c, 'THE ARENA OF NATIONS', 900, 62, W - 130);
-    c.lineWidth = 9; c.strokeStyle = '#2a0b09'; c.strokeText('THE ARENA OF NATIONS', W / 2, H * 0.46);
-    c.fillStyle = goldFill(c, H * 0.46, size); c.fillText('THE ARENA OF NATIONS', W / 2, H * 0.46);
-    c.fillStyle = '#d9ae3c'; c.fillRect(W / 2 - 250, H * 0.46 + size * 0.72, 500, 2);
-    c.globalAlpha = clamp((t - 46) / 16, 0, 1) * out;
-    c.font = `700 27px ${SERIF}`; c.fillStyle = '#f6eed8';
-    c.fillText('Nine champions.  One arena.', W / 2, H * 0.62);
+    const size = fitFont(c, 'THE ARENA OF NATIONS', 'italic 900', 96, W - 150);
+    c.fillStyle = '#120c0a'; c.fillText('THE ARENA OF NATIONS', W / 2 + size * 0.06, H * 0.44 + size * 0.07);
+    c.fillStyle = '#b3261e'; c.fillText('THE ARENA OF NATIONS', W / 2 + size * 0.03, H * 0.44 + size * 0.035);
+    c.fillStyle = '#f6ecd0'; c.fillText('THE ARENA OF NATIONS', W / 2, H * 0.44);
+    c.globalAlpha = clamp((t - 44) / 16, 0, 1) * out;
+    c.font = `italic 700 32px ${HEAD}`; c.fillStyle = '#e9c04c';
+    spacedText(c, `${(NUM_WORD[T.cast.length] || T.cast.length)} champions. One arena.`.toUpperCase(), W / 2, H * 0.6, 3);
     c.globalAlpha = 1;
     cover('#0c0806', 1 - (len - t) / 8);
-  } else if (sc.k === 'roll') {
-    cover('#120d0a', 1);
-    const n = Math.min(ROLL_ORDER.length - 1, Math.floor(t / ROLL_LEN)), lt = t - n * ROLL_LEN;
-    const ch = CHAR[ROLL_ORDER[n]], p = T.roll[n], left = n % 2 === 0;
-    const inn = clamp(lt / 5, 0, 1), e = 1 - (1 - inn) ** 3, out = clamp((ROLL_LEN - lt) / 3, 0, 1);
-    const y0 = 118, hgt = 268, sk = 50;
-    c.save();
-    c.translate((1 - e) * W * (left ? -1 : 1) + (1 - out) * W * (left ? 1 : -1), 0);
-    const band = () => { c.beginPath(); c.moveTo(-90, y0 + sk); c.lineTo(W + 90, y0); c.lineTo(W + 90, y0 + hgt); c.lineTo(-90, y0 + hgt + sk); c.closePath(); };
-    band(); c.fillStyle = ch.fx || '#a8322a'; c.fill();
-    c.save(); band(); c.clip();
-    c.fillStyle = 'rgba(20,16,14,0.2)'; c.fillRect(-90, y0 + hgt * 0.7, W + 180, hgt);
-    c.strokeStyle = 'rgba(255,248,230,0.36)'; c.lineWidth = 3;
-    for (let i = 0; i < 14; i++) {
-      const ly = y0 + 12 + ((i * 37) % (hgt + sk - 24));
-      const lx = (((i * 211 + renderFrame * (left ? 40 : -40)) % (W + 300)) + W + 300) % (W + 300) - 150;
-      c.beginPath(); c.moveTo(lx, ly); c.lineTo(lx + 170, ly - 9); c.stroke();
-    }
-    c.restore();
-    c.strokeStyle = '#f6eed8'; c.lineWidth = 5;
-    c.beginPath(); c.moveTo(-90, y0 + sk); c.lineTo(W + 90, y0); c.stroke();
-    /* the hero, large, in the middle of a heavy swing: the head may rise above the band, the legs are cut off by its lower edge */
-    const mv = ch.attack3;
-    p.mv = 'n3'; p.st = ST.ATK; p.g = true; p.vy = 0;
-    p.af = clamp(mv.hits.length ? mv.hits[0].from - 9 + lt * 0.85 : lt, 0, mv.total - 1);
-    c.save();
-    c.beginPath(); c.moveTo(-90, -800); c.lineTo(W + 90, -800); c.lineTo(W + 90, y0 + hgt); c.lineTo(-90, y0 + hgt + sk); c.closePath(); c.clip();
-    c.translate(left ? W * 0.23 : W * 0.77, y0 + hgt + sk + 56); c.scale(2.9, 2.9);
-    drawFighter(c, p, now, 0, 0, 1);
-    c.restore();
-    c.strokeStyle = '#f6eed8'; c.lineWidth = 5;
-    c.beginPath(); c.moveTo(-90, y0 + hgt + sk); c.lineTo(W + 90, y0 + hgt); c.stroke();
-    /* name, flag, country */
-    c.textAlign = left ? 'right' : 'left';
-    const tx = left ? W - 70 : 70, ty = y0 + hgt / 2 + 36;
-    const size = fitFont(c, ch.name.toUpperCase(), 900, 76, W * 0.5);
-    c.lineWidth = 9; c.strokeStyle = '#1f1a17'; c.strokeText(ch.name.toUpperCase(), tx, ty);
-    c.fillStyle = '#fbf3dc'; c.fillText(ch.name.toUpperCase(), tx, ty);
-    c.font = `700 22px ${SERIF}`; c.fillStyle = 'rgba(255,248,230,0.95)';
-    c.lineWidth = 5; c.strokeText(`${ch.country}  ·  ${ch.weaponName}`, tx, ty + size * 0.5 + 22);
-    c.fillText(`${ch.country}  ·  ${ch.weaponName}`, tx, ty + size * 0.5 + 22);
-    drawFlag(c, ch.flag, left ? tx - 84 : tx, ty - size * 0.5 - 62, 84, 56);
-    c.restore();
-    c.textAlign = 'center';
-    c.font = `700 15px ${SERIF}`; c.fillStyle = 'rgba(236,220,174,0.75)';
-    c.fillText(`${ROMAN_9[n]}  ·  IX`, W / 2, H - 20);
-    cover('#0c0806', Math.max(1 - t / 5, 1 - (len - t) / 4));
   } else if (sc.k === 'fight') {
     const a = Math.min(clamp((t - 8) / 10, 0, 1), clamp((len - t - 5) / 9, 0, 1));
     if (a > 0) {
       c.globalAlpha = a;
       const y = H - 39 + (1 - a) * 6;
-      const size = fitFont(c, sc.cap, 900, 34, W - 160);
-      c.lineWidth = 8; c.strokeStyle = 'rgba(20,12,9,0.92)'; c.strokeText(sc.cap, W / 2, y);
-      c.fillStyle = goldFill(c, y, size); c.fillText(sc.cap, W / 2, y);
+      fitFont(c, sc.cap, 'italic 900', 40, W - 160);
+      outlined(sc.cap, W / 2, y, '#f6ecd0');
       c.globalAlpha = 1;
     }
     cover('#0c0806', Math.max(1 - t / 6, 1 - (len - t) / 5));
-  } else if (sc.k === 'logo') {
-    cover('#0e0a08', 1);
-    const cx = W / 2, cy = H * 0.44, k = clamp(t / LOGO_HIT, 0, 1);
-    const glow = c.createRadialGradient(cx, cy, 0, cx, cy, 460);
-    glow.addColorStop(0, `rgba(170,36,30,${0.6 * clamp((t - LOGO_HIT) / 20, 0, 1)})`); glow.addColorStop(1, 'rgba(170,36,30,0)');
-    c.fillStyle = glow; c.fillRect(-3000, -3000, W + 6000, H + 6000);
-    c.save();
-    c.translate(cx + (Math.random() - 0.5) * fx.shake, cy + (Math.random() - 0.5) * fx.shake);
-    const s = 1 + (1 - k) * (1 - k) * 2.6;
-    c.scale(s, s);
-    c.globalAlpha = k;
-    /* mixed case on purpose: this typeface draws the capital B with a flourish and the rest as plain Roman capitals */
-    const size = fitFont(c, 'Brawlz', 900, 176, W - 220, `"Cinzel Decorative", ${SERIF}`);
-    c.lineWidth = 14; c.strokeStyle = '#3a0c0a'; c.strokeText('Brawlz', 0, 6);
-    c.fillStyle = goldFill(c, 0, size); c.fillText('Brawlz', 0, 0);
-    c.restore();
-    const a2 = clamp((t - LOGO_HIT - 10) / 16, 0, 1);
-    c.globalAlpha = a2;
-    c.fillStyle = '#d9ae3c'; c.fillRect(cx - 300 * a2, cy + 96, 600 * a2, 2);
-    c.font = `700 24px ${SERIF}`; c.fillStyle = '#ecdcae';
-    c.fillText('A R E N A   O F   N A T I O N S', cx, cy + 126);
-    c.globalAlpha = clamp((t - LOGO_HIT - 40) / 18, 0, 1);
-    c.font = `700 17px ${SERIF}`; c.fillStyle = 'rgba(246,238,216,0.85)';
-    c.fillText('Nine heroes  ·  A story for each  ·  Play a friend online', cx, cy + 172);
-    c.globalAlpha = 1;
-    cover('#0c0806', 1 - (len - t) / 14);
+  } else if (sc.k === 'cover') {
+    /* the arena behind them is dimmed a little so the fighters and the logo stand out */
+    cover('#0c0806', 0.22);
+    const top = c.createLinearGradient(0, 0, 0, 300);
+    top.addColorStop(0, 'rgba(12,8,6,0.72)'); top.addColorStop(1, 'rgba(12,8,6,0)');
+    c.fillStyle = top; c.fillRect(-3000, -3000, W + 6000, 3300);
+    const sx = (Math.random() - 0.5) * fx.shake, sy = (Math.random() - 0.5) * fx.shake;
+    for (const sl of T.slots) {
+      const p = T.cast[sl.i], ch = CHAR[p.c], lt = t - sl.t0;
+      if (lt < 0) continue;
+      /* runs in from that side of the screen, stops, then readies the weapon as the logo lands */
+      const e = 1 - (1 - clamp(lt / 14, 0, 1)) ** 3, from = sl.left ? -150 : W + 150;
+      const x = from + (sl.x - from) * e;
+      p.f = sl.left ? 1 : -1; p.g = true; p.vy = 0; p.vx = 0; p.cr = 0;
+      if (lt < 14) { p.st = ST.DASH; p.af = -1; p.mv = 'n'; }
+      else if (t < COVER_HIT - 12) { p.st = ST.IDLE; p.af = -1; p.mv = 'n'; }
+      else if (sl.front) {
+        const mv = ch.attack3;
+        p.st = ST.ATK; p.mv = 'n3'; p.af = clamp((t - (COVER_HIT - 12)) * 1.3, 0, Math.max(1, Math.min(firstActive(mv) - 5, mv.hop ? mv.hop[0] - 1 : 999)));
+      } else { p.st = ST.GUARD; p.af = -1; p.mv = 'n'; }
+      c.save();
+      c.translate(x + sx, sl.y + sy);
+      c.fillStyle = 'rgba(20,16,14,0.26)';
+      c.beginPath(); c.ellipse(0, 3, 30 * sl.sc, 7 * sl.sc, 0, 0, TAU); c.fill();
+      c.scale(sl.sc, sl.sc);
+      drawFighter(c, p, now, 0, 0, 1);
+      c.restore();
+    }
+    /* the logo slams down between the two groups */
+    const k = clamp((t - (COVER_HIT - 9)) / 9, 0, 1);
+    if (k > 0) {
+      const size = fitFont(c, 'BRAWLZ', 'italic 900', 164, 500), z = 1 + (1 - k) * (1 - k) * 2.4;
+      c.save();
+      c.translate(W / 2 + sx, 132 + sy); c.scale(z, z); c.globalAlpha = k;
+      drawLogo(c, 0, 0, size);
+      c.restore();
+      c.globalAlpha = clamp((t - COVER_HIT - 8) / 14, 0, 1);
+      c.font = `italic 700 28px ${HEAD}`; c.fillStyle = '#e9c04c';
+      spacedText(c, 'ARENA OF NATIONS', W / 2, 132 + size * 0.57, 5);
+      c.globalAlpha = clamp((t - COVER_HIT - 34) / 16, 0, 1);
+      c.font = `700 21px ${HEAD}`; c.fillStyle = 'rgba(246,236,208,0.92)';
+      spacedText(c, `${T.cast.length} HEROES  ·  A STORY FOR EACH  ·  PLAY A FRIEND ONLINE`, W / 2, H - 20, 1.5);
+      c.globalAlpha = 1;
+    }
+    cover('#0c0806', Math.max(1 - t / 8, 1 - (len - t) / 14));
   }
   c.restore();
 }
-const ROMAN_9 = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'];
 
 /* ----------------------------- app icon (drawn in code) ----------------------------- */
 function makeAppleIcon() {
