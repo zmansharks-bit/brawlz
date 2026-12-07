@@ -27,7 +27,7 @@ On the first visit a short intro trailer plays after the loading screen. Skip it
 | --- | --- |
 | Move | `←` `→` |
 | Dash | tap `←` or `→` twice |
-| Jump | `↑` |
+| Jump (hold for twice the height) | `↑` |
 | Crouch | `↓` |
 | Light attack | `A` (press again to continue the chain) |
 | Heavy attack | `S` |
@@ -69,7 +69,7 @@ On phones and tablets a touch pad appears: a floating stick on the left and atta
 - **Rings on the sand** show where the Centurion's arrows or catapult stone will land. Step out of an amber ring or block. Jump or dash out of a red one.
 - **Grabs** beat blocking. Press `D` early to break free. After a grab, press `D` to strike or hold `←` / `→` to throw. Grapplers can also catch a jumping opponent: `D` in the air.
 - **Launcher:** `↓` + `S` pops the opponent into the air. Keep pressing `A` to juggle: they float at first and fall faster with every hit. It is the only attack that launches, and it recovers slowly, so a launcher that misses or is blocked can be punished.
-- **Special:** hits given, taken and blocked fill the gauge. A full gauge unlocks the hero's special, which opens with a cut-in. Pressed right after `S` or toward + `S` lands, it connects.
+- **Special:** hits given, taken and blocked fill the gauge, faster the more hurt you are. Each class fills it quicker with its own kind of hit: Ranged with shots, Heavy Hitters with heavies, Grapplers with grabs, Skirmishers with follow-up hits, Brawlers by hitting back after a block. A full gauge unlocks the hero's special, which opens with a cut-in. Pressed right after `S` or toward + `S` lands, it connects.
 - **Signature feat:** every hero has a feat of their own (for example, three hits with the crowd's arrows or catapult for the Centurion). Doing it three times fills the special gauge at once.
 - **Execution:** win a round with a heavy attack and the loser is left open for a finisher with `D` or `↓` + `D`. Every hero has two of their own.
 - **Win screen:** when a match ends, the winner does their own victory move and you choose Rematch, Change hero or Main menu. Nothing restarts by itself.
