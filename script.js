@@ -2195,6 +2195,12 @@ function idleMotion(p, now) {
   };
 }
 
+/* the Enforcer is on skates: one leg glides on a bent knee while the other pushes off behind, lifts and comes back. d: -1 going backwards */
+function skateFoot(u, d) {
+  u -= Math.floor(u);
+  const push = ease01(part01(u, 0.42, 0.76)), home = ease01(part01(u, 0.76, 1));
+  return [d * (11 - 7 * part01(u, 0, 0.42) - 34 * push + 41 * home), u < 0.7 ? 0 : -8 * Math.sin(Math.PI * part01(u, 0.7, 1))];
+}
 function computePose(p, now) {
   const ch = CHAR[p.c], wd = WEAPONS[weaponId(p)];
   const kit = lootKit(p);
@@ -2274,6 +2280,8 @@ function computePose(p, now) {
   if (GA && GA.cr) crouch += GA.cr;
   if (A && A.dipK) crouch += sampleKeys(A.dipK, p.af)[0];
   const low = (p.cr && p.st !== ST.HIT && p.st !== ST.KO) || (A && A.crouch);
+  const skate = p.c === 'enforcer' && p.g && (p.st === ST.WALK || (p.st === ST.GUARD && Math.abs(p.vx) > 0.6)) ? (p.vx * p.f < 0 ? -1 : 1) : 0;
+  if (skate) { bob = 0; crouch = 9 + Math.sin(p.wp * 0.84) * 1.5; lean += skate > 0 ? 0.16 : 0.12; }
   if (low) { crouch += 24; lean += 0.1; }
   if (IM) {
     m = [m[0] + IM.m[0], m[1] + IM.m[1], m[2] + IM.m[2], (m[3] || 0) + IM.m[3]];
@@ -2309,8 +2317,9 @@ function computePose(p, now) {
     const tuck = clamp(-p.vy * 0.6, -6, 10);
     ff = [12, hip.y + 40 - tuck]; fb = [-10, hip.y + 48 - tuck * 0.5];
   } else if (p.st === ST.WALK || (A && A.walk && Math.abs(p.vx) > 0.6) || (p.st === ST.GUARD && Math.abs(p.vx) > 0.6)) {
-    const s = Math.sin(p.wp), c = Math.cos(p.wp);
-    ff = [3 + s * 15, -Math.max(0, c) * 9]; fb = [-3 - s * 15, -Math.max(0, -c) * 9];
+    const s = Math.sin(p.wp), c = Math.cos(p.wp), q = p.wp * 0.42 / TAU;
+    if (p.c === 'enforcer') { const d = p.vx * p.f < 0 ? -1 : 1; ff = skateFoot(q, d); fb = skateFoot(q + 0.5, d); }
+    else { ff = [3 + s * 15, -Math.max(0, c) * 9]; fb = [-3 - s * 15, -Math.max(0, -c) * 9]; }
   } else if (p.st === ST.GUARD || p.st === ST.BLOCK) {
     ff = [17, 0]; fb = [-17, 0];
   } else if (p.st === ST.DASH) {
