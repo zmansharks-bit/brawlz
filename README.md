@@ -66,6 +66,7 @@ On phones and tablets a touch pad appears: a floating stick on the left and atta
   - Berserker: throws an axe on a cord and pulls you in. Duck, block or jump.
   - Matador: holds out a cape. Hit it and he cuts you, grab him and he cannot break free, or wait until it drops.
   - Enforcer, Reveler, Deadeye, Calavera and Centurion: a puck, an amphora, an arrow, a dart, and archers in the crowd.
+- **The Shinobi's smoke bomb:** his special hides him for 6 seconds. Two attacks that land do extra damage and end it. Or he can grab: two more shinobi stab you and leave their swords in, which costs a little more health for 6 seconds. Duck or jump the grab, because you cannot break free of it. Watch for the sand he kicks up: any hit ends the smoke at once.
 - **The Calavera's ghost:** his special calls a ghost with 20 health that fights in front of him for 7 seconds. While it is out, every `A` or `S` from range is a dart from him and a blow from the ghost. It copies the arrow you hold, too. To get past it, jump over it and stay close to him, dash through it once it has been out for a second, or hit it until it is gone. A grab or a parry takes half its health.
 - **Charge:** toward + `S`. If it is blocked, you still move first.
 - **Perfect parry:** tap away once, just before the hit. A parried light leaves them dazed, with time for a heavy or a punish grab. A parried heavy or special only stuns them long enough for one light.
