@@ -24,7 +24,7 @@ Win a match with a throw close to the wall and the loser goes over it. After a l
 
 Every hero has a second colour. Win that hero's story to unlock it.
 
-On the first visit a short intro trailer plays after the loading screen. Skip it with the Skip button, Esc, Enter or Space. It can be replayed from Options with "Watch intro".
+On every visit a short intro trailer plays after the loading screen. Skip it with the Skip button, Esc, Enter or Space. It can be replayed from Options with "Watch intro".
 
 ## Controls
 

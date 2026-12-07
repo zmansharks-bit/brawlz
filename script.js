@@ -17401,8 +17401,7 @@ function enterArena() {
     syncCode();
     menuMsg('Pick a hero and join.');
     firstGameCard();
-  } else if (!localStorage.getItem('bz_intro_seen')) startTrailer();
-  else showScreen('home');
+  } else startTrailer(); /* the intro opens every visit. It can be skipped */
 }
 
 /* ----------------------------- story mode -----------------------------
@@ -18110,7 +18109,6 @@ function startTrailer() {
 
 function endTrailer() {
   if (!game || !game.trailer) return;
-  try { localStorage.setItem('bz_intro_seen', '1'); } catch (e) { /* private mode */ }
   leaveGame('home');
 }
 
