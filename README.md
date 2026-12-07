@@ -1,6 +1,6 @@
 # Brawlz · Arena of Nations
 
-A real-time 1v1 stickman fighting game that runs in the browser. Nine heroes from nine countries meet in a Roman arena. Play a friend online with a room code, fight the CPU, or play a six-chapter story for every hero.
+A real-time 1v1 stickman fighting game that runs in the browser. Eleven heroes from eleven countries meet in a Roman arena. Play a friend online with a room code, fight the CPU, or play a six-chapter story for every hero.
 
 There is nothing to install and no build step: the game is one HTML page, one stylesheet and one script. Every fighter, weapon, flag and arena is drawn in code on a canvas, and every sound is made in code with Web Audio. The repository holds no image or audio files.
 
@@ -55,7 +55,9 @@ On phones and tablets a touch pad appears: a floating stick on the left and atta
   - Highlander: takes one hit and answers with a bigger one. Grab him, or block.
   - Halberdier: holds out the point, which hits harder if you jump or charge onto it. Stay back or block.
   - Berserker: throws an axe on a cord and pulls you in. Duck, block or jump.
-  - Enforcer, Reveler, Deadeye and Centurion: a puck, an amphora, an arrow, and archers in the crowd.
+  - Matador: holds out a cape. Hit it and he cuts you, grab him and he cannot break free, or wait until it drops.
+  - Enforcer, Reveler, Deadeye, Calavera and Centurion: a puck, an amphora, an arrow, a dart, and archers in the crowd.
+- **The Calavera's ghost:** his special calls a ghost with 20 health that fights in front of him for 7 seconds. While it is out, every `A` or `S` from range is a dart from him and a blow from the ghost. It copies the arrow you hold, too. To get past it, jump over it and stay close to him, dash through it once it has been out for a second, or hit it until it is gone. A grab or a parry takes half its health.
 - **Charge:** toward + `S`. If it is blocked, you still move first.
 - **Perfect parry:** tap away once, just before the hit. The attacker is left dazed, and a grab on a dazed fighter becomes a punish.
 - **Feints:** `D` during the wind-up of a heavy calls it off. Then `D` again grabs at once and `↓` + `A` goes low at once. A feinted low that lands can be followed with `A`.
@@ -75,20 +77,23 @@ On phones and tablets a touch pad appears: a floating stick on the left and atta
 | --- | --- | --- | --- | --- |
 | Highlander | Scotland | Lochaber Axe | Heavy Hitters | Bruiser |
 | Halberdier | Switzerland | Halberd | Heavy Hitters | Guard breaker |
-| Enforcer | Canada | Hockey Stick | Heavy Hitters | Brawler |
+| Enforcer | Canada | Hockey Stick | Heavy Hitters | Rough and tough |
 | Berserker | Norway | Twin Hand Axes | Grapplers | Axes and grabs |
 | Reveler | Greece | Cestus (bound fists) | Grapplers | Wildcard |
 | Centurion | Italy | Gladius | Ranged | Tactician |
 | Deadeye | England | Longbow | Ranged | Sharpshooter |
+| Calavera | Mexico | Darts and Club | Ranged | Ghost caller |
 | Shinobi | Japan | Twin Ninjato | Skirmishers | Rushdown |
 | Medjay | Egypt | Khopesh | Skirmishers | Hit and run |
+| Matador | Spain | Sword and Cape | Brawlers | Counter fighter |
 
 Factions share a perk:
 
 - **Heavy Hitters:** slow on their feet, the slowest attacks and the biggest hits. A hit does not stop the end of a big swing, and throws slam opponents into the arena wall and leave them dazed.
 - **Grapplers:** faster, longer grabs that are harder to break, and throws and grab strikes that hurt more. The only ones who can grab in the air.
-- **Ranged:** away + heavy reaches across the arena. The Deadeye shoots, the Centurion has archers in the crowd do it.
+- **Ranged:** away + heavy reaches across the arena. The Deadeye shoots, the Calavera throws a dart, the Centurion has archers in the crowd do it.
 - **Skirmishers:** the quickest attacks, short reach, and dashes that recharge fast.
+- **Brawlers:** after they block a hit, their own next hit does more damage.
 
 ## Playing online
 
@@ -126,7 +131,7 @@ The engine underneath Brawlz is that project's work: the canvas stickman drawing
 Changes made in this fork (2026):
 
 - Renamed to Brawlz and restyled as a Roman arena; all text in English.
-- Nine heroes representing nine countries, grouped into four factions, including a new fighter, the Enforcer.
+- Eleven heroes representing eleven countries, grouped into five factions, including three new fighters: the Enforcer, the Matador and the Calavera.
 - Duel mechanics: blocking heights, perfect parries, grabs with strikes and throws, punishes, a launcher and air juggles, signature feats, special cut-ins, executions, a win screen with a victory move for every hero, best of five, no stamina bar.
 - A loading screen, an intro trailer, a main menu, a hero roster with move lists, CPU difficulty levels, a tutorial and a six-chapter story for every hero.
 - A separate online room prefix, so Brawlz rooms never mix with rooms of the original game. Uploading scores to a global ranking is disabled.

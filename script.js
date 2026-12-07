@@ -14,7 +14,7 @@ const W = 960, H = 540, GROUND = 462;
 const TICK_MS = 1000 / 60;
 /* the fight runs a little slower than the screen refresh so moves are easier to read and react to */
 const GAME_SPEED = 0.8, SIM_MS = TICK_MS / GAME_SPEED;
-const PEER_PREFIX = 'brawlz-duel-v6-';
+const PEER_PREFIX = 'brawlz-duel-v7-';
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const BASE_HP = 100;
 const GRAVITY = 0.8, MOVE_SPEED = 4.6, JUMP_V = 15.5;
@@ -87,6 +87,9 @@ const WEAPONS = {
   bow:       { from: 0,  to: 0,   r: 0,  off: 0, grip2: null, tip: 0 },
   /* 황충 장궁: 시위 사격 + 활대로 내려치는 근접 판정 */
   longbow:   { from: -10, to: 42, r: 11, off: 0, grip2: null, tip: 0 },
+  /* the Matador's sword and the Calavera's club. What the other hand carries (cape, dart-thrower) is drawn by drawOffGear */
+  estoque:   { from: 4,  to: 48,  r: 7,  off: 0, grip2: null, tip: 0 },
+  macana:    { from: 4,  to: 34,  r: 9,  off: 0, grip2: null, tip: 0 },
 };
 
 /* both feet of a fighter standing ready: front x, y, back x, y */
@@ -334,6 +337,56 @@ const CHARACTERS = [
       hits: [{ from: 9, to: 25, arm: 'main', dmg: 20, kb: 14, up: 7 }],
     },
   },
+  {
+    id: 'matador', name: 'Matador', weapon: 'estoque', weaponName: 'Sword and Cape',
+    desc: 'Holds out a cape · swing at it and he cuts you · grab it and he cannot break free',
+    hp: 1.04, speed: 1.04, jump: 1.0, body: '#5b2a6e', accent: '#e0b43c', fx: '#d0342c',
+    stats: { HP: 3, Speed: 3, Power: 3, 'Atk Spd': 4, Reach: 3 },
+    idle: { main: [16, 10, -0.5], off: [-20, 22, 2.6], lean: -0.03 }, /* the open cape is only ever held out for the bait, so at rest it is folded behind him */
+    guard: { main: [15, -6, -1.25], off: [-16, 18, 2.5], lean: -0.12 },
+    attack: {
+      name: 'Good Afternoon', total: 22, lunge: [4, 5],
+      main: [[4, -14, -8, 0.05], [8, 43, -8, -0.02], [12, 39, -6, 0.02]],
+      off: [[4, -18, 18, 2.6], [8, -26, 12, 2.8], [12, -24, 14, 2.7]],
+      lean: [[4, -0.14], [8, 0.24], [12, 0.2]],
+      hits: [{ from: 6, to: 10, arm: 'main', dmg: 6, kb: 4, up: 2 }],
+    },
+    special: {
+      name: 'Encore', desc: 'Three whirling turns forward with sword and cape',
+      total: 46, lunge: [[5, 6], [15, 6], [25, 7]],
+      main: [[3, -26, -14, -2.7], [7, 38, -4, -0.1], [10, 4, 26, 1.5], [13, -28, 0, 3.3], [17, 38, 4, TAU], [20, 4, 28, TAU + 1.5], [23, -28, -6, TAU + 3.2], [28, 42, -8, TAU * 2 - 0.05], [34, 38, 2, TAU * 2 + 0.2]],
+      off: [[3, 30, 4, 0.2], [8, -26, 2, 3.0], [13, 34, -8, TAU], [18, -26, 0, TAU + 3.1], [23, 34, -10, TAU * 2], [28, -28, -8, TAU * 2 + 3.2], [34, -28, -4, TAU * 2 + 3.1]],
+      lean: [[3, -0.1], [7, 0.16], [13, -0.08], [17, 0.18], [23, -0.1], [28, 0.32], [34, 0.26]],
+      hits: [
+        { from: 5, to: 9, arm: 'main', dmg: 7, kb: 2, up: 1 },
+        { from: 15, to: 19, arm: 'main', dmg: 7, kb: 2, up: 1 },
+        { from: 26, to: 31, arm: 'main', dmg: 10, kb: 11, up: 6 },
+      ],
+    },
+  },
+  {
+    id: 'calavera', name: 'Calavera', weapon: 'macana', weaponName: 'Darts and Club',
+    desc: 'Throws darts from range · short club up close · calls a ghost that fights in front of him',
+    hp: 1.0, speed: 0.96, jump: 0.98, body: '#1d4a52', accent: '#f39a1e', fx: '#f39a1e',
+    stats: { HP: 2, Speed: 3, Power: 2, 'Atk Spd': 3, Reach: 4 },
+    idle: { main: [20, 14, -0.6], off: [-18, 0, -2.0], lean: -0.05 },
+    guard: { main: [16, -4, -1.3], off: [-12, 4, -1.9], lean: -0.13 },
+    attack: {
+      name: 'Lay the Cloth', total: 22, lunge: [4, 5],
+      main: [[4, -16, -8, -2.9], [8, 37, -10, -0.15], [12, 26, 4, 0.5]],
+      lean: [[4, -0.12], [8, 0.24], [12, 0.22]],
+      hits: [{ from: 6, to: 10, arm: 'main', dmg: 6, kb: 4, up: 2 }],
+    },
+    /* a candle lifted high, a long hop back, and the ghost rises where he stood (callGhost) */
+    special: {
+      name: 'Never Alone', desc: 'Hops back and calls a ghost that fights in front of him',
+      total: 30, inv: 16, hop: [6, 7, -5], ghost: { f: 16 }, noWeak: true,
+      main: [[5, 10, 20, 0.8], [12, 34, -20, -0.9], [24, 34, -18, -0.9]],
+      off: [[5, -16, 4, -2.0], [12, 26, -26, -1.2], [24, 26, -24, -1.2]],
+      lean: [[5, 0.16], [12, -0.2], [24, -0.14]],
+      hits: [],
+    },
+  },
 ];
 
 /* 스토리 모드 병졸. 메뉴에는 나오지 않고 CHAR에만 등록된다. 공격 직전 예고 동작(긴 선딜)이 있어 피하기 쉽다. */
@@ -530,6 +583,40 @@ const COMBOS = {
       hits: [{ from: 20, to: 24, arm: 'main', dmg: 9, kb: 9, up: 2 }],
     },
   ],
+  matador: [
+    {
+      /* the cape stick across the ribs */
+      name: 'Good Evening', total: 22, lunge: [[4, 7]],
+      main: [[4, 6, 20, 1.2], [8, -18, 18, 2.2], [12, -18, 18, 2.2]],
+      off: [[4, -22, -12, 3.68], [8, 40, 2, TAU + 0.1], [12, 30, 16, TAU + 0.7]],
+      lean: [[4, -0.1], [8, 0.28], [12, 0.26]],
+      hits: [{ from: 6, to: 10, arm: 'staff', dmg: 6, kb: 4, up: 2 }],
+    },
+    {
+      /* sword to the sky on tiptoe, a pause, down it comes */
+      name: 'Eyes Up Here', total: 38, fin: true, lunge: [[12, 7]],
+      main: [[6, 4, -43, -1.6], [11, 2, -43.5, -1.65], [15, 36, -8, -0.1], [18, 28, 22, 0.9], [27, 28, 22, 0.9]],
+      off: [[6, -26, 14, 2.8], [11, -26, 12, 2.8], [15, -24, -6, 3.2], [27, -24, 0, 3.1]],
+      lean: [[6, -0.1], [11, -0.16], [15, 0.3], [18, 0.4], [27, 0.34]], dip: [[6, -3.5], [11, -3.8], [15, 6], [27, 8]],
+      hits: [{ from: 13, to: 18, arm: 'main', dmg: 17, kb: 10, up: 5 }],
+    },
+  ],
+  calavera: [
+    {
+      name: 'Light the Candle', total: 22, lunge: [[4, 5]],
+      main: [[4, 8, 30, 1.1], [8, 34, -2, -0.5], [12, 26, -26, -1.2]],
+      lean: [[4, 0.18], [8, 0.14], [12, -0.06]],
+      hits: [{ from: 6, to: 10, arm: 'main', dmg: 6, kb: 4, up: 2 }],
+    },
+    {
+      /* raised in both hands, pressed down like a grinding stone */
+      name: 'Stone and Maize', total: 38, fin: true, lunge: [[12, 6]],
+      main: [[6, 2, -42, -1.9], [11, -4, -42, -2.3], [15, 35, -4, 0.2], [18, 30, 24, 1.1], [27, 30, 24, 1.1]],
+      off: [[6, -6, -40, -2.2], [11, -10, -40, -2.6], [15, 30, -10, -1.4], [18, 24, 20, -1.2], [27, 24, 20, -1.2]],
+      lean: [[6, -0.12], [11, -0.2], [15, 0.3], [18, 0.42], [27, 0.36]],
+      hits: [{ from: 13, to: 18, arm: 'main', dmg: 16, kb: 10, up: 5 }],
+    },
+  ],
 };
 
 const CHAR = {};
@@ -538,6 +625,7 @@ const CHAR = {};
 const MOVE_PROP = {
   n: 'attack', n2: 'attack2', n3: 'attack3', s: 'special', k: 'kick', j: 'airKick', p: 'punch', lp: 'lowPoke', sw: 'sweep', bh: 'backHeavy', la: 'launcher',
   fa: 'fwdLight', ba: 'backLight', fs: 'fwdHeavy', as: 'airHeavy', c3: 'chain3', c4: 'chain4', rd: 'finisher', ag: 'airGrab',
+  dl: 'dartLight', dh: 'dartHeavy', /* the Calavera's A and S while his ghost is out */
 };
 /* fire: 프레임 숫자 | {f} | [프레임...] — 시위를 놓는 순간(들) */
 const fireFrames = mv => {
@@ -564,7 +652,7 @@ function buildMoveKeys(ch, mv) {
   const fireEnd = fireFrames(mv);
   mv.lastHitEnd = mv.hits.length ? Math.max(...mv.hits.map(h => h.to))
     : fireEnd.length ? Math.max(...fireEnd)
-    : mv.roar ? mv.roar.f : mv.call ? mv.call.f : mv.snatch ? mv.snatch[1] : mv.toss ? mv.toss.f : mv.puck ? mv.puck.f : 0;
+    : mv.roar ? mv.roar.f : mv.call ? mv.call.f : mv.snatch ? mv.snatch[1] : mv.toss ? mv.toss.f : mv.puck ? mv.puck.f : mv.cape ? mv.cape.off : mv.ghost ? mv.ghost.f : 0;
   mv.dipK = mv.dip ? [[0, 0], ...mv.dip, [mv.total, 0]] : null;
   mv.legK = mv.legs ? [[0, ...mv.legBase], ...mv.legs, [mv.total, ...mv.legBase]] : null;
   mv.arms = [...new Set(mv.hits.map(h => h.arm))];
@@ -624,9 +712,9 @@ const RED_FLASH = 24, FEINT_AT = 10; /* a feint never comes before this step, so
 /* how long a blocked hit holds the blocker */
 const blockStun = h => Math.round(8 + h.dmg * 0.45);
 
-/* first frame on which a move can hurt (first hit, arrow, roar, call to the crowd, air grab, thrown jar or puck) */
+/* first frame on which a move can hurt (first hit, arrow, roar, call to the crowd, air grab, thrown jar or puck, open cape, the ghost) */
 const firstActive = mv => Math.min(999, ...mv.hits.map(h => h.from), ...fireFrames(mv),
-  mv.call ? mv.call.f : 999, mv.roar ? mv.roar.f : 999, mv.snatch ? mv.snatch[0] : 999, mv.toss ? mv.toss.f : 999, mv.puck ? mv.puck.f : 999);
+  mv.call ? mv.call.f : 999, mv.roar ? mv.roar.f : 999, mv.snatch ? mv.snatch[0] : 999, mv.toss ? mv.toss.f : 999, mv.puck ? mv.puck.f : 999, mv.cape ? mv.cape.on : 999, mv.ghost ? mv.ghost.f : 999);
 
 /* Slow, readable wind-ups. `pre` extra frames go in before the swing: the fighter reaches the cocked pose early,
  * holds it, then swings at the old speed. `post` adds recovery at the end. Every frame number in the move shifts with it. */
@@ -681,12 +769,14 @@ const FACS = {
   grappler: { name: 'Grapplers', perk: 'Faster, stronger grabs that are harder to break. The only ones who grab in the air.' },
   ranged: { name: 'Ranged', perk: 'Away + heavy reaches across the arena.' },
   skirmisher: { name: 'Skirmishers', perk: 'Quickest attacks. Short reach. Dashes recharge fast.' },
+  brawler: { name: 'Brawlers', perk: 'After they block a hit, their own next hit does more damage.' },
 };
-const FACTION_OF = { liubei: 'skirmisher', zhaoyun: 'skirmisher', guanyu: 'heavy', lubu: 'heavy', zhangfei: 'grappler', drunkfei: 'grappler', caocao: 'ranged', huangzhong: 'ranged', enforcer: 'heavy' };
+const FACTION_OF = { liubei: 'skirmisher', zhaoyun: 'skirmisher', guanyu: 'heavy', lubu: 'heavy', zhangfei: 'grappler', drunkfei: 'grappler', caocao: 'ranged', huangzhong: 'ranged', enforcer: 'heavy', matador: 'brawler', calavera: 'ranged' };
 /* Every hero fights for a country: [flag code, country]. */
 const NATION = {
   liubei: ['jp', 'Japan'], guanyu: ['sct', 'Scotland'], zhangfei: ['no', 'Norway'], drunkfei: ['gr', 'Greece'], caocao: ['it', 'Italy'],
   zhaoyun: ['eg', 'Egypt'], lubu: ['ch', 'Switzerland'], huangzhong: ['en', 'England'], enforcer: ['ca', 'Canada'],
+  matador: ['es', 'Spain'], calavera: ['mx', 'Mexico'],
 };
 /* Signature: doing a fighter's own thing three times fills the special gauge at once. */
 const SIG = {
@@ -699,6 +789,8 @@ const SIG = {
   lubu: { on: 'heavy', text: 'Land 3 heavies' },
   huangzhong: { on: 'shot', text: 'Land 3 aimed shots' },
   enforcer: { on: 'punish', text: 'Punish 3 mistakes: hit them while they recover or are dazed' },
+  matador: { on: 'back', text: 'Hit back after a block, or cut them with the cape, 3 times' },
+  calavera: { on: 'shot', text: 'Land 3 darts' },
 };
 const KITS = {
   liubei:     { style: 'Rushdown', chain: ['n', 'n2', 'c3', 'c4'], sta: 0.75 },
@@ -709,7 +801,7 @@ const KITS = {
   zhaoyun:    { style: 'Hit and run', chain: ['n', 'n2', 'c3'], freeDash: true },
   lubu:       { style: 'Guard breaker', chain: ['n', 'n2', 'c3'], crush: 1.3 },
   huangzhong: { style: 'Sharpshooter', chain: ['n', 'n2', 'c3'] },
-  enforcer:   { style: 'Brawler', chain: ['n', 'n2', 'c3'] },
+  enforcer:   { style: 'Rough and tough', chain: ['n', 'n2', 'c3'] },
 };
 /* Speed and damage of every duel move.
  *   t     the step its first hit comes out (the wind-up before it is what the opponent reacts to)
@@ -1485,6 +1577,15 @@ const HERO_TOOL = {
     hits: [{ from: 30, to: 38, arm: 'cord', dmg: 5, kb: 2, up: 0, lv: 'h', pull: 70 }],
   } },
 };
+/* The Matador's cape. capeMeets: something coming from x runs into the open cape. It only covers his front: further than 20 behind him it is no use.
+ * caped: somebody has just swung at it and is on their way past him, until he cuts */
+const capeOf = p => (p.st === ST.ATK && p.af >= 0 && p.mv === 'bh' ? moveOf(p).cape : null);
+const capeOpen = p => { const C = capeOf(p); return !!C && p.af >= C.on && p.af <= C.off; };
+const capeMeets = (p, x) => capeOpen(p) && (x - p.x) * p.f >= -20;
+const caped = p => {
+  const o = game && game.players.length === 2 && game.players[p.idx] === p && p.st === ST.HIT ? game.players[1 - p.idx] : null, C = o && capeOf(o);
+  return C && o.af >= C.ans && o.af < C.cut ? o : null;
+};
 /* where a flip comes down: behind them, in front if there is no room behind, or well short of them if they are too far off */
 function arcGoal(p, opp) {
   const past = moveOf(p).arc[4], d = opp.x >= p.x ? 1 : -1, over = opp.x + d * past;
@@ -1573,6 +1674,198 @@ const BACK_HEAVY = {
   },
 };
 
+/* ----- the Matador and the Calavera -----
+ * Kept in one block. Full-length tables: every number is a real step. The arm 'staff' is the stick of the folded cape */
+Object.assign(KITS, {
+  matador:  { style: 'Counter fighter', chain: ['n', 'n2', 'c3'] },
+  calavera: { style: 'Ghost caller', chain: ['n', 'n2', 'c3'] },
+});
+FAC_MOVES.brawler = { lp: { t: 16, dmg: 5 }, j: { t: 8, dmg: 6 }, n3: { t: 30, dmg: 17 }, la: { t: 24, dmg: 8 }, s: { t: 16 }, adv: -5,
+  fa: { t: 20, dmg: 7 }, ba: { t: 17, dmg: 6 }, fs: { t: 27, dmg: 10 }, as: { t: 16, dmg: 12 }, rd: { t: 44, dmg: 22 } };
+Object.assign(MOVESET, {
+  matador: {
+    n: { t: 15, dmg: 7 }, n2: { t: 15, dmg: 6 },
+    c3: { t: 17, dmg: 8, lv: 'm', from: {
+      /* a full turn with the cloth flying, and the flat of the blade */
+      name: 'Good Night', total: 28, lunge: [[4, 6]],
+      main: [[5, -30, -4, -3.2], [9, 39, -2, -0.1], [13, 28, 16, 0.7]],
+      off: [[5, -26, 12, 2.7], [9, -30, -8, 3.3], [13, -30, -2, 3.0]],
+      lean: [[5, -0.14], [9, 0.26], [13, 0.2]],
+      hits: [{ from: 7, to: 11, arm: 'main', dmg: 8, kb: 9, up: 3 }],
+    } },
+    /* two parade steps, then a thrust */
+    fa: { from: {
+      name: 'Grand Entrance', total: 40, noWeak: true, drive: [8, 20, 6], legBase: STANCE,
+      legs: [[5, 18, -22, -8, 0], [10, 18, 0, -14, 0], [15, 0, 0, 14, -22], [20, 36, 0, -34, 0], [28, 30, 0, -28, 0]], dip: [[5, -3], [15, -2], [20, 14], [28, 10]],
+      main: [[6, 10, -18, -1.45], [13, 2, -20, -1.5], [16, -14, 2, -0.1], [20, 42, 10, 0.16], [25, 37, 13, 0.18]], off: [[6, -24, 12, 2.8], [20, -34, 2, 3.0], [28, -26, 14, 2.8]],
+      lean: [[6, -0.14], [15, -0.14], [20, 0.3], [28, 0.22]],
+      hits: [{ from: 20, to: 23, arm: 'main', dmg: 7, kb: 4, up: 2 }],
+    } },
+    /* a step back, and the folded cloth flicked over the top at their nose */
+    ba: { from: {
+      name: 'Mind the Cloth', total: 40, noWeak: true, lunge: [[6, 3], [17, -11]], legBase: STANCE,
+      legs: [[6, 20, 0, -16, 0], [13, 22, 0, -16, 0], [17, 28, 0, -22, 0], [22, 18, -12, -30, 0], [28, 18, 0, -22, 0]], dip: [[6, 4], [17, 8], [28, 6]],
+      main: [[6, -10, 20, 2.1], [17, -20, 14, 2.5], [28, -8, 18, 2.0]], off: [[6, -26, 0, 3.3], [13, -28, -14, 3.7], [17, 41, -14, TAU - 0.1], [21, 36, 4, TAU + 0.4], [28, 4, 26, TAU + 1.6]],
+      lean: [[6, -0.04], [13, -0.12], [17, 0.18], [22, -0.2], [28, -0.16]],
+      hits: [{ from: 17, to: 20, arm: 'staff', dmg: 6, kb: 6, up: 2 }],
+    } },
+    /* down on one knee, the flat of the blade over their toes */
+    lp: { from: {
+      name: 'Shoe Shine', total: 30, crouch: true, noWeak: true, lunge: [11, 1.3], legBase: STANCE,
+      legs: [[5, 20, 0, -26, 0], [16, 26, 0, -28, 0], [24, 24, 0, -26, 0]], dip: [[5, 6], [11, 10], [16, 10], [24, 8]],
+      main: [[6, 2, 22, 1.7], [11, -8, 22, 2.1], [16, 36, 25, 0.42], [19, 24, 32, 0.6], [24, 18, 26, 0.6]], off: [[6, -24, 4, 3.0], [16, -30, -4, 3.2], [24, -24, 6, 2.9]],
+      lean: [[6, 0.1], [11, 0.06], [16, 0.34], [24, 0.24]],
+      hits: [{ from: 16, to: 19, arm: 'main', dmg: 5, kb: 4, up: 1, lv: 'l' }],
+    } },
+    /* one hand to his hat, a tap on theirs with the sword */
+    j: { from: {
+      name: 'Tip of the Hat', total: 38, air: true, dive: [8, 4, 3], legBase: [12, -12, -10, -6],
+      legs: [[5, 8, -24, -8, -20], [10, 6, -10, -20, -22], [28, 6, -10, -20, -22]],
+      main: [[4, 10, -22, -1.3], [6, 8, -26, -1.5], [8, 36, 10, 0.4], [12, 34, 20, 0.7], [28, 34, 20, 0.7]], off: [[4, -14, -14, 3.6], [8, -8, -24, 3.9], [28, -8, -24, 3.9]],
+      lean: [[4, -0.06], [8, 0.24], [28, 0.24]],
+      hits: [{ from: 8, to: 28, arm: 'main', dmg: 6, kb: 8, up: 5 }],
+    } },
+    /* walks straight through them: shoulder first, sword upright, the cloth trailing */
+    fs: { from: {
+      name: 'Right of Way', total: 50, noWeak: true, drive: [16, 29, 5], legBase: STANCE,
+      legs: [[7, 12, 0, -16, 0], [16, 12, 0, -22, 0], [20, 28, -8, -28, 0], [23, 4, 0, -6, -10], [27, 36, 0, -32, 0], [40, 32, 0, -30, 0]], dip: [[7, 2], [16, 10], [27, 14], [40, 10]],
+      main: [[7, 12, 2, -1.5], [16, 6, 6, -1.6], [27, 0, 10, -1.9], [40, 6, 10, -1.7]], off: [[7, -22, 18, 2.7], [16, -26, 12, 2.8], [27, -38, 0, 3.1], [40, -28, 10, 2.8]],
+      lean: [[7, -0.14], [16, -0.1], [22, 0.34], [27, 0.5], [40, 0.36]],
+      hits: [{ from: 27, to: 31, arm: 'body', dmg: 10, kb: 9, up: 3 }],
+    } },
+    /* hooks the stick under them and helps them up, further than they wanted */
+    la: { from: {
+      name: 'Up You Get', total: 60, noWeak: true, lunge: [19, 4], legBase: STANCE,
+      legs: [[7, 22, 0, -22, 0], [18, 24, 0, -24, 0], [24, 26, 0, -22, 0], [28, 10, 0, -8, 0], [46, 10, 0, -10, 0]], dip: [[7, 18], [18, 24], [24, 8], [28, -3], [46, 0]],
+      main: [[7, 4, 14, -1.9], [18, -14, 6, -2.6], [26, -22, 6, -2.8], [46, -14, 8, -2.4]], off: [[7, -20, 26, 2.2], [18, -14, 32, 1.9], [21, 14, 34, 1.0], [24, 36, 14, 0.1], [28, 28, -30, -0.8], [46, 22, -32, -0.9]],
+      lean: [[7, 0.26], [18, 0.34], [24, 0.14], [28, -0.16], [46, -0.1]],
+      hits: [{ from: 24, to: 28, arm: 'staff', dmg: 8, kb: 1.6, up: 12, launch: true }],
+    } },
+    /* the cape spread behind him like a sail, the point straight down */
+    as: { from: {
+      name: 'From the Balcony', total: 58, air: true, fin: true, noWeak: true, sail: true, dive: [16, 2.5, 15], land: 32, legBase: [12, -12, -10, -6],
+      legs: [[6, 10, -28, -8, -24], [15, 8, -32, -10, -30], [18, 4, -14, -16, -22], [31, 4, -14, -16, -22], [33, 26, 0, -26, 0], [50, 22, 0, -22, 0]], dip: [[31, 0], [33, 28], [50, 18]],
+      main: [[6, 14, -32, -1.2], [10, 16, -28, 0.4], [15, 18, -20, 1.5], [18, 18, 26, 1.5], [31, 18, 26, 1.5], [33, 26, 16, 1.35], [48, 24, 16, 1.35]], off: [[6, -24, -24, 3.5], [16, -22, -34, 3.5], [31, -22, -34, 3.5], [35, -30, -4, 3.0], [48, -26, 8, 2.8]],
+      lean: [[6, -0.08], [15, -0.1], [18, 0.16], [31, 0.16], [33, 0.4], [50, 0.26]],
+      hits: [{ from: 16, to: 30, arm: 'main', dmg: 12, kb: 9, up: 4 }],
+    } },
+    /* the cape wound round himself, one slow turn, one long step, one thrust */
+    rd: { from: {
+      name: 'Final Flourish', total: 82, fin: true, noWeak: true, ub: true, chase: true, turn: [12, 32], drive: [39, 46, 20], legBase: STANCE,
+      legs: [[8, 6, 0, -4, 0], [32, 6, 0, -4, 0], [37, 14, 0, -28, 0], [40, 18, -18, -32, 0], [44, 44, 0, -42, 0], [70, 42, 0, -40, 0]], dip: [[8, -3], [32, -3], [37, 12], [44, 20], [70, 18]],
+      main: [[8, 10, -36, -1.5], [30, 8, -38, -1.5], [37, -20, -2, 0], [44, 44, -2, 0], [70, 42, 0, 0.02]], off: [[6, -22, 8, 2.9], [12, 14, 10, 2.8], [32, 14, 10, 2.8], [38, -20, 10, 2.9], [44, -38, 0, 3.1], [70, -34, 6, 3.0]],
+      lean: [[8, -0.08], [32, -0.08], [37, -0.16], [44, 0.42], [70, 0.34]],
+      hits: [{ from: 44, to: 48, arm: 'main', dmg: 22, kb: 11, up: 4 }],
+    } },
+  },
+  calavera: {
+    n: { t: 16, dmg: 7 }, n2: { t: 16, dmg: 7 }, n3: { dmg: 16 }, s: { t: 16 },
+    c3: { t: 17, dmg: 7, lv: 'm', from: {
+      /* both hands and the club show them out */
+      name: 'Open the Door', total: 28, lunge: [[4, 6]],
+      main: [[5, -2, 8, -1.2], [9, 40, -2, -1.5], [13, 38, 0, -1.5]],
+      off: [[5, -6, 2, -2.2], [9, 38, 10, -1.7], [13, 36, 12, -1.7]],
+      lean: [[5, -0.16], [9, 0.32], [13, 0.28]],
+      hits: [{ from: 7, to: 11, arm: 'main', dmg: 6, kb: 13, up: 2 }],
+    } },
+    /* two welcoming steps and a tap */
+    fa: { dmg: 7, from: {
+      name: 'Come In, Come In', total: 40, noWeak: true, drive: [8, 20, 6], legBase: STANCE,
+      legs: [[5, 22, -8, -12, 0], [10, 22, 0, -16, 0], [15, 4, 0, 10, -10], [20, 34, 0, -32, 0], [28, 28, 0, -26, 0]], dip: [[5, 4], [15, 6], [20, 12], [28, 8]],
+      main: [[6, 32, 10, -0.9], [11, 24, 2, -1.2], [15, 4, -22, -1.8], [20, 38, 0, 0], [25, 30, 14, 0.6]], off: [[6, -24, 8, -2.3], [20, -28, 2, -2.6], [28, -22, 4, -2.2]],
+      lean: [[6, 0.14], [12, -0.04], [20, 0.3], [28, 0.2]],
+      hits: [{ from: 20, to: 23, arm: 'main', dmg: 6, kb: 4, up: 2 }],
+    } },
+    /* a long hop back and a backhand. `shed`: petals fall where he stood */
+    ba: { dmg: 5, from: {
+      name: 'Petal Step', total: 40, noWeak: true, shed: 15, lunge: [[6, 2], [15, -13]], legBase: STANCE,
+      legs: [[6, 20, 0, -20, 0], [13, 22, 0, -20, 0], [17, 24, -18, -14, -20], [22, 12, -16, -22, -8], [27, 20, 0, -22, 0]], dip: [[6, 12], [13, 16], [17, 0], [22, -2], [27, 12]],
+      main: [[6, 4, -10, -2.2], [13, -14, -6, -3.0], [17, 40, -14, -0.2], [21, 32, 6, 0.5], [27, 22, 12, 0]], off: [[6, -20, 8, -2.2], [17, -28, -8, -2.7], [27, -20, 2, -2.1]],
+      lean: [[6, 0.14], [13, 0.16], [17, 0.04], [22, -0.26], [27, 0.04]],
+      hits: [{ from: 17, to: 20, arm: 'main', dmg: 5, kb: 6, up: 2 }],
+    } },
+    /* the club brushes the sand like a broom */
+    lp: { from: {
+      name: 'Sweep the Step', total: 30, crouch: true, noWeak: true, lunge: [11, 1.6], legBase: STANCE,
+      legs: [[5, 20, 0, -24, 0], [16, 28, 0, -26, 0], [24, 24, 0, -24, 0]], dip: [[5, 6], [16, 10], [24, 8]],
+      main: [[6, 4, 26, 1.6], [11, -8, 26, 2.0], [16, 36, 24, 0.5], [20, 22, 34, 0.9], [24, 12, 32, 1.2]], off: [[6, -20, 0, -2.2], [16, -26, -8, -2.6], [24, -20, 0, -2.2]],
+      lean: [[6, 0.2], [11, 0.16], [16, 0.38], [24, 0.26]],
+      hits: [{ from: 16, to: 19, arm: 'main', dmg: 5, kb: 4, up: 1, lv: 'l' }],
+    } },
+    /* arms out like a paper bird, one flat tap from above */
+    j: { from: {
+      name: 'Paper Bird', total: 38, air: true, dive: [8, 4, 3], legBase: [12, -12, -10, -6],
+      legs: [[5, 14, -26, -10, -18], [9, 2, -16, -24, -18], [28, 2, -16, -24, -18]],
+      main: [[4, 24, -26, -0.9], [6, 22, -30, -1.0], [8, 37, 8, 0.35], [12, 36, 16, 0.5], [28, 36, 16, 0.5]], off: [[4, -24, -14, -2.5], [8, -38, -10, -2.9], [28, -38, -10, -2.9]],
+      lean: [[4, 0], [8, 0.42], [28, 0.42]],
+      hits: [{ from: 8, to: 28, arm: 'main', dmg: 6, kb: 8, up: 5 }],
+    } },
+    /* shoulder first, the club across his chest */
+    fs: { dmg: 9, from: {
+      name: 'Make Room', total: 52, noWeak: true, drive: [17, 30, 5], legBase: STANCE,
+      legs: [[7, 20, 0, -22, 0], [17, 20, 0, -26, 0], [21, 30, -8, -30, 0], [24, 6, 0, -8, -8], [28, 36, 0, -32, 0], [42, 32, 0, -30, 0]], dip: [[7, 12], [17, 16], [28, 14], [42, 10]],
+      main: [[7, 16, 8, -1.3], [17, 10, 12, -1.5], [28, 24, 10, -1.7], [42, 20, 12, -1.5]], off: [[7, -14, 10, -2.0], [17, -18, 8, -2.2], [28, -28, 4, -2.6], [42, -20, 4, -2.2]],
+      lean: [[7, -0.08], [17, -0.14], [23, 0.34], [28, 0.5], [42, 0.36]],
+      hits: [{ from: 28, to: 32, arm: 'body', dmg: 9, kb: 9, up: 3 }],
+    } },
+    /* the club curls up from the sand like smoke */
+    la: { from: {
+      name: 'Smoke Rises', total: 60, noWeak: true, lunge: [19, 4], legBase: STANCE,
+      legs: [[7, 22, 0, -24, 0], [18, 24, 0, -26, 0], [24, 24, 0, -22, 0], [29, 10, 0, -10, -4], [46, 12, 0, -12, 0]], dip: [[7, 20], [18, 26], [24, 8], [29, -2], [46, 0]],
+      main: [[7, -2, 30, 1.7], [18, -16, 28, 2.2], [21, 16, 34, 1.0], [24, 37, 6, -0.1], [27, 30, -26, -1.0], [31, 6, -42, -1.8], [46, 6, -40, -1.8]], off: [[7, -20, 4, -2.2], [18, -26, 0, -2.5], [28, -26, 12, -2.5], [46, -20, 6, -2.2]],
+      lean: [[7, 0.3], [18, 0.38], [24, 0.14], [29, -0.14], [46, -0.06]],
+      hits: [{ from: 24, to: 28, arm: 'main', dmg: 8, kb: 1.6, up: 12, launch: true }],
+    } },
+    /* falls with the club under him */
+    as: { dmg: 11, from: {
+      name: 'Home by Dark', total: 58, air: true, fin: true, noWeak: true, dive: [16, 2.5, 15], land: 32, legBase: [12, -12, -10, -6],
+      legs: [[6, 16, -34, -4, -30], [15, 18, -38, 0, -34], [18, 10, -34, -14, -30], [31, 10, -34, -14, -30], [33, 28, 0, -26, 0], [50, 24, 0, -22, 0]], dip: [[31, 0], [33, 30], [50, 18]],
+      main: [[6, 16, -34, -1.2], [10, 22, -28, 0.2], [15, 20, -10, 1.3], [18, 18, 34, 1.45], [31, 18, 34, 1.45], [33, 28, 22, 1.2], [48, 26, 22, 1.2]], off: [[6, -20, -18, -2.3], [16, -28, -20, -2.4], [31, -28, -20, -2.4], [35, -24, 0, -2.3], [48, -20, 2, -2.1]],
+      lean: [[6, -0.06], [15, 0.1], [18, 0.34], [31, 0.34], [33, 0.5], [50, 0.3]],
+      hits: [{ from: 16, to: 30, arm: 'main', dmg: 11, kb: 9, up: 4 }],
+    } },
+    /* one sweep lays a path of petals (`road`), he walks down it, one full swing */
+    rd: { dmg: 21, from: {
+      name: 'The Long Road', total: 82, fin: true, noWeak: true, ub: true, chase: true, road: 12, drive: [35, 46, 20], legBase: STANCE,
+      legs: [[7, 20, 0, -20, 0], [18, 26, 0, -24, 0], [26, 14, 0, -14, 0], [34, 10, 0, -22, 0], [38, 26, -10, -20, 0], [41, 2, 0, -2, -12], [44, 40, 0, -38, 0], [70, 38, 0, -36, 0]], dip: [[7, 12], [18, 18], [26, 2], [34, 8], [44, 16], [70, 14]],
+      main: [[7, -4, 28, 1.8], [12, -10, 28, 2.0], [19, 40, 14, 0.2], [24, 36, -8, -0.3], [32, -16, -26, -2.5], [40, -22, -26, -2.8], [42, 8, -40, -1.5], [44, 38, -10, -0.1], [49, 26, 26, 0.9], [70, 24, 26, 0.9]], off: [[7, -20, 4, -2.2], [19, -28, 0, -2.6], [32, 12, 6, -1.2], [40, 14, 6, -1.2], [44, -26, 4, -2.6], [70, -24, 6, -2.4]],
+      lean: [[7, 0.24], [12, 0.2], [19, 0.4], [26, 0], [34, -0.18], [40, -0.2], [44, 0.34], [49, 0.46], [70, 0.36]],
+      hits: [{ from: 44, to: 48, arm: 'main', dmg: 21, kb: 11, up: 4 }],
+    } },
+  },
+});
+/* The Matador's away + S: the cape. One track with two parts. The bait: open from `on` to `off`, then he folds it, open to anything, until `miss`.
+ * The answer, when a blow has met the cape: from `ans` he lets them run past, turns on `turn`, and the cut lands on `cut` (see capeCatch) */
+HERO_TOOL.matador = { t: 9, from: {
+  name: 'After You', total: 99, fin: true, noWeak: true, cape: { on: 9, off: 32, miss: 66, ans: 69, turn: 78, cut: 83, dmg: 14 }, legBase: STANCE,
+  legs: [[7, 6, 0, -3, 0], [32, 6, 0, -3, 0], [38, 16, 0, -14, 0], [56, 16, 0, -14, 0], [65, 14, 0, -12, 0], [69, 6, 0, -3, 0], [75, 8, 0, -6, 0], [78, 14, 0, -14, 0], [83, 38, 0, -34, 0], [93, 30, 0, -26, 0]],
+  dip: [[7, -3], [32, -3], [38, 7], [56, 5], [65, 2], [69, -3], [76, -3.5], [83, 15], [93, 9]],
+  main: [[7, -16, 18, 2.3], [32, -18, 16, 2.4], [40, -6, 28, 1.9], [54, -4, 28, 1.9], [65, 16, 10, -0.5], [69, -18, 16, 2.4], [75, -26, -4, 3.1], [79, -20, -26, 3.8], [81, 6, -40, 4.9], [83, 41, -6, TAU], [87, 34, 14, TAU + 0.5], [93, 28, 14, TAU + 0.4]],
+  /* a shake of the cloth every 8 steps */
+  off: [[8, 43, -10, 0.02], [10, 42, -17, -0.12], [12, 43, -6, 0.12], [14, 43, -10, 0.02], [16, 43, -10, 0.02], [18, 42, -17, -0.12], [20, 43, -6, 0.12], [22, 43, -10, 0.02], [24, 43, -10, 0.02], [26, 42, -17, -0.12], [28, 43, -6, 0.12], [32, 43, -10, 0.02],
+    [38, 26, 26, 0.9], [54, 18, 30, 1.2], [65, -20, 22, 2.6], [69, 43, -10, 0.02], [73, 34, -28, -0.5], [77, 2, -43, -1.5], [83, -32, -10, -3.3], [93, -24, 10, -3.5]],
+  lean: [[7, -0.1], [32, -0.14], [38, 0.2], [54, 0.16], [65, -0.03], [69, -0.14], [76, -0.2], [79, -0.16], [83, 0.34], [93, 0.2]],
+  hits: [],
+} };
+/* one dart, overarm: the lever lies back along the dart, then whips over the top */
+BACK_HEAVY.calavera = {
+  name: 'Word Sent Ahead', t: 32, post: 16, total: 38, fire: 22, arrow: { kind: 'dart', dmg: 11, speed: 11, life: 52, vy: -0.3 },
+  main: [[8, 34, -12, -0.5], [18, 36, -14, -0.5], [23, -8, 20, 0.6], [30, -6, 22, 0.6]],
+  off: [[8, -22, -16, -3.2], [18, -26, -18, -3.25], [20, -8, -36, -2.6], [22, 14, -38, -1.4], [25, 38, -14, 0.2], [30, 32, 12, 0.7]],
+  lean: [[8, -0.2], [18, -0.28], [22, 0.16], [25, 0.36], [30, 0.3]],
+  hits: [],
+};
+/* a dart loses its way for the last DART_DROP steps: it drops into the sand and hurts nobody */
+const DART_DROP = 12;
+/* his darts while the ghost is out. `walk`: his feet stay free. They fly further than Word Sent Ahead, because he is backing up */
+const ghostDart = (f, total, dmg, name) => ({
+  name, total, walk: true, fire: f, arrow: { kind: 'dart', dmg, speed: 11, life: 66, vy: -0.3 },
+  main: [[f - 12, 34, -12, -0.5], [f - 4, 36, -14, -0.5], [f + 1, -8, 20, 0.6], [f + 12, -6, 22, 0.6]],
+  off: [[f - 12, -22, -16, -3.2], [f - 4, -26, -18, -3.25], [f - 2, -8, -36, -2.6], [f, 14, -38, -1.4], [f + 3, 38, -14, 0.2], [f + 12, 32, 12, 0.7]],
+  lean: [[f - 12, -0.16], [f - 4, -0.24], [f, 0.14], [f + 3, 0.3], [f + 12, 0.22]],
+  hits: [],
+});
+
 for (const ch of [...CHARACTERS, ...SOLDIERS]) {
   const kit = KITS[ch.id];
   /* heroes get the speed and damage written in MOVESET and FAC_MOVES; soldiers keep their own timing */
@@ -1627,9 +1920,10 @@ for (const ch of [...CHARACTERS, ...SOLDIERS]) {
     ch.style = kit.style; ch.chainSeq = kit.chain; ch.sta = kit.sta || 1; ch.crush = kit.crush || 1; ch.freeDash = !!kit.freeDash;
     const bh = BACK_HEAVY[ch.id];
     if (bh) ch.backHeavy = buildMoveKeys(ch, retime(bh, bh.t - firstActive(bh), bh.post));
+    if (ch.special.ghost) { ch.dartLight = buildMoveKeys(ch, ghostDart(18, 52, 4, 'Dart')); ch.dartHeavy = buildMoveKeys(ch, ghostDart(28, 64, 6, 'Heavy Dart')); }
     if (AIR_GRABS[ch.id]) ch.airGrab = buildMoveKeys(ch, AIR_GRABS[ch.id]);
     /* a heavy can be feinted (cancelled with the grab key) until just before it swings or leaps */
-    for (const mv of [ch.attack3, ch.fwdHeavy, ch.backHeavy, ch.launcher]) if (mv && !mv.evade) mv.feintEnd = Math.min(firstActive(mv) - 4, mv.hop ? mv.hop[0] : 999, mv.arc ? mv.arc[0] : 999, mv.drive ? mv.drive[0] + 6 : 999);
+    for (const mv of [ch.attack3, ch.fwdHeavy, ch.backHeavy, ch.launcher]) if (mv && !mv.evade && !mv.cape) mv.feintEnd = Math.min(firstActive(mv) - 4, mv.hop ? mv.hop[0] : 999, mv.arc ? mv.arc[0] : 999, mv.drive ? mv.drive[0] + 6 : 999);
     /* what blocking cannot stop: the finisher, and the roars. The bright flash comes RED_FLASH steps before the blow, and ends the time for a feint */
     for (const mv of [ch.finisher, ch.special]) if (mv && (mv.ub || mv.roar)) { mv.red = mv.ub ? firstActive(mv) : mv.roar.f; mv.flash = Math.max(0, mv.red - RED_FLASH); }
     ch.finisher.feintEnd = ch.finisher.flash;
@@ -1650,7 +1944,7 @@ for (const ch of [...CHARACTERS, ...SOLDIERS]) {
 
 const MOVES = MOVE_PROP;
 /* sent over the network by index: only ever append */
-const MOVE_CODES = ['n', 's', 'k', 'j', 'p', 'n2', 'n3', 'lp', 'sw', 'bh', 'la', 'fa', 'ba', 'fs', 'as', 'c3', 'c4', 'rd', 'ag'];
+const MOVE_CODES = ['n', 's', 'k', 'j', 'p', 'n2', 'n3', 'lp', 'sw', 'bh', 'la', 'fa', 'ba', 'fs', 'as', 'c3', 'c4', 'rd', 'ag', 'dl', 'dh'];
 const COMBO_MOVES = new Set(['n', 'n2', 'n3', 'k']);
 
 /* 루팅 무기: 비주얼만이 아니라 공격 모션·콤보도 무기 종류에 맞춤 */
@@ -1832,7 +2126,19 @@ const IDLES = {
     /* dribbles a puck that is not there (tap, tap-tap), then looks up and chews */
     m: [[500, 0, 0, 0], [680, 3, -5, -0.16], [820, 9, 0, 0.1], [1200, 9, 0, 0.1], [1340, 2, -5, -0.1], [1460, -5, 0, 0.16], [1560, 1, -5, -0.14], [1680, 8, 0, 0.1], [2000, 0, 0, 0]],
     n: [[300, 0], [600, 0.2], [1750, 0.2], [2100, -0.24], [3500, -0.24], [3800, 0]], snd: [[820, 'tap'], [1460, 'tap'], [1680, 'tap']] },
+  matador: { len: 5000, rest: [[-4, 14, 1.75, 0], [0, 0, 0]], cr: -3.6, lean: -0.04, hx: 0, feet: [-7, 7], still: 0.8, sway: [1, 0.8, 0.012, 0.6],
+    /* lifts the folded cape at his side, shakes the crease out of it, looks, satisfied */
+    o: [[900, 0, 0, 0], [1300, -10, -20, 0.5], [1480, -12, -32, 0.7], [1640, -10, -14, 0.36], [1820, -12, -30, 0.66], [1980, -10, -14, 0.36], [2250, -10, -20, 0.5], [3500, -10, -20, 0.5], [4200, 0, 0, 0]],
+    n: [[1900, 0], [2300, -0.3], [3000, -0.3], [3250, 0.16], [3500, -0.06], [3800, 0.1], [4300, 0]] },
+  calavera: { len: 5000, rest: [[-6, 16, 0.9, 0], [0, -3, 0.25]], cr: 0, lean: -0.03, hx: -4, feet: [2, 0], still: 0.5, sway: [1, 1.5, 0.02, 1.2],
+    /* a candle stub from his sash: shelters the flame, nods to somebody beside him who is not there, puts it away */
+    m: [[700, 0, 0, 0], [1000, -10, 6, 0.4], [1500, 10, -28, 0], [3900, 10, -28, 0], [4300, -10, 6, 0.4], [4700, 0, 0, 0]],
+    o: [[1300, 0, 0, 0], [1800, 48, -6, 0], [3500, 48, -6, 0], [3950, 0, 0, 0]],
+    n: [[1300, 0], [1700, 0.2], [2300, 0.2], [2550, -0.22], [2750, 0.16], [2950, -0.16], [3200, 0.1], [3700, 0.14], [4200, 0]] },
 };
+
+Object.assign(AI_RANGE, { matador: 84, calavera: 74 });
+Object.assign(AI_SP_RANGE, { matador: 130, calavera: 420 });
 
 /* follows how long each drawn fighter has stood still. rw: weight of the rest stance, iw: weight of the idle motion, it: place in the loop */
 function trackIdle(p, now) {
@@ -1931,12 +2237,18 @@ function computePose(p, now) {
     }
   }
 
+  let ole = null; /* the Matador who has just let this fighter run past */
   let bob = 0, crouch = 0, LP = null; /* LP: pose of the loser in an execution */
   switch (p.st) {
     case ST.WALK: bob = -Math.abs(Math.sin(p.wp)) * 3; lean += 0.07 * Math.sign(p.vx * p.f); break;
     case ST.IDLE: bob = Math.sin(now * 0.004 + p.idx * 2) * 1.2 * (IM ? IM.still : 1); crouch = 2; break;
     case ST.HIT:
-      if (p.dz > 0 && p.g) {
+      ole = caped(p);
+      if (ole) {
+        /* ran into the cape: still running, arms first, then bent over with nothing in front of them */
+        const t = ole.af - moveOf(ole).cape.ans, k = part01(t, 9, 13);
+        lean = 0.62 - 0.1 * k; m = [26 - 8 * k, -2 + 22 * k, 0.5]; o = [22 - 10 * k, 4 + 18 * k, 0.4]; crouch = 8 + 4 * k;
+      } else if (p.dz > 0 && p.g) {
         /* dazed: swaying on the spot, arms hanging */
         const sw = Math.sin(now * 0.007 + p.idx * 3);
         lean = -0.12 + sw * 0.2; m = [8 + sw * 4, 30, 1.2]; o = [-8 + sw * 4, 30, 0.3]; crouch = 6 + Math.abs(sw) * 4;
@@ -1992,7 +2304,7 @@ function computePose(p, now) {
   if (!p.g) {
     const tuck = clamp(-p.vy * 0.6, -6, 10);
     ff = [12, hip.y + 40 - tuck]; fb = [-10, hip.y + 48 - tuck * 0.5];
-  } else if (p.st === ST.WALK || (p.st === ST.GUARD && Math.abs(p.vx) > 0.6)) {
+  } else if (p.st === ST.WALK || (A && A.walk && Math.abs(p.vx) > 0.6) || (p.st === ST.GUARD && Math.abs(p.vx) > 0.6)) {
     const s = Math.sin(p.wp), c = Math.cos(p.wp);
     ff = [3 + s * 15, -Math.max(0, c) * 9]; fb = [-3 - s * 15, -Math.max(0, -c) * 9];
   } else if (p.st === ST.GUARD || p.st === ST.BLOCK) {
@@ -2001,6 +2313,9 @@ function computePose(p, now) {
     ff = [16, 0]; fb = [-28, -6];
   } else if (p.st === ST.ATK) {
     ff = [16 + lean * 30, 0]; fb = [-14 - lean * 12, 0];
+  } else if (ole) {
+    const t = ole.af - moveOf(ole).cape.ans, s = Math.sin(t * 0.9 + 1);
+    ff = t < 11 ? [8 + s * 22, -Math.max(0, Math.cos(t * 0.9 + 1)) * 10] : [26, 0]; fb = t < 11 ? [2 - s * 22, -Math.max(0, -Math.cos(t * 0.9 + 1)) * 10] : [-8, 0];
   } else if (p.st === ST.HIT) {
     ff = [10, 0]; fb = [-18, 0];
   } else {
@@ -2153,6 +2468,10 @@ function resetPlayer(p) {
   p.ccd = p.ride = 0;
   /* arx, agx: where a flip began and where it lands. abs, absA: the step Stand Fast took its blow (0 = not yet) and whose it was. tow, towX: steps left of being hauled in, and to where */
   p.arx = p.agx = p.abs = p.absA = p.tow = p.towX = 0;
+  /* hb: Brawlers, steps left to land the stronger hit after a block. pas: running past the Matador, through his cape */
+  p.hb = p.pas = 0;
+  /* gho: the Calavera's ghost. ghn: ghost and dart hits taken without a free step. gan, gbt: which hits of this swing have already struck a ghost */
+  p.gho = null; p.ghn = p.gbt = 0; p.gan = -1;
 }
 
 /* ah, uh: the arrows that were down when A and S were pressed (left 1, right 2, down 4); -1 = whatever is held when the press is read */
@@ -2219,15 +2538,17 @@ function simStep() {
     }
   }
   separate(P[0], P[1]);
+  for (const p of P) if (p.gho) updateGhost(p, P[1 - p.idx]);
 
   if (g.phase === PHASE.FIGHT) {
     checkHits(P[0], P[1]);
     checkHits(P[1], P[0]);
+    for (const p of P) if (p.gho && g.phase === PHASE.FIGHT) ghostContact(p, P[1 - p.idx]);
     /* a blow that just decided the round also stops everything still in the air */
     if (g.story) updateProjs();
     else if (g.phase === PHASE.FIGHT) { airGrabs(P[0], P[1]); updateProjs(); }
   } else g.projs.length = 0;
-  for (const p of P) storePrevSeg(p);
+  for (const p of P) { storePrevSeg(p); if (p.gho) storePrevSeg(p.gho); }
 
   if (g.phase === PHASE.KO) {
     /* a round ends after the knockout banner; a finished match goes to the win screen sooner (a story chapter keeps its longer banner) */
@@ -2293,7 +2614,7 @@ function spend() { /* stamina was removed: attacks, grabs and dashes cost nothin
 function sigGain(p, what) {
   if (!game || game.story || game.tut || !p || p.idx > 1) return;
   const S = SIG[p.c];
-  if (!S || S.on !== what || p.mp >= METER_MAX || game.phase !== PHASE.FIGHT) return;
+  if (!S || S.on !== what || p.mp >= METER_MAX || game.phase !== PHASE.FIGHT || ghostOn(p)) return;
   p.sig = (p.sig || 0) + 1;
   if (p.sig >= 3) { p.sig = 0; p.mp = METER_MAX; emit({ k: 'sig', p: p.idx, x: r1(p.x), y: r1(p.y - 150), full: 1 }); }
   else emit({ k: 'sig', p: p.idx, x: r1(p.x), y: r1(p.y - 150), n: p.sig });
@@ -2303,7 +2624,8 @@ const isGrappler = p => CHAR[p.c].fac === 'grappler';
 const throwDmg = (p, d) => Math.round(d * (isGrappler(p) ? 1.3 : 1));
 /* help for new players: only against the Easy CPU and in the tutorial, never online */
 const easyHelp = () => !!game && game.mode === 'practice' && !game.trailer && (!!game.tut || game.ai.lvl === 'easy');
-const techWin = p => (easyHelp() && p.idx === 1 ? 36 : p.stl ? (isGrappler(p) ? 14 : 18) : isGrappler(p) ? 16 : TECH_WINDOW);
+/* stl 2: grabbed the Matador with his cape out. No breaking free from that, not even with the Easy help */
+const techWin = p => (p.stl === 2 ? 0 : easyHelp() && p.idx === 1 ? 36 : p.stl ? (isGrappler(p) ? 14 : 18) : isGrappler(p) ? 16 : TECH_WINDOW);
 
 /* duels: which step of the fighter's light chain comes next (pressed again inside the chain window, or cancelled from the last step) */
 function duelChainIdx(p, chaining) {
@@ -2339,7 +2661,7 @@ function nextAttackKind(p) {
 
 /* ----------------------------- arrows and attacks -----------------------------
  * The arrow belongs to the button press: 'd' down, 'b' back, 'f' forward or 'n' none, as seen from where the opponent stands. */
-const HEAVY_MOVES = new Set(['n3', 'fs', 'bh', 'la', 'as', 'rd']);
+const HEAVY_MOVES = new Set(['n3', 'fs', 'bh', 'la', 'as', 'rd', 'dh']);
 function readArrow(p, inp, bits) {
   if (bits < 0) bits = arrowBits(inp);
   if (bits & 4) return 'd';
@@ -2366,6 +2688,7 @@ const atStart = (d, opp) => (d === 'b' && (opp.fin || opp.dz > 0) ? 'n' : d);
 function pickLight(p, opp, chainOK) {
   const d = atStart(p.bad, opp);
   if (!p.g) return [p.ak ? null : 'j', -1];
+  if (ghostCopies(p, opp, chainOK)) { p.gho.want = GHOST_BLOWS.a[d]; return ['dl', -1]; }
   if (d === 'd') return ['lp', -1];
   const ci = duelChainIdx(p, chainOK);
   return ci > 0 || d === 'n' ? [CHAR[p.c].chainSeq[ci], ci] : d === 'f' ? ['fa', 0] : ['ba', -1];
@@ -2374,6 +2697,7 @@ function pickLight(p, opp, chainOK) {
 function pickHeavy(p, opp, chainOK) {
   const d = atStart(p.bud, opp);
   if (!p.g) return p.ak && !airLink(p) ? null : 'as';
+  if (ghostCopies(p, opp, chainOK)) { p.gho.want = GHOST_BLOWS.u[d]; return 'dh'; }
   if (d === 'b' && p.ccd > 0 && CHAR[p.c].backHeavy.call) {
     /* one call at a time */
     if (!(game.frame < p.nfT)) { p.nfT = game.frame + 48; emit({ k: 'nofull', p: p.idx, x: r1(p.x), y: r1(p.y - 150), c: 1 }); }
@@ -2410,7 +2734,7 @@ function updatePlayer(p, inp, opp, ctrl) {
     p.lsc = inp.sc | 0;
     if (ctrl) p.bsp = 8;
     /* the special key always answers: without a full gauge it says so, once a second at most */
-    if (ctrl && !game.story && p.mp < METER_MAX && !opp.fin && !p.fin && !(game.frame < p.nfT) && !(p.af >= 0 && p.mv === 's')) { p.nfT = game.frame + 48; emit({ k: 'nofull', p: p.idx, x: r1(p.x), y: r1(p.y - 150) }); }
+    if (ctrl && !game.story && p.mp < METER_MAX && !opp.fin && !p.fin && !(game.frame < p.nfT) && !(p.af >= 0 && p.mv === 's')) { p.nfT = game.frame + 48; emit({ k: 'nofull', p: p.idx, x: r1(p.x), y: r1(p.y - 150), g: ghostOn(p) ? 1 : 0 }); }
   }
   if ((inp.uc | 0) !== p.luc) { p.luc = inp.uc | 0; if (ctrl) { p.bu = 8; if (!game.story) p.bud = readArrow(p, inp, inp.uh); p.bg = p.bgn = p.pl = 0; } }
   /* grab presses are counted, two at most: S, D, D typed fast is a feint and then a grab, even if both arrive in one step */
@@ -2426,6 +2750,8 @@ function updatePlayer(p, inp, opp, ctrl) {
   if (p.drunkRage > 0) p.drunkRage--;
   if (p.lk > 0) p.lk--;
   if (p.ccd > 0) p.ccd--;
+  if (p.hb > 0 && p.bs <= 0) p.hb--;
+  if (p.pas && (p.tow <= 0 || p.hit <= 0)) p.pas = 0;
   if (!game.story) {
     /* stamina: attacks, grabs and dashes spend it; it only refills after a short rest from attacking */
     if (p.rg > 0) p.rg--;
@@ -2500,7 +2826,9 @@ function updatePlayer(p, inp, opp, ctrl) {
       if (mv.call && p.af === mv.call.f) callCrowd(p, opp, mv.call);
       if (mv.toss && p.af === mv.toss.f) tossJar(p, mv.toss);
       if (mv.puck && p.af === mv.puck.f) slapPuck(p, mv.puck);
-      if (p.af >= mv.total || (mv.snatch && p.af === mv.miss)) {
+      if (mv.cape && p.af >= mv.cape.turn) capeCut(p, opp, mv.cape);
+      if (mv.ghost && p.af === mv.ghost.f) callGhost(p, opp);
+      if (p.af >= mv.total || (mv.snatch && p.af === mv.miss) || (mv.cape && p.af === mv.cape.miss)) {
         if (duel ? p.cs >= 0 : COMBO_MOVES.has(p.mv)) p.cw = COMBO_WINDOW;
         p.af = -1; p.mv = 'n'; mv = ch.attack;
       } else if (duel && mv.feintEnd && p.af < firstActive(mv)) {
@@ -2587,7 +2915,7 @@ function updatePlayer(p, inp, opp, ctrl) {
     /* a clean S or toward + S runs straight into the special */
     const hs = duel && p.af >= 0 && (p.mv === 'n3' || p.mv === 'fs') && p.cl && p.clT <= 10 && opp.st === ST.HIT && !opp.fin && p.mp >= METER_MAX
       && mv.hits.every((h, i) => p.af < h.from || p.af > h.to || (p.hm[opp.idx] | 0) >> i & 1); /* twin blades: both land first */
-    if ((hs || (free && p.g)) && ctrl && p.bsp > 0 && !(duel && opp.fin)) {
+    if ((hs || (free && p.g)) && ctrl && p.bsp > 0 && !(duel && opp.fin) && !p.gho) {
       p.bsp = 0;
       if (p.mp >= METER_MAX) {
         p.mp = 0;
@@ -2625,7 +2953,7 @@ function updatePlayer(p, inp, opp, ctrl) {
           [p.bg, p.bgn, p.pl] = wait;
           p.chs = chainOK ? 1 : 0; p.nfe = nfe ? 1 : 0;
           /* a heavy or launcher out of a chain is never a sure hit: they get free in time to block it */
-          if (chained && !opp.fin && !opp.dz && !opp.lau) opp.hit = Math.min(opp.hit, firstActive(moveOf(p)) - (kind === 'rd' ? RED_FLASH : 8)); /* a red one: free when it flashes */
+          if (chained && kind !== 'dh' && !opp.fin && !opp.dz && !opp.lau) opp.hit = Math.min(opp.hit, firstActive(moveOf(p)) - (kind === 'rd' ? RED_FLASH : 8)); /* a red one: free when it flashes */
           if (kind === 'rd') emit({ k: 'ember', p: p.idx });
           emit({ k: 'sw', p: p.idx, c: p.c, kick: HEAVY_MOVES.has(kind) ? 0 : 1 });
         }
@@ -2660,7 +2988,7 @@ function updatePlayer(p, inp, opp, ctrl) {
       const mspd = MOVE_SPEED * ch.speed * (p.mount ? 1.55 : 1);
       let target = dir * mspd;
       let zTarget = zdir * mspd * 0.92;
-      if (p.af >= 0) { target *= p.mv === 'bh' || amv.air ? 0 : 0.2; zTarget *= 0.2; } /* a projectile is thrown with both feet planted */
+      if (p.af >= 0) { target *= p.mv === 'bh' || amv.air ? 0 : amv.walk ? 0.55 : 0.2; zTarget *= 0.2; } /* a projectile is thrown with both feet planted */
       else if ((down && p.g) || p.tl > 0) target = 0;
       else if (back && p.g) target *= 0.6;
       const blend = p.g ? (p.af >= 0 ? 0.15 : 0.35) : 0.12;
@@ -2777,7 +3105,7 @@ function updatePlayer(p, inp, opp, ctrl) {
 }
 
 function separate(a, b) {
-  if (riding(a) || riding(b) || arcing(a) || arcing(b)) return;
+  if (riding(a) || riding(b) || arcing(a) || arcing(b) || a.pas || b.pas) return;
   if (a.st === ST.KO || b.st === ST.KO) return;
   if (a.st >= ST.GRAB || b.st >= ST.GRAB) return;
   if (Math.abs(a.y - b.y) >= 90) return;
@@ -2903,7 +3231,34 @@ function slipRed(att, def) {
   if (def.rdz === att.an) sigGain(def, 'dodge');
 }
 
+/* A blow meets the cape: the attack is over, armour or not, and they run on through the cloth and stop behind him. With no room behind him
+ * they trip in front of it and nobody changes sides, so a cornered Matador gets no free way out. Either way his cut is coming */
+function capeCatch(att, def) {
+  const C = moveOf(def).cape, past = def.x - def.f * 62, room = past >= 24 && past <= W - 24, to = room ? past : def.x + def.f * 62;
+  /* ch 0: the cut does its full damage, whatever combo this attacker was in before */
+  Object.assign(att, { af: -1, mv: 'n', st: ST.HIT, hit: 20, f: -def.f, vx: 0, vy: 0, df: 0, dz: 0, bs: 0, cr: 0, cw: 0, cs: -1, ch: 0, lau: 0, slm: 0, tl: 0, fw: 0, fq: 0, fn: '', spc: 0, inv: 0, prevSeg: null });
+  att.tow = room || Math.abs(att.x - def.x) > 62 ? 10 : 0; att.towX = clamp(to, 24, W - 24); att.pas = room ? 1 : 0;
+  def.af = C.ans; def.inv = Math.max(def.inv, C.cut - C.ans + 4); def.vx = 0;
+  game.hitstop = Math.max(game.hitstop, 8);
+  emit({ k: 'ole', p: def.idx, x: r1(def.x), y: r1(def.y - 150), cx: r1(def.x + def.f * 60) });
+}
+/* he turns to wherever they ended up, and cuts. It cannot miss */
+function capeCut(p, opp, C) {
+  if (p.af === C.turn) p.f = opp.x >= p.x ? 1 : -1;
+  if (p.af !== C.cut || opp.st !== ST.HIT) return;
+  p.f = opp.x >= p.x ? 1 : -1;
+  sigGain(p, 'back');
+  damage(p, opp, { dmg: C.dmg, kb: 9, up: 3, hv: true, cape: 1, stun: 17 }, { x: opp.x - p.f * 10, y: opp.y - 78 });
+}
+
 function applyHit(att, def, h, i, pt) {
+  /* the open cape answers every blow but a special. An axe on a cord or an arrow is only swept aside */
+  if (!game.story && att.mv !== 's' && capeMeets(def, att.x)) {
+    att.hm[def.idx] = (att.hm[def.idx] || 0) | (1 << i);
+    if (h.arm === 'cord' || h.arm === 'arrow') emit({ k: 'sweep', x: r1(pt.x + def.f * 40), y: r1(pt.y) });
+    else capeCatch(att, def);
+    return;
+  }
   /* red: no block and no parry stops it. Off the ground, or with a dash after the flash, it does not touch them */
   if (h.ub && !game.story) {
     if (!def.g || def.rdz === att.an) return;
@@ -2964,9 +3319,13 @@ function damage(att, def, h, pt) {
     /* every further attack before they recover does a little less.
      * All the hits of one swing count once (so quick multi-hit fighters are not short-changed); a special counts hit by hit. */
     if (!(def.hit > 0 && def.st === ST.HIT) || !def.ch) { def.ch = 0; def.chA = -1; }
-    if (att.mv === 's' || def.chA !== att.an) { def.ch++; def.chA = att.an; }
+    const an = h.an ?? att.an; /* the ghost's blow and the dart of one press count once */
+    if ((att.mv === 's' && h.an == null) || def.chA !== an) { def.ch++; def.chA = an; }
     dmg = Math.max(1, Math.round(dmg * Math.max(0.5, 1 - (def.ch - 1) * 0.12) * (pun ? 1.25 : 1)));
   }
+  /* Brawlers hit back: the first blow after a block does 3 more. Not a grab, a throw or the cut behind the cape */
+  const hb = duelHit && att.hb > 0 && att.st === ST.ATK && !h.cape && !h.proj ? 1 : 0;
+  if (hb) { dmg += 3; att.hb = 0; sigGain(att, 'back'); }
   def.hp = Math.max(0, def.hp - dmg);
   def.fl = 10;
   if (h.call ? h.call !== 'stone' : att.mv !== 's') att.mp = Math.min(METER_MAX, att.mp + dmg * (g.story ? 1.1 : 0.5));
@@ -3026,7 +3385,7 @@ function damage(att, def, h, pt) {
   if (def.x <= 34 || def.x >= W - 34) att.vx -= dir * h.kb * 0.7;
   const fin = att.af >= 0 && (moveOf(att).fin || att.mv === 's') ? 1 : 0;
   g.hitstop = Math.max(g.hitstop, def.grunt ? (fin ? 5 : 2) : fin ? 9 : dmg >= 18 ? 8 : 4);
-  emit({ k: 'hit', x: r1(pt.x), y: r1(pt.y), d: dmg, t: def.idx, hv: dmg >= 18 ? 1 : 0, a: armored ? 1 : 0, w: h.weak ? 1 : 0, g: def.grunt ? 1 : 0, fin, c: att.c, m: armored && h.mix === 'x' ? 0 : h.mix || 0, pu: pun, la: def.lau && def.jg === 0 && h.launch && !armored ? 1 : 0, sc: h.call ? (h.spc ? 1 : 0) : att.spc && att.af >= 0 ? 1 : 0 });
+  emit({ k: 'hit', x: r1(pt.x), y: r1(pt.y), d: dmg, t: def.idx, hv: dmg >= 18 ? 1 : 0, a: armored ? 1 : 0, w: h.weak ? 1 : 0, g: def.grunt ? 1 : 0, fin, c: att.c, m: armored && h.mix === 'x' ? 0 : h.mix || 0, pu: pun, hb, la: def.lau && def.jg === 0 && h.launch && !armored ? 1 : 0, sc: h.call ? (h.spc ? 1 : 0) : att.spc && att.af >= 0 ? 1 : 0 });
   if (duelHit && att.af >= 0 && att.sgA !== att.an) {
     const seqA = CHAR[att.c].chainSeq;
     const ends = seqA && att.cs === seqA.length - 1;
@@ -3110,6 +3469,8 @@ function techBreak(p, opp, clash) {
 
 function connectGrab(p, opp, down) {
   const dazed = opp.dz > 0 && opp.st === ST.HIT, fin = !!opp.fin;
+  const C = capeOf(opp);
+  if (C && opp.af < C.miss) p.stl = 2; /* hands full of cape: no breaking free */
   opp.st = ST.HELD; opp.af = -1; opp.mv = 'n'; opp.df = 0; opp.hit = 0; opp.bs = 0; opp.dz = 0; opp.gp = 0; opp.bg = 0; opp.cr = 0;
   opp.vx = opp.vy = opp.vz = 0; opp.f = -p.f; opp.ch = 0; opp.lau = 0;
   if (!fin) sigGain(p, 'grab');
@@ -3194,6 +3555,19 @@ const VICTORY = {
     lean: [[10, 0], [50, -0.08], [64, 0], [66, -0.1], [74, 0.3], [92, 0.28], [112, 0.05]],
     cr: [[0, 0], [66, 0], [74, 12], [92, 12], [112, 0]],
     snd: [[20, 'cheer'], [74, 'thump']] },
+  /* Matador: swirls the cape round his shoulders, goes down on one knee with his arms wide, catches a rose */
+  matador: { quote: 'I only held the cloth.',
+    m: [[10, 4, 24, 1.3], [34, 2, 26, 1.3], [48, -36, 6, 2.9], [84, -36, 4, 2.9], [100, -34, 6, 2.9]],
+    o: [[10, 34, -16, -0.3], [18, 4, -42, -1.6], [26, -26, -22, -2.8], [34, 10, 4, 0], [48, 34, -18, 0], [80, 34, -22, 0], [86, 30, -26, 0], [100, 32, -22, 0]],
+    lean: [[10, -0.06], [26, 0.08], [48, -0.1], [86, -0.14], [120, -0.12]],
+    cr: [[0, 0], [34, 0], [48, 25]], ff: [[0, 8, 0], [34, 8, 0], [48, 24, 0]], fb: [[0, -6, 0], [34, -6, 0], [48, -24, -1]],
+    cloak: 30, rose: 84, snd: [[14, 'whirl'], [26, 'whirl'], [48, 'thud'], [86, 'cheer']] },
+  /* Calavera: lights a candle and lifts it. The ghost is at his shoulder, and they bow together */
+  calavera: { quote: 'We won.',
+    m: [[12, 12, 30, 0], [24, 24, 0, 0], [40, 24, 0, 0], [56, 22, -36, 0], [84, 22, -36, 0], [100, 26, -10, 0], [124, 26, -10, 0], [140, 22, -32, 0]],
+    o: [[12, 16, 16, 0], [24, 30, -8, 0], [38, 30, -8, 0], [54, -8, 34, 0], [90, -8, 34, 0], [100, 8, 12, 0], [124, 8, 12, 0], [140, -8, 34, 0]],
+    lean: [[24, 0.04], [56, -0.06], [84, -0.04], [100, 0.5], [124, 0.5], [140, -0.04]],
+    candle: 14, ghost: 58, snd: [[28, 'click'], [58, 'ring']] },
 };
 
 /* the winner's victory move: only on the win screen */
@@ -3316,6 +3690,26 @@ const SCN = {
       v: [[0, 38, 60, 0, 60], [8, 30, 60, 0, 60], [11, 32, 60, -0.1, 60], [17, 30, 60, 0.02, 60], [18, 32, 60, -0.12, 60], [24, 30, 60, 0, 60], [25, 33, 60, -0.14, 60], [35, 32, 60, 0, 60], [36, 36, 70, -0.5, 60]],
       hits: [[11, 0.2, 'bam'], [18, 0.2, 'bam'], [25, 0.2, 'bam']], end: [36, 4, -11, 'bam'] },
   },
+  matador: {
+    /* cape over their head, two turns on the spot, a polite boot */
+    p: { name: 'Excuse Me', len: 64, ext: 110, veil: [9, 42],
+      m: [[8, -14, 18, 2.2], [36, -16, 16, 2.3], [42, -24, 0, 2.8], [52, -14, 18, 2.2]],
+      o: [[8, 38, -22, 0], [14, 34, -10, 0], [20, 36, 2, 0], [26, 34, -10, 0], [32, 36, 2, 0], [42, -10, -10, -2.6], [52, 10, 10, 0]],
+      lean: [[8, 0.12], [34, 0.06], [38, -0.12], [42, -0.3], [52, 0]],
+      ff: [[0, 10, 0], [34, 10, 0], [38, 12, -26], [42, 50, -50], [48, 20, 0], [64, 14, 0]],
+      v: [[0, 38, 60, 0, 60], [10, 42, 60, 0, 60], [15, 44, 60, 0.16, 60], [21, 44, 60, -0.16, 60], [27, 44, 60, 0.16, 60], [33, 44, 60, -0.16, 60], [41, 44, 60, 0, 60], [42, 50, 60, 0.2, 60]],
+      tag: [[42, 'gut']],
+      hits: [[10, 0.2, 'tap']], end: [42, 11, -6, 'bam'] },
+  },
+  calavera: {
+    /* an arm round the shoulder, two claps on the back, and shown the way out */
+    p: { name: 'Old Friend', len: 62, ext: 120,
+      m: [[8, 2, 22, 0.9], [34, 0, 24, 0.9], [42, 38, 0, -1.5], [52, 16, 14, -0.6]],
+      o: [[8, 38, -10, -2.0], [14, 28, -28, -2.0], [18, 40, -4, -2.0], [24, 28, -28, -2.0], [28, 40, -4, -2.0], [36, 14, 4, -2.0], [42, 40, 8, -1.7], [52, -10, 4, -2.0]],
+      lean: [[8, 0.16], [18, 0.22], [24, 0.06], [28, 0.24], [36, -0.14], [42, 0.4], [52, 0.06]],
+      v: [[0, 38, 60, 0, 60], [10, 32, 60, 0, 60], [17, 32, 60, 0, 60], [19, 36, 60, 0.16, 60], [26, 33, 60, 0, 60], [29, 37, 60, 0.18, 60], [41, 36, 60, 0, 60], [42, 48, 62, -0.2, 60]],
+      hits: [[18, 0.25, 'bam'], [28, 0.25, 'bam']], end: [42, 11, -6, 'bam'] },
+  },
 };
 /* ----------------------------- executions: two for every hero (D, down + D) -----------------------------
  * Same keys as the scenes above, plus:
@@ -3326,6 +3720,7 @@ const SCN = {
  *   away, back, staff   frames in which the weapon is put away / slung on the back / the vine staff is in the off hand
  *   bow       [from, to, angle]: the bow is aimed.  nock: an arrow is on the string.  ht: head tilt
  *   tag       [t, pose from LOSER, steps to blend].  quake, shake  frames in which the loser trembles / shakes their head
+ *   laid      where the loser's weapon lies, if not at LAID
  *   lost      from this frame on the weapon is out of the hand until the next round
  *   hits, end one more value: the height of the effect.  Kinds tap, ink, soft and dust draw no blood
  *   draw      props, in scene space (x forward from where it began, y down from the sand). over = in front of the fighters
@@ -3353,6 +3748,8 @@ const LOSER = {
   pipes:  [36, 10, 31, -2, 0.05, 2, -32, -22, -20, -8, -0.25],
   pipes2: [38, 3, 26, -14, -0.12, 2, -40, -38, -31, -24, -0.55],
   limp:   [34, 14, 33, 8, 0.2, 2, 20, -10, 15, -8, 0.5],
+  dine:   [35, 18, 26, 22, 0.12, 26, 24, 0, 17, 0, 0.05],
+  bite:   [16, -7, 28, 22, 0.16, 26, 24, 0, 17, 0, -0.06],
 };
 const inSpan = (r, t) => !!r && t >= r[0] && t <= r[1];
 const stepAt = (keys, t) => { let v = 1; if (keys) for (const k of keys) if (t >= k[0]) v = k[1]; return v; };
@@ -3962,6 +4359,95 @@ const EXEC = {
       },
       cue: [[6, () => { Sound.tone(2500, 2560, 0.32, 'square', 0.07); Sound.tone(2620, 2500, 0.32, 'sine', 0.12); }], [30, s => { Sound.hit(false); sand(s, 150, 8); sand(s, 210, 8); }], [67, () => Sound.tone(170, 120, 0.1, 'triangle', 0.2)], [88, () => Sound.noise(0.25, 1200, 200, 0.8, 0.9)], [97, s => { Sound.hit(false); fx.shake = Math.max(fx.shake, 14); sand(s, 230, 10); sand(s, 280, 10); }]] },
   ],
+
+  matador: [
+    /* throws the cape over them like a dust sheet, takes his bows, whips it away: asleep on their feet */
+    { name: 'Curtain Call', len: 126, ext: 120, veil: [12, 94], cape: [18, 88], away: [0, 0],
+      m: [[8, -14, 18, 2.2], [32, -14, 18, 2.2], [44, 12, 6, 2.0], [52, 12, 6, 2.0], [58, -20, 10, 2.4], [80, -16, 16, 2.3], [116, -12, 18, 2.2]],
+      o: [[8, -20, -14, -2.6], [16, 40, -20, 0], [24, 24, 10, 0], [34, 30, -8, 0], [44, 14, 22, 0], [56, -24, 4, 0], [68, 10, -40, 0], [80, 38, -14, 0], [86, 38, -10, 0], [92, -26, -18, -2.8], [104, 24, 8, 0.1]],
+      lean: [[8, -0.16], [16, 0.22], [30, 0], [40, 0.46], [50, 0.46], [58, -0.08], [68, -0.14], [80, 0.1], [92, -0.22], [106, 0]], ht: [[0, 0], [60, 0], [68, -0.3], [76, -0.3], [84, 0], [126, 0]],
+      turn: [[52, -1], [64, 1]],
+      v: [STAND, [12, 50, 4, 0, 4], [18, 56, 4, 0, 4], [40, 56, 4, 0.05, 4], [60, 56, 4, -0.05, 4], [80, 56, 4, 0.05, 4], [92, 56, 4, 0, 4]],
+      tag: [[6, 'look'], [26, 'stand', 10], [60, 'trudge', 16]],
+      hits: [], end: [92, 2, -1, 'soft', 60],
+      draw(c, s, over) { if (over && s.t > 92 && s.t < 112) napMarks(c, 60, -100, s.t - 90, s.dir); },
+      cue: [[12, whoosh], [40, () => Crowd.cheer(0.3)], [56, () => Crowd.cheer(0.4)], [70, () => Crowd.cheer(0.5)], [90, whoosh]] },
+    /* holds the cape like an open door: through it, back again, and the third time he leaves one foot out */
+    { name: 'Right This Way', len: 128, ext: 130, bk: -90,
+      m: [[10, -12, 20, 2.2], [88, -12, 20, 2.2], [100, 10, -4, 1.9], [118, -10, 20, 2.2]],
+      o: [[10, 40, -8, 0.05], [86, 40, -8, 0.05], [98, 20, 12, 0.1]],
+      lean: [[10, -0.1], [84, -0.12], [98, 0.34], [112, 0.3], [122, 0]], cr: [[0, 0], [10, -3], [84, -3], [96, 0]],
+      ff: [[0, 8, 0], [70, 8, 0], [78, 34, -5], [94, 34, -5], [104, 8, 0]], fb: [[0, -8, 0], [104, -6, 0]],
+      turn: [[40, -1], [64, 1]],
+      v: [STAND, [16, 64, 4, 0, 4], [38, -66, 4, 0, 4], [44, -66, 4, 0, 4], [64, 74, 4, 0, 4], [70, 74, 4, 0, 4], [88, 30, 4, 0, 4], [92, 18, 6, 0.5, 4]], vw: [16, 88],
+      vf: [[40, -1], [66, 1]], tag: [[6, 'stand'], [16, 'grope', 8], [70, 'faint', 10], [88, 'fling', 3]],
+      hits: [], end: [92, -5, -3, 'dust', 14],
+      cue: [[22, whoosh], [52, whoosh], [89, () => knock(240)]] },
+  ],
+
+  calavera: [
+    /* a bench, a cloth, candles, and family. They eat until they nod off */
+    { name: 'Stay for Supper', len: 130, ext: 190, bk: -90, away: [8, 124], laid: [196, -3],
+      m: [[10, 34, 4, 0], [22, 34, 14, 0], [34, 8, 26, 0], [98, 8, 26, 0], [106, 38, 16, 0], [114, 36, 22, 0], [122, 14, 20, 0]],
+      o: [[10, 38, -2, 0], [22, 36, 8, 0], [34, -6, 30, 0], [98, -6, 30, 0], [106, 36, 20, 0], [114, 34, 26, 0], [122, 8, 24, 0]],
+      lean: [[10, 0.2], [22, 0.28], [36, -0.02], [98, 0], [106, 0.5], [114, 0.56], [126, 0]], ht: [[0, 0], [40, 0], [50, 0.15], [60, 0], [70, 0.15], [80, 0], [130, 0]],
+      ax: [[0, 0], [62, 0], [88, -64], [130, -64]], walk: [[62, 88]],
+      v: [STAND, [14, 54, 4, 0, 4], [24, 64, 4, 0, 4], [86, 64, 4, 0, 4], [94, 64, 4, 0.4, 4]], vf: [[16, -1]],
+      tag: [[6, 'look'], [18, 'dine', 8], [44, 'bite', 5], [52, 'dine', 5], [58, 'bite', 5], [66, 'dine', 5], [72, 'bite', 5], [80, 'dine', 6]],
+      hits: [], end: [94, -1.5, -0.5, 'soft', 30],
+      draw(c, s, over) {
+        const t = s.t, k = ease01(part01(t, 12, 24)) * (1 - part01(t, 120, 130));
+        c.save(); c.globalAlpha *= k;
+        if (k > 0 && !over) {
+          shape(c, [[44, -22], [82, -22], [82, -17], [44, -17]], '#b98a50', 1.6); strokeLine(c, 49, -16, 49, 1, '#7a5a34', 4); strokeLine(c, 77, -16, 77, 1, '#7a5a34', 4);
+          /* family: one brings bread, one plays */
+          [[164, 0.8, 30], [202, 0.62, 40]].forEach(([x, z, t0], i) => {
+            const a = part01(t, t0, t0 + 14); if (a <= 0) return;
+            const g = ghostActor(i + 1); g.f = -1; c.save(); c.translate(x, 0); c.scale(z, z); drawGhost(c, g, performance.now(), 0, Math.sin(t * 0.16 + i) * 2, a, a, i ? 'guitar' : 'bread'); c.restore();
+          });
+        } else if (k > 0) {
+          /* the table, its cloth, the candles lit one by one */
+          shape(c, [[102, -36], [154, -36], [157, -12], [148, -8], [139, -12], [129, -8], [119, -12], [109, -8], [99, -12]], '#f4efe2', 1.6);
+          strokeLine(c, 102, -31, 154, -31, '#c43a7a', 2.4); strokeLine(c, 101, -26, 155, -26, '#f39a1e', 1.8); strokeLine(c, 107, -9, 107, 2, '#7a5a34', 3.4); strokeLine(c, 149, -9, 149, 2, '#7a5a34', 3.4);
+          [112, 148].forEach((x, i) => drawCandle(c, x, -37, t > 34 + i * 12 ? 1 : 0, t * 20));
+          blob(c, 130, -41, 10, 6, '#d99a4e', 1.4); strokeLine(c, 124, -43, 136, -40, '#f6d9a0', 2); strokeLine(c, 127, -38, 133, -44, '#f6d9a0', 2);
+          drawMarigold(c, 119, -39, 4); drawMarigold(c, 141, -39, 4);
+          /* a piece of bread in the hand */
+          if (t > 38 && t < 80) { const h = s.v('mh'); blob(c, h.x + 2, h.y - 3, 5, 3.6, '#d99a4e', 1.2); }
+        }
+        c.restore();
+        if (over && t > 106) {
+          /* he tucks them in: a striped blanket from the shoulders to the shins, lying over whatever shape they fell in */
+          const u = ease01(part01(t, 106, 116)), a = s.v('sh'), b = s.v('hip'), f = s.v('ff'), g = s.v('fb'), kf = s.v('kf'), kb = s.v('kb'), knee = kf.y < kb.y ? kf : kb, foot = Math.abs(f.x - b.x) > Math.abs(g.x - b.x) ? f : g;
+          const line = [a, b, knee, foot], pt = q => { const i = Math.min(2, Math.floor(q * 3)), r = q * 3 - i; return [mix(line[i].x, line[i + 1].x, r), clamp(mix(line[i].y, line[i + 1].y, r) - 8, -26, -9)]; }, top = [];
+          for (let i = 0; i <= 12; i++) top.push(pt(1 - u * (1 - 0.06) * (1 - i / 12) - (1 - u) * 0.02));
+          top[0][1] *= 0.6; top[12][1] *= 0.6;
+          const strip = (i, j, col) => shape(c, [...top.slice(i, j + 1), [top[j][0], 4], [top[i][0], 4]], col, 0);
+          ['#c43a7a', '#f39a1e', '#2a8f8a', '#f4efe2', '#c43a7a', '#f39a1e', '#2a8f8a', '#f4efe2', '#c43a7a', '#f39a1e', '#2a8f8a', '#f4efe2'].forEach((col, i) => strip(i, i + 1, col));
+          c.beginPath(); top.forEach(q => c.lineTo(q[0], q[1])); c.lineTo(top[12][0], 4); c.lineTo(top[0][0], 4); c.closePath(); c.strokeStyle = INK; c.lineWidth = 1.8; c.stroke();
+        }
+        if (over && t > 94 && t < 130) { const h = s.v('hd'); napMarks(c, h.x, h.y - 6, (t - 94) % 24, s.dir); }
+      },
+      cue: [[34, () => Sound.tone(392, 392, 0.5, 'triangle', 0.14)], [46, () => Sound.tone(494, 494, 0.5, 'triangle', 0.14)], [58, () => Sound.tone(587, 587, 0.5, 'triangle', 0.14)], [72, () => Sound.tone(494, 494, 0.7, 'triangle', 0.14)], [86, () => Sound.tone(392, 392, 0.9, 'triangle', 0.14)]] },
+    /* a path of petals, and the ghost waltzes them down it while he claps the time */
+    { name: 'Last Dance', len: 128, ext: 215, away: [6, 120], laid: [20, -3],
+      m: [[10, 34, 10, 0], [18, 40, 20, 0], [26, 18, 8, 0], ...[32, 44, 56, 68, 80].flatMap(t => [[t, 24, 2, 0], [t + 6, 18, 8, 0]]), [96, 12, 14, 0]],
+      o: [[10, 10, 20, 0], [26, 28, 8, 0], ...[32, 44, 56, 68, 80].flatMap(t => [[t, 24, 3, 0], [t + 6, 30, 8, 0]]), [96, 10, 18, 0]],
+      lean: [[10, 0.2], [18, 0.34], [28, 0], [88, 0], [98, 0.36], [114, 0.36], [124, 0]],
+      v: [STAND, [12, 62, 4, 0, 4], [24, 70, 4, 0, 4], [38, 92, 4, 0.06, 4], [52, 108, 4, -0.06, 4], [66, 124, 4, 0.06, 4], [80, 138, 4, 0, 4], [86, 138, 4, 0.5, 4], [92, 138, 2, 1.45, 2]], vw: [24, 82],
+      vf: [[34, -1], [46, 1], [58, -1], [70, 1]], tag: [[6, 'look'], [24, 'yank', 8], [82, 'flat', 5]],
+      hits: [], end: [92, 1, 0, 'soft', 14],
+      draw(c, s, over) {
+        const t = s.t;
+        if (over) return;
+        for (let i = 0; i < 26; i++) { const x = 34 + i * 6.4, k = part01(t, 8 + i * 0.6, 14 + i * 0.6); if (k > 0) { c.fillStyle = i % 3 ? '#f39a1e' : '#ffc53d'; c.beginPath(); c.ellipse(x, 1 + (i * 7 % 5) - (1 - k) * 30, 3.4, 1.8, i, 0, TAU); c.fill(); } }
+        const a = part01(t, 16, 26) * (1 - part01(t, 108, 122)); if (a <= 0) return;
+        /* it stands on whichever side the loser is looking */
+        const v = sampleKeys(s.S.v, t), side = t >= 84 ? -1 : -stepAt(s.S.vf, t), g = ghostActor(1), far = 34 + 36 * ease01(part01(t, 87, 94)); /* lays them down, steps well back, bows */
+        g.f = -side; drawGhost(c, g, performance.now(), v[0] + side * far, -Math.abs(Math.sin(t * 0.26)) * 5, a, a, t < 94 ? 'dance' : 'bow');
+      },
+      cue: [0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => [26 + i * 7, () => Sound.tone([262, 392, 392, 294, 392, 392, 330, 392, 523][i], [262, 392, 392, 294, 392, 392, 330, 392, 523][i], 0.32, 'triangle', i % 3 ? 0.08 : 0.16)]) },
+  ],
 };
 
 function sceneOf(att) {
@@ -4098,6 +4584,11 @@ function updateGrab(p, inp, opp, dir, down) {
   const t = p.gt;
   if (gp === GP.REACH) {
     const gq = isGrappler(p) && !p.stl ? 3 : 0, from = p.far ? 3 : GRAB_FROM - gq, to = p.far ? 16 : GRAB_TO;
+    if (!p.far && t >= from && t <= to && ghostSolid(opp)) {
+      /* the hand closes on the ghost: half of it is gone, and the grab goes on as a miss */
+      const G = opp.gho, dx = (G.x - p.x) * p.f;
+      if (p.g && dx > -10 && dx < GRAB_RANGE * p.ws * (isGrappler(p) ? 1.2 : 1) && dx < (opp.x - p.x) * p.f) { p.gt = to; hurtGhost(opp, 10, 24, { x: G.x, y: G.y - 84 }); return; }
+    }
     if (t >= from && t <= to && grabReach(p, opp)) {
       if (opp.st === ST.GRAB && opp.gp === GP.REACH && opp.gt >= 3) techBreak(p, opp, true); /* both grabbed at once */
       else if (opp.st !== ST.GRAB) connectGrab(p, opp, down || p.gdn);
@@ -4115,7 +4606,7 @@ function updateGrab(p, inp, opp, dir, down) {
     /* the grabber picks: the grab key again = their own strike, an arrow key = a throw to that side */
     if (p.bg > 0) { p.bg = 0; p.gch = 3; }
     else if (p.gch !== 3 && dir) p.gch = dir === p.f ? 1 : 2;
-    if (t > techWin(p) && (p.gch || t >= HOLD_FRAMES)) {
+    if (t > Math.max(10, techWin(p)) && (p.gch || t >= HOLD_FRAMES)) {
       const c = p.gch || 1; p.gch = 0;
       p.gp = c === 3 ? GP.STRIKE : c === 2 ? GP.BACK : GP.FWD; p.gt = 0;
       if (c === 3) { startScene(p); const S = sceneOf(p); if (S) emit({ k: 'strike', x: r1(p.x + p.f * 20), y: r1(p.y - 150), c: p.c }); }
@@ -4182,6 +4673,192 @@ function grabAnim(p, style) {
   return { m: g.slice(0, 3), o: sampleKeys(a.off, t), lean: sampleKeys(a.lean, t)[0], ff: a.legs ? sampleKeys(a.legs, t) : null };
 }
 
+/* ----------------------------- the Calavera's ghost -----------------------------
+ * It lives in p.gho, never in game.players. It stands between the two fighters and copies his presses while he throws darts over its shoulder.
+ * gs: 0 rising, 1 at its post, 2 striking, 3 staggered, 4 petals (they got past it), 5 leaving. gt: steps in that state. left: steps until it fades.
+ *   post     how far from the opponent it waits. A blow steps in to `hit` away from them, `step` at most (`slide` with toward held)
+ *   walk     its speed forward, back: when it gives ground. leash: never further than this from him (900: it follows them across the whole arena while he backs up)
+ *   wall     how close somebody on foot can get to it. dash: from this step after F a dash goes through it
+ *   near     this close to him, and it falls into petals. gone: steps before it can rise again. own: until then the first blow is its own, not a copy */
+const GHOST = { hp: 20, life: 336, post: 115, walk: 4, back: 1.6, hit: 60, step: 55, slide: 85, leash: 900, wall: 40, dash: 60, near: 100, push: 230, rise: 8, gone: 24, own: 62, fade: 20 };
+/* the blow for each press: move, steps after the press, damage. The heavy ones count as S */
+const GHOST_BLOWS = {
+  a: { n: { mv: 'n', at: 8, dmg: 3 }, f: { mv: 'fa', at: 8, dmg: 3 }, b: { mv: 'ba', at: 8, dmg: 3 }, d: { mv: 'lp', at: 8, dmg: 3 } },
+  u: { n: { mv: 'n3', at: 8, dmg: 7, hv: 1 }, f: { mv: 'fs', at: 8, dmg: 7, hv: 1 }, b: { mv: 'c3', at: 14, dmg: 6, hv: 1 }, d: { mv: 'la', at: 8, dmg: 6, hv: 1 } },
+};
+const ghostOn = p => !!p.gho && p.gho.gs !== 5;
+/* can be hit, and is in the way. Not while somebody is being held */
+const ghostSolid = p => !!p.gho && p.gho.gs >= 1 && p.gho.gs <= 3 && !p.gho.wait;
+/* the next press is a dart from him and a blow from the ghost. Up close he fights for himself, and a chain he is in the middle of goes on */
+const ghostCopies = (p, opp, chainOK) => ghostOn(p) && !chainOK && Math.abs(opp.x - p.x) >= GHOST.near;
+function makeGhost(p) {
+  return Object.assign(makePlayer(p.idx, 'calavera'), { ghost: 1, hp: GHOST.hp, maxHp: GHOST.hp, left: GHOST.life, gs: 0, gt: 0, age: 16, stg: 0, want: null, blow: null, did: 0, wait: 0, y: GROUND, ry: GROUND });
+}
+/* where it rises, counted from him: at its post, or that far from the other ghost in a mirror match, even one that is still rising */
+const ghostSpot = (opp, x, d, gap) => clamp((opp.gho && opp.gho.gs < 4 ? Math.min(gap, (opp.gho.x - x) * d) : gap) - GHOST.post, 20, GHOST.leash);
+/* F: whoever is close is pushed off, without damage, and the ghost rises between the two */
+function callGhost(p, opp) {
+  const d = opp.x >= p.x ? 1 : -1;
+  let x = p.x, y = p.y, vy = p.vy;
+  for (let i = 0; i < 30 && !p.g; i++) { vy += GRAVITY; y += vy; x += p.vx; if (y >= GROUND) break; }
+  x = clamp(x + (p.g ? 0 : p.vx * 4), 24, W - 24); /* where his hop will end, with the skid */
+  let ox = opp.x;
+  if (Math.abs(opp.x - x) < GHOST.push && ![ST.DOWN, ST.HELD, ST.KO].includes(opp.st) && !opp.fin && !(opp.st === ST.ATK && moveOf(opp).ghost)) {
+    ox = clamp(x + d * GHOST.push, 24, W - 24);
+    if (opp.st === ST.GRAB) dropGrab(opp);
+    if (!(opp.lau && !opp.g)) Object.assign(opp, { st: ST.HIT, hit: 12, af: -1, mv: 'n', df: 0, dz: 0, bs: 0, cr: 0, cw: 0, cs: -1, vx: 0, slm: 0, tl: 0, fw: 0, fq: 0, fn: '', spc: 0, prevSeg: null });
+    opp.tow = 10; opp.towX = ox;
+  }
+  const G = p.gho = makeGhost(p);
+  G.f = d; G.x = G.rx = G.ox = x + d * ghostSpot(opp, x, d, Math.abs(ox - x)); G.call = p.an;
+  emit({ k: 'ghost', p: p.idx, x: r1(G.x), c: 1 });
+}
+const ghostSet = (G, gs) => { G.gs = gs; G.gt = 0; if (gs !== 2) { G.af = -1; G.mv = 'n'; G.blow = null; G.prevSeg = null; } G.st = gs === 2 ? ST.ATK : ST.IDLE; };
+/* why: 'beat' struck down, 'time' faded, 'end' the round is decided */
+function ghostLeave(p, why) {
+  const G = p.gho;
+  ghostSet(G, 5); G.want = null; p.mp = 0;
+  emit({ k: 'gbye', x: r1(G.x), w: why });
+}
+function hurtGhost(p, dmg, stagger, pt) {
+  const G = p.gho;
+  G.hp = Math.max(0, r1(G.hp - dmg));
+  game.hitstop = Math.max(game.hitstop, 3);
+  emit({ k: 'ghit', x: r1(pt.x), y: r1(pt.y), d: Math.round(dmg > 20 ? 20 : dmg) });
+  if (G.hp <= 0) { ghostLeave(p, 'beat'); return; }
+  ghostSet(G, 3); G.stg = stagger;
+  G.x = p.x + G.f * Math.max(20, (G.x - p.x) * G.f - 12);
+}
+function ghostStrike(G, B, an) {
+  ghostSet(G, 2);
+  G.mv = B.mv; G.af = 0; G.an++; G.hm = {}; G.blow = B; G.from = an; G.room = B.mv === 'fa' || B.mv === 'fs' ? GHOST.slide : GHOST.step;
+}
+function updateGhost(p, opp) {
+  const G = p.gho, phase = game.phase;
+  if (phase === PHASE.INTRO || phase === PHASE.WIN) { p.gho = null; return; }
+  G.gt++; G.vx = 0;
+  if (G.gs !== 5 && (phase !== PHASE.FIGHT || p.fin || opp.fin)) ghostLeave(p, 'end');
+  if (G.gs === 5) { if (G.gt >= GHOST.fade || (p.st === ST.GRAB && p.gp >= GP.EXEC && p.gp !== GP.STRIKE)) p.gho = null; return; }
+  G.age++; G.left--;
+  p.mp = 90 * G.left / GHOST.life; /* the gauge shows the time it has left */
+  if (G.left <= 0) { ghostLeave(p, 'time'); return; }
+  if (opp.st !== ST.HIT) opp.ghn = opp.tow = 0; /* a push cut short by a fall is over, or the ghost would think it still goes on */
+  /* a grab: it waits. Whatever stops him stops its blow too */
+  G.wait = p.st === ST.HELD || opp.st === ST.HELD ? 1 : 0;
+  if ([ST.HIT, ST.HELD, ST.DOWN, ST.GRAB].includes(p.st) || G.wait) { G.want = null; if (G.gs === 2) ghostSet(G, 1); }
+  if (G.wait) return;
+  const d = opp.x >= p.x ? 1 : -1, gap = Math.abs(opp.x - p.x);
+  if (G.gs === 4) {
+    if (G.gt < GHOST.gone || gap < GHOST.near || p.st === ST.HIT || p.st === ST.DOWN) return;
+    ghostSet(G, 0); G.f = d; G.x = G.rx = G.ox = p.x + d * ghostSpot(opp, p.x, d, gap); G.og = null;
+    emit({ k: 'ghost', p: p.idx, x: r1(G.x) });
+    return;
+  }
+  /* solid to somebody on foot, and to a dash while it is new. It stops them, it never pushes them */
+  let off = (opp.x - G.x) * d, through = false;
+  if (G.gs > 0 && d === G.f && off < GHOST.wall && opp.g && !opp.tow && !arcing(opp) && ![ST.HIT, ST.DOWN].includes(opp.st)) {
+    if (opp.df > 0 && G.age >= GHOST.dash) through = true;
+    else if (G.og != null && G.og > off) { off = Math.min(GHOST.wall, G.og); opp.x = G.x + d * off; }
+  }
+  if (!opp.tow && (through || d !== G.f || off < 12 || gap < GHOST.near)) { ghostSet(G, 4); G.want = null; emit({ k: 'gpast', x: r1(G.x) }); return; }
+  /* its post, seen from him. In a mirror match the other ghost stands in the way, so that is what it fights */
+  const E = ghostSolid(opp) ? opp.gho : null, far = ((E ? E.x : opp.tow ? opp.towX : opp.x) - p.x) * d, x0 = G.x;
+  let at = Math.max(20, (G.x - p.x) * d);
+  if (G.gs === 0) { if (G.gt >= GHOST.rise) ghostSet(G, 1); }
+  else if (G.gs === 3) { if (G.gt >= G.stg) ghostSet(G, 1); }
+  else if (G.gs === 2) {
+    const mv = moveOf(G), first = firstActive(mv);
+    G.af++;
+    if (G.af > first * 0.3 && G.af <= first) { const go = clamp(far - GHOST.hit - at, 0, Math.min(G.room, G.room / (first * 0.6))); at += go; G.room -= go; }
+    if (G.af >= mv.lastHitEnd + 12) ghostSet(G, 1);
+  } else at += clamp(clamp(far - GHOST.post, 20, GHOST.leash) - at, -GHOST.back, GHOST.walk);
+  G.x = clamp(p.x + d * Math.min(at, Math.max(GHOST.leash, (x0 - p.x) * d - GHOST.walk)), 24, W - 24);
+  G.vx = G.x - x0;
+  if (G.gs === 1) G.st = Math.abs(G.vx) > 0.5 ? ST.WALK : ST.IDLE;
+  G.og = (opp.x - G.x) * d;
+  /* a new blow: first one of its own, then whatever he presses */
+  const ready = opp.st !== ST.DOWN && (G.gs === 1 || (G.gs === 2 && G.af > moveOf(G).lastHitEnd));
+  if (!G.did && G.age >= 30) { G.did = 1; if (ready) ghostStrike(G, GHOST_BLOWS.a.n, G.call); }
+  if (G.want && !(p.st === ST.ATK && (p.mv === 'dl' || p.mv === 'dh'))) G.want = null;
+  if (G.want && p.af >= G.want.at) {
+    if (ready && G.age - p.af >= GHOST.own) ghostStrike(G, G.want, p.an);
+    G.want = null;
+  }
+}
+/* where an active hit of `a` touches a box, between its last position and this one */
+function sweepHits(a, pose, arm, box) {
+  const cur = bladeSeg(a, pose, arm), prev = a.prevSeg && a.prevSeg[arm];
+  for (let k = prev ? 0 : 3; k <= 3; k++) {
+    const t = k / 3, q = n => (prev ? prev[n] + (cur[n] - prev[n]) * t : cur[n]), c = segHitsRect({ ax: q('ax'), ay: q('ay'), bx: q('bx'), by: q('by'), r: cur.r }, box);
+    if (c) return c;
+  }
+  return null;
+}
+/* ghost and dart hits without a free step in between: the third one knocks them down, so it can never go on for ever */
+function ghostCount(def, h, an) {
+  h.an = an; def.ghn = (def.st === ST.HIT ? def.ghn : 0) + 1;
+  if (def.ghn >= 3) h.trip = true;
+}
+function ghostContact(p, opp) {
+  let G = p.gho;
+  if (ghostSolid(p) && opp.af >= 0 && opp.st === ST.ATK) {
+    if (opp.gan !== opp.an) { opp.gan = opp.an; opp.gbt = 0; }
+    const hits = moveOf(opp).hits;
+    let pose = null;
+    for (let i = 0; i < hits.length && G.gs !== 5; i++) {
+      const h = hits[i];
+      if (opp.af < h.from || opp.af > h.to || opp.gbt >> i & 1) continue;
+      const c = sweepHits(opp, pose = pose || computePose(opp, 0), h.arm, hurtbox(G));
+      if (!c) continue;
+      opp.gbt |= 1 << i;
+      hurtGhost(p, h.dmg * (opp.dmgMul || 1), 16, c);
+    }
+  }
+  if (G.gs !== 2) return;
+  const mv = moveOf(G), h0 = mv.hits.find(h => G.af >= h.from && G.af <= h.to);
+  if (!h0 || G.hm.x) return;
+  const pose = computePose(G, 0), B = G.blow, E = ghostSolid(opp) ? opp.gho : null;
+  if (E) {
+    const c = sweepHits(G, pose, h0.arm, hurtbox(E));
+    if (c) { G.hm.x = 1; hurtGhost(opp, B.dmg * (p.dmgMul || 1), 16, c); return; }
+  }
+  if ([ST.KO, ST.DOWN, ST.HELD].includes(opp.st) || opp.fin) return;
+  if (opp.inv > 0) {
+    /* dashed or leaned out of its way */
+    if (opp.sgD !== -G.an - 9 && Math.abs(G.x - opp.x) < 110 && (opp.df > 0 || (opp.af >= 0 && moveOf(opp).evade))) { opp.sgD = -G.an - 9; opp.dsl = 1; emit({ k: 'dodge', x: r1(opp.x), y: r1(opp.y - 130), t: opp.idx }); if (opp.df > 0) sigGain(opp, 'dodge'); }
+    return;
+  }
+  const pt = sweepHits(G, pose, h0.arm, hurtbox(opp));
+  if (!pt) return;
+  G.hm.x = 1;
+  if (capeMeets(opp, G.x)) { emit({ k: 'sweep', x: r1(pt.x), y: r1(pt.y), g: 1 }); hurtGhost(p, 14, 16, { x: G.x, y: G.y - 84 }); return; }
+  const lv = h0.lv || 'm', dir = G.f;
+  if (lv === 'h' && opp.cr && opp.g && opp.hit <= 0) { emit({ k: 'duck', x: r1(opp.x), y: r1(opp.y - 92), t: opp.idx }); return; }
+  const guarding = !opp.noGuard && opp.g && opp.af < 0 && opp.df <= 0 && opp.hit <= 0 && !(opp.tl > 0) && opp.f === -dir && (opp.st === ST.BLOCK || opp.backT > 0);
+  const wrong = guarding && ((lv === 'l' && !opp.cr) || (lv === 'o' && opp.cr));
+  if (guarding && !wrong && opp.st !== ST.BLOCK && opp.backT <= opp.pw) {
+    /* parried: it costs the ghost half its health. He himself is not dazed */
+    opp.backT = PARRY_WINDOW + 1; opp.mp = Math.min(METER_MAX, opp.mp + 18);
+    hurtGhost(p, 10, 24, pt); game.hitstop = 12;
+    sigGain(opp, 'parry');
+    emit({ k: 'parry', x: r1(pt.x), y: r1(pt.y), t: opp.idx });
+    return;
+  }
+  if (guarding && !wrong) {
+    opp.st = ST.BLOCK; opp.bs = Math.max(opp.bs, B.hv ? 12 : 8); opp.bkH = opp.backT > 0 ? 1 : 0; opp.bkT = 24; loadHitBack(opp);
+    opp.vx = dir * (B.hv ? 2 : 1.2); opp.mp = Math.min(METER_MAX, opp.mp + B.dmg * 0.6);
+    game.hitstop = Math.max(game.hitstop, 3);
+    emit({ k: 'block', x: r1(pt.x), y: r1(pt.y), d: 0, t: opp.idx });
+    return;
+  }
+  const h = { dmg: B.dmg, kb: B.mv === 'c3' ? 13 : B.hv ? 6 : 3, up: 2, lv, hv: !!B.hv, proj: 1, trip: B.mv === 'la' };
+  if (wrong) h.mix = lv;
+  ghostCount(opp, h, G.from);
+  damage(p, opp, h, pt);
+}
+
+/* a Brawler has blocked something: for 60 steps after the block stun their next blow is stronger */
+const loadHitBack = p => { if (CHAR[p.c].fac === 'brawler') p.hb = 60; };
 function block(att, def, h, pt) {
   const dir = att.x <= def.x ? 1 : -1;
   /* specials chip through a block; so do the hits of a guard-crushing fighter */
@@ -4190,7 +4867,7 @@ function block(att, def, h, pt) {
   if (chip) def.hp = Math.max(1, def.hp - Math.max(1, Math.round(chip * (att.dmgMul || 1))));
   def.st = ST.BLOCK;
   def.bs = h.adv != null && att.af >= 0 ? clamp(moveOf(att).total - att.af + h.adv, 4, 40) : blockStun(h);
-  if (!game.story) { def.bkH = def.backT > 0 ? 1 : 0; def.bkT = 24; if (att.af >= 0 && !h.proj) att.tc = 1; }
+  if (!game.story) { def.bkH = def.backT > 0 ? 1 : 0; def.bkT = 24; loadHitBack(def); if (att.af >= 0 && !h.proj) att.tc = 1; }
   def.vx = dir * (!game.story && h.hv && !h.proj && att.mv !== 's' ? Math.min(h.kb * 0.6, 3) : h.kb * 0.6); /* a blocked heavy leaves them close enough to hit back */
   const guardMul = CHAR[def.c] && CHAR[def.c].drunk ? 1.55 : 1;
   if (game.story) def.gd -= (h.gd ?? h.dmg * 1.6) * guardMul;
@@ -4223,6 +4900,7 @@ function doRoar(p, opp) {
   const R = CHAR[p.c].special.roar;
   emit({ k: 'roar', x: r1(p.x + p.f * 10), y: r1(p.y - 100), t: p.idx });
   const targets = game.mode === 'story' && p.idx === 0 ? storyFoes() : [opp];
+  if (ghostSolid(opp) && Math.abs(opp.gho.x - p.x) <= R.range * p.ws) hurtGhost(opp, 99, 0, { x: opp.gho.x, y: opp.gho.y - 80 });
   for (const t of targets) {
     if (t.st === ST.KO || t.inv > 0) continue;
     if (!game.story && !p.spc && t.rdz === p.an) { slipRed(p, t); continue; }
@@ -4246,7 +4924,7 @@ function aiPress(me, opp, inp, key, slot = 'n') {
 
 /* The CPU sees like a person: what it knows about its opponent is a few steps old (L.see), so a feint or a low can fool it.
  * Where they stand is at most 8 steps old, or it would walk the wrong way. The red flash is seen after 10 steps and a grab after 6, at every level. */
-const aiSnap = p => ({ c: p.c, lootWep: null, x: p.x, y: p.y, g: p.g, st: p.st, af: p.af, an: p.an, mv: p.mv, cs: p.cs, gp: p.gp, far: p.far, dz: p.dz, airT: p.airT, fw: p.fw, df: p.df, vx: p.vx });
+const aiSnap = p => ({ c: p.c, lootWep: null, x: p.x, y: p.y, g: p.g, st: p.st, af: p.af, an: p.an, mv: p.mv, cs: p.cs, gp: p.gp, far: p.far, dz: p.dz, airT: p.airT, fw: p.fw, df: p.df, vx: p.vx, cr: p.cr, gho: ghostSolid(p) ? { x: p.gho.x, af: p.gho.af, an: p.gho.an, age: p.gho.age, lv: p.gho.af >= 0 ? moveOf(p.gho).hits[0].lv : '' } : null });
 function updateAI(ai, me, opp, inp) {
   const L = AI_LEVELS[ai.lvl] || AI_LEVELS.normal;
   inp.l = inp.r = inp.f = inp.b = inp.a = false;
@@ -4262,6 +4940,7 @@ function updateAI(ai, me, opp, inp) {
   /* grabbed: sometimes breaks free in time. A grab out of a feint is harder to see coming */
   if (me.st === ST.HELD) {
     if (opp.gp === GP.HOLD) {
+      if (opp.stl === 2) { ai.tech = -1; if (ai.cgl && !ai.cgl[0]) ai.cgl[0] = 1; } /* caught with the cape out */
       if (ai.tech == null) ai.tech = Math.random() < (opp.stl ? L.techF : L.tech) ? 6 + ((Math.random() * (techWin(opp) - 7)) | 0) : -1;
       if (opp.gt === ai.tech) inp.gc++;
     }
@@ -4357,7 +5036,7 @@ function updateAI(ai, me, opp, inp) {
   if (om && om.ub && o.af > om.lastHitEnd && ai.pan !== o.an && me.hit <= 0) { ai.pan = o.an; ai.pun = opp.af >= 0 && Math.random() < L.pun[1]; }
   if (ai.pun && me.bs <= 0 && me.af < 0 && me.g && me.df <= 0) {
     if (me.hit > 0 || opp.af < 0) ai.pun = false;
-    else if (dist < 88) { ai.pun = false; if (dist < 80) inp.gc++; else aiPress(me, opp, inp, 'a'); return; }
+    else if (dist < 88) { ai.pun = false; if (dist < 80 && !me.hb) inp.gc++; else aiPress(me, opp, inp, 'a'); return; } /* a Brawler hits back instead of grabbing */
     else if (dist < 150) { inp.l = dir < 0; inp.r = dir > 0; return; }
     else ai.pun = false;
   }
@@ -4369,6 +5048,25 @@ function updateAI(ai, me, opp, inp) {
   }
   const calm = ai.rest > 0 && me.af < 0;
   const hv = isHeavy(me) && !L.rest; /* big weapons swing less often, so a person gets a turn */
+
+  if (ghostOn(me) && adx >= GHOST.near) { aiHaunt(ai, me, opp, o, inp, L, dir, dist); return; }
+  if (ghostOn(opp) && aiGhost(ai, me, opp, o, inp, L, dir, dist, range, calm)) return;
+
+  /* a cape held out: one roll. It waits and hits when the cape drops, grabs him, or has not noticed and may swing at it */
+  if (om && om.cape && o.mv === 'bh' && ai.cpn !== o.an) { ai.cpn = o.an; const r = Math.random(); ai.cdo = r < L.cape[0] ? 'wait' : r < L.cape[0] + L.cape[1] ? 'grab' : ''; }
+  const oc = ai.cdo && opp.an === ai.cpn ? capeOf(opp) : null;
+  if (oc && opp.af < oc.miss) {
+    const t = o.af + L.see; /* it counts the steps from when he held it out */
+    if (me.af >= 0 || !me.g) return; /* mid-swing or in the air: adds nothing to it */
+    if (ai.cdo === 'grab' && t + GRAB_FROM + 2 < oc.miss) {
+      if (dist < 72) inp.gc++; else { inp.l = dir < 0; inp.r = dir > 0; }
+      return;
+    }
+    const near = Math.min(range * 0.8, 70);
+    if (dist > near + 6) { inp.l = dir < 0; inp.r = dir > 0; }
+    if (t > oc.off + L.cape[2] && dist < range && ai.chb !== opp.an) { ai.chb = opp.an; aiPress(me, opp, inp, 'a'); }
+    return;
+  }
 
   if (--ai.t <= 0) {
     ai.t = 10 + (Math.random() * 22) | 0;
@@ -4388,7 +5086,7 @@ function updateAI(ai, me, opp, inp) {
   }
   if (o.af < 0) ai.cg = null;
   /* sees a hero's own away + S coming: stops, keeps its guard up and turns with a flip. A thrown axe it ducks */
-  if (o.af >= 0 && o.mv === 'bh' && HERO_TOOL[o.c] && ai.tan2 !== o.an) { ai.tan2 = o.an; ai.tl = Math.random() < L.tool[1]; }
+  if (o.af >= 0 && o.mv === 'bh' && HERO_TOOL[o.c] && !om.cape && ai.tan2 !== o.an) { ai.tan2 = o.an; ai.tl = Math.random() < L.tool[1]; }
   const told = ai.tl && opp.af >= 0 && opp.an === ai.tan2, wary = told && me.af < 0 && dist < 230;
   /* a guard that has just stopped something stays up until it sees them stop */
   if (me.bs > 0 && ai.kan !== opp.an) { ai.kan = opp.an; ai.keep = Math.random() < L.cgHold + L.cgParry ? L.see + 6 : 0; }
@@ -4424,10 +5122,15 @@ function updateAI(ai, me, opp, inp) {
   const og = o.st === ST.GRAB && o.gp === GP.REACH && !o.far;
   if (og && !ai.ogs && dist < 110 && me.af < 0 && me.g && !calm && Math.random() < L.swat) inp.jc++;
   ai.ogs = og;
-  if (me.mp >= METER_MAX && me.af < 0 && !calm && dist < AI_SP_RANGE[me.c] * me.ws && Math.random() < L.sp) {
+  if (me.mp >= METER_MAX && me.af < 0 && !calm && dist < AI_SP_RANGE[me.c] * me.ws && (Math.random() < L.sp || (me.c === 'calavera' && L.habit && (me.x < 70 || me.x > W - 70)))) {
     if (me.c !== 'caocao' || (o.g && o.st !== ST.DOWN)) inp.sc++;
   }
   const level = Math.abs(o.y - me.y) < 80, guarded = turtle || o.st === ST.GUARD || o.st === ST.BLOCK;
+  if (me.c === 'calavera' && me.af < 0 && !wary && ai.fb <= 0 && dist > 210 && CHAR[opp.c].fac !== 'ranged') {
+    /* dart-thrower: stands off at 210 to 300 and throws. Closer than that he fights with the club, and so he does against somebody who shoots better */
+    mv = adx > 300 ? dir : 0;
+    inp.l = mv < 0; inp.r = mv > 0;
+  }
   if (me.c === 'huangzhong') {
     /* archer: keeps mid distance, shoots from range, swings the bow up close */
     if (adx < 110) mv = ai.mode === 'retreat' ? -dir : mv === dir ? 0 : mv; /* does not back off all the time, or it would block everything */
@@ -4453,6 +5156,7 @@ function updateAI(ai, me, opp, inp) {
     } else if (!L.rest && me.g && ai.mode === 'approach' && dist >= range && dist < range + 60 && Math.random() < L.atk * L.arrow * 0.25) aiPress(me, opp, inp, 'a', 'f'); /* just out of reach: step in */
   }
   const myMv = me.af >= 0 ? moveOf(me) : null, seq = CHAR[me.c].chainSeq;
+  if (myMv && myMv.cape && me.mv === 'bh' && ai.cmy !== me.an) { ai.cmy = me.an; ai.cgl = [0, ...(ai.cgl || [])].slice(0, 3); } /* its own last three capes: 1 = grabbed */
   /* keeps a chain going, ends it early with a heavy, or turns it red */
   if (myMv && seq && me.cs >= 0 && me.af > myMv.lastHitEnd + 2 && !tired && dist < range * 1.4) {
     if (ai.chn !== me.an) { ai.chn = me.an; ai.chv = Math.random(); ai.rdv = saga >= 2 && Math.random() < L.red[0]; }
@@ -4496,10 +5200,10 @@ function updateAI(ai, me, opp, inp) {
     if (BACK_HEAVY[me.c].call) {
       /* arrows from the crowd, and then it walks in behind them. The Easy one calls once in six seconds at most */
       if (dist > 180 && o.st !== ST.DOWN && me.ccd <= 0 && !(game.frame < ai.call) && Math.random() < L.proj) { inp.b = false; aiPress(me, opp, inp, 'u', 'b'); ai.mode = 'approach'; ai.t = 80; ai.call = game.frame + (L.rest ? 288 : 0); }
-    } else if (dist > (lob ? 270 : 210) && dist < (lob ? 420 : 600) && Math.random() < L.proj) { inp.b = false; aiPress(me, opp, inp, 'u', 'b'); }
+    } else if (dist > (lob ? 270 : 210) && dist < (lob || me.c === 'calavera' ? 420 : 600) && Math.random() < L.proj * (me.c === 'calavera' ? 2 : 1)) { inp.b = false; aiPress(me, opp, inp, 'u', 'b'); }
   }
   /* the other heroes' away + S, when it fits. The Easy one tries it once in six seconds at most */
-  if (HERO_TOOL[me.c] && me.af < 0 && me.g && me.df <= 0 && !tired && !calm && !wary && !(game.frame < ai.call) && Math.random() < L.tool[0] && aiTool(me, o, dist, guarded)) {
+  if (HERO_TOOL[me.c] && me.af < 0 && me.g && me.df <= 0 && !tired && !calm && !wary && !(game.frame < ai.call) && Math.random() < L.tool[0] && aiTool(me, o, dist, guarded, ai)) {
     inp.b = false; aiPress(me, opp, inp, 'u', 'b'); ai.call = game.frame + (L.rest ? 288 : 48);
   }
   if (o.af >= 0 && o.af < 10 && dist < 170 && me.dcd <= 0 && !wary && Math.random() < L.dodge) {
@@ -4532,13 +5236,60 @@ function updateAI(ai, me, opp, inp) {
   if (ai.aa && me.g && me.af < 0 && !calm && !wary && dist < 110 && !opp.g) { ai.aa = false; aiPress(me, opp, inp, 'u', 'd'); }
 }
 
+/* the Calavera with his ghost out: backs up and throws. The Hard one looks at how they block */
+function aiHaunt(ai, me, opp, o, inp, L, dir, dist) {
+  const wall = dir > 0 ? me.x < 40 : me.x > W - 40, mv = dist > 360 ? dir : dist < 310 && !wall ? -dir : 0;
+  inp.l = mv < 0; inp.r = mv > 0;
+  if (ai.gid !== me.gho.call) { ai.gid = me.gho.call; ai.gw = L.rest ? 60 : (Math.random() * 20) | 0; }
+  if (--ai.gw > 0 || me.af >= 0 || !me.g || me.hit > 0 || me.bs > 0 || opp.st === ST.DOWN) return;
+  ai.gw = L.ghost[0] + ((Math.random() * (L.ghost[1] - L.ghost[0])) | 0);
+  const wall2 = o.st === ST.GUARD || o.st === ST.BLOCK, arrow = Math.random() < L.ghost[2];
+  if (L.habit && wall2 && arrow) aiPress(me, opp, inp, ...(o.cr ? ['u', 'n'] : ['a', 'd']));
+  else aiPress(me, opp, inp, Math.random() < 0.65 ? 'a' : 'u', arrow ? 'fbd'[(Math.random() * 3) | 0] : 'n');
+}
+/* somebody's ghost stands in front of it: hits it, gets past it, grabs it or keeps its guard up. One roll every second.
+ * Once past it, it stays close to the Calavera and fights as usual (returns false) */
+function aiGhost(ai, me, opp, o, inp, L, dir, dist, range, calm) {
+  const G = o.gho;
+  if (!G || dist < GHOST.near + 10) { ai.mode = 'approach'; ai.t = Math.max(ai.t, 8); ai.gr = 0; return false; }
+  const gd = Math.abs(G.x - me.x), go = () => { inp.l = dir < 0; inp.r = dir > 0; };
+  if (--ai.gr > 0 || me.af >= 0 || !me.g) { /* keeps to its plan */ } else {
+    const r = Math.random(), V = L.vsGhost;
+    ai.gr = 48; ai.gdo = r < V[0] ? 'hit' : r < V[0] + V[1] ? 'past' : r < V[0] + V[1] + V[2] ? 'grab' : 'guard';
+    ai.gds = Math.random() < 0.5; ai.grd = Math.random() < L.read;
+  }
+  if (me.af >= 0) {
+    const mv = moveOf(me), seq = CHAR[me.c].chainSeq;
+    if (me.cs >= 0 && me.af > mv.lastHitEnd + 2 && me.cs + 1 < Math.min(seq.length, L.hits) && gd < range * 1.3 && Math.random() < L.chain * 0.5) aiPress(me, opp, inp, 'a');
+    return true;
+  }
+  if (!me.g) { go(); return true; }
+  if (calm || me.hit > 0 || me.bs > 0) return true;
+  if (me.mp >= METER_MAX && dist < AI_SP_RANGE[me.c] && Math.random() < L.sp) { inp.sc++; return true; }
+  if (ai.gdo === 'hit') {
+    if (gd > 200 && BACK_HEAVY[me.c] && !BACK_HEAVY[me.c].call) { if (Math.random() < L.proj * 2) aiPress(me, opp, inp, 'u', 'b'); }
+    if (gd > Math.min(range, 110) * 0.8) go(); else if (Math.random() < L.atk + 0.04) aiPress(me, opp, inp, 'a');
+  } else if (ai.gdo === 'past') {
+    go();
+    if (gd < 130) { if (ai.gds && G.age + L.see >= GHOST.dash && me.dcd <= 0) inp.dc++; else inp.jc++; }
+  } else if (ai.gdo === 'grab') {
+    if (gd > 56) go(); else { inp.gc++; ai.gdo = 'guard'; }
+  } else {
+    inp.l = dir > 0; inp.r = dir < 0; inp.b = G.af >= 0 && (G.lv === 'l' ? ai.grd : G.lv === 'o' ? !ai.grd : false);
+    if (me.c === 'matador' && G.af >= 0 && G.lv !== 'h' && gd < 130 && ai.gcp !== G.an) { ai.gcp = G.an; if (Math.random() < L.tool[1] * 0.5) aiPress(me, opp, inp, 'u', 'b'); }
+  }
+  return true;
+}
+
 /* is this the moment for the hero's own away + S? Projectiles are for long range and have their own rules */
-function aiTool(me, o, dist, guarded) {
+function aiTool(me, o, dist, guarded, ai) {
   const run = o.df > 0 || (o.vx * (me.x - o.x) > 0 && Math.abs(o.vx) > 2.5);
   switch (me.c) {
     case 'liubei': return dist < 130 && o.g && (guarded || (o.x > 150 && o.x < W - 150));
     case 'zhaoyun': return dist < 130 && o.af >= 0;
     case 'guanyu': return dist < 120 && o.af >= 0;
+    /* they are swinging. The Hard one stops holding it out once two of its last three capes were grabbed */
+    case 'matador': return dist < 120 && o.af >= 0 && o.mv !== 's' && moveOf(o).hits.length > 0 && !(AI_LEVELS[ai.lvl].habit && (ai.cgl || []).reduce((n, v) => n + v, 0) >= 2);
     case 'lubu': return dist > 80 && dist < 260 && o.st !== ST.HIT && o.st !== ST.DOWN && (!o.g || run);
     case 'zhangfei': return dist > 110 && dist < 180 && o.g && o.st !== ST.DOWN && o.st !== ST.HIT;
   }
@@ -4547,7 +5298,7 @@ function aiTool(me, o, dist, guarded) {
 
 /* which arrow move the CPU picks in range: [button, arrow] */
 function aiArrow(ai, me, opp, L, guarded, dist) {
-  const r = Math.random(), trick = aiTool(me, opp, dist, guarded);
+  const r = Math.random(), trick = aiTool(me, opp, dist, guarded, ai);
   if (L.rest) return ['a', 'f']; /* its away + S has a roll of its own */
   if (guarded) return r < 0.7 && !redReady(me) ? ['u', 'f'] : ['a', 'f'];
   if (opp.af >= 0) return r < 0.6 || !trick ? ['a', 'b'] : ['u', 'b'];
@@ -4560,16 +5311,18 @@ function aiArrow(ai, me, opp, L, guarded, dist) {
  * hits: longest chain. arrow: how often an attack is one of the toward / away moves. plunge: per jump. antiAir: launcher per jump of yours. sp: special per step with a full gauge, hs: special out of a landed heavy.
  * see: how many steps late it sees. feint: per heavy, fol: after it a grab, a low (else it waits). ans: answers your feint with a light, with a jump or dash (else it keeps its guard).
  * tool: the hero's own away + S per step when it fits, and how often it waits behind its guard for yours.
+ * cape: waits for the Matador's cape to drop, grabs him (else it has not noticed), and how many steps after the drop it swings.
+ * ghost: the Calavera's presses while his ghost is out, steps apart from and to, and how often with an arrow. vsGhost: hits it, jumps or dashes past it, grabs it (else it guards).
  * ring: leaves a ring on the sand. airGrab: catches a jumper (Grapplers), or gets out of a Grappler's way in the air.
  * red: finisher after two lights that touched, dodges yours, feints its own. pun: hits back after blocking an S, a launcher. gArm: grabs an armoured swing. techF: breaks a grab out of a feint. swat: jumps a grab it sees. rest: steps it stands off after every attack sequence. */
 const EASY_DMG_LOST = 0.6;
 const AI_LEVELS = {
   easy:   { label: 'Easy',   atk: 0.02,  read: 0.15, hold: 0.15, parry: 0,    cgParry: 0,    cgHold: 0.35, tech: 0.1,  punish: 0.04, swat: 0,    grab: 0.015, feint: 0,   proj: 0.01,  dodge: 0.01,  chain: 0.5,  dmg: 0.7, sp: 0.01, mix: [0.75, 0.9, 1], hits: 2, rest: [45, 80], arrow: 0.1, plunge: 0.05, antiAir: 0,
-    see: 24, fol: [0, 0], ans: [0, 0.05], red: [0, 0.25, 0], pun: [0.05, 0.1], gArm: 0, techF: 0.05, hs: 0, ring: 0.35, airGrab: 0, tool: [0.005, 0.3] },
+    see: 24, fol: [0, 0], ans: [0, 0.05], red: [0, 0.25, 0], pun: [0.05, 0.1], gArm: 0, techF: 0.05, hs: 0, ring: 0.35, airGrab: 0, tool: [0.005, 0.3], cape: [0.45, 0.15, 10], ghost: [90, 140, 0], vsGhost: [0.5, 0.1, 0] },
   normal: { label: 'Normal', atk: 0.15,  read: 0.5,  hold: 0.3,  parry: 0.08, cgParry: 0.25, cgHold: 0.6,  tech: 0.3,  punish: 0.25, swat: 0.05, grab: 0.04, feint: 0.15, proj: 0.03,  dodge: 0.05,  chain: 0.78, dmg: 1, sp: 0.05, mix: [0.7, 0.82, 0.94], hits: 9, arrow: 0.35, plunge: 0.25, antiAir: 0.15,
-    see: 16, fol: [0.35, 0.25], ans: [0.2, 0.2], red: [0.1, 0.6, 0], pun: [0.35, 0.5], gArm: 0.15, techF: 0.2, hs: 0.35, ring: 0.75, airGrab: 0.15, tool: [0.02, 0.6] },
+    see: 16, fol: [0.35, 0.25], ans: [0.2, 0.2], red: [0.1, 0.6, 0], pun: [0.35, 0.5], gArm: 0.15, techF: 0.2, hs: 0.35, ring: 0.75, airGrab: 0.15, tool: [0.02, 0.6], cape: [0.45, 0.3, 5], ghost: [64, 100, 0.35], vsGhost: [0.4, 0.3, 0.05] },
   hard:   { label: 'Hard',   atk: 0.5,   read: 0.9,  hold: 0.4,  parry: 0.3,  cgParry: 0.5,  cgHold: 0.5,  tech: 0.65, punish: 0.7,  swat: 0.2,  grab: 0.1,  feint: 0.35, proj: 0.04,  dodge: 0.08,  chain: 0.9,  dmg: 1, sp: 0.05, mix: [0.84, 0.88, 0.97], hits: 9, arrow: 0.5, plunge: 0.35, antiAir: 0.35,
-    see: 13, fol: [0.3, 0.3], ans: [0.3, 0.35], red: [0.2, 0.88, 0.33], pun: [0.8, 0.85], gArm: 0.4, techF: 0.4, hs: 0.75, habit: 1, ring: 0.95, airGrab: 0.4, tool: [0.03, 0.85] },
+    see: 13, fol: [0.3, 0.3], ans: [0.3, 0.35], red: [0.2, 0.88, 0.33], pun: [0.8, 0.85], gArm: 0.4, techF: 0.4, hs: 0.75, habit: 1, ring: 0.95, airGrab: 0.4, tool: [0.03, 0.85], cape: [0.45, 0.5, 2], ghost: [54, 72, 0.6], vsGhost: [0.3, 0.45, 0.1] },
 };
 
 /* ----------------------------- tutorial -----------------------------
@@ -4670,10 +5423,10 @@ function tutEvent(ev) {
     case 'red': if (ev.k === 'dodge' && ev.t === 0 && ev.red) tutCount(g); break;
     case 'parry': if (ev.k === 'parry' && ev.t === 0) tutCount(g); break;
     case 'feint': if (ev.k === 'feint' && ev.p === 0) tutCount(g); break;
-    case 'fgrab': if (ev.k === 'grab' && ev.p === 0 && g.players[0].stl) tutCount(g); break;
+    case 'fgrab': if (ev.k === 'grab' && ev.p === 0 && g.players[0].stl === 1) tutCount(g); break;
     case 'flow': if (hit && mv === 'lp' && g.players[0].ffl) tutCount(g); break;
     case 'fin': if (hit && mv === 'rd') tutCount(g); break;
-    case 'spc': if (hit && ev.sc) tutCount(g); break;
+    case 'spc': if ((hit && ev.sc) || (ev.k === 'ghost' && ev.c && ev.p === 0 && g.players[0].spc)) tutCount(g); break; /* the Calavera's special does not hit: his ghost rising counts */
     case 'airg': if (ev.k === 'grab' && ev.p === 0 && ev.m === 3) tutCount(g); break;
     case 'exec': if (ev.k === 'ko' && ev.t === 1) { T.c = 1; T.fin = 1; } break;
   }
@@ -5479,15 +6232,15 @@ function fireArrow(p, opts) {
     const t = game.players[1 - p.idx], y = p.y - 58;
     if (t.x !== p.x && Math.abs(t.x - p.x) < 90) p.f = t.x > p.x ? 1 : -1;
     const k = clamp(((t.x - p.x) * p.f - 20) / Math.max(20, t.y - 55 - y), 0.15, 1), n = spd / Math.hypot(k, 1);
-    game.projs.push({ kind: 'arrow', x: p.x + p.f * 20, y, z: 0, vx: p.f * k * n, vy: n, owner: p, dmg, life, over: 1, stun: 0, sig: 0 });
+    game.projs.push({ kind: 'arrow', x: p.x + p.f * 20, y, z: 0, vx: p.f * k * n, vy: n, owner: p, dmg, life, over: 1, stun: 0, sig: 0, sp: p.mv === 's' ? 1 : 0 });
     p.vy = -4; p.vx = -p.f * 2;
     emit({ k: 'shoot', p: p.idx });
     return;
   }
   game.projs.push({
-    kind: 'arrow', x: p.x + p.f * 34, y: p.y - 96, z: p.z || 0,
-    vx: p.f * spd, vy, owner: p, dmg, life,
-    stun: p.af >= 0 && fireFrames(moveOf(p)).length > 1 ? 24 : 0, sig: p.mv === 'bh' ? 1 : 0, light: p.mv === 'c3' ? 1 : 0,
+    kind: o.kind || 'arrow', x: p.x + p.f * 34, y: p.y - 96, z: p.z || 0,
+    vx: p.f * spd, vy, owner: p, dmg, life, an: p.mv === 'dl' || p.mv === 'dh' ? p.an : null,
+    stun: p.af >= 0 && fireFrames(moveOf(p)).length > 1 ? 24 : 0, sig: p.mv === 'bh' ? 1 : 0, light: p.mv === 'c3' || p.mv === 'dl' ? 1 : 0, sp: p.mv === 's' ? 1 : 0, /* sp: part of a special, so a cape does not stop it */
   });
   emit({ k: 'shoot', p: p.idx });
 }
@@ -5563,11 +6316,22 @@ function updateProjs() {
     if (a.dead) continue;
     if (a.half) { a.life--; if (over) a.dead = true; else landCall(a, g.players[1 - a.owner.idx]); continue; }
     a.x += a.vx; a.y += a.vy; a.life--;
-    if (a.kind === 'arrow') a.vy += 0.03;
+    if (a.kind === 'arrow' || a.kind === 'dart') a.vy += 0.03;
+    if (a.kind === 'dart' && a.life <= DART_DROP) { a.vy += 1.1; if (a.y > GROUND) a.dead = true; continue; }
     if (a.kind === 'jar') a.vy += 0.36;
     const targets = over ? [] : g.players.filter(t => t !== a.owner && t.st !== ST.KO && !t.gone && isFoe(a.owner, t));
     for (const t of targets) {
       if (a.dead) break;
+      if (ghostSolid(t)) {
+        /* the Calavera's ghost stands in the way */
+        const gb = hurtbox(t.gho);
+        if (a.x > gb.x0 - 6 && a.x < gb.x1 + 6 && a.y > gb.y0 - 6 && a.y <= gb.y1) {
+          a.dead = true;
+          hurtGhost(t, a.dmg * (a.owner.dmgMul || 1), 16, { x: a.x, y: a.y });
+          if (a.kind === 'jar') emit({ k: 'shatter', x: r1(a.x), y: r1(a.y) });
+          break;
+        }
+      }
       const cut = activeCutSegs(t);
       if (cut && cut.some(s => distToSeg(a.x, a.y, s) < s.r + 8)) {
         a.dead = true;
@@ -5575,18 +6339,29 @@ function updateProjs() {
         if (a.kind === 'jar') emit({ k: 'shatter', x: r1(a.x), y: r1(a.y) });
         break;
       }
+      /* the open cape sweeps a shot from the front aside. It hangs an arm's length before him, so it meets it there */
+      if (!g.story && !a.sp && capeOpen(t) && t.f === (a.vx < 0 ? 1 : -1)) {
+        const hb = hurtbox(t), far = (a.x - t.x) * t.f;
+        if (far > -22 && far < 70 && a.y > hb.y0 - 12 && a.y <= hb.y1) {
+          a.dead = true;
+          emit({ k: 'sweep', x: r1(a.x), y: r1(a.y) });
+          if (a.kind === 'jar') emit({ k: 'shatter', x: r1(a.x), y: r1(a.y) });
+          break;
+        }
+      }
       if (t.inv > 0) continue;
       if (Math.abs((a.z || 0) - (t.z || 0)) > Z_HIT) continue;
       const hb = hurtbox(t), pad = a.kind === 'jar' ? 12 : a.kind === 'puck' ? 7 : 4;
       if (a.x < hb.x0 - pad || a.x > hb.x1 + pad || a.y < hb.y0 - pad || a.y > hb.y1) continue;
       const h = { dmg: a.dmg, kb: a.kind === 'jar' ? 6 : a.kind === 'puck' ? 5 : 3, up: 2, proj: 1, stun: a.stun || 0, hv: !g.story && !a.light };
+      if (a.an != null && a.owner.gho) ghostCount(t, h, a.an);
       const pt = { x: a.x, y: a.y };
       const fromFront = t.f === (a.vx < 0 ? 1 : -1);
       const guarding = !t.noGuard && t.g && t.af < 0 && t.df <= 0 && t.hit <= 0 && !(t.tl > 0) && fromFront && (t.st === ST.BLOCK || t.backT > 0);
       if (guarding && a.kind === 'puck' && !t.cr) damage(a.owner, t, { ...h, mix: 'l' }, pt); /* the puck slides along the ground: block it crouching */
       else if (guarding && (a.kind === 'jar' || a.over) && t.cr) damage(a.owner, t, { ...h, mix: 'o' }, pt); /* a lobbed jar comes down from above: block it standing. So does an arrow shot from the air */
       else if (guarding) {
-        if (a.kind === 'arrow') { if (g.story) t.gd -= 8; else { t.bkH = t.backT > 0 ? 1 : 0; t.bkT = 24; } emit({ k: 'block', x: r1(a.x), y: r1(a.y), d: 0, t: t.idx }); }
+        if (a.kind === 'arrow' || a.kind === 'dart') { if (g.story) t.gd -= 8; else { t.bkH = t.backT > 0 ? 1 : 0; t.bkT = 24; loadHitBack(t); } emit({ k: 'block', x: r1(a.x), y: r1(a.y), d: 0, t: t.idx }); }
         else block(a.owner, t, h, pt);
       } else {
         damage(a.owner, t, h, pt);
@@ -6121,13 +6896,13 @@ function onClientData(d) {
 function packPlayer(p) {
   return [r1(p.x), r1(p.y), r1(p.z || 0), r2(p.vx), r2(p.vy), r2(p.vz || 0), p.f, r1(p.hp), p.st, p.af, p.an, p.df, p.inv > 0 ? 1 : 0, p.fl, p.wins, p.g ? 1 : 0, p.kt,
     Math.max(0, MOVE_CODES.indexOf(p.mv)), Math.round(p.mp), Math.round(p.gd), p.dz,
-    Math.round(p.drunk || 0), p.drunkRage > 0 ? 1 : 0, p.gp | 0, p.gt | 0, p.cr ? 1 : 0, p.fin ? 1 : 0, p.ex ? 1 : 0, p.sig | 0, p.lau ? 1 : 0, p.stl ? 1 : 0, p.abs | 0];
+    Math.round(p.drunk || 0), p.drunkRage > 0 ? 1 : 0, p.gp | 0, p.gt | 0, p.cr ? 1 : 0, p.fin ? 1 : 0, p.ex ? 1 : 0, p.sig | 0, p.lau ? 1 : 0, p.stl | 0, p.abs | 0, p.hb > 0 ? 1 : 0];
 }
 
 function unpackPlayer(p, a) {
   let mv, drunkOn;
   [p.x, p.y, p.z, p.vx, p.vy, p.vz, p.f, p.hp, p.st, p.af, p.an, p.df, p.inv, p.fl, p.wins, p.g, p.kt, mv, p.mp, p.gd, p.dz, p.drunk, drunkOn, p.gp, p.gt, p.cr, p.fin, p.ex] = a;
-  p.sig = a[28] | 0; p.lau = a[29] | 0; p.stl = a[30] | 0; p.abs = a[31] | 0;
+  p.sig = a[28] | 0; p.lau = a[29] | 0; p.stl = a[30] | 0; p.abs = a[31] | 0; p.hb = a[32] | 0;
   p.ex = p.ex | 0; p.gp = p.gp | 0; p.gt = p.gt | 0; p.cr = p.cr | 0; p.fin = p.fin | 0;
   p.g = !!p.g;
   p.mv = MOVE_CODES[mv] || 'n';
@@ -6137,12 +6912,25 @@ function unpackPlayer(p, a) {
 }
 
 /* sent by index: only ever append */
-const PROJ_KINDS = ['arrow', 'jar', 'puck', 'volley', 'stone'];
+const PROJ_KINDS = ['arrow', 'jar', 'puck', 'volley', 'stone', 'dart'];
 const packProj = a => [PROJ_KINDS.indexOf(a.kind), r1(a.x), r1(a.y), r2(a.vx), r2(a.vy), a.owner.idx, a.life, a.spc ? 1 : 0];
+const packGhost = p => { const G = p.gho; return G ? [r1(G.x), G.f, r1(G.hp), G.gs, G.gt, Math.max(0, MOVE_CODES.indexOf(G.mv)), G.af, G.an, G.left] : 0; };
+function unpackGhost(p, a) {
+  if (!a) { p.gho = null; return; }
+  const G = p.gho || (p.gho = makeGhost(p)), was = G.hp > 0 && G.seen ? G.x : null;
+  let mv;
+  [G.x, G.f, G.hp, G.gs, G.gt, mv, G.af, G.an, G.left] = a;
+  G.mv = MOVE_CODES[mv] || 'n'; G.st = G.gs === 2 ? ST.ATK : ST.IDLE;
+  if (was == null || Math.abs(G.x - G.rx) > 120) G.rx = G.x; /* risen somewhere new */
+  G.vx = was == null ? 0 : G.x - was; G.seen = 1;
+  if (G.gs === 1 && Math.abs(G.vx) > 0.5) G.st = ST.WALK;
+}
 function broadcastState() {
   const g = game;
   const pj = g.projs.map(packProj);
-  netSend({ t: 's', f: g.frame, ph: g.phase, pt: g.pt, rd: g.round, w: g.winner, p: g.players.map(packPlayer), e: g.pending, pj });
+  const m = { t: 's', f: g.frame, ph: g.phase, pt: g.pt, rd: g.round, w: g.winner, p: g.players.map(packPlayer), e: g.pending, pj };
+  if (g.players.some(p => p.gho)) m.gh = g.players.map(packGhost); /* only while a ghost is out */
+  netSend(m);
   g.pending = [];
 }
 
@@ -6160,7 +6948,7 @@ function applyState(d) {
   g.lastF = d.f;
   const newRound = d.rd !== g.round;
   g.phase = d.ph; g.pt = d.pt; g.round = d.rd; g.winner = d.w;
-  d.p.forEach((a, i) => unpackPlayer(g.players[i], a));
+  d.p.forEach((a, i) => { unpackPlayer(g.players[i], a); unpackGhost(g.players[i], d.gh && d.gh[i]); });
   g.projs = (d.pj || []).map(([k, x, y, vx, vy, o, life, spc]) => ({ kind: PROJ_KINDS[k] || 'arrow', x, y, vx, vy, owner: g.players[o] || g.players[0], life, spc }));
   if (newRound) for (const p of g.players) { p.rx = p.x; p.ry = p.y; p.rz = p.z; p.hpLag = p.hp; p.trails = {}; p.trailAf = -1; }
 }
@@ -7111,6 +7899,20 @@ const Crowd = {
     env.setValueAtTime(0, t); env.setValueAtTime(0.0004, t + 0.34); env.linearRampToValueAtTime(0.08, t + 0.5); env.exponentialRampToValueAtTime(0.0004, t + 1.28);
     return G;
   },
+  /* the whole stand shouts two notes: a short one, then a long one that falls away */
+  playOle(m, t) {
+    const c = m.c, G = this.group(m, t, 1.2), env = G.keep(gainNode(c, 0, G.out)), a = G.keep(filterNode(c, 'bandpass', 470, 2, env)), b = G.keep(filterNode(c, 'bandpass', 900, 2.4, env)), breath = G.keep(gainNode(c, 1.2));
+    breath.connect(a); breath.connect(b); G.noise(0.95, breath);
+    for (const f of [116, 119.5, 155, 158, 233]) {
+      const g = G.keep(gainNode(c, 0.15)), o = G.osc('sawtooth', f, g), d = o.detune, r = t + Math.random() * 0.03; g.connect(a); g.connect(b);
+      d.setValueAtTime(-120, r); d.linearRampToValueAtTime(0, r + 0.08); d.setValueAtTime(0, r + 0.2); d.linearRampToValueAtTime(420, r + 0.27); d.linearRampToValueAtTime(250, t + 1.05);
+    }
+    /* "o" is round, "e" is bright */
+    a.frequency.setValueAtTime(440, t + 0.18); a.frequency.linearRampToValueAtTime(520, t + 0.27); b.frequency.setValueAtTime(800, t + 0.18); b.frequency.linearRampToValueAtTime(1900, t + 0.28);
+    const e = env.gain;
+    e.setValueAtTime(0.0004, t); e.linearRampToValueAtTime(0.24, t + 0.06); e.linearRampToValueAtTime(0.05, t + 0.2); e.linearRampToValueAtTime(0.28, t + 0.3); e.linearRampToValueAtTime(0.18, t + 0.6); e.exponentialRampToValueAtTime(0.0004, t + 1.12);
+    return G;
+  },
   /* the win screen: a roar, applause, then a wordless chant on the beat with claps on the fourth */
   /* for the player who lost: quieter, shorter and without the chant, so the low phrase can be heard */
   WIN_SECS: 12, LOST_SECS: 6,
@@ -7183,6 +7985,7 @@ const Crowd = {
     switch (ev.k) {
       case 'hit': if (!ev.g && !ev.a && (ev.la || ev.hv || ev.fin)) this.cheer(ev.la ? 0.55 : ev.pu ? 0.5 : ev.hv ? 0.4 : 0.3); break;
       case 'parry': this.cheer(0.5); break;
+      case 'ole': this.react(0.9, 2, (m, t) => this.playOle(m, t)); break;
       case 'call': this.cheer(0.45); break; /* he is asking them, after all */
       case 'thud': this.cheer(0.3); break; /* a throw or a knockdown lands */
       case 'wall': case 'gbreak': this.cheer(0.6); break;
@@ -7272,7 +8075,8 @@ function handleEvent(ev) {
       if (ev.w) popText(ev.x, ev.y - 20, `-${ev.d}`, 18, INK);
       else popText(ev.x, ev.y - 20, (ev.a ? '' : '-') + ev.d, ev.fin ? 38 : ev.hv ? 34 : 24, RED);
       /* one word beside the number, the most important one */
-      if (ev.la) popText(ev.x, ev.y - 50, 'LAUNCH!', 26, '#c98a12', 50);
+      if (ev.hb) popText(clamp(ev.x, 70, W - 70), Math.min(ev.y - 50, GROUND - 184), 'HIT BACK', 24, '#c98a12', 50); /* above SIGNATURE, which comes with it */
+      else if (ev.la) popText(ev.x, ev.y - 50, 'LAUNCH!', 26, '#c98a12', 50);
       else if (ev.m) popText(ev.x, ev.y - 50, ev.m === 'l' ? 'LOW!' : ev.m === 'x' ? 'STOPPED!' : 'OVERHEAD!', 20, RED, 46);
       else if (ev.pu) popText(ev.x, ev.y - 50, 'PUNISH!', 22, '#c98a12', 46);
       fx.shake = Math.max(fx.shake, ev.fin ? 10 : ev.g ? 3 : ev.hv ? 12 : 5);
@@ -7416,7 +8220,7 @@ function handleEvent(ev) {
       break;
     case 'nofull': {
       Sound.tone(150, 110, 0.16, 'triangle', 0.22);
-      popText(clamp(ev.x, 90, W - 90), ev.y, ev.c ? 'CROWD NOT READY' : 'NOT FULL YET', 20, INK, 44);
+      popText(clamp(ev.x, 90, W - 90), ev.y, ev.c ? 'CROWD NOT READY' : ev.g ? 'GHOST IS OUT' : 'NOT FULL YET', 20, INK, 44);
       const np = !ev.c && game && game.players[ev.p];
       if (np) np.shk = 18; /* the gauge shakes */
       break;
@@ -7424,6 +8228,38 @@ function handleEvent(ev) {
     case 'stand':
       Sound.tone(180, 90, 0.2, 'square', 0.16);
       fx.rings.push({ x: ev.x, y: ev.y + 80, r: 20, grow: 5, life: 14, max: 14, col: '232,176,74', w: 5 });
+      break;
+    case 'ole':
+      /* a blow went into the Matador's cape */
+      Sound.noise(0.26, 500, 1900, 0.7, 0.4);
+      popText(clamp(ev.x, 80, W - 80), ev.y, 'OLÉ', 48, RED, 46);
+      fx.rings.push({ x: ev.cx, y: ev.y + 80, r: 14, grow: 5, life: 14, max: 14, col: '200,32,42', w: 5 });
+      break;
+    case 'sweep':
+      /* the cape brushes a shot aside */
+      Sound.noise(0.14, 700, 2200, 0.8, 0.3);
+      sparks(ev.x, ev.y, 7, 'rgba(200,32,42,', 4);
+      if (!ev.g) popText(ev.x, ev.y - 22, 'SWEPT ASIDE', 18, '#c98a12', 36); /* the ghost: its -14 says enough */
+      break;
+    case 'ghost':
+      /* the Calavera's ghost rises: soft strings and a burst of petals */
+      for (const [f, v] of [[294, 0.1], [370, 0.08], [440, 0.08]]) Sound.tone(f, f * 1.01, ev.c ? 0.7 : 0.35, 'triangle', v);
+      petalBurst(ev.x, GROUND - 60, ev.c ? 26 : 14);
+      if (ev.c) fx.rings.push({ x: ev.x, y: GROUND - 60, r: 12, grow: 7, life: 18, max: 18, col: '243,154,30', w: 6 });
+      break;
+    case 'ghit':
+      Sound.tone(620, 380, 0.12, 'triangle', 0.16); Sound.noise(0.08, 900, 2400, 0.8, 0.2);
+      petalBurst(ev.x, ev.y, 9);
+      popText(ev.x, ev.y - 26, `-${ev.d}`, 24, '#c8701a', 40);
+      break;
+    case 'gpast':
+      Sound.noise(0.18, 700, 1800, 0.7, 0.14);
+      petalBurst(ev.x, GROUND - 60, 16);
+      break;
+    case 'gbye':
+      for (const [f, v] of [[440, 0.08], [330, 0.08]]) Sound.tone(f, f * 0.75, 0.5, 'triangle', v);
+      petalBurst(ev.x, GROUND - 60, 24);
+      if (ev.w !== 'end') popText(clamp(ev.x, 90, W - 90), GROUND - 168, 'GHOST GONE', 26, '#c8701a', 60);
       break;
     case 'flip':
       Sound.noise(0.22, 500, 1500, 0.8, 0.22);
@@ -9354,6 +10190,27 @@ function drawWeapon(c, type, hx, hy, ang, s, now, ink, grip = 0) {
       c.strokeStyle = '#8a6230'; c.lineWidth = 3.6; c.beginPath(); c.moveTo(-36, 2); c.quadraticCurveTo(0, -20, 36, 2); c.stroke();
       break;
     }
+    case 'estoque': {
+      /* a slim straight sword: red wrapped grip, gold knuckle bow, the point a little bent */
+      strokeLine(c, -9, 0, 0, 0, ink, 5); strokeLine(c, -9, 0, 0, 0, '#b3261e', 3.2);
+      c.strokeStyle = '#d9ae3c'; c.lineWidth = 2; c.beginPath(); c.moveTo(0, 4.5); c.quadraticCurveTo(-8, 8, -10, 1); c.stroke();
+      strokeLine(c, 0.5, -5, 0.5, 5, ink, 4); strokeLine(c, 0.5, -5, 0.5, 5, '#d9ae3c', 2.4);
+      c.beginPath(); c.moveTo(2, -2.3); c.lineTo(42, -1.5); c.lineTo(51, 1.6); c.lineTo(42, 1.6); c.lineTo(2, 2.3); c.closePath();
+      c.fillStyle = silver; c.fill(); c.strokeStyle = ink; c.lineWidth = 1.2; c.stroke();
+      break;
+    }
+    case 'macana': {
+      /* a flat wooden club with blades of black volcanic glass set in both edges */
+      strokeLine(c, -9, 0, 5, 0, ink, 5.4); strokeLine(c, -9, 0, 5, 0, '#8a5a30', 3.4);
+      strokeLine(c, -6, 0, -1, 0, '#c43a7a', 3.8);
+      for (const q of [-1, 1]) for (let x = 9.5; x < 32; x += 6.3) {
+        /* flat blades side by side: one black, notched edge */
+        shape(c, [[x - 0.2, q * 4], [x + 0.4, q * 8.6], [x + 5.7, q * 8.6], [x + 6.3, q * 4]], '#1b1d26', 0); strokeLine(c, x + 1.8, q * 5.6, x + 3.6, q * 7.6, '#7f8ca6', 0.8);
+      }
+      shape(c, [[4, -2.4], [8, -4.4], [36, -4.4], [36, 4.4], [8, 4.4], [4, 2.4]], '#b57a40');
+      c.strokeStyle = '#6b3d1e'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(11, 1.4); c.lineTo(15, -1.6); c.lineTo(19, 1.4); c.lineTo(23, -1.6); c.lineTo(27, 1.4); c.lineTo(31, -1.6); c.stroke();
+      break;
+    }
     case 'saber': {
       strokeLine(c, -8, 0, 0, 0, '#4a3524', 3.6);
       strokeLine(c, 0, -5, 0, 5, '#6b6b6b', 3);
@@ -9490,6 +10347,11 @@ function drawHead(c, ch, p, pose, now, ink) {
   c.translate(hd.x, hd.y); /* everything below is drawn around the middle of the head, facing right */
   const idl = pose.idl;
   if (pose.ht) c.rotate(pose.ht);
+
+  /* under the Matador's cape: no hat, hair or beard sticks out */
+  if (veiled(p)) { c.beginPath(); c.arc(0, 0, R, 0, TAU); c.fillStyle = PAPER_LIGHT; c.fill(); c.strokeStyle = ink; c.lineWidth = 3; c.stroke(); c.restore(); return; }
+  /* holding out the cape he looks the other way, as if he had not noticed anybody */
+  if (id === 'matador' && p.st === ST.ATK && p.af > 5 && moveOf(p).cape && p.af <= moveOf(p).cape.off) c.scale(-1, 1);
 
   /* behind the head: headband tails, wild hair */
   if (id === 'liubei' && !(fx.xs && fx.xs.q === p && fx.xs.S.jug && inSpan(fx.xs.S.jug, fx.xs.t))) {
@@ -9642,13 +10504,29 @@ function drawHead(c, ch, p, pose, now, ink) {
       strokeLine(c, -3, 4.6, 5.2, 9.2, ink, 1.2);
       break;
     }
+    case 'matador': {
+      /* black two-cornered hat, sideburn, the little knot of hair at the back */
+      c.fillStyle = '#1b171c';
+      c.beginPath(); c.ellipse(-R - 1.6, 1.4, 3.1, 3.8, 0.3, 0, TAU); c.fill();
+      c.beginPath(); c.moveTo(-R + 0.6, -5); c.lineTo(-3.4, -5); c.lineTo(-3.6, 4.4); c.lineTo(-6, 2); c.quadraticCurveTo(-9, 3, -R + 0.8, 1); c.closePath(); c.fill();
+      c.beginPath(); c.moveTo(-R - 0.5, -4); c.quadraticCurveTo(-R - 9, -7, -R - 4.4, -12.4); c.quadraticCurveTo(-R, -15.5, -5, -R - 3.4); c.quadraticCurveTo(0, -R - 6, 5, -R - 3.4);
+      c.quadraticCurveTo(R, -16.5, R + 4.6, -13); c.quadraticCurveTo(R + 8.4, -8, R + 0.4, -5); c.quadraticCurveTo(0, -7.6, -R - 0.5, -4); c.closePath(); c.fill(); outline(1.2);
+      c.strokeStyle = 'rgba(246,236,208,0.4)'; c.lineWidth = 1; c.beginPath(); c.arc(R + 2.2, -10.4, 2.6, Math.PI, Math.PI * 1.9); c.moveTo(-R - 4.6, -9); c.arc(-R - 2, -9.6, 2.6, Math.PI, Math.PI * 1.9); c.stroke();
+      c.strokeStyle = wear.trim; c.lineWidth = 1.6; c.beginPath(); c.moveTo(-R + 0.4, -5.2); c.quadraticCurveTo(0, -8.6, R - 0.6, -6.2); c.stroke();
+      strokeLine(c, 2, -3.9, 8.4, -4.7, ink, 1.5);
+      break;
+    }
+    case 'calavera':
+      paintSkull(c, ink, wear.crown, ko);
+      flowerCrown(c, wear.crown, ink, '#1b171c');
+      break;
   }
 
   /* eye */
-  if (ko) {
+  if (ko && id !== 'calavera') {
     c.strokeStyle = ink; c.lineWidth = 1.6;
     c.beginPath(); c.moveTo(3, -3); c.lineTo(7, 1); c.moveTo(7, -3); c.lineTo(3, 1); c.stroke();
-  } else {
+  } else if (id !== 'calavera') {
     c.fillStyle = ink; c.beginPath(); c.arc(5, -0.5, 1.7, 0, TAU); c.fill();
     if (id === 'zhangfei' || id === 'guanyu' || id === 'huangzhong' || id === 'enforcer' || id === 'lubu') strokeLine(c, 1.5, -5.5, 8.5, -3, ink, 1.8);
   }
@@ -9731,7 +10609,7 @@ function makeRag(p, vx, vy) {
   const wid = weaponId(p), xs = fx.xs && fx.xs.q === p ? fx.xs : null;
   if (xs) {
     /* executed: their weapon has been lying on the sand since the scene began */
-    if (!WEAPONS[wid].nodrop) { const [x, y] = LAID, a = { x: xs.wx(x), y: GROUND + y, r: 3, vx: 0, vy: 0 }; wep = { a, b: { ...a, x: a.x + xs.dir * 44 }, len: 44, id: wid }; }
+    if (!WEAPONS[wid].nodrop) { const [x, y] = xs.S.laid || LAID, a = { x: xs.wx(x), y: GROUND + y, r: 3, vx: 0, vy: 0 }; wep = { a, b: { ...a, x: a.x + xs.dir * 44 }, len: 44, id: wid }; }
   } else if (wid !== 'bow' && wid !== 'longbow' && !WEAPONS[wid].nodrop) {
     /* the weapon leaves the hand and spins away on its own */
     const wa = (pose.w || 0) - spin, ux = p.f * Math.cos(wa), uy = Math.sin(wa);
@@ -9818,6 +10696,13 @@ function drawCap(c, x, y, w, key) {
   c.restore();
 }
 
+/* stands where BREAK FREE would be */
+function drawNoEscape(c, x, y) {
+  c.save(); c.translate(clamp(x, 90, W - 90), y);
+  c.font = `italic 900 30px ${HEAD}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+  c.lineWidth = 7; c.strokeStyle = INK; c.strokeText('NO ESCAPE', 0, 0); c.fillStyle = AMBER_WORD; c.fillText('NO ESCAPE', 0, 0);
+  c.restore();
+}
 /* a key to press and what it does. `key` is the legend on the cap; 'arrows' draws a left and a right arrow cap */
 function drawPrompt(c, x, y, key, text, col, now, timer) {
   c.save();
@@ -9871,6 +10756,14 @@ const WEAR = {
   enforcer: [
     { sw: ['#c8102e', '#f4f4f0'], trim: '#f4f4f0', shell: '#f4f4f0', shellLine: '#c8102e', glove: '#c8102e' },
     { sw: ['#f4f4f0', '#c8102e'], body: '#f4f4f0', accent: '#f4f4f0', trim: '#c8102e', shell: '#c8102e', shellLine: '#f4f4f0', glove: '#c8102e' },
+  ],
+  matador: [
+    { sw: ['#5b2a6e', '#c8202a'], suit: '#5b2a6e', trim: '#e0b43c', sash: '#c8202a', cape: '#c8202a', fold: '#8e1219', lining: '#e8b93a' },
+    { sw: ['#23202a', '#d0307e'], body: '#23202a', accent: '#cfd6dd', suit: '#23202a', trim: '#cfd6dd', sash: '#d0307e', cape: '#d0307e', fold: '#8f1a52', lining: '#f0c030' },
+  ],
+  calavera: [
+    { sw: ['#1d4a52', '#f39a1e'], coat: '#1d4a52', trim: '#f39a1e', sash: '#c43a7a', crown: '#f39a1e' },
+    { sw: ['#f1e6cf', '#7a4fb0'], body: '#f1e6cf', accent: '#7a4fb0', coat: '#f1e6cf', trim: '#7a4fb0', sash: '#2a8f8a', crown: '#8f62c8' },
   ],
 };
 const SECOND = {}; /* the same heroes in their second colours */
@@ -9929,6 +10822,25 @@ function drawFlag(c, code, x, y, w, h) {
       c.closePath(); c.fill();
       break;
     }
+    case 'es':
+      /* the arms, kept simple: a crown over a quartered shield between two pillars */
+      R('#aa151b', 0, 0, 1, 1); R('#f1bf00', 0, 0.25, 1, 0.5);
+      R('#aa151b', 0.28, 0.42, 0.13, 0.2); R('#f4f1e8', 0.345, 0.42, 0.065, 0.1); R('#d9a400', 0.28, 0.52, 0.065, 0.1); R('#c98a12', 0.29, 0.34, 0.11, 0.06);
+      R('#c9c4b8', 0.235, 0.4, 0.022, 0.24); R('#c9c4b8', 0.433, 0.4, 0.022, 0.24);
+      break;
+    case 'mx': {
+      /* the eagle on its cactus, over half a wreath */
+      R('#006847', 0, 0, 0.34, 1); R('#fff', 0.333, 0, 0.34, 1); R('#ce1126', 0.666, 0, 0.34, 1);
+      const u = h * 0.2, cx = x + w / 2, cy = y + h / 2, poly = (col, pts) => { c.fillStyle = col; c.beginPath(); for (const [px, py] of pts) c.lineTo(cx + px * u, cy + py * u); c.closePath(); c.fill(); };
+      c.strokeStyle = '#2f7a3a'; c.lineWidth = u * 0.26; c.lineCap = 'butt'; c.beginPath(); c.arc(cx, cy + u * 0.1, u * 1.1, 0.35, Math.PI - 0.35); c.stroke();
+      poly('#3d8f4a', [[-0.3, 0.45], [0.3, 0.45], [0.2, 0.95], [-0.2, 0.95]]);
+      /* facing the pole: raised wing with three feathers, hooked beak, tail, and the snake it holds */
+      poly('#5e3616', [[0.0, -0.45], [0.35, -1.35], [0.62, -0.95], [0.98, -1.05], [0.92, -0.62], [1.2, -0.45], [0.75, 0.0], [0.25, 0.15]]);
+      poly('#8a5a2c', [[-0.5, -0.95], [-0.2, -1.12], [0.06, -0.92], [0.1, -0.55], [0.42, -0.1], [0.4, 0.2], [0.95, 0.55], [0.3, 0.45], [-0.1, 0.5], [-0.35, 0.1], [-0.28, -0.4], [-0.2, -0.66]]);
+      poly('#e0a52a', [[-0.5, -0.98], [-0.22, -0.98], [-0.24, -0.72], [-0.62, -0.62]]);
+      c.strokeStyle = '#4f9a3c'; c.lineWidth = u * 0.14; c.beginPath(); c.moveTo(cx - u * 0.5, cy - u * 0.7); c.bezierCurveTo(cx - u * 1.2, cy - u * 0.5, cx - u * 0.5, cy - u * 0.1, cx - u * 0.95, cy + u * 0.2); c.stroke();
+      break;
+    }
   }
   c.restore();
   c.strokeStyle = 'rgba(31,26,23,0.85)'; c.lineWidth = Math.max(1, h * 0.07); c.strokeRect(x, y, w, h);
@@ -9943,6 +10855,304 @@ function drawSkate(c, knee, foot, col) {
   strokeLine(c, foot.x - fx * 1.5, foot.y - fy * 1.5, foot.x + fx * 7, foot.y + fy * 7, col, 5.4);
   const bx = foot.x + dx * 3.4, by = foot.y + dy * 3.4;
   strokeLine(c, bx - fx * 4.5, by - fy * 4.5, bx + fx * 10, by + fy * 10, '#dfe5ea', 2);
+}
+
+/* ----------------------------- the Matador and the Calavera: what they carry and wear ----------------------------- */
+const OFF_GEAR = { matador: 'cape', calavera: 'thrower' };
+const MARIGOLD = '#f39a1e';
+/* a marigold seen from the front: two rings of petals */
+function drawMarigold(c, x, y, r, col = MARIGOLD, ink = INK) {
+  for (const [k, n, f, w] of [[1, 8, col, 1.6], [0.62, 6, col === MARIGOLD ? '#ffc53d' : '#e2cdf6', 0]]) {
+    c.beginPath();
+    for (let i = 0; i < n; i++) { const a = i * TAU / n + k, q = r * k * 0.62; c.moveTo(x + Math.cos(a) * q + r * k * 0.42, y + Math.sin(a) * q); c.arc(x + Math.cos(a) * q, y + Math.sin(a) * q, r * k * 0.42, 0, TAU); }
+    if (w) { c.strokeStyle = ink; c.lineWidth = Math.min(w, r * 0.4); c.stroke(); }
+    c.fillStyle = f; c.fill();
+  }
+  c.fillStyle = col === MARIGOLD ? '#c8601a' : '#4e2a80'; c.beginPath(); c.arc(x, y, r * 0.2, 0, TAU); c.fill();
+}
+/* a band of separate flowers from temple to temple. `top` is what rises above it: his dark hair, or the ghost's bare skull */
+function flowerCrown(c, col, ink, top, bare) {
+  const R = SK.headR, F = [[-11.6, -4.6, 3.1], [-6.8, -9.2, 3.5], [-0.2, -11, 4], [6.4, -9.4, 3.5], [11.4, -5, 3.1]];
+  if (!bare) { strokeLine(c, -R + 1, 3, -R - 4, 10, ink, 6.4); strokeLine(c, -R + 1, 3, -R - 4, 10, top, 4.4); }
+  c.beginPath(); c.moveTo(-R - (bare ? 0 : 1), bare ? -3 : 4); c.bezierCurveTo(-R - 4, -22, R + 3, -23, R + 0.4, -4.6); c.quadraticCurveTo(4, -9, -4, -7.4);
+  if (bare) c.quadraticCurveTo(-8, -6, -R, -3); else { c.quadraticCurveTo(-6.6, -4, -6.4, 3.4); c.lineTo(-R - 1, 4); }
+  c.closePath(); c.fillStyle = top; c.fill(); c.strokeStyle = ink; c.lineWidth = bare ? 2 : 1.2; c.stroke();
+  c.fillStyle = '#4c9a48';
+  for (let i = 0; i < 4; i++) { const [x1, y1] = F[i], [x2, y2] = F[i + 1], a = Math.atan2(y2 - y1, x2 - x1); for (const q of [-1, 1]) { c.beginPath(); c.ellipse((x1 + x2) / 2 + Math.sin(a) * q * 3, (y1 + y2) / 2 - Math.cos(a) * q * 3, 3, 1.5, a + Math.PI / 2, 0, TAU); c.fill(); } }
+  F.forEach(([x, y, r], i) => drawMarigold(c, x, y, r, i === 3 ? '#d83a86' : col, ink));
+}
+/* a face painted as a skull, kind rather than grim: ringed eyes, a small nose, a stitched smile */
+function paintSkull(c, ink, ring, shut) {
+  c.beginPath(); c.arc(0, 0, SK.headR - 1.4, 0, TAU); c.fillStyle = '#fffdf6'; c.fill();
+  for (const [x, r] of [[0.4, 3.5], [7.5, 2.7]]) {
+    c.fillStyle = ring; for (let i = 0; i < 8; i++) { const a = i * TAU / 8; c.beginPath(); c.arc(x + Math.cos(a) * r * 0.86, -0.8 + Math.sin(a) * r, 1.25, 0, TAU); c.fill(); }
+    c.fillStyle = '#17131a'; c.beginPath(); c.ellipse(x, -0.8, r * 0.8, r * 0.95, 0, 0, TAU); c.fill();
+    if (shut) strokeLine(c, x - 1.6, -0.6, x + 1.6, -0.6, '#fffdf6', 1.2);
+    else { c.fillStyle = '#fffdf6'; c.beginPath(); c.arc(x + 0.7, -1.1, 0.95, 0, TAU); c.fill(); }
+  }
+  c.fillStyle = '#17131a'; c.beginPath(); c.moveTo(4.7, 2.1); c.lineTo(6, 4.3); c.lineTo(3.5, 4.3); c.closePath(); c.fill();
+  c.strokeStyle = '#17131a'; c.lineWidth = 1.1; c.beginPath(); c.moveTo(-3.4, 4.6); c.quadraticCurveTo(3, 8.6, 8.3, 4.8); c.stroke();
+  for (const [x, y] of [[-1, 5.8], [1.6, 6.6], [4.2, 6.6], [6.5, 5.8]]) strokeLine(c, x, y - 1.3, x, y + 1.3, '#17131a', 0.9);
+}
+function drawCandle(c, x, y, lit, now) {
+  strokeLine(c, x, y, x, y - 10, INK, 6); strokeLine(c, x, y, x, y - 10, '#fbf1d8', 3.8);
+  if (!lit) return;
+  const f = Math.sin(now * 0.02 + x) * 0.8;
+  c.fillStyle = `rgba(255,190,70,${0.24 * lit})`; c.beginPath(); c.arc(x, y - 17, 13 + f, 0, TAU); c.fill();
+  c.beginPath(); c.moveTo(x - 3, y - 14.5); c.quadraticCurveTo(x - 2.6, y - 19, x + f, y - 24); c.quadraticCurveTo(x + 3.4, y - 18, x + 3, y - 14.5); c.quadraticCurveTo(x, y - 11, x - 3, y - 14.5); c.closePath();
+  c.fillStyle = '#ffb01f'; c.fill(); c.strokeStyle = '#b8560f'; c.lineWidth = 1; c.stroke();
+  c.fillStyle = '#fff3b8'; c.beginPath(); c.arc(x, y - 15, 1.6, 0, TAU); c.fill();
+}
+/* his hands are busy with a candle (idle, win screen): the club hangs from the sash, the thrower from his back */
+function candleOut(p, pose) {
+  if (p.c !== 'calavera' || p.rag) return false;
+  if (pose.vic) return game.pt >= VICTORY.calavera.candle;
+  return !!pose.idl && pose.idl.iw > 0.5 && pose.idl.t > 1000 && pose.idl.t < 4300;
+}
+/* a long dart: twice an arrow, bright feathers, a point of black glass. (x, y) is the point */
+function drawDart(c, a) {
+  at(c, a.x, a.y, Math.atan2(a.vy, a.vx), () => {
+    c.lineCap = 'round'; c.lineJoin = 'round';
+    strokeLine(c, -54, 0, -8, 0, INK, 4.4); strokeLine(c, -54, 0, -8, 0, '#d8ac6a', 2.4);
+    shape(c, [[-55, 0], [-50, -5.4], [-38, -5.4], [-42, 0], [-38, 5.4], [-50, 5.4]], MARIGOLD, 1.2); strokeLine(c, -48, -3, -42, -3, '#c43a7a', 1.8); strokeLine(c, -48, 3, -42, 3, '#c43a7a', 1.8);
+    strokeLine(c, -13, 0, -9, 0, '#c43a7a', 4);
+    shape(c, [[6, 0], [-3, -4.6], [-9, -2.6], [-9, 2.6], [-3, 4.6]], '#1b1d26', 1); strokeLine(c, -5, -1.4, 2, -0.4, '#aebdd4', 1.1);
+  });
+}
+/* the dart-thrower: a wooden lever with a hook at its far end and a loop for the fingers */
+function drawThrower(c, x, y, ang, ink, dart) {
+  const hx = x + Math.cos(ang) * 29, hy = y + Math.sin(ang) * 29;
+  if (dart) {
+    /* the butt of the dart sits on the hook and the fingers steady the shaft */
+    const d = Math.cos(ang) < -0.6 ? Math.atan2(y - 4 - hy, x - hx) : -0.1, cd = Math.cos(d), sd = Math.sin(d);
+    drawDart(c, { x: hx + cd * 56, y: hy + sd * 56 - 2, vx: cd, vy: sd });
+  }
+  at(c, x, y, ang, () => {
+    strokeLine(c, -5, 0, 29, 0, ink, 5.6); strokeLine(c, -5, 0, 29, 0, '#9c6432', 3.4);
+    strokeLine(c, 8, 0, 12, 0, MARIGOLD, 3.6); strokeLine(c, 15, 0, 17, 0, '#2a8f8a', 3.6);
+    strokeLine(c, 28, 0, 30, 5, ink, 3.6); strokeLine(c, 28, 0, 29.6, 4.4, '#f1e6cf', 1.8);
+    c.strokeStyle = ink; c.lineWidth = 1.6; c.beginPath(); c.arc(2, 3.4, 2.8, 0, TAU); c.stroke();
+  });
+}
+/* 0 = folded over the stick, 1 = held open. Open on the ground in front of him always means the bait, so every other move keeps it folded */
+function capeSpread(p, pose) {
+  if (pose.vic || (p.st === ST.GRAB && sceneOf(p))) return 1;
+  if (pose.idl && p.st !== ST.ATK) return 0.3 * pose.idl.iw * part01(pose.idl.t, 1200, 1500) * (1 - part01(pose.idl.t, 3500, 4100));
+  if (p.st !== ST.ATK || p.af < 0) return 0;
+  const mv = moveOf(p), C = mv.cape;
+  if (C) return p.af >= C.ans ? 1 - part01(p.af, C.turn, C.cut + 3) : ease01(part01(p.af, 1, C.on - 1)) * (1 - part01(p.af, C.off, C.off + 5));
+  return p.mv === 's' ? ease01(part01(p.af, 0, 6)) * (1 - part01(p.af, mv.total - 8, mv.total)) : mv.sail ? ease01(part01(p.af, 4, 12)) * (1 - part01(p.af, mv.land, mv.land + 6)) : 0;
+}
+/* his cape is over this fighter's head */
+function veiled(p) {
+  const q = game && game.players.length === 2 && game.players[p.idx] === p && p.st === ST.HELD ? game.players[1 - p.idx] : null, S = q && q.c === 'matador' && q.st === ST.GRAB ? sceneOf(q) : null;
+  return !!S && !!S.veil && q.gt >= S.veil[0] + 4 && q.gt <= S.veil[1];
+}
+/* the red cape on its stick. It hangs from the stick, trails behind the hand and never goes through the sand */
+function drawMuleta(c, p, x, y, ang, wear, now, ink, floor, open = 1) {
+  /* the cloth follows a little later than the hand */
+  const L = p.cloth && now - p.cloth.now < 250 && now >= p.cloth.now ? p.cloth : { x, y, now }, k = 1 - Math.pow(0.82, (now - L.now) / 16);
+  L.x += (x - L.x) * k; L.y += (y - L.y) * k; L.now = now; p.cloth = L;
+  const soft = mix(0.4, 1, open), lx = (clamp((L.x - x) * 1.1, -34, 34) - clamp(p.vx * p.f, -6, 8) * 1.6) * soft, ly = clamp((L.y - y) * 0.6, -26, 10) * soft - Math.abs(lx) * 0.28, off = mix(12, 3, open), wide = mix(17, 43, open), long = mix(28, 70, open), ca = Math.cos(ang), sa = Math.sin(ang), n = 6, dir = ca < 0 ? -1 : 1;
+  const top = [], bot = [];
+  for (let i = 0; i <= n; i++) {
+    const q = i / n, d = off + q * wide, tx = x + ca * d, ty = y + sa * d;
+    let bx = tx + lx + (q - 0.4) * 36 * open * dir + Math.sin(now * 0.004 + i * 0.9) * 1.6 * open, by = ty + long + ly + (i % 2 ? 2.4 * open : 0) - q * 4;
+    const over = Math.max(0, by - floor); by -= over; bx += over * (q - 0.3) * 0.5 * dir;
+    top.push([tx, ty]); bot.push([bx, by]);
+  }
+  /* the yellow lining shows along the far edge */
+  const [ex, ey] = top[n], [fx1, fy1] = bot[n];
+  c.beginPath(); c.moveTo(ex, ey); c.quadraticCurveTo(ex + lx * 0.3 + 8 * dir, (ey + fy1) / 2, fx1 + 6 * dir, fy1 - 4); c.lineTo(fx1 - 4 * dir, fy1); c.closePath(); c.fillStyle = wear.lining; c.fill(); c.strokeStyle = ink; c.lineWidth = 1.3; c.stroke();
+  c.beginPath(); c.moveTo(top[0][0], top[0][1]); c.lineTo(ex, ey);
+  c.quadraticCurveTo(ex + lx * 0.2 + 3 * dir, (ey + fy1) / 2, fx1, fy1);
+  for (let i = n - 1; i >= 0; i--) c.quadraticCurveTo((bot[i][0] + bot[i + 1][0]) / 2, Math.min(floor, (bot[i][1] + bot[i + 1][1]) / 2 + 2.4), bot[i][0], bot[i][1]);
+  c.quadraticCurveTo(top[0][0] + lx * 0.2 - 3 * dir, (top[0][1] + bot[0][1]) / 2, top[0][0], top[0][1]); c.closePath();
+  c.fillStyle = wear.cape; c.fill(); c.strokeStyle = ink; c.lineWidth = 1.6; c.stroke();
+  c.strokeStyle = wear.fold; c.lineWidth = 2;
+  for (const i of open > 0.5 ? [1, 3, 5] : [2, 4]) { const [ax, ay] = top[i], [bx, by] = bot[i]; c.beginPath(); c.moveTo(mix(ax, bx, 0.14), mix(ay, by, 0.14)); c.quadraticCurveTo(ax + lx * 0.25, (ay + by) / 2, mix(ax, bx, 0.9), mix(ay, by, 0.9)); c.stroke(); }
+  strokeLine(c, x - ca * 6, y - sa * 6, x + ca * 47, y + sa * 47, ink, 4.4); strokeLine(c, x - ca * 6, y - sa * 6, x + ca * 47, y + sa * 47, '#c8985a', 2.4);
+}
+/* the cape thrown over somebody's head, seen from the Matador's side */
+function drawVeil(c, p, q, now) {
+  const S = sceneOf(p), t = p.gt;
+  if (!S || !inSpan(S.veil, t) || q.st !== ST.HELD) return;
+  const k = ease01(part01(t, S.veil[0], S.veil[0] + 7)), sw = Math.sin(t * 0.3) * 3, { x, y } = bodyPoint(q, computePose(q, now), 'hd'), wear = dressed(p).wear, ink = INK;
+  c.lineCap = 'round'; c.lineJoin = 'round';
+  const h = 74 * k, w = 24 + 6 * k;
+  c.beginPath(); c.moveTo(x - 19, y - 4); c.quadraticCurveTo(x, y - 34, x + 19, y - 4); c.quadraticCurveTo(x + w - 2, y + h * 0.4, x + w + sw, y + h);
+  for (let i = 1; i <= 4; i++) c.quadraticCurveTo(x + w + sw - (i - 0.5) * w / 2, y + h + 5, x + w + sw - i * w / 2, y + h - (i % 2) * 2);
+  c.quadraticCurveTo(x - w + 2, y + h * 0.4, x - 19, y - 4); c.closePath();
+  c.fillStyle = wear.cape; c.fill(); c.strokeStyle = ink; c.lineWidth = 1.8; c.stroke();
+  c.strokeStyle = wear.fold; c.lineWidth = 2; c.beginPath();
+  for (const q of [-0.5, 0.1, 0.6]) { c.moveTo(x + q * 12, y - 4); c.quadraticCurveTo(x + q * 18, y + h * 0.5, x + q * w * 1.3 + sw, y + h - 5); } c.stroke();
+}
+/* what the off hand carries. Drawn before the arm */
+function drawOffGear(c, ch, p, pose, now, ink, amv, gone) {
+  const { oh } = pose, vic = pose.vic, V = VICTORY[ch.id], S = p.st === ST.GRAB ? sceneOf(p) : null, t = p.gt;
+  if (gone) return;
+  if (ch.id === 'matador') {
+    const rag = p.st === ST.KO && p.rag, floor = rag ? GROUND + 2 : p.ry != null && p.ry > 200 ? GROUND - p.ry + 1 : p.ry != null ? 1 - p.ry : 1;
+    if (S && S.veil && inSpan(S.veil, t)) return;
+    if (!vic || game.pt < V.cloak) { drawMuleta(c, p, oh.x, oh.y, pose.ow, ch.wear, now, ink, floor, rag ? 0 : capeSpread(p, pose)); return; }
+    /* a rose comes down from the stands into his hand */
+    const k = part01(game.pt, V.rose - 34, V.rose);
+    if (k > 0) at(c, oh.x + (1 - k) * 130, oh.y - 3 - Math.sin((1 - k) * 1.9) * 120, k < 1 ? k * 9 : -0.5, () => {
+      c.scale(1.25, 1.25);
+      strokeLine(c, 0, 8, 0, -8, INK, 3.2); strokeLine(c, 0, 8, 0, -8, '#3d8f4a', 1.8); blob(c, 3.6, 1, 3.4, 1.7, '#3d8f4a', 0.9, -0.5);
+      blob(c, 0, -11, 4.8, 4.6, '#d0202c', 1.2); c.strokeStyle = '#8e1219'; c.lineWidth = 1.1; c.beginPath(); c.arc(0, -11, 2.2, 0.4, 4.6); c.stroke();
+    });
+    return;
+  }
+  if (vic || candleOut(p, pose) || (pose.scn && pose.scn.away)) return; /* on his back */
+  drawThrower(c, oh.x, oh.y, pose.ow, ink, !!amv && amv.fire != null && p.af > 4 && p.af < fireFrames(amv)[0]);
+}
+/* sleeves: the near arm has the gold shoulder on top */
+function drawSleeve(c, ch, a, b, e, ink, near) {
+  const w = ch.wear, end = { x: mix(b.x, e.x, 0.62), y: mix(b.y, e.y, 0.62) }, col = ch.id === 'matador' ? w.suit : w.coat;
+  limb(c, a, b, end, ink, near ? 7.4 : 6.6); limb(c, a, b, end, col, near ? 4.8 : 4.2);
+  strokeLine(c, mix(b.x, e.x, 0.56), mix(b.y, e.y, 0.56), end.x, end.y, w.trim, near ? 5 : 4.4);
+  if (ch.id !== 'matador' || !near) return;
+  /* a little down the arm and never above the shoulder, so it stays off his face */
+  const turn = Math.atan2(b.y - a.y, b.x - a.x) - Math.PI / 2;
+  at(c, mix(a.x, b.x, 0.2), a.y + Math.max(3.4, (b.y - a.y) * 0.32), clamp(Math.atan2(Math.sin(turn), Math.cos(turn)), -0.6, 0.6), () => {
+    c.beginPath(); c.ellipse(0, 0, 5.6, 3.8, 0, 0, TAU); c.fillStyle = w.trim; c.fill(); c.strokeStyle = ink; c.lineWidth = 1.2; c.stroke();
+    for (const x of [-3.4, 0, 3.4]) { strokeLine(c, x, 3, x, 6, ink, 2.8); strokeLine(c, x, 3, x, 5.7, w.trim, 1.6); }
+  });
+}
+/* the Matador's breeches, pink stockings and slippers; the Calavera's wide trousers and sandals */
+function drawTrouser(c, ch, hip, knee, foot, ink, far) {
+  const w = ch.wear, n = far ? 0.9 : 1, toe = () => { let dx = foot.x - knee.x, dy = foot.y - knee.y; const d = Math.hypot(dx, dy) || 1; return [dy / d, -dx / d]; }, [tx, ty] = toe();
+  if (ch.id === 'matador') {
+    const k = { x: mix(knee.x, foot.x, 0.12), y: mix(knee.y, foot.y, 0.12) };
+    strokeLine(c, knee.x, knee.y, foot.x, foot.y, ink, 6.4 * n); strokeLine(c, knee.x, knee.y, foot.x, foot.y, far ? '#d984a4' : '#f2a3bf', 3.9 * n);
+    limb(c, hip, knee, k, ink, 8.4 * n); limb(c, hip, knee, k, w.suit, 5.8 * n); limb(c, hip, knee, k, w.trim, 1.5);
+    strokeLine(c, foot.x - tx, foot.y - ty, foot.x + tx * 6, foot.y + ty * 6, ink, 4.6);
+    return;
+  }
+  const k = { x: mix(knee.x, foot.x, 0.66), y: mix(knee.y, foot.y, 0.66) }, q = { x: mix(knee.x, foot.x, 0.58), y: mix(knee.y, foot.y, 0.58) };
+  limb(c, hip, knee, k, ink, 8.4 * n); limb(c, hip, knee, k, far ? '#ddd2bb' : '#f7f0df', 5.8 * n);
+  strokeLine(c, q.x, q.y, k.x, k.y, w.trim, 5.8 * n);
+  strokeLine(c, foot.x - tx, foot.y - ty, foot.x + tx * 6, foot.y + ty * 6, '#7a4a26', 3.6);
+}
+/* behind the body: the cape worn as a cloak on the win screen; the spare darts, and the ghost when it stands with him */
+function drawNewBack(c, ch, p, pose, now, ink) {
+  const { hip, sh } = pose, w = ch.wear, vic = pose.vic;
+  if (ch.id === 'matador') {
+    if (!vic || game.pt < VICTORY.matador.cloak) return;
+    const y1 = Math.min(0, hip.y + 24), s = Math.sin(now * 0.003) * 2;
+    c.beginPath(); c.moveTo(sh.x + 7, sh.y - 3); c.quadraticCurveTo(sh.x - 12, sh.y - 6, sh.x - 15, sh.y + 14); c.quadraticCurveTo(hip.x - 22, hip.y, hip.x - 32 + s, y1); c.quadraticCurveTo(hip.x - 14, y1 + 3, hip.x + 2, y1 - 2); c.lineTo(sh.x + 5, sh.y + 8); c.closePath();
+    c.fillStyle = w.cape; c.fill(); c.strokeStyle = ink; c.lineWidth = 1.6; c.stroke();
+    c.strokeStyle = w.fold; c.lineWidth = 2; c.beginPath(); c.moveTo(sh.x - 8, sh.y + 8); c.quadraticCurveTo(hip.x - 14, hip.y - 4, hip.x - 20 + s, y1 - 3); c.moveTo(sh.x - 3, sh.y + 10); c.quadraticCurveTo(hip.x - 7, hip.y, hip.x - 9, y1 - 3); c.stroke();
+    strokeLine(c, hip.x - 30 + s, y1 - 1, hip.x - 2, y1 - 1, w.lining, 2.2);
+    return;
+  }
+  if (vic && game.pt > VICTORY.calavera.ghost) {
+    const g = ghostActor(0), a = ease01(part01(game.pt, VICTORY.calavera.ghost, VICTORY.calavera.ghost + 20));
+    g.f = 1; g.idx = p.idx; drawGhost(c, g, now, -48, 0, a, a, 'bow2');
+  }
+  const G = p.st === ST.ATK && p.af >= 0 && !(game && game.players[p.idx] === p) ? moveOf(p).ghost : null;
+  if (G && p.af >= G.f) {
+    /* on a hero plate in the menu: it rises beside him and falls into petals again */
+    const g = ghostActor(0), t = p.af - G.f, up = Math.min(part01(t, 0, 10), 1 - part01(t, 52, 64)), H = CHAR.calavera.special.hop, q = p.af - H[0];
+    g.f = 1; g.idx = p.idx; drawGhost(c, g, now, 46, Math.max(0, H[1] * q - 0.4 * q * q), up, up); /* its feet stay on the sand while he hops */
+  }
+  const A = p.st === ST.ATK && p.af >= 0 ? moveOf(p) : null, petal = (i, x, y, a) => { c.save(); c.globalAlpha *= a; c.translate(x, y); c.rotate(i * 1.7); c.beginPath(); c.ellipse(0, 0, 3.4, 1.9, 0, 0, TAU); c.fillStyle = i % 3 ? MARIGOLD : '#ffd24a'; c.fill(); c.strokeStyle = 'rgba(150,70,10,0.6)'; c.lineWidth = 0.8; c.stroke(); c.restore(); };
+  if (A && A.shed && p.af >= A.shed) { const k = part01(p.af, A.shed, A.total); for (let i = 0; i < 9; i++) petal(i + k * 2, 18 + 34 * Math.min(1, k * 3) + (i * 13 % 34) - 17, Math.min(0, -70 + i * 7 + k * 90), 1 - k * k); }
+  /* he walks down the road himself, so it slips back under him as he goes */
+  if (A && A.road && p.af >= A.road) { const a = 1 - part01(p.af, A.red + 10, A.red + 24); for (let i = 0; i < 22; i++) { const k = part01(p.af, A.road + i * 0.4, A.road + 5 + i * 0.4); if (k > 0) petal(i, 30 + i * 6 - 70 * part01(p.af, A.drive[0], A.red), 2 + (i * 7 % 5) - (1 - k) * 26, a * k); } }
+  if (p.st === ST.KO && p.rag && p.rag.bare) return;
+  c.save(); c.translate(sh.x, sh.y); c.rotate(Math.atan2(sh.x - hip.x, hip.y - sh.y) - 0.3);
+  for (let i = 0; i < 3; i++) { strokeLine(c, -9 + i * 2, 12, -10.5 + i * 3.4, -4 - (i % 2) * 4, '#8a6230', 1.6); strokeLine(c, -10 + i * 3, 1, -10.5 + i * 3.4, -5 - (i % 2) * 4, i === 1 ? '#c43a7a' : MARIGOLD, 3.2); }
+  c.fillStyle = '#b98a50'; c.beginPath(); c.roundRect(-11, 10, 8, 24, 2.4); c.fill(); c.strokeStyle = ink; c.lineWidth = 1.3; c.stroke(); strokeLine(c, -11, 16, -3, 16, '#2a8f8a', 2); strokeLine(c, -11, 28, -3, 28, w.sash, 2);
+  c.restore();
+  if (!pose.drop && (vic || candleOut(p, pose) || (pose.scn && pose.scn.away))) drawThrower(c, sh.x - 4, sh.y + 22, -1.95 + pose.lean, ink);
+}
+
+/* ----------------------------- the ghost -----------------------------
+ * His own outline as a glowing marigold skeleton, smiling, with the same crown and club.
+ *   drawGhost(c, p, now, x, y, alpha, rise, act)
+ * p is any fighter whose c is 'calavera' (its pose, f, af and mv are used, nothing else). x, y: where its feet are.
+ * rise 0 to 1: how far it has come out of the petals; run it back down to 0 to let it fall apart.
+ * act: a pose for the scenes ('dance', 'bow', 'bow2', 'bread', 'guitar'). Without one it stands or strikes like a fighter. */
+const ghosts = [];
+const ghostActor = i => ghosts[i] || (ghosts[i] = makePlayer(0, 'calavera'));
+const GHOST_ACT = {
+  /* main hand, off hand, lean */
+  dance: [34, -2, 30, 12, 0.02], bow: [10, 12, -14, 26, 0.6], bread: [28, 8, 26, 12, 0.04], guitar: [16, 18, 26, -2, -0.06],
+};
+function petalBurst(x, y, n) {
+  for (let i = 0; i < n; i++) fx.parts.push({ x: x + (Math.random() - 0.5) * 34, y: y + (Math.random() - 0.5) * 80, vx: (Math.random() - 0.5) * 6, vy: -1 - Math.random() * 3.5, r: 2.4 + Math.random() * 2.4, life: 34, max: 34, col: i % 3 ? 'rgba(243,154,30,' : 'rgba(255,210,74,', g: 0.12 });
+}
+function drawGhost(c, p, now, x, y, alpha = 1, rise = 1, act) {
+  if (alpha <= 0) return;
+  const pose = computePose(p, act === 'bow2' ? 0 : now), A = GHOST_ACT[act], t = now * 0.004;
+  if (A) {
+    const { hip } = pose, sh = { x: hip.x + Math.sin(A[4]) * SK.torso, y: hip.y - Math.cos(A[4]) * SK.torso }, m = ik(sh.x, sh.y, sh.x + A[0], sh.y + A[1], SK.upper, SK.fore, 1), o = ik(sh.x, sh.y, sh.x + A[2], sh.y + A[3], SK.upper, SK.fore, 1);
+    Object.assign(pose, { sh, hd: { x: sh.x + Math.sin(A[4] * 1.1) * 16, y: sh.y - Math.cos(A[4] * 1.1) * 16 }, me: { x: m.ex, y: m.ey }, mh: { x: m.hx, y: m.hy }, oe: { x: o.ex, y: o.ey }, oh: { x: o.hx, y: o.hy } });
+  }
+  else {
+    /* it has no dart-thrower: the free hand hangs loose, unless the blow takes both. In the win scene both hands do */
+    const low = (e, h, x) => { const r = ik(pose.sh.x, pose.sh.y, pose.sh.x + x, pose.sh.y + 28, SK.upper, SK.fore, 1); pose[e] = { x: r.ex, y: r.ey }; pose[h] = { x: r.hx, y: r.hy }; };
+    if (act === 'bow2' || !(p.af >= 0 && (p.mv === 'c3' || p.mv === 'n3'))) low('oe', 'oh', -14);
+    if (act === 'bow2') low('me', 'mh', 12);
+  }
+  const { hip, sh, hd } = pose, BONE = '#fff0b8', EDGE = '#b8560f', limbs = [[sh, pose.oe, pose.oh], [hip, pose.kb, pose.fb], [hip, pose.kf, pose.ff], [sh, pose.me, pose.mh]];
+  c.save(); c.translate(x, y); c.scale(p.f, 1); c.globalAlpha *= alpha; c.lineCap = 'round'; c.lineJoin = 'round';
+  c.save();
+  if (rise < 1) { c.beginPath(); c.rect(-200, -220, 400, 224); c.clip(); c.translate(0, (1 - rise) * 60); }
+  /* the glow: the whole outline, wide and soft, in two layers. It breathes like a candle */
+  for (const [w, a] of [[26, 0.16], [15, 0.3]]) {
+    c.strokeStyle = `rgba(255,158,32,${a})`; c.lineWidth = w + Math.sin(t) * 2; c.beginPath();
+    for (const [a1, b1, e1] of limbs) { c.moveTo(a1.x, a1.y); c.lineTo(b1.x, b1.y); c.lineTo(e1.x, e1.y); }
+    c.moveTo(hip.x, hip.y); c.lineTo(sh.x, sh.y); c.lineTo(hd.x, hd.y); c.stroke();
+  }
+  const bone = (a, b, w = 3) => { for (const [col, q] of [[EDGE, 2.4], [BONE, 0]]) { strokeLine(c, a.x, a.y, b.x, b.y, col, w + q); c.fillStyle = col; for (const e of [a, b]) { c.beginPath(); c.arc(e.x, e.y, (w + q) * 0.78, 0, TAU); c.fill(); } } };
+  for (const [a, b, e] of limbs.slice(0, 3)) { bone(a, b); bone(b, e); }
+  /* spine, ribs, the open bow of the hips */
+  at(c, sh.x, sh.y, Math.atan2(sh.x - hip.x, hip.y - sh.y), () => {
+    strokeLine(c, 0, 0, 0, 38, EDGE, 5); strokeLine(c, 0, 0, 0, 38, BONE, 2.6);
+    for (const [col, w] of [[EDGE, 4], [BONE, 2]]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); for (const [ry, rw] of [[5, 8], [11, 8.6], [17, 7.6], [23, 5.6]]) { c.moveTo(-rw, ry + 2.6); c.quadraticCurveTo(0, ry - 4, rw, ry + 2.6); } c.stroke(); }
+    for (const [col, w] of [[EDGE, 4], [BONE, 2.2]]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(-8.4, 31.5); c.quadraticCurveTo(-10, 39, -4.6, 40.6); c.quadraticCurveTo(0, 37, 4.6, 40.6); c.quadraticCurveTo(10, 39, 8.4, 31.5); c.stroke(); }
+  });
+  if (!A && act !== 'bow2') drawWeapon(c, 'macana', pose.mh.x, pose.mh.y, pose.w, 1, now, EDGE, 0);
+  if (act === 'bread') { blob(c, pose.mh.x + 4, pose.mh.y - 5, 9, 5.4, '#d99a4e', 1.4); strokeLine(c, pose.mh.x - 1, pose.mh.y - 7, pose.mh.x + 9, pose.mh.y - 4, '#f6d9a0', 2); }
+  if (act === 'guitar') at(c, sh.x + 8, sh.y + 22, -0.5, () => { strokeLine(c, 8, 0, 34, 0, INK, 5); strokeLine(c, 8, 0, 34, 0, '#7a4a26', 3); blob(c, -3, 0, 10, 8.4, '#d08a3c', 1.5); blob(c, 8, 0, 7, 6, '#d08a3c', 1.5); blob(c, 4, 0, 5, 5.4, '#d08a3c', 0); blob(c, 4, 0, 2.6, 2.6, INK, 0); strokeLine(c, -8, 0, 32, 0, '#fff0b8', 0.8); });
+  bone(sh, pose.me); bone(pose.me, pose.mh);
+  bone(sh, { x: mix(sh.x, hd.x, 0.5), y: mix(sh.y, hd.y, 0.5) }, 2.4);
+  c.save(); c.translate(hd.x, hd.y); c.rotate(pose.lean * 0.4);
+  c.beginPath(); c.arc(0, 0, SK.headR, 0, TAU); c.fillStyle = BONE; c.fill(); c.strokeStyle = EDGE; c.lineWidth = 2.4; c.stroke();
+  paintSkull(c, EDGE, MARIGOLD); flowerCrown(c, MARIGOLD, EDGE, BONE, true);
+  c.restore(); c.restore();
+  /* petals drift up round it; while it forms or falls apart they are nearly all there is */
+  const n = rise < 1 ? 22 : 7;
+  for (let i = 0; i < n; i++) {
+    const q = (t * 0.1 + i * 0.381) % 1, px = Math.sin(i * 2.4 + q * 4) * (16 + (i % 4) * 8), py = -q * (rise < 1 ? 130 : 110);
+    c.save(); c.translate(px, py); c.rotate(i + q * 6); c.globalAlpha *= Math.min(1, q * 8, (1 - q) * 3); c.beginPath(); c.ellipse(0, 0, 4, 2.2, 0, 0, TAU); c.fillStyle = i % 3 ? MARIGOLD : '#ffd24a'; c.fill(); c.strokeStyle = 'rgba(150,70,10,0.6)'; c.lineWidth = 0.8; c.stroke(); c.restore();
+  }
+  c.restore();
+}
+
+/* the ghost in a fight: out of the petals, at work, and back into them */
+function drawLiveGhost(c, G, now) {
+  if (G.gs === 4 && G.gt > 10) return;
+  const up = G.gs === 0 ? part01(G.gt, 0, GHOST.rise) : G.gs === 4 ? 1 - part01(G.gt, 0, 10) : G.gs === 5 ? 1 - part01(G.gt, G.hp > 0 ? 8 : 0, GHOST.fade) : 1;
+  c.fillStyle = `rgba(243,154,30,${0.26 * up})`; c.beginPath(); c.ellipse(G.rx, GROUND + 3, 36, 8, 0, 0, TAU); c.fill();
+  /* struck: it shakes. Done: it bows */
+  drawGhost(c, G, now, G.rx + (G.gs === 3 ? Math.sin(G.gt * 2.2) * 4 * Math.max(0, 1 - G.gt / 14) : 0), GROUND, G.gs === 3 && G.gt < 4 ? 0.6 : up, up, G.gs === 5 && G.hp > 0 ? 'bow' : undefined);
+}
+/* its health, over its head and a little behind, clear of the marker of its blow: 20 and counting down */
+function drawGhostBar(c, p) {
+  const G = p.gho;
+  if (G.gs > 3) return;
+  const w = 64, x = clamp(G.rx - G.f * 18, 44, W - 44) - w / 2, y = GROUND - 166, f = clamp(G.hp / GHOST.hp, 0, 1);
+  c.save();
+  c.fillStyle = INK; c.fillRect(x - 3, y - 3, w + 6, 14); c.fillStyle = '#5a4630'; c.fillRect(x, y, w, 8); c.fillStyle = MARIGOLD; c.fillRect(x, y, w * f, 8);
+  c.font = `800 17px ${HEAD}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = 5; c.strokeStyle = INK;
+  const n = String(Math.ceil(G.hp)); c.strokeText(n, x + w / 2, y - 12); c.fillStyle = '#ffd98a'; c.fillText(n, x + w / 2, y - 12);
+  /* the first matches against him, and the Easy CPU: what to do about it */
+  if (p.idx !== game.me && !game.trailer && game.players[1 - p.idx].g && G.left > GHOST.life - 120 && ((easyHelp() && p.idx === 1) || ghostNew())) { c.lineWidth = 6; c.strokeText('JUMP OVER IT', x + w / 2, y - 58); c.fillStyle = AMBER_WORD; c.fillText('JUMP OVER IT', x + w / 2, y - 58); }
+  c.restore();
 }
 
 /* things worn on the back, drawn before the body: cape, quiver */
@@ -9964,6 +11174,7 @@ function drawBackGear(c, ch, p, pose, now, ink) {
     }
   }
   if (ch.id === 'caocao') drawCape(c, p, pose, now);
+  if (ch.id === 'matador' || ch.id === 'calavera') drawNewBack(c, ch, p, pose, now, ink);
   if (ch.id === 'huangzhong') {
     const { hip, sh } = pose;
     c.save(); c.translate(sh.x, sh.y); c.rotate(Math.atan2(sh.x - hip.x, hip.y - sh.y) + 0.38);
@@ -10097,6 +11308,25 @@ function drawOutfit(c, ch, p, pose, now, ink) {
       c.beginPath(); c.roundRect(-10, -4, 19.5, 9, 4); c.fillStyle = ch.body; c.fill(); outline(1.3);
       lines(wear.trim, 1.6, [[-8, 2.4, 7.6, 2.4]]);
       break;
+    case 'matador':
+      /* short jacket open on a white shirt and thin tie, gold braid, broad sash */
+      c.beginPath(); c.moveTo(-5.4, -1); c.lineTo(5.2, -1); c.lineTo(6.2, 20); c.lineTo(2.4, 26); c.lineTo(-6.4, 25); c.closePath(); c.fillStyle = wear.suit; c.fill(); outline(1.3);
+      c.beginPath(); c.moveTo(2, -0.4); c.lineTo(5, -0.4); c.lineTo(5.6, 25); c.lineTo(3.2, 25); c.closePath(); c.fillStyle = '#f7f3e8'; c.fill();
+      lines(ink, 1.1, [[4.2, 1, 4.6, 22]]);
+      lines(wear.trim, 1.5, [[1.8, 0, 2.8, 25], [-6, 23.8, 2.2, 24.6]]);
+      c.fillStyle = wear.trim; for (const [x, y] of [[-2.2, 9], [-2, 14], [-1.8, 19]]) { c.beginPath(); c.arc(x, y, 1.3, 0, TAU); c.fill(); }
+      lines(ink, 6.6, [[-4.6, 31, 4.6, 30.6]]); lines(wear.sash, 4.8, [[-4.6, 31, 4.6, 30.6]]);
+      break;
+    case 'calavera':
+      /* embroidered jacket with a bright hem, and a sash with a loose end */
+      c.beginPath(); c.moveTo(-5.2, -1); c.lineTo(5, -1); c.lineTo(6, 27); c.lineTo(-6.2, 28); c.closePath(); c.fillStyle = wear.coat; c.fill(); outline(1.3);
+      lines(wear.trim, 1.6, [[3, 0, 3.6, 27], [-6, 26, 5.8, 25.2]]);
+      c.strokeStyle = wear.sash; c.lineWidth = 1.3; c.beginPath(); c.moveTo(-2, 22); c.bezierCurveTo(-6, 17, 2.4, 14, -2, 9); c.stroke();
+      for (const [x, y, col] of [[-2.4, 8, wear.trim], [0.2, 14.6, '#e8556a'], [-3.4, 19, '#ffd24a']]) { c.fillStyle = col; c.beginPath(); c.arc(x, y, 1.7, 0, TAU); c.fill(); }
+      lines(ink, 6.4, [[-5, 33, 5, 32.4]]); lines(wear.sash, 4.6, [[-5, 33, 5, 32.4]]);
+      c.strokeStyle = ink; c.lineWidth = 5; c.beginPath(); c.moveTo(-4.6, 34); c.quadraticCurveTo(-9, 41 + fl * 0.5, -10 - drag, 52 + fl); c.stroke();
+      c.strokeStyle = wear.sash; c.lineWidth = 3.2; c.stroke();
+      break;
   }
   c.restore();
 }
@@ -10150,7 +11380,9 @@ function drawFighter(c, p, now, ox, oy, alpha) {
   const wid = weaponId(p), wd = WEAPONS[wid], held = (!away || !!wd.nodrop) && (!rag || wd.nodrop);
   if (wd.dual && held && !wd.fist) drawWeapon(c, wid, pose.oh.x, pose.oh.y, pose.ow, p.ws, now, ink);
   if (ch.id === 'caocao') drawVineStaff(c, pose, ink, amv && amv.thumb ? -1 : amv && amv.staff ? clamp(Math.min(p.af / 4, (amv.total - p.af) / 5), 0, 1) : 0);
+  if (OFF_GEAR[ch.id]) drawOffGear(c, ch, p, pose, now, ink, amv, gone);
   limb(c, pose.sh, pose.oe, pose.oh, softInk, 4.2);
+  if (OFF_GEAR[ch.id]) drawSleeve(c, ch, pose.sh, pose.oe, pose.oh, ink);
   if (wd.fist && held) drawWeapon(c, wid, pose.oh.x, pose.oh.y, pose.ow, p.ws, now, ink);
   const line = amv && amv.cord && cordEnd(p, pose); /* the Berserker's thrown axe */
   if (wid === 'haxe' && held) {
@@ -10163,6 +11395,7 @@ function drawFighter(c, p, now, ox, oy, alpha) {
   limb(c, pose.hip, pose.kb, pose.fb, softInk, 4.6);
   limb(c, pose.hip, pose.kf, pose.ff, ink, 4.6);
   if (ch.id === 'enforcer') { drawSkate(c, pose.kb, pose.fb, softInk); drawSkate(c, pose.kf, pose.ff, ink); }
+  if (OFF_GEAR[ch.id]) { drawTrouser(c, ch, pose.hip, pose.kb, pose.fb, ink, true); drawTrouser(c, ch, pose.hip, pose.kf, pose.ff, ink); }
 
   /* torso: ink outline, then the fighter's colour, then clothes and armour */
   strokeLine(c, pose.hip.x, pose.hip.y, pose.sh.x, pose.sh.y, ink, 9.5);
@@ -10182,7 +11415,14 @@ function drawFighter(c, p, now, ox, oy, alpha) {
     const [x, y, a] = got ? [(o.rx - p.rx) * p.f - 8, o.ry - p.ry - 84, 0.3] : line, sag = p.af > amv.cord.out[1] && !got ? 16 : 0;
     for (const [col, w] of [[ink, 3.4], ['#8a6a44', 1.6]]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(pose.mh.x, pose.mh.y); c.quadraticCurveTo((pose.mh.x + x) / 2, (pose.mh.y + y) / 2 + sag, x, y); c.stroke(); }
     drawWeapon(c, wid, x - Math.cos(a) * 12, y - Math.sin(a) * 12, a, p.ws, now, ink);
-  } else if (held && !wd.fist) drawWeapon(c, wid, pose.mh.x, pose.mh.y, pose.w, p.ws, now, ink, pose.grip);
+  } else if (held && candleOut(p, pose)) drawWeapon(c, wid, pose.hip.x + 1, pose.hip.y - 3, 2.0, p.ws, now, ink);
+  else if (held && !wd.fist) drawWeapon(c, wid, pose.mh.x, pose.mh.y, pose.w, p.ws, now, ink, pose.grip);
+  if (p.hb > 0 && held && !rag && ![ST.HELD, ST.DOWN].includes(p.st)) {
+    /* a Brawler who has just blocked: the next hit is stronger */
+    const r = 17 + Math.sin(now * 0.02) * 2.5, gl = c.createRadialGradient(pose.mh.x, pose.mh.y, 1, pose.mh.x, pose.mh.y, r);
+    gl.addColorStop(0, 'rgba(255,240,170,0.95)'); gl.addColorStop(0.45, 'rgba(255,197,61,0.8)'); gl.addColorStop(1, 'rgba(255,170,30,0)');
+    c.fillStyle = gl; c.beginPath(); c.arc(pose.mh.x, pose.mh.y, r, 0, TAU); c.fill();
+  }
   /* the Reveler's amphora leaves his hip when he swings or throws it */
   if (amv && amv.jar) {
     /* held by the neck, so the belly of the jar leads the swing */
@@ -10190,6 +11430,8 @@ function drawFighter(c, p, now, ox, oy, alpha) {
     drawJar(c, { x: hx + Math.cos(a) * 13, y: hy + Math.sin(a) * 13, a: a - Math.PI / 2 }, 1.4);
   }
   limb(c, pose.sh, pose.me, pose.mh, ink, 4.6);
+  if (OFF_GEAR[ch.id]) drawSleeve(c, ch, pose.sh, pose.me, pose.mh, ink, true);
+  if (candleOut(p, pose)) drawCandle(c, pose.mh.x, pose.mh.y - 1, pose.vic ? part01(game.pt, 28, 32) : 1, now);
   if (wd.fist && held) drawWeapon(c, wid, pose.mh.x, pose.mh.y, pose.w, p.ws, now, ink);
 
   const glove = ch.id === 'enforcer' && !pose.drop;
@@ -10517,12 +11759,13 @@ function drawPlayerBar(c, p, left, isMe) {
   if (p.shk > 0) c.translate(Math.sin(p.shk * 1.9) * 4 * p.shk / 18, 0);
   const mfrac = clamp(p.mp / METER_MAX, 0, 1), full = mfrac >= 1;
   strip(my, mh, 1, 3); c.fillStyle = empty; c.fill();
-  strip(my, mh, mfrac, 3); c.fillStyle = full ? `rgba(246,213,104,${0.75 + Math.sin(renderFrame * 0.25) * 0.25})` : '#d9ae3c'; c.fill();
+  strip(my, mh, mfrac, 3); c.fillStyle = full ? `rgba(246,213,104,${0.75 + Math.sin(renderFrame * 0.25) * 0.25})` : ghostOn(p) ? MARIGOLD : '#d9ae3c'; c.fill();
   if (p.shk > 0) { strip(my, mh, 1, 3); c.strokeStyle = '#f6ecd0'; c.lineWidth = 1.5; c.stroke(); }
   c.restore();
-  if (full) {
-    c.font = `italic 800 15px ${HEAD}`; c.fillStyle = '#f6d568'; c.textAlign = left ? 'right' : 'left';
-    c.fillText('SPECIAL READY', left ? bx + bw - 4 : bx + 4, my + mh + 14);
+  const haunt = ghostOn(p); /* the gauge shows how long the ghost stays */
+  if (full || haunt) {
+    c.font = `italic 800 15px ${HEAD}`; c.fillStyle = haunt ? '#ffb545' : '#f6d568'; c.textAlign = left ? 'right' : 'left';
+    c.fillText(haunt ? 'GHOST' : 'SPECIAL READY', left ? bx + bw - 4 : bx + 4, my + mh + 14);
   }
   if (duel && SIG[p.c]) {
     /* signature pips: three of these fill the special gauge at once */
@@ -10927,7 +12170,7 @@ const rgbOf = hex => { const n = parseInt(hex.slice(1), 16); return `${(n >> 16)
 function updateTrails(p, now) {
   trackIdle(p, now);
   const mv = p.af >= 0 && p.st === ST.ATK ? moveOf(p) : null;
-  const arms = mv && !arcing(p) ? mv.arms.filter(a => a !== 'fist' && a !== 'body' && a !== 'arrow' && a !== 'cord') : [];
+  const arms = mv && mv.cape ? (p.af > mv.cape.turn && p.af < mv.cape.cut + 4 ? ['main'] : []) : mv && !arcing(p) ? mv.arms.filter(a => a !== 'fist' && a !== 'body' && a !== 'arrow' && a !== 'cord') : [];
   for (const arm of Object.keys(p.trails)) {
     if (arms.includes(arm)) continue;
     p.trails[arm].splice(0, 3);
@@ -11006,15 +12249,26 @@ function drawShimmer(c, x, y, t) {
 /* what to write over a hero's own away + S: [word, what to do about it (Easy CPU and tutorial), shape] */
 function toolTell(p, mv) {
   const o = game.players[1 - p.idx];
+  if (mv.cape) return p.af <= mv.cape.off ? ['CAPE', 'GRAB OR WAIT', 'cape'] : ['OPEN', 'HIT HIM', 'open'];
   if (mv.arc) return ['FLIP', (p.af < mv.arc[0] ? (arcGoal(p, o) - o.x) * (p.x - o.x) < 0 : (p.x - o.x) * p.f > 0 || p.af < mv.arc[1] && Math.abs(p.vx) > 2) ? 'BLOCK THE OTHER WAY' : 'BLOCK', 'flip'];
   if (mv.evade) return p.af <= mv.evade[1] ? ['MIRAGE', 'WAIT, THEN BLOCK'] : ['MID', 'BLOCK'];
   if (mv.once) return p.af <= mv.armor[1] && !p.abs ? ['ARMOUR', 'GRAB OR BLOCK', 'shield'] : ['MID', 'BLOCK'];
   return mv.cord ? ['HIGH', 'DUCK OR BLOCK'] : ['MID', 'STAY BACK OR BLOCK'];
 }
+/* the first three matches in which this player meets a cape or a ghost, it also says what to do about it */
+function newTo(what) {
+  const N = game.newTo || (game.newTo = {});
+  if (N[what] == null) {
+    N[what] = 9;
+    try { N[what] = localStorage.getItem('sb_' + what) | 0; localStorage.setItem('sb_' + what, N[what] + 1); } catch (e) { /* private mode */ }
+  }
+  return N[what] < 3;
+}
+const capeNew = () => newTo('cape'), ghostNew = () => newTo('ghost');
 function drawTell(c, p) {
   const mv = moveOf(p), first = firstActive(mv);
   if (redSeen(p)) { drawDodge(c, p, mv); return; }
-  if (p.mv === 's' || p.mv === 'j' || p.mv === 'as' || p.mv === 'ag' || first > 900 || p.af >= (mv.hits[0] && mv.hits[0].anti ? mv.lastHitEnd : first)) return;
+  if (p.mv === 's' || p.mv === 'j' || p.mv === 'as' || p.mv === 'ag' || first > 900 || p.af >= (mv.cape ? 61 : mv.hits[0] && mv.hits[0].anti ? mv.lastHitEnd : first)) return;
   if (mv.ub) { /* a red finisher on its way: the word stands where DODGE will be */
     c.save(); c.translate(clamp(p.rx, 70, W - 70), Math.max(92, p.ry - 176));
     c.font = `italic 900 24px ${HEAD}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
@@ -11022,19 +12276,26 @@ function drawTell(c, p) {
     c.restore();
     return;
   }
-  const hit = mv.hits[0], lv = hit ? hit.lv || 'm' : 'm', heavy = hit ? !!hit.hv : p.mv !== 'c3';
+  const hit = mv.hits[0], lv = hit ? hit.lv || 'm' : 'm', heavy = p.ghost ? HEAVY_MOVES.has(p.mv) || p.mv === 'c3' : hit ? !!hit.hv : p.mv !== 'c3' && p.mv !== 'dl';
   const tool = p.mv === 'bh' && HERO_TOOL[p.c] ? toolTell(p, mv) : null, icon = tool && tool[2];
-  const label = tool ? tool[0] : hit ? TELL[lv][0] : mv.puck ? 'LOW' : mv.call ? 'ARROWS' : p.c === 'huangzhong' ? 'HIGH' : 'RANGED', dy = tool ? (p.c === 'zhangfei' ? -186 : p.c === 'guanyu' || p.c === 'lubu' ? -214 : -160) : hit ? TELL[lv][1] : mv.puck ? -20 : -100;
+  const label = tool ? tool[0] : hit ? TELL[lv][0] : mv.puck ? 'LOW' : mv.call ? 'ARROWS' : p.c === 'huangzhong' || p.c === 'calavera' ? 'HIGH' : 'RANGED', dy = tool ? (p.c === 'zhangfei' ? -186 : p.c === 'guanyu' || p.c === 'lubu' ? -214 : mv.cape ? -172 : -160) : hit ? TELL[lv][1] : mv.puck ? -20 : -100;
   const k = clamp(p.af / first, 0, 1), s = (heavy ? 12 : 9) * (0.75 + 0.45 * k);
-  const col = heavy ? AMBER : INK, word = heavy ? AMBER_WORD : INK, edge = heavy ? INK : PAPER_LIGHT;
+  const open = icon === 'open', col = open ? '#4f9e45' : heavy ? AMBER : INK, word = open ? '#b5ee9a' : heavy ? AMBER_WORD : INK, edge = heavy ? INK : PAPER_LIGHT;
   const lean = p.mv === 'fs' && p.c !== 'enforcer'; /* head down and forward: keep the marker off the face */
   c.save();
   if (tool) c.translate(clamp(p.rx, 100, W - 100), Math.max(118, p.ry + dy)); /* over the head, clear of both fighters */
-  else c.translate(p.rx + p.f * (lv === 'o' && hit ? 30 : lean ? clamp(Math.abs(game.players[1 - p.idx].rx - p.rx) - 22, 52, 78) : 52), p.ry + dy);
+  else c.translate(p.rx + p.f * (lv === 'o' && hit ? (p.ghost ? 48 : 30) : lean ? clamp(Math.abs(game.players[1 - p.idx].rx - p.rx) - 22, 52, 78) : 52), p.ry + dy);
   c.globalAlpha = heavy ? 0.8 + 0.2 * k : 0.5 + 0.5 * k;
   c.save();
   if (lv === 'o' && hit) c.rotate(Math.PI / 2); else if (p.f < 0) c.scale(-1, 1);
-  if (icon) {
+  if (icon === 'cape') {
+    /* a cloth on a stick */
+    shape(c, [[-13, -9], [14, -9], [17, 12], [9, 9], [2, 14], [-6, 9], [-15, 13]], col, 2.4);
+    strokeLine(c, -5, -5, -6, 5, INK, 1.8); strokeLine(c, 5, -5, 6, 5, INK, 1.8); strokeLine(c, -19, -10, 19, -10, INK, 5); strokeLine(c, -18, -10, 18, -10, '#f3dda4', 2);
+  } else if (open) {
+    /* straight down at him */
+    shape(c, [[-5, -11], [5, -11], [5, 1], [13, 1], [0, 15], [-13, 1], [-5, 1]], col, 2.4);
+  } else if (icon) {
     /* over and down again, or a shield */
     const path = icon === 'flip' ? () => { c.beginPath(); c.arc(0, 6, 15, Math.PI, -0.2); } : () => { c.beginPath(); c.moveTo(-12, -13); c.lineTo(12, -13); c.lineTo(12, 1); c.quadraticCurveTo(10, 11, 0, 17); c.quadraticCurveTo(-10, 11, -12, 1); c.closePath(); };
     path(); c.strokeStyle = INK; c.lineWidth = icon === 'flip' ? 9 : 5; c.stroke();
@@ -11049,7 +12310,7 @@ function drawTell(c, p) {
   c.lineWidth = heavy ? 4 : 3; c.strokeStyle = edge; c.strokeText(label, 0, ty);
   c.fillStyle = word; c.fillText(label, 0, ty);
   /* against the Easy CPU and in the tutorial: what to do about it */
-  const coach = easyHelp() && p.idx === 1 && (tool ? tool[1] : !hit && label === 'HIGH' ? 'DUCK OR BLOCK' : { OVERHEAD: 'BLOCK STANDING', LOW: 'CROUCH AND BLOCK' }[mv.toss ? 'OVERHEAD' : label]); /* the lobbed jar comes down from above */
+  const coach = (easyHelp() && p.idx === 1 || (mv.cape && p.idx !== game.me && !game.trailer && capeNew())) && !mv.walk && (tool ? tool[1] : !hit && label === 'HIGH' ? 'DUCK OR BLOCK' : { OVERHEAD: 'BLOCK STANDING', LOW: 'CROUCH AND BLOCK' }[mv.toss ? 'OVERHEAD' : label]); /* the lobbed jar comes down from above */
   if (coach) { c.globalAlpha = 1; c.lineWidth = 4; c.strokeText(coach, 0, s + 12); c.fillText(coach, 0, s + 12); }
   c.restore();
 }
@@ -11231,8 +12492,8 @@ function drawScene(c, s, over, now) {
   c.save(); c.translate(s.org, GROUND); c.scale(s.dir, 1); c.lineCap = 'round'; c.lineJoin = 'round';
   const wid = weaponId(s.q);
   if (!over && s.q.st === ST.HELD && !WEAPONS[wid].nodrop) {
-    const k = part01(s.t, 0, 8);
-    drawWeapon(c, wid, mix(50, LAID[0], k), mix(-64, LAID[1], k * k), 1.1 * (1 - k), 1, now, INK);
+    const k = part01(s.t, 0, 8), L = s.S.laid || LAID;
+    drawWeapon(c, wid, mix(50, L[0], k), mix(-64, L[1], k * k), 1.1 * (1 - k), 1, now, INK);
   }
   if (s.S.draw) s.S.draw(c, s, over);
   c.restore();
@@ -11266,7 +12527,12 @@ function render(now, k) {
       const smooth = Math.abs(jx) < 40 && Math.abs(jy) < 40;
       p.rx = smooth ? p.x - jx * (1 - al) : p.x; p.ry = smooth ? p.y - jy * (1 - al) : p.y; p.rz = p.z;
     }
-    if (p.st === ST.WALK || p.st === ST.GUARD) p.wp += Math.hypot(p.vx, p.vz || 0) * 0.09 * k;
+    if (p.st === ST.WALK || p.st === ST.GUARD || (p.af >= 0 && moveOf(p).walk)) p.wp += Math.hypot(p.vx, p.vz || 0) * 0.09 * k;
+    if (p.gho) {
+      const G = p.gho, al = g.mode === 'client' ? 1 - Math.pow(0.45, k) : 0, j = G.x - (G.ox ?? G.x);
+      if (g.mode === 'client') G.rx += (G.x - G.rx) * al; else G.rx = Math.abs(j) < 40 ? G.x - j * (1 - clamp(acc / SIM_MS, 0, 1)) : G.x;
+      G.wp += Math.abs(G.vx) * 0.09 * k;
+    }
     p.hpLag += (p.hp - p.hpLag) * Math.min(1, 0.06 * k);
     if (p.hpLag < p.hp) p.hpLag = p.hp;
     const fast = p.st === ST.DASH || (p.st === ST.ATK && Math.abs(p.vx) > 6.5);
@@ -11329,12 +12595,13 @@ function render(now, k) {
   });
 
   if (g.items) for (const it of g.items) drawItem(ctx, it, now);
+  if (!xs) for (const p of g.players) if (p.gho) drawLiveGhost(ctx, p.gho, now);
 
   // 무기 궤적 + 캐릭터: z가 클수록(앞쪽) 나중에 그려 가림
   const order = g.players.slice().sort((a, b) => (a.rz || 0) - (b.rz || 0));
   /* an execution looks the same whoever plays it: the attacker in front, unless the scene takes them behind */
   if (xs) { order[0] = xs.q; order[1] = xs.p; if (xs.S.under && xs.S.under.some(r => inSpan(r, xs.t))) order.reverse(); }
-  if (order.length === 2 && riding(order[0])) order.reverse();
+  if (order.length === 2 && (riding(order[0]) || (capeOf(order[0]) && !capeOf(order[1])))) order.reverse(); /* the cape is always drawn in front: it has to be seen, and whoever runs into it goes behind the cloth */
   const meP = g.players[g.me];
   for (const p of order) {
     if (unseen(p)) continue;
@@ -11394,12 +12661,14 @@ function render(now, k) {
   }
 
   if (xs) drawScene(ctx, xs, true, now);
-  if (g.projs) for (const a of g.projs) { if (CALL[a.kind]) continue; if (a.kind === 'jar') drawJar(ctx, a); else if (a.kind === 'puck') drawPuck(ctx, a); else drawArrow(ctx, a); }
+  if (g.players.length === 2) for (const p of g.players) if (p.c === 'matador' && p.st === ST.GRAB) drawVeil(ctx, p, g.players[1 - p.idx], now);
+  if (g.projs) for (const a of g.projs) { if (CALL[a.kind]) continue; if (a.kind === 'jar') drawJar(ctx, a); else if (a.kind === 'puck') drawPuck(ctx, a); else if (a.owner.c === 'calavera') drawDart(ctx, a); else drawArrow(ctx, a); }
   if (g.phase === PHASE.WIN) drawVictoryProps(ctx, g);
 
   if (g.mode !== 'story' && g.players.length === 2 && g.players[g.me] && !g.trailer) {
     /* duel prompts: break a grab, punish a dazed opponent, execute a beaten one */
     const mine = g.players[g.me], foe = g.players[1 - g.me], key = FINE_POINTER ? 'D' : 'GRAB';
+    for (const q of [mine, foe]) if (q.st === ST.GRAB && q.stl === 2 && q.gp >= GP.HOLD && game.players[1 - q.idx].st === ST.HELD) drawNoEscape(ctx, q === mine ? mine.rx : (mine.rx + foe.rx) / 2, GROUND - (q === mine ? 242 : 190)); /* caught with the cape out */
     if (mine.st === ST.HELD && foe.gp === GP.HOLD && foe.gt <= techWin(foe)) drawPrompt(ctx, mine.rx, GROUND - 178, key, 'BREAK FREE', '#d9ae3c', now, 1 - foe.gt / techWin(foe));
     else if (foe.fin && foe.st === ST.HIT) drawPrompt(ctx, foe.rx, foe.ry - 160, key, 'EXECUTE', '#b3261e', now, foe.dz / FINISH_FRAMES);
     else if (foe.dz > 0 && foe.st === ST.HIT && foe.g && g.phase === PHASE.FIGHT) drawPrompt(ctx, foe.rx, foe.ry - 160, key, 'PUNISH', '#d9ae3c', now);
@@ -11461,6 +12730,7 @@ function render(now, k) {
   }
   /* the markers go over both fighters and the damage numbers, or the one drawn last would hide them */
   if (g.mode !== 'story') for (const p of order) if (p.af >= 0 && p.st === ST.ATK && !unseen(p)) drawTell(ctx, p);
+  if (!xs) for (const p of g.players) if (p.gho) { drawGhostBar(ctx, p); if (p.gho.gs === 2) drawTell(ctx, p.gho); }
   if (g.mode !== 'story') drawCallsAbove(ctx, g);
 
   ctx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * ox, dpr * oy);
@@ -11650,14 +12920,14 @@ function gameTick() {
   if (!g) return;
   try {
     if (g.trailer) { trailerTick(g); return; }
-    if (trainOpen) { for (const p of g.players) { p.ox = p.x; p.oy = p.y; } return; } /* the training settings are open */
+    if (trainOpen) { for (const p of g.players) { p.ox = p.x; p.oy = p.y; if (p.gho) p.gho.ox = p.gho.x; } return; } /* the training settings are open */
     if (g.saga && g.saga.hold) return; /* a story scene is playing: the fight waits */
     if (g.mode === 'story') {
-      for (const p of g.players) { p.ox = p.x; p.oy = p.y; }
+      for (const p of g.players) { p.ox = p.x; p.oy = p.y; if (p.gho) p.gho.ox = p.gho.x; }
       Object.assign(g.inputs[0], localInput);
       storyStep();
     } else if (g.mode === 'host' || g.mode === 'practice') {
-      for (const p of g.players) { p.ox = p.x; p.oy = p.y; }
+      for (const p of g.players) { p.ox = p.x; p.oy = p.y; if (p.gho) p.gho.ox = p.gho.x; }
       Object.assign(g.inputs[0], localInput);
       simStep();
       if (g.tut && g.tut.exit) { tutLeave(); return; }
@@ -11706,7 +12976,7 @@ function matchDone() { try { localStorage.removeItem('sb_new'); } catch (e) { /*
 const previews = [];
 const SCREENS = ['loading', 'home', 'heroes', 'saga', 'lobby'];
 const MODE_NAME = { friend: 'Play a Friend', cpu: 'Versus CPU', story: 'Story', tutorial: 'Tutorial', training: 'Training', browse: 'Heroes' };
-const FAC_ORDER = ['heavy', 'grappler', 'ranged', 'skirmisher'];
+const FAC_ORDER = ['heavy', 'grappler', 'ranged', 'skirmisher', 'brawler'];
 const MENU_ARENA = 'gate'; /* the arena shown behind the menus */
 let curScreen = 'loading';
 let menuMode = 'browse'; /* what the hero screen is for right now: friend, cpu, story, tutorial, training or browse */
@@ -11947,7 +13217,7 @@ function setupNav() {
  * settings. trainStep plays the dummy through the same inputs a player has. */
 const TRAIN = {
   dummy: [['stand', 'Stand'], ['crouch', 'Crouch'], ['jump', 'Jump'], ['block', 'Block'], ['attack', 'Attack'], ['fight', 'Fight']],
-  attack: [['light', 'Light'], ['heavy', 'Heavy'], ['low', 'Low']],
+  attack: [['light', 'Light'], ['heavy', 'Heavy'], ['low', 'Low'], ['cape', 'Cape'], ['ghost', 'Ghost']], /* cape and ghost: only when the dummy is a Matador or a Calavera */
   level: [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']],
   exec: [['off', 'Off'], ['on', 'On']], /* on: the next heavy beats the dummy */
   gauge: [['full', 'Full'], ['normal', 'Normal']],
@@ -11958,8 +13228,10 @@ const TRAIN_UP = 100;    /* steps a beaten fighter stays down */
 const TRAIN_LOW = 24;    /* the dummy's health while executions are practised: light hits never beat the dummy, any heavy does (see trainStep) */
 let trainOpen = false;
 let dummyHero = 'guanyu';
+const ONLY_HERO = { cape: 'matador', ghost: 'calavera' }, dummyCan = a => !ONLY_HERO[a] || ONLY_HERO[a] === dummyHero;
 
 function startTraining() {
+  if (!dummyCan(trainSet.attack)) trainSet.attack = 'light';
   createGame({ mode: 'practice', me: 0, chars: [selectedChar, dummyHero], arena: 'dusk' });
   game.train = { cd: 48, calm: [0, 0], hit: 0, sum: 0, over: true };
   game.phase = PHASE.FIGHT; game.pt = FIGHT_BANNER + 1;
@@ -12017,6 +13289,8 @@ const trainFree = p => ![ST.HIT, ST.HELD, ST.DOWN, ST.KO].includes(p.st) && !p.f
 
 /* the hit the dummy has to block next: a shot in the air first, then the swing */
 function trainThreat(g, me) {
+  const G = me.gho;
+  if (G && G.gs === 2 && G.af <= moveOf(G).lastHitEnd) return moveOf(G).hits[0].lv; /* the darts are high: whatever stops the ghost's blow stops them too */
   const shot = g.projs.find(a => a.owner === me);
   if (shot) return shot.lv || 'm';
   if (me.af < 0) return 'm';
@@ -12043,7 +13317,7 @@ function trainStep(g) {
     const heavy = me.af >= 0 ? HEAVY_MOVES.has(me.mv) || me.mv === 's' || moveOf(me).hits.some(h => h.hv) : g.projs.some(a => a.owner === me && !a.light);
     d.hp = heavy ? 1 : TRAIN_LOW;
   }
-  if (trainSet.gauge === 'full') me.mp = METER_MAX;
+  if (trainSet.gauge === 'full' && !me.gho) me.mp = METER_MAX;
   if (job === 'fight') { updateAI(g.ai, d, me, inp); return; }
   d.mp = 0;
 
@@ -12056,9 +13330,17 @@ function trainStep(g) {
     inp.l = dir > 0; inp.r = dir < 0; inp.b = trainThreat(g, me) === 'l';
     d.backT = PARRY_WINDOW + 1; /* a plain block, never a parry */
     T.x = d.x;
+  } else if (job === 'attack' && trainSet.attack === 'ghost') {
+    /* calls its ghost, backs up and throws */
+    if (!d.gho && T.cd <= 0) d.mp = METER_MAX;
+    if (d.gho && dist < 300) { inp.l = dir > 0; inp.r = dir < 0; }
+    if (!idle || T.cd > 0 || !trainFree(me)) return;
+    if (!d.gho) { if (dist < 300) { inp.sc++; T.cd = 40; } else { inp.l = dir < 0; inp.r = dir > 0; } } else { aiPress(d, me, inp, T.n = T.n === 'a' ? 'u' : 'a'); T.cd = 30; }
   } else if (job === 'attack' && idle && T.cd <= 0 && trainFree(me)) {
-    if (dist > (trainSet.attack === 'low' ? 58 : clamp(AI_RANGE[d.c] * 0.8, 52, 78))) { inp.l = dir < 0; inp.r = dir > 0; return; }
-    if (trainSet.attack === 'heavy') inp.uc++;
+    const near = ghostSolid(me) ? Math.min(dist, Math.abs(me.gho.x - d.x)) : dist; /* the ghost, if that is closer */
+    if (near > (trainSet.attack === 'low' ? 58 : clamp(AI_RANGE[d.c] * 0.8, 52, 78))) { inp.l = dir < 0; inp.r = dir > 0; return; }
+    if (trainSet.attack === 'cape') aiPress(d, me, inp, 'u', 'b');
+    else if (trainSet.attack === 'heavy') { inp.uh = -1; inp.uc++; }
     else { inp.b = trainSet.attack === 'low'; inp.ac++; }
     T.cd = 60;
   }
@@ -12079,7 +13361,7 @@ function stepDummy(n) {
 }
 
 function stepTrain(k, n) {
-  const list = TRAIN[k], i = list.findIndex(o => o[0] === trainSet[k]);
+  const list = TRAIN[k].filter(o => dummyCan(o[0])), i = list.findIndex(o => o[0] === trainSet[k]);
   trainSet[k] = list[(i + n + list.length) % list.length][0];
   syncTrain();
   if (game && game.train) applyTrain();
@@ -12513,6 +13795,24 @@ const GUIDE = {
 const LV_NAME = { g: 'Air grab', h: 'High', l: 'Low', o: 'Overhead', r: 'Unblockable', u: 'Launcher' };                /* mid is the normal case and is left blank */
 const SHOT_LV = { huangzhong: 'h', drunkfei: 'o', enforcer: 'l' };           /* how each projectile has to be blocked */
 
+/* the Matador and the Calavera */
+Object.assign(GUIDE, {
+  matador: {
+    play: 'Hold out the cape. Hit back.',
+    sp: 'Three spinning cuts, moving forward',
+    sig: 'Hit back after a block, or cut them with the cape, 3 times',
+    tips: ['AWAY and {S} holds out the cape. If they hit it, you cut them. A grab beats it.', 'After a block, your next hit does 3 more damage.'],
+  },
+  calavera: {
+    play: 'Call your ghost, back up, shoot.',
+    sp: 'A ghost fights for you for 7 seconds. It has 20 health',
+    sig: 'Land 3 darts',
+    tips: ['With the ghost out, every {A} or {S} is a dart from you and a blow from the ghost.', 'Hold AWAY and keep pressing {A}. Do not let them get close.'],
+  },
+});
+LV_NAME.b = 'Bait';
+Object.assign(SHOT_LV, { calavera: 'h', matador: 'b' });
+
 /* {A} {S} {D} {F} in menu text: the key on a computer, the button's name on a phone */
 const keyWords = t => t.replace(/\{(\w)\}/g, (m, k) => (FINE_POINTER ? k : { A: 'Light', S: 'Heavy', D: 'Grab', F: 'Special' }[k]));
 
@@ -12609,7 +13909,9 @@ function stepPreview(pv, k) {
   }
   pv.t += k * GAME_SPEED;
   let A = moveOf(p);
-  if (pv.t >= A.total + (p.mv === 's' ? 40 : 14)) {
+  /* the cape: straight from the bait to the cut */
+  const lenOf = mv => (mv.cape ? mv.total - mv.cape.ans + mv.cape.off : mv.ghost ? 80 : mv.total); /* the ghost needs time to be seen */
+  if (pv.t >= lenOf(A) + (p.mv === 's' ? 40 : 14)) {
     pv.t = 0;
     pv.step = (pv.step + 1) % seq.length;
     if (!pv.step) pv.rest = IDLES[p.c].len;
@@ -12617,7 +13919,7 @@ function stepPreview(pv, k) {
     p.an++;
     A = moveOf(p);
   }
-  p.af = pv.t < A.total ? pv.t : -1;
+  p.af = pv.t >= lenOf(A) ? -1 : A.cape && pv.t > A.cape.off ? pv.t - A.cape.off + A.cape.ans : pv.t;
   p.st = p.af >= 0 ? ST.ATK : ST.IDLE;
   p.g = true; p.vy = 0;
   if (A.arc && p.af > A.arc[0] && p.af < A.arc[2]) { const q = (p.af - A.arc[0]) / (A.arc[2] - A.arc[0]); p.g = false; return -120 * q * (1 - q); } /* on the plate the flip stays low and on the spot */
@@ -12629,10 +13931,10 @@ function stepPreview(pv, k) {
 }
 
 /* how far each hero's moves reach behind and in front of them on the hero plate. A long weapon may swing out at the back */
-const STAGE_ROOM = { liubei: [70, 98], guanyu: [60, 158], zhangfei: [72, 98], drunkfei: [60, 80], caocao: [78, 112], zhaoyun: [64, 96], lubu: [60, 158], huangzhong: [52, 100], enforcer: [70, 150] };
+const STAGE_ROOM = { liubei: [70, 98], guanyu: [60, 158], zhangfei: [72, 98], drunkfei: [60, 80], caocao: [78, 112], zhaoyun: [64, 96], lubu: [60, 158], huangzhong: [52, 100], enforcer: [70, 150], matador: [84, 104], calavera: [80, 112] };
 
 /* the same for the small cards: heroes whose weapon would be cut off by the frame */
-const CARD_ROOM = { enforcer: [28, 100], guanyu: [72, 50], zhangfei: [46, 60], liubei: [54, 54], lubu: [44, 48] };
+const CARD_ROOM = { enforcer: [28, 100], guanyu: [72, 50], zhangfei: [46, 60], liubei: [54, 54], lubu: [44, 48], matador: [78, 36], calavera: [50, 46] };
 
 /* draws one menu hero on its own canvas: `stage` is the big animated one, cards just stand ready */
 function drawHeroPreview(pv, now, k, stage) {
@@ -12649,6 +13951,8 @@ function drawHeroPreview(pv, now, k, stage) {
   let s = Math.min(chh / 150, cw / 96), x = cw * 0.42;
   const cr = !stage && CARD_ROOM[p.c];
   if (cr) { s = Math.min(chh / 178, cw / (cr[0] + cr[1])); x = cr[0] * s + (cw - (cr[0] + cr[1]) * s) / 2; }
+  /* the START HERE strip takes the top of the first card; on phones it sits at the bottom */
+  if (!stage && pv.card && innerHeight > 470 && pv.card.querySelector('.start-here:not(.hidden)')) s *= 1 - 30 * cw / (cv.clientWidth || cw) / chh;
   if (tall) {
     drawStandard(c, CHAR[p.c].flag, cw, chh);
     s = Math.min(chh * 0.7 / 182, cw / 132); x = cw * 0.3;
@@ -13191,6 +14495,96 @@ const SAGA = {
       'Nobody on the bench believes the story. But there is a golden laurel hanging in the locker room now, and nobody can explain that either.',
     ],
   },
+  matador: {
+    title: 'A Suit of Lights',
+    intro: [
+      'Once in a generation, the Arena of Nations opens its gates. The champion carries home the Golden Laurel, and a purse of gold with it.',
+      'In a white town in the south of Spain, eleven seamstresses spent a year on one suit. Then the landlord locked their workshop. The Matador has come to Rome, wearing their last piece of work, to buy back the key.',
+    ],
+    fights: [
+      { foe: 'enforcer', name: 'After You',
+        pre: [['', 'The first bout. The Enforcer of Canada holds the gate open. So does the Matador. Neither will go through first, and the crowd has been waiting for some time.'],
+          ['enforcer', 'No, no. You go ahead, bud.'],
+          ['matador', 'I could not possibly. After you.']],
+        post: [['enforcer', 'Skated right into the curtain. Sorry about the curtain.']] },
+      { foe: 'zhangfei', name: 'A Moving Target',
+        pre: [['', 'The Berserker of Norway has one plan, and it is to run at things.'],
+          ['zhangfei', 'Why do you wave your laundry at me, shiny man?'],
+          ['matador', 'To see if you would ask, or just run at it.']],
+        post: [['zhangfei', 'HA! I ran at it! Three times! Do it again!']] },
+      { foe: 'drunkfei', name: 'The Stain',
+        pre: [['', 'The Reveler of Greece arrives with a full cup and open arms. The Matador looks at the cup, and then at a year of silk and gold thread.'],
+          ['drunkfei', 'What a coat! Come here, let me hug that coat!'],
+          ['matador', 'Sir. Put down the wine, and nobody needs to fall over.']],
+        post: [['matador', 'Not one drop. My compliments to your balance. It failed at the right moment.']] },
+      { foe: 'huangzhong', name: 'Thread and Needle',
+        pre: [['', 'The Deadeye of England can put an arrow through a wedding ring. There are four hundred gold buttons on the suit of lights.'],
+          ['huangzhong', 'Stand still and I\'ll only take the top one.'],
+          ['matador', 'Each has a name sewn under it. You would have to apologise to all of them.']],
+        post: [['huangzhong', 'Not a button. Tell your tailors they\'ve got a customer in the greenwood.']] },
+      { foe: 'calavera', name: 'The Empty Chair', arena: 'market',
+        pre: [['', 'The semi-final. The Calavera of Mexico looks at the suit for a long time, and then at one crooked stitch on the left cuff.'],
+          ['calavera', 'Somebody old sewed that one. Somebody who could not see the needle any more.'],
+          ['matador', 'Doña Pilar. It was her last. She would not let anyone redo it.'],
+          ['calavera', 'Good. Then she came to watch. Let us give her something to see.']],
+        post: [['calavera', 'She is laughing, you know. Go and get her key.']] },
+      { foe: 'caocao', name: 'A Step Back',
+        pre: [['', 'The final. The Centurion of Rome has never taken a step back. The Matador has made a living out of people who only go forward.'],
+          ['caocao', 'You hide behind a cloth.'],
+          ['matador', 'Beside it, Centurion. I stand beside it. That is the whole art.']],
+        post: [['caocao', '…I knew it was a cloth. I knew, and I went anyway.']] },
+    ],
+    end: [
+      'The Matador counts out the purse on the landlord\'s table, says good evening, and leaves with a key.',
+      'The workshop lights are on again by dark. The Golden Laurel hangs over the door, a little crooked, because Doña Pilar\'s chair is right below it and that is how it looks straight from there.',
+    ],
+  },
+  calavera: {
+    title: 'The Long Table',
+    intro: [
+      'Once in a generation, the Arena of Nations opens its gates, and the champion who wins it may ask one boon that no king can refuse.',
+      'In a village in Mexico, one night a year, the families set a place for everyone they have lost. There are candles, bread and marigolds, so that nobody misses the way home.',
+      'The Calavera\'s grandmother used to set the longest table of all. This year the Calavera has carried it to Rome, where a great many people have been forgotten.',
+    ],
+    fights: [
+      { foe: 'drunkfei', name: 'First Guest',
+        pre: [['', 'The first bout. The Reveler of Greece has followed the smell of fresh bread all the way across the sand.'],
+          ['drunkfei', 'A party for the dead? Do they drink?'],
+          ['calavera', 'Only what they liked. My uncle will want to meet you.']],
+        post: [['drunkfei', 'Your uncle hits hard for a man who is not here!']] },
+      { foe: 'guanyu', name: 'An Old Tune',
+        pre: [['', 'The Highlander of Scotland stops humming when the candles are lit.'],
+          ['guanyu', 'That\'s a bonny light. Who\'s it for?'],
+          ['calavera', 'Whoever taught you that tune.'],
+          ['guanyu', '…My da. Right. Let\'s no\' keep him waitin\'.']],
+        post: [['guanyu', 'He\'d have liked ye. He\'d have told ye yer club\'s too short.']] },
+      { foe: 'lubu', name: 'Names on a List',
+        pre: [['', 'The Halberdier of Switzerland keeps a small book. It has the name of every comrade who did not come home from a contract.'],
+          ['lubu', 'I read it once a year. Alone. It is efficient.'],
+          ['calavera', 'Read it at my table. There is room, and they will be hungry.']],
+        post: [['lubu', 'Forty-one names. You set forty-one places. I counted.']] },
+      { foe: 'zhaoyun', name: 'Keepers',
+        pre: [['', 'The Medjay of Egypt guards the dead behind stone doors. The Calavera leaves the door open and puts the soup on.'],
+          ['zhaoyun', 'We keep them safe. You call them out into the noise.'],
+          ['calavera', 'Mine like the noise. Ask yours some time.']],
+        post: [['zhaoyun', 'I asked. In three thousand years, nobody had. They would like some music.']] },
+      { foe: 'matador', name: 'The Crooked Stitch', arena: 'market',
+        pre: [['', 'The semi-final. The Matador of Spain bows to the Calavera, and then to the empty air at the Calavera\'s shoulder, just in case.'],
+          ['matador', 'Forgive me. I did not catch the lady\'s name.'],
+          ['calavera', 'My grandmother. She says you have lovely manners, and that I should hit you anyway.']],
+        post: [['matador', 'Beaten by a family. I have no complaints. Please thank her for the dance.']] },
+      { foe: 'caocao', name: 'Who Stood Here',
+        pre: [['', 'The final. The wall of the Arena holds the names of its champions. It has never had room for anybody else who fought here.'],
+          ['caocao', 'Rome remembers those who win.'],
+          ['calavera', 'Then who remembers the rest?']],
+        post: [['caocao', '…There was a boy in my first cohort. Lucius. I have not said his name in twenty years.']] },
+    ],
+    end: [
+      'The Calavera asks for one night. The keepers open the old records, and until morning every name in them is read out loud.',
+      'The table runs from one gate to the other. There is a candle for each name, and a Centurion sits by one of them, telling a story about a boy who could not march in step.',
+      'The Golden Laurel goes home to Mexico and lies on the table once a year, between the bread and the marigolds. Grandmother\'s place is at the top.',
+    ],
+  },
 };
 
 /* what to try after losing to each hero */
@@ -13204,6 +14598,8 @@ const LOSS_TIPS = {
   lubu: 'Get inside. Up close the first two chain hits are weak.',
   huangzhong: 'Duck the arrows and get close. Jump the red one.',
   enforcer: 'Stay off the walls. Jump the puck.',
+  matador: 'Never hit the cape. Grab him, or wait for it to drop.',
+  calavera: 'Jump over the ghost and stay close to him. It only fights when he has room.',
 };
 
 function sagaProgress() {
@@ -13377,7 +14773,7 @@ function coverSlots(n) {
   const out = [];
   for (let i = 0; i < n; i++) {
     const left = i % 2 === 0, k = (i / 2) | 0, front = k % 2 === 1;
-    const dx = front ? 150 + (k >> 1) * 172 : 66 + (k >> 1) * 172; /* distance from that group's edge of the screen */
+    const gap = n > 9 ? 138 : 172, dx = (front ? (n > 9 ? 124 : 150) : (n > 9 ? 56 : 66)) + (k >> 1) * gap; /* distance from that group's edge of the screen */
     out.push({ i, left, front, x: left ? dx : W - dx, y: front ? GROUND + 26 : GROUND - 6, sc: front ? 1.4 : 1.12, t0: 6 + (front ? 30 : 0) + (k >> 1) * 8 + (left ? 0 : 4) });
   }
   return out.sort((a, b) => a.front - b.front || a.t0 - b.t0);
@@ -13430,7 +14826,7 @@ function trailerTick(g) {
   const T = g.trailer, sc = TRAILER[T.i];
   if (!sc || ++T.t >= sc.len) { trailerNext(T); return; }
   if (sc.k === 'fight') {
-    for (const p of g.players) { p.ox = p.x; p.oy = p.y; }
+    for (const p of g.players) { p.ox = p.x; p.oy = p.y; if (p.gho) p.gho.ox = p.gho.x; }
     simStep();
     g.pending.length = 0;
   } else if (sc.k === 'cover') {

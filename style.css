@@ -1539,9 +1539,10 @@ body.keys #optControls { display: none; }
   display: flex;
   flex-direction: column;
   min-width: 0;
-  flex: 2 1 0;
+  flex: 2 1 6px; /* the basis is the gaps inside the group, so every card is the same width */
 }
-.fac-group.n3 { flex-grow: 3; }
+.fac-group.n3 { flex: 3 1 12px; }
+.fac-group.n1 { flex: 1 1 0; }
 .fac-name {
   margin-bottom: 4px;
   font: 700 14px/1.1 var(--head);
@@ -1637,13 +1638,19 @@ img.flag {
 #roster .card .start-here {
   position: absolute;
   top: 0;
+  left: 0;
   right: 0;
-  padding: 3px 8px;
+  padding: 3px 0;
+  text-align: center;
   background: var(--gold);
   color: var(--ink);
   font: 800 clamp(11px, 1.3vw, 16px)/1.1 var(--head, "Barlow Condensed", "Arial Narrow", sans-serif);
   text-transform: uppercase;
   pointer-events: none;
+}
+/* no room for the strip, the flag and his helmet: the flag goes. On phones the strip is at the bottom */
+@media (min-height: 471px) {
+  #roster .card:has(.start-here:not(.hidden)) img.flag { display: none; }
 }
 
 #heroes > #charInfo {
