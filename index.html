@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,600;0,700;0,800;1,700;1,800;1,900&display=swap">
 
-  <link rel="stylesheet" href="style.css?v=82">
+  <link rel="stylesheet" href="style.css?v=83">
   <script src="https://unpkg.com/peerjs@1.5.1/dist/peerjs.min.js"></script>
 </head>
 <body>
@@ -124,6 +124,12 @@
           <label class="bar-label" for="codeInput">Room code</label>
           <input id="codeInput" type="text" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Room code" data-nav>
           <button id="joinBtn" type="button" data-nav>Join</button>
+          <div class="stepper map-step" role="group" aria-label="Map" tabindex="0" data-nav>
+            <span class="bar-label">Map</span>
+            <button class="tri l" type="button" tabindex="-1" aria-label="Previous map"></button>
+            <button class="val" type="button" tabindex="-1" aria-live="polite">Random</button>
+            <button class="tri r" type="button" tabindex="-1" aria-label="Next map"></button>
+          </div>
           <button id="hostBtn" class="go primary" type="button" data-nav>Create room</button>
         </div>
         <div class="act act-cpu">
@@ -136,6 +142,12 @@
             <button id="foePrev" class="tri l" type="button" tabindex="-1" aria-label="Previous opponent"></button>
             <button id="foeName" type="button" tabindex="-1" aria-live="polite">Random</button>
             <button id="foeNext" class="tri r" type="button" tabindex="-1" aria-label="Next opponent"></button>
+          </div>
+          <div class="stepper map-step" role="group" aria-label="Map" tabindex="0" data-nav>
+            <span class="bar-label">Map</span>
+            <button class="tri l" type="button" tabindex="-1" aria-label="Previous map"></button>
+            <button class="val" type="button" tabindex="-1" aria-live="polite">Random</button>
+            <button class="tri r" type="button" tabindex="-1" aria-label="Next map"></button>
           </div>
           <button id="practiceBtn" class="go primary" type="button" data-nav>Fight</button>
         </div>
@@ -299,6 +311,6 @@
     </div>
   </div>
 
-  <script src="script.js?v=82"></script>
+  <script src="script.js?v=83"></script>
 </body>
 </html>

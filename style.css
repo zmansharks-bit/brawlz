@@ -1762,7 +1762,7 @@ img.flag {
 }
 .cpu-level button.on { color: var(--gold-hi); box-shadow: inset 0 -3px 0 var(--gold); }
 .stepper { width: 300px; padding-left: 14px; }
-.stepper #foeName { flex: 1; min-width: 0; padding: 0; color: var(--gold-hi); }
+.stepper #foeName, .stepper .val { flex: 1; min-width: 0; padding: 0; color: var(--gold-hi); }
 .stepper .tri { flex: none; width: 40px; padding: 0; color: var(--cream); }
 .cpu-level button:active,
 .stepper button:active { background: var(--crimson); color: var(--cream); }
@@ -2186,6 +2186,26 @@ body.touch #exitBtn { width: 88px; height: calc(38px + env(safe-area-inset-top))
 #winUi button,
 body.touch #winUi button { height: var(--row, 46px); font-size: 1em; }
 body.touch #winUi button:not(:active) { background: rgba(246, 236, 208, 0.1); }
+
+/* the bar holds two steppers against the CPU: they tighten before anything is pushed off screen */
+.stepper .val, #foeName { white-space: nowrap; }
+@media (max-width: 1180px) {
+  .stepper .bar-label { display: none; }
+  .stepper { width: 200px; padding-left: 0; }
+  .stepper .tri { width: 30px; }
+}
+@media (max-width: 900px), (max-height: 500px) {
+  .stepper { width: 172px; }
+  .stepper .tri { width: 28px; }
+  .stepper #foeName, .stepper .val { font-size: 15px; letter-spacing: 0; }
+}
+@media (max-width: 760px) {
+  .stepper { width: 142px; }
+  .stepper .tri { width: 24px; }
+  .stepper #foeName, .stepper .val { font-size: 14px; }
+  .act-cpu .cpu-level button { padding: 0 7px; }
+  .act-cpu .go { min-width: 0; width: 120px; }
+}
 
 /* ---------- the cursor (last, so it wins over every plate above) ---------- */
 body.nav .cur,
