@@ -43,7 +43,7 @@ const WIN_AT = 112, WIN_UI_AT = 64;
 const ST = { IDLE: 0, WALK: 1, AIR: 2, ATK: 3, HIT: 4, DASH: 5, KO: 6, GUARD: 7, BLOCK: 8, GRAB: 9, HELD: 10, DOWN: 11 };
 /* Duel moves: grab phases. REACH = trying to grab, HOLD = got them (can be broken), FWD/BACK = throws,
  * PUNISH = lift-and-slam on a dazed opponent, EXEC/EXEC2 = executions on a beaten opponent. */
-const GP = { REACH: 1, HOLD: 2, FWD: 3, BACK: 4, PUNISH: 5, EXEC: 6, EXEC2: 7, STRIKE: 8, SHADOW: 9 };
+const GP = { REACH: 1, HOLD: 2, FWD: 3, BACK: 4, PUNISH: 5, EXEC: 6, EXEC2: 7, STRIKE: 8, SHADOW: 9, CABER: 10 };
 /* a match is best of 5 (first to 3 rounds), online best of 3; a launched fighter can be juggled a few times before dropping */
 const WIN_ROUNDS = 3, ONLINE_ROUNDS = 2, MATCH_END_FRAMES = 150, JUGGLE_MAX = 6;
 /* Air combos. A launched fighter shoots up fast (LAUNCH_V, with LAUNCH_RISE times normal gravity), then drifts down
@@ -75,8 +75,8 @@ const WEAPONS = {
   haxe:      { from: 0,  to: 30,  r: 10, off: 4, grip2: null, tip: 0, dual: true },
   cestus:    { from: -6, to: 10,  r: 9,  off: 0, grip2: null, tip: 0, dual: true, fist: true, nodrop: true },
   /* 장무기는 가운데를 쥐어 from이 음수: 품 안(자루)과 끝(날)을 모두 때릴 수 있다. tip 미만은 약한 자루 타격. */
-  /* 관우: 중간 그립 · 사거리↓ 기동↑. tip 미만은 자루 약타. */
-  glaive:    { from: -30, to: 68,  r: 14, off: 4, grip2: -16, tip: 28, back: -38 },
+  /* the Highlander's two-handed sword: the front hand sits right behind the guard, the other one above the pommel */
+  claymore:  { from: -30, to: 70,  r: 14, off: 0, grip2: -17, tip: 28, back: -38 },
   serpent:   { from: -22, to: 86,  r: 8,  off: 0, grip2: -24, tip: 46, back: -42 },
   sevenstar: { from: 4,  to: 46,  r: 10, off: 1, grip2: null, tip: 0 },
   spear:     { from: -18, to: 80,  r: 9,  off: 0, grip2: -20, tip: 40, back: -36 },
@@ -125,12 +125,12 @@ const CHARACTERS = [
     },
   },
   {
-    id: 'guanyu', name: 'Highlander', weapon: 'glaive', weaponName: 'Lochaber Axe',
-    desc: 'Toughest hero · slowest swings, biggest hits · a light hit will not stop the end of a swing',
+    id: 'guanyu', name: 'Highlander', weapon: 'claymore', weaponName: 'Claymore',
+    desc: 'Toughest hero · slowest swings, biggest hits · hold heavy to keep the sword up and make them guess',
     hp: 1.12, speed: 0.9, jump: 1.0, body: '#1f5e33', accent: '#2f8a4d', fx: '#1f9e7a',
     stats: { HP: 5, Speed: 2, Power: 5, 'Atk Spd': 1, Reach: 3 },
-    idle: { main: [14, 8, -1.15], off: [0, 0, 0], lean: 0 },
-    guard: { main: [12, -6, -1.4], lean: -0.12 },
+    idle: { main: [20, 14, -1.05], off: [0, 0, 0], lean: 0 },
+    guard: { main: [21, 2, -1.45], lean: -0.12 },
     /* a slow chop off the shoulder */
     attack: {
       name: 'Peat Cutter', total: 45, noWeak: true, lunge: [17, 4], legBase: STANCE,
@@ -140,9 +140,9 @@ const CHARACTERS = [
       hits: [{ from: 22, to: 26, arm: 'main', dmg: 12, kb: 10, up: 5 }],
     },
     special: {
-      name: 'Highland Reel', desc: 'Swings the axe in a full circle to cut front and back, then chops down (can\'t be staggered)',
+      name: 'Highland Reel', desc: 'Swings the claymore in a full circle to cut front and back, then cuts down (can\'t be staggered)',
       total: 48, lunge: [[14, 4], [32, 5.5]], armor: [4, 40],
-      main: [[8, -12, -26, -2.5], [14, 32, -2, 0.1], [18, 26, 16, 1.1], [22, -4, 22, 2.3], [26, -28, 0, 3.14], [30, -12, -28, 4.0], [34, 12, -32, 4.7], [38, 30, 10, 7.0], [44, 30, 10, 7.0]],
+      main: [[8, -12, -26, -2.5], [14, 32, -2, 0.1], [18, 27, 0, 1.0], [22, -2, 10, 2.3], [26, -28, 0, 3.14], [30, -12, -28, 4.0], [34, 12, -32, 4.7], [38, 30, 10, 7.0], [44, 30, 10, 7.0]],
       lean: [[8, -0.18], [14, 0.2], [22, 0], [30, -0.12], [38, 0.28], [44, 0.28]],
       hits: [
         { from: 12, to: 26, arm: 'main', dmg: 14, kb: 2.5, up: 8 },
@@ -472,10 +472,10 @@ const COMBOS = {
   ],
   guanyu: [
     {
-      /* the axe swings back round, flat and wide */
+      /* the sword swings back round, flat and wide */
       name: 'Barn Door', total: 45, noWeak: true, lunge: [[16, 7]], legBase: STANCE,
       legs: [[8, 24, 0, -14, 0], [17, 22, 0, -24, 0], [22, 36, 0, -26, 0], [36, 34, 0, -26, 0]], dip: [[8, 8], [17, 10], [22, 12], [36, 10]],
-      main: [[8, -16, 4, 2.6], [17, -26, -2, 3.1], [20, 8, 0, 1.6], [22, 36, 4, 0.1], [26, 34, -8, -0.4], [36, 30, -8, -0.5]],
+      main: [[4, 12, -20, 1.2], [8, -16, 4, 2.6], [17, -26, -2, 3.1], [20, 10, -22, 1.6], [22, 36, 0, 0.1], [26, 34, -8, -0.4], [36, 30, -8, -0.5]],
       lean: [[8, 0.06], [17, -0.2], [22, 0.26], [36, 0.16]],
       hits: [{ from: 22, to: 26, arm: 'main', dmg: 12, kb: 9, up: 4 }],
     },
@@ -617,12 +617,47 @@ const COMBOS = {
 };
 
 const CHAR = {};
+/* ----------------------------- the Highlander's raised sword -----------------------------
+ * Keep S down during the wind-up of a plain heavy, or after a heavy that has touched them, and the sword goes up behind the shoulder and stays there.
+ * He walks slowly and cannot block. A kicks, D runs in for a long throw, letting go of S is a red overhead. Away or down leaves it.
+ * Everything runs on the held S (inp.u) that every screen already sends. Moves: hs the raised sword, hk the kick, ho the red overhead; the throw is a grab with stl 3.
+ *   at     the step of the heavy on which S still down means this. again: steps after a heavy's last active one
+ *   held   S has to be down this long for the second kind
+ *   mid    the step of `hs` a wind-up joins. ready: from here on the buttons work. end: his arms give out and he swings. From `end` on he lowers it
+ *   slip   a thumb sliding from S to A or D lets go of S for a moment: this many steps into the swing they still count, and a jump or dash button on the way does not
+ *   run    [from, to, speed] of the run before the throw. dmg: the throw */
+const CLAY = { at: 20, again: 6, held: 12, mid: 10, ready: 16, end: 72, slip: 6, run: [7, 21, 9], dmg: 16 };
+const CLAY_UP = [-10, -31, -2.42];
+const CLAY_MOVES = {
+  clayStance: { name: 'Storm on the Hill', total: 84, noWeak: true, walk: true, slow: 0.38, wide: [22, -28],
+    main: [[4, 24, -24, -0.9], [10, -24, -20, -3.3], [16, ...CLAY_UP], [30, -11, -29, -2.5], [44, -10, -31, -2.4], [58, -12, -28, -2.54], [70, -11, -28, -2.5], [77, 6, -12, -2.0]],
+    lean: [[4, 0.1], [10, -0.28], [16, -0.1], [30, -0.14], [44, -0.1], [58, -0.16], [70, -0.14]], dip: [[4, 12], [10, 12], [16, 9], [30, 12], [44, 9], [58, 13], [70, 12]], hits: [] },
+  /* a boot in the belly, the sword still up. It counts as the first hit of the chain */
+  clayKick: { name: 'Mind the Step', total: 36, noWeak: true, chase: true, drive: [5, 13, 8], legBase: [22, 0, -28, 0],
+    legs: [[4, 14, -18, -16, 0], [9, 14, -46, -10, 0], [14, 53, -50, -14, 0], [19, 51, -48, -14, 0], [25, 26, 0, -16, 0]], dip: [[4, 4], [9, 0], [14, 0], [25, 8]],
+    main: [[9, -12, -28, -2.5], [14, -18, -26, -2.75], [19, -17, -26, -2.7], [28, 4, -16, -2.1]],
+    lean: [[4, -0.06], [9, -0.12], [14, -0.36], [19, -0.32], [26, 0]],
+    hits: [{ from: 14, to: 18, arm: 'foot', dmg: 6, kb: 6, up: 0, lv: 'm' }] },
+  clayOver: { name: 'The Sky Falls', total: 69, fin: true, noWeak: true, ub: true, chase: true, armor: [20, 30], red: 30, flash: 6, drive: [23, 30, 14], legBase: [22, 0, -28, 0],
+    legs: [[8, 18, 0, -30, 0], [20, 24, -16, -32, 0], [25, 26, -20, -34, 0], [30, 44, 0, -38, 0], [56, 42, 0, -36, 0]], dip: [[8, 14], [20, 16], [25, 8], [30, 12], [35, 24], [56, 20]],
+    main: [[8, -16, -28, -2.8], [20, -24, -24, -3.3], [24, -24, -25, -3.35], [27, -6, -42, -2.2], [30, 32, -22, -0.45], [33, 36, 10, 0.5], [36, 34, 16, 0.62], [56, 32, 16, 0.62]],
+    lean: [[8, -0.22], [20, -0.44], [24, -0.48], [27, -0.1], [30, 0.26], [35, 0.54], [56, 0.44]],
+    hits: [{ from: 30, to: 35, arm: 'main', dmg: 30, kb: 12, up: 5, lv: 'm', hv: true, ub: true }] },
+};
+function clayMoves(ch) {
+  for (const k in CLAY_MOVES) {
+    const mv = ch[k] = buildMoveKeys(ch, CLAY_MOVES[k]);
+    if (k === 'clayStance') mv.mainK[0] = [0, 28, 14, 0.7, 0]; else mv.mainK[0] = [0, ...CLAY_UP, 0];
+    mv.leanK[0] = [0, k === 'clayStance' ? 0.4 : -0.1]; mv.dipK[0] = [0, k === 'clayStance' ? 16 : 9];
+  }
+}
 /* c3 and c4 are chain hits 3 and 4. fa, ba: light with toward / away. fs, bh, la: heavy with toward / away / down. j, as: light and heavy in the air.
  * rd: the red finisher. ag: the air grab, Grapplers only */
 const MOVE_PROP = {
   n: 'attack', n2: 'attack2', n3: 'attack3', s: 'special', k: 'kick', j: 'airKick', p: 'punch', lp: 'lowPoke', sw: 'sweep', bh: 'backHeavy', la: 'launcher',
   fa: 'fwdLight', ba: 'backLight', fs: 'fwdHeavy', as: 'airHeavy', c3: 'chain3', c4: 'chain4', rd: 'finisher', ag: 'airGrab',
   dl: 'dartLight', dh: 'dartHeavy', /* the Calavera's A and S while his ghost is out */
+  hs: 'clayStance', hk: 'clayKick', ho: 'clayOver', /* the Highlander's raised sword */
 };
 /* fire: 프레임 숫자 | {f} | [프레임...] — 시위를 놓는 순간(들) */
 const fireFrames = mv => {
@@ -910,15 +945,15 @@ const MOVESET = {
   /* round swings that start from the back foot */
   guanyu: {
     n: { t: 22, dmg: 11, armor: 4, adv: -12 }, n2: { t: 22, dmg: 11, armor: 4, adv: -12 }, s: { t: 27, dmg: 28 },
-    /* the butt of the axe into the belly. He walks in as far as he has to */
+    /* the pommel into the belly. He walks in as far as he has to */
     c3: { t: 22, dmg: 7, lv: 'm', from: {
-      name: 'Haft Drive', total: 48, noWeak: true, chase: true, drive: [12, 20, 7], legBase: STANCE,
+      name: 'Pommel Knock', total: 48, noWeak: true, chase: true, drive: [12, 20, 7], legBase: STANCE,
       legs: [[8, 14, 0, -20, 0], [13, 10, -8, -26, 0], [18, 20, -10, -24, 0], [22, 36, 0, -32, 0], [34, 34, 0, -30, 0]], dip: [[8, 6], [13, 8], [22, 14], [34, 12]],
       main: [[8, -10, 4, -3.1], [17, -18, 4, -3.14], [22, 34, 10, -3.12], [28, 33, 10, -3.1], [38, 10, 4, -2.2]],
       lean: [[8, -0.14], [17, -0.22], [22, 0.34], [34, 0.28]],
       hits: [{ from: 22, to: 26, arm: 'butt', dmg: 8, kb: 10, up: 2 }],
     } },
-    /* shoulder first, the axe dragging behind */
+    /* shoulder first, the sword dragging behind */
     fa: { t: 25, dmg: 10, from: {
       name: 'Shoulder the Gate', total: 48, noWeak: true, drive: [12, 26, 5], legBase: STANCE,
       legs: [[7, 18, 0, -22, 0], [12, 16, 0, -26, 0], [16, 26, -12, -26, 0], [20, 8, 0, -30, -8], [25, 40, 0, -34, 0], [34, 36, 0, -32, 0]], dip: [[7, 10], [12, 14], [18, 10], [25, 16], [34, 12]],
@@ -926,11 +961,11 @@ const MOVESET = {
       lean: [[7, -0.1], [12, -0.14], [18, 0.36], [25, 0.62], [34, 0.5]],
       hits: [{ from: 25, to: 29, arm: 'body', dmg: 11, kb: 4, up: 2 }],
     } },
-    /* one step back and a push with the shaft */
+    /* one step back and a push with the flat, one hand on the blade */
     ba: { from: {
-      name: 'Off My Land', total: 46, noWeak: true, lunge: [[10, 6.5], [22, -11]], legBase: STANCE,
+      name: 'Off My Land', total: 46, noWeak: true, half: 40, lunge: [[10, 7.6], [22, -11]], legBase: STANCE,
       legs: [[8, 12, 0, -18, 0], [15, 24, 0, -18, 0], [22, 30, 0, -24, 0], [27, 22, -10, -34, 0], [34, 18, 0, -28, 0]], dip: [[8, 6], [22, 8], [34, 8]],
-      main: [[8, 2, 2, -1.75, 24], [16, -2, 4, -1.8, 24], [22, 42, -8, -1.35, 24], [27, 41, -10, -1.3, 24], [35, 18, 2, -1.3, 10]],
+      main: [[8, 2, 22, -1.1], [16, -5, 24, -1.0], [22, 27, 15, -1.36], [27, 27, 15, -1.36], [35, 18, 14, -1.15]],
       lean: [[8, -0.06], [16, -0.12], [22, 0.26], [28, -0.1], [35, -0.16]],
       hits: [{ from: 22, to: 26, arm: 'main', dmg: 9, kb: 8, up: 2 }],
     } },
@@ -950,31 +985,31 @@ const MOVESET = {
       lean: [[5, 0.12], [8, 0.1], [10, -0.36], [28, -0.36]],
       hits: [{ from: 9, to: 28, arm: 'foot', dmg: 8, kb: 8, up: 5 }],
     } },
-    /* leans back until the axe touches the sand behind him, then brings the mountain over */
+    /* leans back until the point touches the sand behind him, then brings the mountain over */
     n3: { t: 38, dmg: 25, from: {
       name: 'The Falling Ben', total: 80, fin: true, noWeak: true, lunge: [34, 6], legBase: STANCE,
       legs: [[10, 14, 0, -26, 0], [24, 24, -12, -26, 0], [33, 26, -14, -26, 0], [38, 40, 0, -34, 0], [66, 38, 0, -34, 0]], dip: [[10, 4], [24, 14], [33, 16], [38, 12], [43, 20], [66, 18]],
-      main: [[10, 0, -38, -1.9], [18, -24, -24, -3.2], [25, -32, 2, -4.2], [33, -31, 6, -4.35], [36, -4, -42, -2.3], [38, 32, -24, -0.5], [42, 33, 14, 0.7], [66, 30, 16, 0.75]],
+      main: [[10, 0, -38, -1.9], [18, -24, -24, -3.2], [25, -32, -4, -4.0], [33, -31, -2, -4.05], [36, -4, -42, -2.3], [38, 32, -24, -0.5], [42, 33, 12, 0.62], [66, 30, 14, 0.64]],
       lean: [[10, -0.14], [25, -0.5], [33, -0.56], [38, 0.22], [42, 0.5], [66, 0.42]],
       hits: [{ from: 38, to: 43, arm: 'main', dmg: 25, kb: 11, up: 5 }],
     } },
-    /* the shaft across his chest. He walks, they move */
+    /* one hand on the grip, one on the blade, the point in front like a spear. He walks, they move */
     fs: { t: 35, dmg: 15, armor: 10, from: {
-      name: 'Cattle Drive', total: 58, noWeak: true, drive: [22, 37, 2.8], legBase: STANCE,
+      name: 'Cattle Drive', total: 58, noWeak: true, half: 40, drive: [22, 37, 2.8], legBase: STANCE,
       legs: [[8, 22, 0, -22, 0], [21, 22, 0, -24, 0], [25, 2, -14, -14, 0], [29, 28, 0, -28, 0], [32, 0, -12, -10, 0], [35, 34, 0, -32, 0], [48, 32, 0, -30, 0]], dip: [[8, 12], [21, 14], [28, 6], [35, 12], [48, 10]],
-      main: [[8, 14, -2, -1.9, 26], [21, 8, 0, -2.2, 26], [28, 24, -4, -2.25, 26], [35, 34, -2, -2.25, 26], [48, 30, 0, -2.2, 26]],
+      main: [[8, 0, 22, -0.75], [21, -20, 18, -0.45], [28, -21, 17, -0.42], [35, 4, 8, -0.14], [48, 1, 10, -0.16]],
       lean: [[8, -0.06], [21, -0.14], [28, 0.2], [35, 0.36], [48, 0.28]],
       hits: [{ from: 35, to: 39, arm: 'main', dmg: 15, kb: 9, up: 3 }],
     } },
-    /* blade in the sand, one boot on it like a spade, and heave */
+    /* the point drags through the sand behind him, then everything comes up at once */
     la: { t: 30, dmg: 10, from: {
-      name: 'Peat Spade', total: 70, noWeak: true, lunge: [25, 3], legBase: STANCE,
-      legs: [[8, 16, 0, -18, 0], [14, 34, -30, -18, 0], [19, 36, -10, -18, 0], [25, 34, -8, -20, 0], [30, 24, 0, -22, 0], [34, 16, 0, -18, 0], [58, 16, 0, -18, 0]], dip: [[8, 4], [14, 2], [19, 18], [25, 20], [30, 10], [34, 0], [58, 0]],
-      main: [[9, 18, 4, 1.0], [14, 16, 0, 1.0], [19, 18, 10, 0.86], [25, 16, 10, 0.84], [28, 30, 6, 0.35], [30, 34, -6, -0.2], [33, 24, -32, -1.1], [36, 8, -40, -1.8], [58, 6, -38, -1.9]],
-      lean: [[9, 0.14], [14, 0.12], [19, 0.34], [25, 0.3], [30, 0.1], [35, -0.24], [58, -0.18]],
+      name: 'Heather Lift', total: 70, noWeak: true, lunge: [25, 3], legBase: STANCE,
+      legs: [[8, 12, 0, -24, 0], [18, 14, 0, -30, 0], [25, 20, -10, -30, 0], [30, 34, 0, -28, 0], [36, 24, 0, -22, 0], [58, 22, 0, -20, 0]], dip: [[8, 10], [18, 22], [25, 22], [30, 12], [35, 0], [58, 0]],
+      main: [[4, 14, -16, 1.2], [8, -8, 12, 2.7], [18, -26, 18, 2.75], [25, -28, 18, 2.7], [28, 14, -16, 1.35], [30, 36, 10, 0.25], [33, 30, -26, -0.9], [37, 10, -41, -1.8], [44, 2, -40, -2.1], [58, 4, -38, -2.0]],
+      lean: [[8, 0.08], [18, 0.3], [25, 0.26], [30, 0.12], [36, -0.26], [58, -0.18]],
       hits: [{ from: 30, to: 34, arm: 'main', dmg: 10, kb: 1.6, up: 12, launch: true }],
     } },
-    /* falls like a rock, axe head first */
+    /* falls like a rock, point first */
     as: { from: {
       name: 'Crag Drop', total: 62, air: true, fin: true, noWeak: true, dive: [20, 5, 16], land: 36, legBase: [12, -12, -10, -6],
       legs: [[8, 16, -36, -10, -34], [19, 18, -40, -8, -38], [22, 4, -38, -20, -34], [35, 4, -38, -20, -34], [37, 30, 0, -30, 0], [54, 26, 0, -26, 0]], dip: [[35, 0], [37, 32], [54, 20]],
@@ -986,7 +1021,7 @@ const MOVESET = {
     rd: { t: 52, dmg: 30, from: {
       name: 'The Long Winter', total: 90, fin: true, noWeak: true, ub: true, chase: true, frost: [6, 26], turn: [27, 43], drive: [47, 54, 20], legBase: STANCE,
       legs: [[8, 18, 0, -18, 0], [25, 18, 0, -18, 0], [29, 8, 0, -8, 0], [42, 8, 0, -8, 0], [46, 16, 0, -30, 0], [49, 16, -20, -34, 0], [52, 42, 0, -42, 0], [78, 40, 0, -40, 0]], dip: [[8, 4], [25, 8], [30, 0], [42, 2], [46, 18], [52, 20], [78, 18]],
-      main: [[8, 18, 6, -1.35], [24, 16, 10, -1.3], [29, 40, 2, -0.06], [42, 40, 2, -0.06], [46, -24, -10, -2.7], [48, -28, -8, -2.9], [52, 42, 8, 0.04], [57, 28, 28, 0.6], [78, 26, 28, 0.62]],
+      main: [[8, 18, 6, -1.35], [24, 16, 10, -1.3], [29, 40, 2, -0.06], [42, 40, 2, -0.06], [46, -24, -10, -2.7], [48, -28, -8, -2.9], [52, 42, 8, 0.04], [57, 31, 22, 0.52], [78, 29, 22, 0.54]],
       lean: [[8, 0.12], [24, 0.2], [30, 0], [42, 0], [47, -0.36], [52, 0.46], [78, 0.4]],
       hits: [{ from: 52, to: 56, arm: 'main', dmg: 30, kb: 11, up: 4 }],
     } },
@@ -1552,12 +1587,12 @@ const HERO_TOOL = {
     off: [[6, 36, -14, 0], [20, 38, -14, 0], [28, -22, 4, 0], [44, -22, 6, 0]],
     hits: [{ from: 28, to: 32, arm: 'main', dmg: 12, kb: 10, up: 3 }],
   } },
-  /* butt of the axe on the sand, chest out: go on, then */
+  /* the sword planted in the sand, both hands on the hilt, chest out: go on, then */
   guanyu: { t: 36, dmg: 12, from: {
     name: 'Stand Fast', total: 60, fin: true, noWeak: true, armor: [6, 30], once: true, paid: 22, drive: [32, 37, 3], legBase: STANCE,
     legs: [[3, 20, -14, -20, 0], [6, 30, 0, -30, 0], [29, 30, 0, -30, 0], [33, 16, -10, -30, 0], [37, 40, 0, -40, 0], [54, 38, 0, -38, 0]],
     dip: [[6, 14], [29, 14], [37, 20], [54, 18]], lean: [[6, -0.1], [27, -0.12], [31, -0.34], [37, 0.36], [54, 0.32]],
-    main: [[6, 24, -4, -1.57], [27, 24, -4, -1.57], [31, -14, -16, -2.7], [36, 30, -6, -0.35], [38, 36, 8, 0.12], [43, 28, 22, 0.7], [54, 26, 22, 0.75]],
+    main: [[6, 24, -13, 1.57], [26, 24, -13, 1.57], [29, 18, -28, -0.5], [32, -12, -28, -2.5], [33, -14, -26, -2.6], [36, 30, -6, -0.35], [38, 36, 8, 0.12], [43, 29, 18, 0.58], [54, 27, 18, 0.6]],
     hits: [{ from: 36, to: 40, arm: 'main', dmg: 12, kb: 12, up: 4 }],
   } },
   /* a step back, down on one knee with the butt on the sand, then the point comes down and stays out */
@@ -1937,6 +1972,7 @@ for (const ch of [...CHARACTERS, ...SOLDIERS]) {
   lvl(ch.fwdLight, 'm'); lvl(ch.backLight, 'h'); lvl(ch.fwdHeavy, 'm', true); lvl(ch.backHeavy, 'm', true); lvl(ch.airHeavy, 'o', true); lvl(ch.finisher, 'm', true);
   /* only the launcher throws the opponent into the air: no other attack pops them up high */
   if (kit) for (const k of Object.values(MOVE_PROP)) if (ch[k] && k !== 'special' && k !== 'launcher') for (const h of ch[k].hits) { delete h.launch; if ((h.up ?? 3) > 8) h.up = 8; }
+  if (ch.id === 'guanyu') clayMoves(ch);
   if (!ch.guard.off) ch.guard.off = ch.idle.off;
   CHAR[ch.id] = ch;
 }
@@ -1947,7 +1983,7 @@ const inRoster = id => CHARACTERS.some(ch => ch.id === id);
 
 const MOVES = MOVE_PROP;
 /* sent over the network by index: only ever append */
-const MOVE_CODES = ['n', 's', 'k', 'j', 'p', 'n2', 'n3', 'lp', 'sw', 'bh', 'la', 'fa', 'ba', 'fs', 'as', 'c3', 'c4', 'rd', 'ag', 'dl', 'dh'];
+const MOVE_CODES = ['n', 's', 'k', 'j', 'p', 'n2', 'n3', 'lp', 'sw', 'bh', 'la', 'fa', 'ba', 'fs', 'as', 'c3', 'c4', 'rd', 'ag', 'dl', 'dh', 'hs', 'hk', 'ho'];
 const COMBO_MOVES = new Set(['n', 'n2', 'n3', 'k']);
 
 /* 루팅 무기: 비주얼만이 아니라 공격 모션·콤보도 무기 종류에 맞춤 */
@@ -2114,7 +2150,7 @@ const IDLES = {
     o: [[1900, 0, 0, 0], [2300, -26, 2, 0], [2600, -42, -14, 0], [2900, -32, 4, 0], [3400, 0, 0, 0]],
     n: [[2000, 0], [2500, 0.2], [2900, -0.2], [3500, 0.1], [3640, -0.36], [3950, 0]], snd: [[3600, 'hic']] },
   guanyu: { len: 6000, rest: [[1, 4, -1.28, 0], [-13, 29, 0]], cr: 0, lean: 0.02, hx: 0, feet: [2, -3], still: 0.5, sway: [3, 6, 0.05, 2], free: true, out: 8,
-    /* a shrug bumps the axe higher on the shoulder */
+    /* a shrug bumps the sword higher on the shoulder */
     m: [[4200, 0, 0, 0], [4450, 0, 5, -0.07], [4620, 0, -8, 0.16], [4800, 0, -3, 0.04], [4950, 0, 1, -0.04], [5200, 0, 0, 0]],
     c: [[4200, 0], [4450, 6], [4620, -2], [4950, 2], [5200, 0]],
     n: [[4250, 0], [4600, 0.16], [5000, 0]], snd: [[600, 'hum0'], [1600, 'hum1'], [2600, 'hum2'], [3500, 'hum0']] },
@@ -2259,7 +2295,7 @@ function computePose(p, now) {
       } else if (p.dz > 0 && p.g) {
         /* dazed: swaying on the spot, arms hanging */
         const sw = Math.sin(now * 0.007 + p.idx * 3);
-        lean = -0.12 + sw * 0.2; m = [8 + sw * 4, 30, 1.2]; o = [-8 + sw * 4, 30, 0.3]; crouch = 6 + Math.abs(sw) * 4;
+        lean = -0.12 + sw * 0.2; m = wd === WEAPONS.claymore ? [20 + sw * 4, -8, 1.5] : [8 + sw * 4, 30, 1.2]; /* the claymore is too long to hang: he leans on it */ o = [-8 + sw * 4, 30, 0.3]; crouch = 6 + Math.abs(sw) * 4;
       } else { lean -= 0.4; m = [6, 24, 0.6]; o = [-18, 10, 0.3]; }
       break;
     case ST.DASH: lean += 0.45; crouch = 8; break;
@@ -2306,7 +2342,8 @@ function computePose(p, now) {
   let offArm, ow;
   if (wd.grip2 !== null && !(HJ && (HJ.one || p.c === 'enforcer')) && p.st !== ST.HIT && p.st !== ST.KO && p.st !== ST.DOWN && p.st !== ST.HELD && !(A && A.offPunch) && !((p.st === ST.GRAB || VP) && !(GA && GA.two))) {
     ow = w;
-    const g2 = grip > 0 ? -14 : wd.grip2, fr = IM && IM.I.free ? IM.rw : 0;
+    /* half: the second hand lets go of the hilt and takes the blade, this far in front of the first */
+    const g2 = A && A.half ? mix(wd.grip2, A.half, ease01(Math.min(p.af, A.total - p.af) / 7)) : grip > 0 ? -14 : wd.grip2, fr = IM && IM.I.free ? IM.rw : 0;
     offArm = ik(sh.x, sh.y, mix(mainArm.hx + Math.cos(w) * g2, sh.x + o[0], fr), mix(mainArm.hy + Math.sin(w) * g2, sh.y + o[1], fr), SK.upper, SK.fore, 1);
   } else {
     ow = o[2];
@@ -2327,7 +2364,7 @@ function computePose(p, now) {
   } else if (p.st === ST.DASH) {
     ff = [16, 0]; fb = [-28, -6];
   } else if (p.st === ST.ATK) {
-    ff = [16 + lean * 30, 0]; fb = [-14 - lean * 12, 0];
+    ff = A && A.wide ? [A.wide[0], 0] : [16 + lean * 30, 0]; fb = A && A.wide ? [A.wide[1], 0] : [-14 - lean * 12, 0];
   } else if (ole) {
     const t = ole.af - moveOf(ole).cape.ans, s = Math.sin(t * 0.9 + 1);
     ff = t < 11 ? [8 + s * 22, -Math.max(0, Math.cos(t * 0.9 + 1)) * 10] : [26, 0]; fb = t < 11 ? [2 - s * 22, -Math.max(0, -Math.cos(t * 0.9 + 1)) * 10] : [-8, 0];
@@ -2489,6 +2526,8 @@ function resetPlayer(p) {
   p.gho = null; p.ghn = p.gbt = 0; p.gan = -1;
   /* sm: steps left hidden in smoke. smn: blows left before it lifts, smA: the swing that landed last, smx: where he was last seen. stk: steps left with two swords stuck in them */
   p.sm = p.smn = p.smx = p.stk = 0; p.smA = -1;
+  /* clh: steps S has been down. clq: what the Highlander does as soon as his sword is up, 'a' or 'g' */
+  p.clh = 0; p.clq = '';
 }
 
 /* ah, uh: the arrows that were down when A and S were pressed (left 1, right 2, down 4); -1 = whatever is held when the press is read */
@@ -2696,7 +2735,7 @@ function nextAttackKind(p) {
 
 /* ----------------------------- arrows and attacks -----------------------------
  * The arrow belongs to the button press: 'd' down, 'b' back, 'f' forward or 'n' none, as seen from where the opponent stands. */
-const HEAVY_MOVES = new Set(['n3', 'fs', 'bh', 'la', 'as', 'rd', 'dh']);
+const HEAVY_MOVES = new Set(['n3', 'fs', 'bh', 'la', 'as', 'rd', 'dh', 'ho']);
 function readArrow(p, inp, bits) {
   if (bits < 0) bits = arrowBits(inp);
   if (bits & 4) return 'd';
@@ -2747,6 +2786,38 @@ function pickHeavy(p, opp, chainOK) {
 /* an air A that hit cleanly can go straight into the air S */
 const airLink = p => p.mv === 'j' && p.af >= 0 && !p.g && p.cl && p.clT <= 10;
 
+/* the Highlander's raised sword (CLAY): into it, out of it and everything that comes from it. True: a grab has begun */
+function clayGo(p, opp, code, af = 0) {
+  startMove(p, code);
+  p.af = af; p.clq = ''; p.f = opp.x >= p.x ? 1 : -1;
+}
+function clayStep(p, inp, opp, back, down, ctrl) {
+  if (p.af < 0 || !p.g) return false;
+  const ask = p.bg > 0 ? 'g' : p.ba > 0 ? 'a' : '';
+  if (p.mv === 'n3' || p.mv === 'fs') {
+    const first = p.mv === 'n3' && p.af === CLAY.at && inp.u && ctrl, q = p.fq ? 'g' : ask;
+    if (first) { clayGo(p, opp, 'hs', CLAY.mid); p.bg = p.bgn = p.ba = 0; p.clq = q; emit({ k: 'raise', p: p.idx, x: r1(p.x) }); }
+    else if (p.tc && p.af === moveOf(p).lastHitEnd + CLAY.again && p.clh >= CLAY.held && ctrl && !opp.fin) { clayGo(p, opp, 'hs'); emit({ k: 'raise', p: p.idx, x: r1(p.x) }); }
+    return false;
+  }
+  if (p.mv !== 'hs' && !(p.mv === 'ho' && p.af <= CLAY.slip)) return false;
+  if (p.mv === 'hs' && p.af >= CLAY.end) return false;
+  p.bj = p.bd = 0;
+  if (ask && ctrl) { p.clq = ask; p.bg = p.bgn = p.ba = 0; }
+  if (p.mv === 'hs' && p.af < CLAY.ready) return false;
+  if (p.clq === 'g') { p.clq = ''; startGrab(p, opp, false, 3); return true; }
+  if (p.clq === 'a') { clayGo(p, opp, 'hk'); p.cs = 0; emit({ k: 'sw', p: p.idx, c: p.c, kick: 1 }); return false; }
+  if (p.mv === 'ho') return false;
+  if (!ctrl || back || down) p.af = CLAY.end;
+  else if (!inp.u || p.af >= CLAY.end - 1) { clayGo(p, opp, 'ho'); emit({ k: 'ember', p: p.idx }); }
+  return false;
+}
+/* the run before his throw: as far as it has to be, and never through them */
+function clayRun(p, opp) {
+  const [a, b, v] = CLAY.run, G = ghostSolid(opp) ? (opp.gho.x - p.x) * p.f : 0, far = (opp.x - p.x) * p.f, gap = (G > 0 ? Math.min(G, far) : far) - BODY_GAP + 12;
+  if (p.stl === 3 && !p.far && p.gt >= a && p.gt <= b) p.vx = p.f * clamp(gap, 0, v);
+}
+
 function updatePlayer(p, inp, opp, ctrl) {
   const ch = CHAR[p.c];
   const dir = ctrl ? (inp.r ? 1 : 0) - (inp.l ? 1 : 0) : 0;
@@ -2778,6 +2849,7 @@ function updatePlayer(p, inp, opp, ctrl) {
   if ((inp.uc | 0) !== p.luc) { p.luc = inp.uc | 0; if (ctrl) { p.bu = 8; if (!game.story) p.bud = readArrow(p, inp, inp.uh); p.bg = p.bgn = p.pl = 0; } }
   /* grab presses are counted, two at most: S, D, D typed fast is a feint and then a grab, even if both arrive in one step */
   if ((inp.gc | 0) !== p.lgc) { const n = (inp.gc | 0) - p.lgc; p.lgc = inp.gc | 0; if (ctrl) { p.bgn = Math.min(2, (p.bg > 0 ? p.bgn : 0) + Math.max(1, n)); p.bg = 8; p.pl = 0; } }
+  p.clh = inp.u && ctrl ? (p.clh | 0) + 1 : 0; /* how long S has been down */
   if (low && (p.fq || (p.bgn > 0 && (p.bu > 0 || canFeint(p))))) { p.pl = 1; p.ba = 0; }
   if (!ctrl) p.bj = p.ba = p.bd = p.bsp = p.bu = p.bg = p.bgn = p.pl = 0;
   if (p.dcd > 0) p.dcd--;
@@ -2901,6 +2973,7 @@ function updatePlayer(p, inp, opp, ctrl) {
         if (S1.roar && S1.hits.length && p.af > S1.lastHitEnd && p.af < S1.roar.f - 1) p.af = S1.roar.f - 1;
       }
     }
+    if (p.c === 'guanyu' && duel && clayStep(p, inp, opp, back, down, ctrl)) return;
     /* the two doors after a feint */
     if (p.fw > 0 && duel && ctrl && p.af < 0 && p.g && p.df <= 0) {
       if (p.bg > 0) { p.bg = p.bgn = 0; p.lk = p.fw = 0; p.fn = ''; p.f = toward; startGrab(p, opp, down, 1); return; }
@@ -3040,7 +3113,7 @@ function updatePlayer(p, inp, opp, ctrl) {
       const mspd = MOVE_SPEED * ch.speed * (p.mount ? 1.55 : 1);
       let target = dir * mspd;
       let zTarget = zdir * mspd * 0.92;
-      if (p.af >= 0) { target *= p.mv === 'bh' || amv.air ? 0 : amv.walk ? 0.55 : 0.2; zTarget *= 0.2; } /* a projectile is thrown with both feet planted */
+      if (p.af >= 0) { target *= p.mv === 'bh' || amv.air ? 0 : amv.slow || (amv.walk ? 0.55 : 0.2); zTarget *= 0.2; } /* a projectile is thrown with both feet planted */
       else if ((down && p.g) || p.tl > 0) target = 0;
       else if (back && p.g) target *= 0.6;
       const blend = p.g ? (p.af >= 0 ? 0.15 : 0.35) : 0.12;
@@ -3575,9 +3648,9 @@ const VICTORY = {
     o: [[10, 26, 18, 0.4], [16, 30, 24, 0.7], [24, 16, 0, -0.5], [34, -4, -26, 2.05], [40, -8, -20, 2.1], [48, 13, 7, 2.1]],
     lean: [[8, 0.12], [16, 0.16], [30, -0.06], [46, 0], [72, 0], [84, 0.36], [106, 0.36], [120, 0]],
     hide: [38, 1e9], snd: [[10, 'swing'], [14, 'swing'], [38, 'click'], [41, 'click']] },
-  /* Highlander: plants the axe, beats his chest twice, then roars at the sky with a fist in the air */
+  /* Highlander: plants the sword, beats his chest twice, then roars at the sky with a fist in the air */
   guanyu: { quote: 'Tell the hills who won today.',
-    m: [[10, 14, 36, -1.5], [14, 12, 42, -1.52]],
+    m: [[7, 20, -24, 0.9], [11, 24, -16, 1.57], [14, 24, -4, 1.57]],
     o: [[10, 12, 12, 0], [18, 16, -4, 0], [22, 4, 2, 0], [27, 16, -6, 0], [31, 4, 2, 0], [37, 14, -4, 0], [46, 8, -42, 0], [104, 8, -42, 0], [120, 14, 14, 0]],
     lean: [[10, 0], [22, 0.06], [37, 0], [46, -0.22], [104, -0.22], [120, 0]],
     shake: [46, 100], snd: [[14, 'thud'], [22, 'thump'], [31, 'thump'], [46, 'roar']] },
@@ -4655,10 +4728,21 @@ const SHADOWS = { name: 'Three Shadows', len: 88, ext: 190, in: [8, 30],
   tag: [[24, 'gut']],
   hits: [[24, 0.4, 'stab'], [44, 0.4, 'stab']], end: [64, 8, -5, 'bam'] };
 
+/* the Highlander's long throw: up across both hands, two strides, and away they go. The sword waits on his back */
+const CLAY_TOSS = { name: 'Down the Glen', len: 72, ext: 110, back: [0, 64], sling: 1, walk: [[22, 38]],
+  m: [[7, 24, 22, 0], [12, 26, 26, 0], [20, 16, -38, 0], [38, 12, -40, 0], [43, -8, -40, 0], [47, 34, -28, 0], [54, 34, 4, 0], [64, 14, 10, -1.15]],
+  o: [[7, 30, 16, 0], [12, 30, 22, 0], [20, -8, -40, 0], [38, -10, -40, 0], [43, -28, -32, 0], [47, 26, -35, 0], [54, 26, 8, 0], [64, 6, 14, 0]],
+  lean: [[7, 0.36], [12, 0.4], [20, -0.1], [30, -0.04], [38, -0.12], [43, -0.36], [47, 0.34], [54, 0.4], [66, 0.06]],
+  cr: [[0, 0], [12, 20], [20, 4], [38, 6], [43, 16], [47, 4], [56, 8], [72, 0]],
+  ax: [[0, 0], [20, 0], [38, 44], [47, 56], [72, 56]],
+  v: [[0, 38, 60, 0, 60], [12, 30, 54, 0.2, 52], [20, 6, 146, 1.5, 60], [38, 48, 148, 1.6, 60], [43, 38, 138, 1.35, 60], [47, 96, 132, 1.9, 60]],
+  hits: [], end: [47, 15, -9, 'dust'] };
+
 function sceneOf(att) {
   if (!att || att.st !== ST.GRAB) return null;
   if (isExec(att)) return EXEC[att.c] ? EXEC[att.c][att.gp === GP.EXEC2 ? 1 : 0] : null;
   if (att.gp === GP.SHADOW) return SHADOWS;
+  if (att.gp === GP.CABER) return CLAY_TOSS;
   return SCN[att.c] && (att.gp === GP.PUNISH || att.gp === GP.STRIKE) ? SCN[att.c].p : null;
 }
 
@@ -4688,7 +4772,7 @@ function runScene(p, opp, gp, t) {
   const hp = heldPath(p), vx0 = p.x + dir * hp.cx;
   if (t < endT) placeHeld(p, opp);
   /* a punish on a dazed opponent hurts more than a strike out of a plain grab */
-  const total = exec ? 0 : gp === GP.SHADOW ? SMOKE.grab : gp === GP.PUNISH ? 24 : throwDmg(p, 14);
+  const total = exec ? 0 : gp === GP.SHADOW ? SMOKE.grab : gp === GP.CABER ? CLAY.dmg : gp === GP.PUNISH ? 24 : throwDmg(p, 14);
   if (gp === GP.SHADOW && t === S.hits[0][0]) opp.stk = SMOKE.stuck;
   for (const h of S.hits) {
     if (h[0] !== t) continue;
@@ -4708,6 +4792,7 @@ function runScene(p, opp, gp, t) {
       const used = S.hits.reduce((n, h) => n + (h[1] || 0), 0);
       opp.st = ST.HIT;
       damage(p, opp, { dmg: Math.max(1, Math.round(total * (1 - used))), kb: 3, up: 0 }, { x: vx0, y: vy0 });
+      if (gp === GP.CABER) wallFinish(p, opp, p.f, 0);
       if (opp.st !== ST.KO) knockDown(opp, p.f * evx, evy);
     }
   }
@@ -4726,7 +4811,7 @@ function sceneAnim(p, style, S) {
     ff: legs ? legs[0] : S.ff ? sampleKeys(S.ff, t) : null, fb: legs ? legs[1] : S.fb ? sampleKeys(S.fb, t) : null,
     cr: S.cr ? sampleKeys(S.cr, t)[0] : 0, rot: S.rot ? sampleKeys(S.rot, t)[0] : 0,
     two: inSpan(S.two, t), air: S.air, ht: S.ht ? sampleKeys(S.ht, t)[0] : 0,
-    scn: isExec(p) ? { away: inSpan(S.away, t), back: inSpan(S.back, t), staff: inSpan(S.staff, t), aim: inSpan(S.bow, t) ? S.bow[2] : null, nock: !!S.nock && S.nock.some(r => inSpan(r, t)) } : null,
+    scn: isExec(p) || S.sling ? { away: inSpan(S.away, t), back: inSpan(S.back, t), staff: inSpan(S.staff, t), aim: inSpan(S.bow, t) ? S.bow[2] : null, nock: !!S.nock && S.nock.some(r => inSpan(r, t)) } : null,
     drop: S.drop && t >= S.drop[0] && t < S.drop[1] ? t - S.drop[0] + 1 : 0,
   };
 }
@@ -4817,7 +4902,7 @@ function updateGrab(p, inp, opp, dir, down) {
       else if (opp.st !== ST.GRAB) connectGrab(p, opp, down || p.gdn);
       return;
     }
-    if (!p.far && t === 11 - gq) p.vx = p.f * 7; /* slow wind-up first, then the lunge */
+    if (p.stl === 3) clayRun(p, opp); else if (!p.far && t === 11 - gq) p.vx = p.f * 7; /* slow wind-up first, then the lunge */
     if (t >= GRAB_TOTAL) endGrab(p);
     return;
   }
@@ -4827,6 +4912,7 @@ function updateGrab(p, inp, opp, dir, down) {
     placeHeld(p, opp);
     if (t <= techWin(p) && (opp.bg > 0 || equalBreak(opp))) { techBreak(p, opp, false); return; }
     /* the grabber picks: the grab key again = their own strike, an arrow key = a throw to that side */
+    if (p.stl === 3) { p.bg = 0; if (t > techWin(p)) { tallyGrab(p, opp); p.gp = GP.CABER; p.gt = 0; startScene(p); emit({ k: 'strike', x: r1(p.x + p.f * 20), y: r1(p.y - 150), c: p.c, t: 1 }); } return; }
     if (p.bg > 0) { p.bg = 0; p.gch = 3; }
     else if (p.gch !== 3 && dir) p.gch = dir === p.f ? 1 : 2;
     if (t > Math.max(10, techWin(p)) && (p.gch || t >= HOLD_FRAMES)) {
@@ -4913,9 +4999,15 @@ const GRAB_ANIM = {
 };
 GRAB_ANIM[GP.PUNISH] = GRAB_ANIM.lift; GRAB_ANIM[GP.STRIKE] = GRAB_ANIM.lift;
 
+/* from the raised sword into the grab: it drops behind him and trails in one hand */
+const CLAY_REACH = [[0, ...CLAY_UP], [8, -22, -8, -3.0], [22, -26, 6, -3.2], [40, 2, 4, -2.0], [GRAB_TOTAL, 12, -6, -1.4]];
 function grabAnim(p, style) {
   const S = sceneOf(p);
   if (S) return sceneAnim(p, style, S);
+  if (p.stl === 3 && (p.gp === GP.REACH && !p.far || p.gp === GP.HOLD)) {
+    const a = GRAB_ANIM[p.gp], t = p.gt, go = p.gp === GP.REACH && t > 5 && t < 22;
+    return { m: p.gp === GP.HOLD ? [-26, 6, -3.2] : sampleKeys(CLAY_REACH, t), o: sampleKeys(a.off, t), lean: sampleKeys(a.lean, t)[0] + (go ? 0.14 : 0), cr: 6, ff: go ? sceneLegs(t * 9)[0] : [20, 0], fb: go ? sceneLegs(t * 9)[1] : [-24, 0] };
+  }
   const a = GRAB_ANIM[p.gp] || GRAB_ANIM[GP.HOLD], t = p.gt;
   const g = style.guard.main;
   return { m: g.slice(0, 3), o: sampleKeys(a.off, t), lean: sampleKeys(a.lean, t)[0], ff: a.legs ? sampleKeys(a.legs, t) : null };
@@ -5203,12 +5295,65 @@ function aiPress(me, opp, inp, key, slot = 'n') {
   if (key === 'a') { inp.ac++; inp.ah = bits; } else { inp.uc++; inp.uh = bits; }
 }
 
+/* The Highlander's raised sword in the hands of the CPU, and against it.
+ * go: per step in range. more: keeps S down after a heavy that touched. mix: up to the first number it lets go of S, up to the second it grabs, up to the third it kicks, else it lowers the sword.
+ * dumb: it does not look at what they do. vs: sees the sword go up and hits him, backs off, ducks (else it has not noticed) */
+const CLAY_AI = {
+  easy:   { go: 0.002, more: 0,    mix: [0.75, 0.85, 0.95], dumb: 1, vs: [0.1, 0.1, 0.1] },
+  normal: { go: 0.012, more: 0.25, mix: [0.42, 0.7, 0.92], vs: [0.3, 0.2, 0.2] },
+  hard:   { go: 0.02,  more: 0.45, mix: [0.38, 0.7, 0.94], vs: [0.45, 0.25, 0.15] },
+};
+const clayPick = mix => { const r = Math.random(); return r < mix[0] ? 'u' : r < mix[1] ? 'g' : r < mix[2] ? 'a' : 'x'; };
+/* holds S down and does what `pick` says once the sword has been up for a while. True while it is busy with that */
+function clayHold(C, me, inp, pick) {
+  if (me.mv === 'n3' && me.af >= 0 && me.af < CLAY.at && C.cly) { inp.u = true; return true; }
+  if (me.mv !== 'hs' || me.af < 0 || me.af >= CLAY.end) return false;
+  inp.u = true;
+  if (me.af >= (C.cly || 24)) {
+    const w = pick();
+    if (w === 'a') inp.ac++; else if (w === 'g') inp.gc++; else if (w === 'x') inp.b = true; else if (w) inp.u = false;
+    if (w) C.cly = 0;
+  }
+  return true;
+}
+function clayAI(ai, me, opp, inp, past, dist, dir, saga) {
+  const K = CLAY_AI[ai.lvl] || CLAY_AI.normal, o = past((AI_LEVELS[ai.lvl] || AI_LEVELS.normal).see);
+  if (me.c === 'guanyu') {
+    if (me.af >= 0 && me.st === ST.ATK) {
+      if ((me.mv === 'n3' || me.mv === 'fs') && me.tc && saga > 1) {
+        if (ai.clr !== me.an) { ai.clr = me.an; ai.clk = Math.random() < K.more; ai.cly = 0; }
+        inp.u = ai.clk;
+      }
+      const busy = clayHold(ai, me, inp, () => (K.dumb ? clayPick(K.mix) : me.af > 60 && dist > 220 ? 'x' : o.st === ST.DOWN || o.st === ST.HIT || dist > 190 ? '' : !o.g ? (dist < 130 ? 'a' : '') : o.af >= 0 && dist < 150 ? 'a' : o.cr ? (Math.random() < 0.5 ? 'a' : 'u') : clayPick(K.mix)));
+      if (busy && me.mv === 'hs' && !inp.b && dist > 110) { inp.l = dir < 0; inp.r = dir > 0; }
+      return busy;
+    }
+    ai.cly = 0;
+    if (saga > 1 && me.g && me.hit <= 0 && me.bs <= 0 && me.df <= 0 && !(ai.rest > 0) && dist > 60 && dist < 170 && o.st !== ST.HIT && o.st !== ST.DOWN && Math.random() < K.go) {
+      aiPress(me, opp, inp, 'u'); inp.u = true; ai.cly = 18 + ((Math.random() * 40) | 0);
+      return true;
+    }
+  }
+  if (opp.c === 'guanyu') {
+    if (o.mv === 'hs' && o.af >= 0 && ai.cls !== o.an) {
+      const r = Math.random(), [a, b, d] = K.vs;
+      ai.cls = o.an; ai.cld = r < a ? 'hit' : r < a + b ? 'back' : r < a + b + d ? 'duck' : '';
+    }
+    const up = opp.mv === 'hs' && opp.af >= 0 && opp.an === ai.cls, run = opp.st === ST.GRAB && opp.stl === 3 && opp.gp === GP.REACH;
+    if (!ai.cld || me.af >= 0 || !me.g || !up && !run) { if (!up && !run) ai.cld = ''; return false; }
+    if (ai.cld === 'hit' && up) { if (dist < AI_RANGE[me.c] * me.ws + 20) aiPress(me, opp, inp, 'a'); else { inp.l = dir < 0; inp.r = dir > 0; } return true; }
+    if (ai.cld === 'back' && up) { inp.l = dir > 0; inp.r = dir < 0; return true; }
+    if (ai.cld === 'duck') { inp.b = true; return true; }
+  }
+  return false;
+}
+
 /* The CPU sees like a person: what it knows about its opponent is a few steps old (L.see), so a feint or a low can fool it.
  * Where they stand is at most 8 steps old, or it would walk the wrong way. The red flash is seen after 10 steps and a grab after 6, at every level. */
 const aiSnap = p => ({ c: p.c, lootWep: null, x: p.x, y: p.y, g: p.g, st: p.st, af: p.af, an: p.an, mv: p.mv, cs: p.cs, gp: p.gp, far: p.far, dz: p.dz, airT: p.airT, fw: p.fw, df: p.df, vx: p.vx, cr: p.cr, gho: ghostSolid(p) ? { x: p.gho.x, af: p.gho.af, an: p.gho.an, age: p.gho.age, lv: p.gho.af >= 0 ? moveOf(p.gho).hits[0].lv : '' } : null });
 function updateAI(ai, me, opp, inp) {
   const L = AI_LEVELS[ai.lvl] || AI_LEVELS.normal;
-  inp.l = inp.r = inp.f = inp.b = inp.a = false;
+  inp.l = inp.r = inp.f = inp.b = inp.a = inp.u = false;
   if (game.phase !== PHASE.FIGHT || me.st === ST.KO) { ai.h = null; return; }
   if (!ai.h) { ai.h = []; ai.rdo = ai.fol = null; ai.fb = ai.keep = 0; ai.pun = false; }
   ai.h.unshift(aiSnap(opp));
@@ -5300,6 +5445,8 @@ function updateAI(ai, me, opp, inp) {
       return;
     }
   }
+
+  if ((me.c === 'guanyu' || opp.c === 'guanyu') && clayAI(ai, me, opp, inp, past, dist, dir, saga)) return;
 
   /* what people do after its feints (Hard only): if they mostly do the same thing, it leans towards the answer */
   if (ai.fw > 0 && --ai.fw === 0 && L.habit) {
@@ -5658,7 +5805,7 @@ const AIR_GRAB_STEP = { k: 'airg', t: 'Air grab', n: 1, d: 'When the dummy jumps
 /* atk: the dummy swings at the player. hop: it jumps on the spot */
 const HERO_STEPS = {
   liubei: [{ k: 'chain', n: 1, d: 'Your chain has 4 hits and the third is LOW. Land them all with {A}' }, { k: 'away', n: 1, d: 'Hold away and press {S} to flip over them and cut from behind.' }],
-  guanyu: [{ k: 'stand', n: 1, atk: 1, d: 'When it swings, hold away and press {S} to take the hit and hit back.' }],
+  guanyu: [{ k: 'clay', t: 'Sword up', n: 1, d: 'Hold {S} until the sword is up. Let go for a red swing.' }, { k: 'clayk', t: 'Kick and throw', n: 2, d: 'Keep holding {S} and press {A} to kick. Then again with {D} to throw.' }, { k: 'stand', n: 1, atk: 1, d: 'When it swings, hold away and press {S} to take the hit and hit back.' }],
   zhangfei: [{ k: 'away', n: 1, d: 'Hold away and press {S} to hook them in. Then hit them with {A}' }, AIR_GRAB_STEP],
   drunkfei: [{ k: 'light', t: 'Drunk', n: 3, d: 'Fighting makes you drunker. Drunker hits harder. Press {A}' }, { k: 'away', n: 1, d: 'Hold away and press {S} to throw a wine jar.' }, AIR_GRAB_STEP],
   caocao: [{ k: 'away', n: 1, d: 'Hold away and press {S} and arrows drop where they stand.' }, { k: 'chain', n: 1, d: 'Your chain goes high, mid, low by itself. Land it all with {A}' }],
@@ -5778,6 +5925,8 @@ function tutorialStep(g) {
     case 'throw': if (me.st === ST.GRAB && me.gp === GP.HOLD && (me.gch === 1 || me.gch === 2)) tutCount(g); break;
     case 'gstr': if (me.st === ST.GRAB && me.gp === GP.STRIKE) tutCount(g); break;
     case 'sp': if (me.af >= 12 && me.mv === 's') tutCount(g); break;
+    case 'clay': if (me.mv === 'ho' && me.af === 30) tutCount(g); break;
+    case 'clayk': { const w = me.mv === 'hk' && me.af === 14 ? 'a' : me.st === ST.GRAB && me.gp === GP.CABER ? 'g' : ''; if (w && !T.f[w]) { T.f[w] = 1; tutCount(g); } break; } /* each of them once, in any order */
     case 'ghost': if (T.c ? me.mv === 'dl' && me.af === 8 : me.gho) tutCount(g); break;
     case 'arrow': case 'away': case 'back': { /* it counts once the attack is really out */
       const want = { arrow: 'fa', away: 'bh', back: 'ba' }[S.k];
@@ -8780,6 +8929,11 @@ function handleEvent(ev) {
       if (np) np.shk = 18; /* the gauge shakes */
       break;
     }
+    case 'raise':
+      /* the claymore goes up and stays up */
+      Sound.tone(120, 210, 0.22, 'triangle', 0.2); Sound.noise(0.18, 500, 1400, 0.8, 0.14);
+      sand({ wx: x => ev.x + x }, 0, 5);
+      break;
     case 'stand':
       Sound.tone(180, 90, 0.2, 'square', 0.16);
       fx.rings.push({ x: ev.x, y: ev.y + 80, r: 20, grow: 5, life: 14, max: 14, col: '232,176,74', w: 5 });
@@ -8950,7 +9104,7 @@ function handleEvent(ev) {
       break;
     }
     case 'strike': {
-      const S = SCN[ev.c];
+      const S = ev.t ? { p: CLAY_TOSS } : SCN[ev.c];
       if (S) popText(ev.x, ev.y, S.p.name.toUpperCase(), 26, INK, 50);
       break;
     }
@@ -13179,22 +13333,21 @@ function drawWeapon(c, type, hx, hy, ang, s, now, ink, grip = 0) {
       c.fillStyle = silver; c.fill(); c.strokeStyle = ink; c.lineWidth = 1; c.stroke();
       break;
     }
-    case 'glaive': {
-      /* Lochaber axe: a long curved axe blade with a hook behind it */
-      strokeLine(c, -46, 0, 70, 0, '#5a3a22', 3.6);
-      c.fillStyle = '#8a929b';
-      c.beginPath(); c.moveTo(-46, -2); c.lineTo(-53, 0); c.lineTo(-46, 2); c.closePath(); c.fill();
-      c.beginPath();
-      c.moveTo(60, -2.5);
-      c.lineTo(100, -3.5);
-      c.quadraticCurveTo(107, -2, 105, 4);
-      c.quadraticCurveTo(96, 18, 70, 15);
-      c.quadraticCurveTo(64, 10, 62, 3);
-      c.closePath();
-      c.fillStyle = silver; c.fill(); c.strokeStyle = ink; c.lineWidth = 1.4; c.stroke();
-      c.beginPath(); c.moveTo(74, -3); c.quadraticCurveTo(78, -14, 89, -11); c.quadraticCurveTo(82, -9, 82, -3); c.closePath();
-      c.fillStyle = '#c3c9d0'; c.fill(); c.stroke();
-      c.fillStyle = '#3a2a1c'; c.fillRect(56, -3.2, 4, 6.4);
+    case 'claymore': {
+      /* a broad blade as long as he can manage, arms that slope towards the point and end in four rings each, a long leather grip, a round pommel */
+      strokeLine(c, -28, 0, 5, 0, ink, 6.4); strokeLine(c, -28, 0, 5, 0, '#6b3f22', 4.2);
+      c.strokeStyle = '#c99a5a'; c.lineWidth = 1.1;
+      for (let i = -24; i < 3; i += 5) { c.beginPath(); c.moveTo(i, -2); c.lineTo(i + 2.6, 2); c.stroke(); }
+      c.beginPath(); c.arc(-32, 0, 5.2, 0, TAU); c.fillStyle = '#aeb6bf'; c.fill(); c.strokeStyle = ink; c.lineWidth = 1.5; c.stroke();
+      c.beginPath(); c.arc(-32, 0, 1.8, 0, TAU); c.fillStyle = '#d9ae3c'; c.fill();
+      c.beginPath(); c.moveTo(6, -5.4); c.lineTo(74, -4.4); c.lineTo(95, 0); c.lineTo(74, 4.4); c.lineTo(6, 5.4); c.closePath();
+      c.fillStyle = silver; c.fill(); c.strokeStyle = ink; c.lineWidth = 1.5; c.stroke();
+      strokeLine(c, 13, 0, 60, 0, 'rgba(70,78,88,0.6)', 1.6); strokeLine(c, 14, -3, 74, -2.6, 'rgba(255,255,255,0.9)', 1.1);
+      for (const d of [-1, 1]) {
+        strokeLine(c, 5, 0, 13, d * 14, ink, 5.4); strokeLine(c, 5, 0, 13, d * 14, '#aeb6bf', 2.9);
+        c.lineWidth = 1.5;
+        for (const [qx, qy] of [[-2.5, 0], [2.5, 0], [0, -2.5], [0, 2.5]]) { c.beginPath(); c.arc(14.4 + qx, d * 17 + qy, 2, 0, TAU); c.fillStyle = '#dfe4e9'; c.fill(); c.strokeStyle = ink; c.stroke(); }
+      }
       break;
     }
     case 'serpent': {
@@ -13991,7 +14144,7 @@ const FLIPS = { liubei: 1, zhaoyun: 1 };
 const HIGH = {
   liubei: { m: [16, 14, 0.4], o: [12, 16, 0.4], lean: 0.5, ff: [16, 22], fb: [10, 24] },
   zhaoyun: { m: [30, -14, -0.5], o: [-30, -10, 0], lean: 0.1, ff: [24, 24], fb: [-26, 30] },
-  /* one hand for the axe, one to keep the kilt down */
+  /* one hand for the sword, one to keep the kilt down */
   guanyu: { one: 1, m: [14, -32, -1.2], o: [8, 34, 1.2], lean: 0.12, ff: [7, 44], fb: [-3, 46] },
   /* both axes up, knees back, roaring */
   zhangfei: { m: [12, -38, -1.3], o: [-16, -36, -1.9], lean: -0.26, ff: [-4, 38], fb: [-24, 30] },
@@ -14487,7 +14640,8 @@ function drawBackGear(c, ch, p, pose, now, ink) {
   if (pose.scn && pose.scn.back) {
     /* long weapons are slung across the back when an execution needs both hands */
     const wid = weaponId(p), mx = (pose.sh.x + pose.hip.x) / 2 - 5, my = (pose.sh.y + pose.hip.y) / 2;
-    drawWeapon(c, wid, mx, my, -2.15 + pose.lean, p.ws, now, ink, wid === 'sling' ? 0 : 16);
+    if (wid === 'claymore') drawWeapon(c, wid, pose.sh.x - 8, pose.sh.y - 6, 2.08 + pose.lean * 0.8, p.ws, now, ink); /* the hilt stands up behind the shoulder */
+    else drawWeapon(c, wid, mx, my, -2.15 + pose.lean, p.ws, now, ink, wid === 'sling' ? 0 : 16);
   }
   if (((pose.vic && pose.vic.hide) || (pose.scn && pose.scn.away)) && weaponId(p) === 'twin') {
     /* blades put away: two lacquered scabbards cross his back, the hilts stand up behind the shoulders */
@@ -14695,6 +14849,8 @@ function drawStuck(c, p, pose, now, ink, alpha) {
 /* David is drawn smaller than the others. Only drawn: his reach and the box that gets hit are everybody's, so a high still hits him */
 const SMALL = { huangzhong: 0.84 };
 const sizeOf = p => SMALL[p.c] || 1;
+/* a claymore that points back over his shoulder goes behind his head and body */
+const clayBehind = (wid, pose) => wid === 'claymore' && Math.cos(pose.w) < 0.1 && pose.mh.x < pose.sh.x + 34;
 function drawFighter(c, p, now, ox, oy, alpha) {
   const ch = dressed(p);
   const rag = p.st === ST.KO && p.rag ? p.rag : null;
@@ -14755,6 +14911,8 @@ function drawFighter(c, p, now, ox, oy, alpha) {
   const scn = pose.scn, xs = fx.xs, gone = !!xs && ((xs.q === p && (p.st === ST.HELD || !!rag)) || (xs.p === p && !!xs.S.lost && xs.t >= xs.S.lost));
   const away = gone || !!(pose.vic && pose.vic.hide) || !!(scn && (scn.away || scn.back));
   const wid = weaponId(p), wd = WEAPONS[wid], held = (!away || !!wd.nodrop) && (!rag || wd.nodrop);
+  const behind = clayBehind(wid, pose) && held && !pose.drop;
+  if (behind) drawWeapon(c, wid, pose.mh.x, pose.mh.y, pose.w, p.ws, now, ink, pose.grip);
   if (wd.dual && held && !wd.fist) drawWeapon(c, wid, pose.oh.x, pose.oh.y, pose.ow, p.ws, now, ink);
   if (ch.id === 'caocao') drawVineStaff(c, pose, ink, amv && amv.thumb ? -1 : amv && amv.staff ? clamp(Math.min(p.af / 4, (amv.total - p.af) / 5), 0, 1) : 0);
   if (OFF_GEAR[ch.id]) drawOffGear(c, ch, p, pose, now, ink, amv, gone);
@@ -14798,7 +14956,7 @@ function drawFighter(c, p, now, ox, oy, alpha) {
     for (const [col, w] of [[ink, 3.4], ['#8a6a44', 1.6]]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(pose.mh.x, pose.mh.y); c.quadraticCurveTo((pose.mh.x + x) / 2, (pose.mh.y + y) / 2 + sag, x, y); c.stroke(); }
     drawWeapon(c, wid, x - Math.cos(a) * 12, y - Math.sin(a) * 12, a, p.ws, now, ink);
   } else if (held && candleOut(p, pose)) drawWeapon(c, wid, pose.hip.x + 1, pose.hip.y - 3, 2.0, p.ws, now, ink);
-  else if (held && !wd.fist) drawWeapon(c, wid, pose.mh.x, pose.mh.y, pose.w, p.ws, now, ink, pose.grip);
+  else if (held && !wd.fist && !behind) drawWeapon(c, wid, pose.mh.x, pose.mh.y, pose.w, p.ws, now, ink, pose.grip);
   if (p.hb > 0 && held && !rag && ![ST.HELD, ST.DOWN].includes(p.st)) {
     /* a Brawler who has just blocked: the next hit is stronger */
     const r = 17 + Math.sin(now * 0.02) * 2.5, gl = c.createRadialGradient(pose.mh.x, pose.mh.y, 1, pose.mh.x, pose.mh.y, r);
@@ -15646,7 +15804,27 @@ function newTo(what) {
   return N[what] < 3;
 }
 const capeNew = () => newTo('cape'), ghostNew = () => newTo('ghost');
+/* the Highlander's sword is up. His own player sees the buttons while that is new, the other one what to do about it */
+function clayTell(c, p) {
+  if (p.af >= CLAY.end || game.trailer) return;
+  const mine = p.idx === game.me, help = mine ? !!(game.tut || game.train) || newTo('clayme') : easyHelp() && p.idx === 1 || newTo('clay');
+  c.save();
+  c.translate(clamp(p.rx, 130, W - 130), Math.max(118, p.ry - 214));
+  c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+  c.font = `italic 900 24px ${HEAD}`; c.lineWidth = 6; c.strokeStyle = INK; c.strokeText('SWORD UP', 0, 0); c.fillStyle = AMBER_WORD; c.fillText('SWORD UP', 0, 0);
+  if (help && !mine) { c.font = `800 16px ${HEAD}`; c.lineWidth = 5; c.strokeText('HIT HIM', 0, 23); c.fillText('HIT HIM', 0, 23); }
+  if (help && mine) {
+    c.font = `800 15px ${HEAD}`;
+    const K = FINE_POINTER ? ['A', 'D', 'S'] : ['LIGHT', 'GRAB', 'HEAVY'], row = [[K[0], 'KICK'], [K[1], 'THROW'], [K[2], 'LET GO: RED']];
+    const wide = row.map(([k, t]) => capWidth(c, k) + 6 + c.measureText(t).width), w = wide[0] + wide[1] + wide[2] + 44;
+    let x = -w / 2;
+    c.fillStyle = 'rgba(23,17,14,0.9)'; c.fillRect(x, -46, w, 30); x += 8;
+    row.forEach(([k, t], i) => { const kw = capWidth(c, k); drawCap(c, x, -31, kw, k); c.textAlign = 'left'; c.fillStyle = '#f6ecd0'; c.fillText(t, x + kw + 6, -31); c.textAlign = 'center'; x += wide[i] + 14; });
+  }
+  c.restore();
+}
 function drawTell(c, p) {
+  if (p.mv === 'hs') { clayTell(c, p); return; }
   const mv = moveOf(p), first = firstActive(mv);
   if (redSeen(p)) { drawDodge(c, p, mv); return; }
   if (p.mv === 's' || p.mv === 'j' || p.mv === 'as' || p.mv === 'ag' || first > 900 || p.af >= (mv.cape ? 61 : mv.hits[0] && mv.hits[0].anti ? mv.lastHitEnd : first)) return;
@@ -16246,7 +16424,7 @@ function renderAll(now, k) {
     if (mine.st === ST.HELD && foe.gp === GP.HOLD && foe.gt <= techWin(foe)) drawPrompt(ctx, mine.rx, GROUND - 178, key, 'BREAK FREE', '#d9ae3c', now, 1 - foe.gt / techWin(foe));
     else if (foe.fin && foe.st === ST.HIT) drawPrompt(ctx, foe.rx, foe.ry - 160, key, 'EXECUTE', '#b3261e', now, foe.dz / FINISH_FRAMES);
     else if (foe.dz > 0 && foe.st === ST.HIT && foe.g && g.phase === PHASE.FIGHT) drawPrompt(ctx, foe.rx, foe.ry - 160, key, 'PUNISH', '#d9ae3c', now);
-    if (mine.st === ST.GRAB && mine.gp === GP.HOLD) {
+    if (mine.st === ST.GRAB && mine.gp === GP.HOLD && mine.stl !== 3) {
       /* holding them: choose a strike or a throw */
       drawPrompt(ctx, mine.rx, GROUND - 204, key, 'STRIKE', '#b3261e', now, 1 - mine.gt / HOLD_FRAMES);
       const out = wallSide(g, mine, foe);
@@ -16968,7 +17146,7 @@ function setupNav() {
  * settings. trainStep plays the dummy through the same inputs a player has. */
 const TRAIN = {
   dummy: [['stand', 'Stand'], ['crouch', 'Crouch'], ['jump', 'Jump'], ['block', 'Block'], ['attack', 'Attack'], ['fight', 'Fight']],
-  attack: [['light', 'Light'], ['heavy', 'Heavy'], ['low', 'Low'], ['cape', 'Cape'], ['ghost', 'Ghost']], /* cape and ghost: only when the dummy is a Matador or a Calavera */
+  attack: [['light', 'Light'], ['heavy', 'Heavy'], ['low', 'Low'], ['cape', 'Cape'], ['ghost', 'Ghost'], ['sword', 'Sword up']], /* cape, ghost and sword: only when the dummy is a Matador, a Calavera or a Highlander */
   level: [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']],
   exec: [['off', 'Off'], ['on', 'On']], /* on: the next heavy beats the dummy */
   gauge: [['full', 'Full'], ['normal', 'Normal']],
@@ -16979,7 +17157,7 @@ const TRAIN_UP = 100;    /* steps a beaten fighter stays down */
 const TRAIN_LOW = 24;    /* the dummy's health while executions are practised: light hits never beat the dummy, any heavy does (see trainStep) */
 let trainOpen = false;
 let dummyHero = 'guanyu';
-const ONLY_HERO = { cape: 'matador', ghost: 'calavera' }, dummyCan = a => !ONLY_HERO[a] || ONLY_HERO[a] === dummyHero;
+const ONLY_HERO = { cape: 'matador', ghost: 'calavera', sword: 'guanyu' }, dummyCan = a => !ONLY_HERO[a] || ONLY_HERO[a] === dummyHero;
 
 function startTraining() {
   if (!dummyCan(trainSet.attack)) trainSet.attack = 'light';
@@ -17051,7 +17229,7 @@ function trainThreat(g, me) {
 
 function trainStep(g) {
   const T = g.train, me = g.players[0], d = g.players[1], inp = g.inputs[1], job = trainSet.dummy;
-  inp.l = inp.r = inp.f = inp.b = inp.a = false;
+  inp.l = inp.r = inp.f = inp.b = inp.a = inp.u = false;
   if (g.phase === PHASE.KO) {
     /* an execution plays to its end first */
     if (g.pt >= TRAIN_UP && me.st !== ST.GRAB && d.st !== ST.GRAB) trainUp(g);
@@ -17087,8 +17265,10 @@ function trainStep(g) {
     if (d.gho && dist < 300) { inp.l = dir > 0; inp.r = dir < 0; }
     if (!idle || T.cd > 0 || !trainFree(me)) return;
     if (!d.gho) { if (dist < 300) { inp.sc++; T.cd = 40; } else { inp.l = dir < 0; inp.r = dir > 0; } } else { aiPress(d, me, inp, T.n = T.n === 'a' ? 'u' : 'a'); T.cd = 30; }
-  } else if (job === 'attack' && idle && T.cd <= 0 && trainFree(me)) {
+  } else if (job === 'attack' && trainSet.attack === 'sword' && d.af >= 0) clayHold(T, d, inp, () => clayPick([0.34, 0.67, 1]));
+  else if (job === 'attack' && idle && T.cd <= 0 && trainFree(me)) {
     const near = ghostSolid(me) ? Math.min(dist, Math.abs(me.gho.x - d.x)) : dist; /* the ghost, if that is closer */
+    if (trainSet.attack === 'sword' && near < 150) { aiPress(d, me, inp, 'u'); inp.u = true; T.cly = 20 + ((Math.random() * 40) | 0); T.cd = 70; return; }
     if (near > (trainSet.attack === 'low' ? 58 : clamp(AI_RANGE[d.c] * 0.8, 52, 78))) { inp.l = dir < 0; inp.r = dir > 0; return; }
     if (trainSet.attack === 'cape') aiPress(d, me, inp, 'u', 'b');
     else if (trainSet.attack === 'heavy') { inp.uh = -1; inp.uc++; }
@@ -17499,10 +17679,10 @@ const GUIDE = {
     tips: ['The third hit is LOW.', 'AWAY and {S} flips over them and cuts from behind.'],
   },
   guanyu: {
-    play: 'Take a hit. Give a bigger one.',
-    sp: 'Armoured spin, then a chop',
+    play: 'Hold {S}, keep the sword up, make them guess.',
+    sp: 'Armoured spin, then a cut down',
     sig: 'Take 3 hits during armoured swings',
-    tips: ['A hit will not stop the end of your swing.', 'AWAY and {S} takes one hit, then hits back harder.'],
+    tips: ['Hold {S} and the sword stays up: {A} kicks, {D} throws, let go for a red swing. AWAY or DOWN lowers it.', 'With the sword up you cannot block, and any hit stops you.', 'AWAY and {S} takes one hit, then hits back harder.'],
   },
   zhangfei: {
     play: 'Hook them in, then grab.',
@@ -17591,6 +17771,10 @@ function showCharGuide(id) {
   };
   arrows(kbd(K.a), 'fa', 'ba', 'lp', 'j');
   add(kbd(K.s), 'n3');
+  if (id === 'guanyu') {
+    const up = kbd(`Hold ${K.s}`);
+    rows += row(up + '+' + kbd(K.a), CLAY_MOVES.clayKick.name, 'm') + row(up + '+' + kbd(K.d), CLAY_TOSS.name, '', 'Long throw') + row(up + '<i>let go</i>', CLAY_MOVES.clayOver.name, 'r');
+  }
   arrows(kbd(K.s), 'fs', 'bh', 'la', 'as');
   add(kbd(K.a) + kbd(K.a) + kbd(K.s), 'rd', 'r');
   if (ch.airGrab) rows += row(kbd('Jump') + '+' + kbd(K.d), ch.airGrab.name, 'g');
@@ -17655,7 +17839,8 @@ function sizePreviews() {
 /* walks a menu hero through their idle and then their moves: light chain, toward and away + A, heavy, toward and away + S, launcher, red finisher, special. Returns how high they are off the ground. */
 function stepPreview(pv, k) {
   const p = pv.p, pc = CHAR[p.c], pch = pc.chainSeq || pc.combo;
-  const seq = [...pch, 'fa', 'ba', 'n3', 'fs', 'bh', 'la', 'rd', 's'];
+  const seq = [...pch, 'fa', 'ba', 'n3', 'fs', 'bh', 'la', ...(p.c === 'guanyu' ? ['n3', 'hs', 'ho'] : []), 'rd', 's'];
+  const cut = seq[pv.step + 1] === 'hs' ? CLAY.at : p.mv === 'hs' ? 44 : 0; /* S held: straight from the wind-up into the raised sword and the red swing */
   if (pv.rest > 0) {
     /* one loop of the idle before every run through the moves */
     pv.rest -= k * TICK_MS;
@@ -17666,7 +17851,7 @@ function stepPreview(pv, k) {
   let A = moveOf(p);
   /* the cape: straight from the bait to the cut */
   const lenOf = mv => (mv.cape ? mv.total - mv.cape.ans + mv.cape.off : mv.ghost || mv.bomb ? 80 : mv.total); /* the ghost and the smoke need time to be seen */
-  if (pv.t >= lenOf(A) + (p.mv === 's' ? 40 : 14)) {
+  if (pv.t >= (cut || lenOf(A) + (p.mv === 's' ? 40 : 14))) {
     pv.t = 0;
     pv.step = (pv.step + 1) % seq.length;
     if (!pv.step) pv.rest = IDLES[p.c].len;
@@ -17674,7 +17859,7 @@ function stepPreview(pv, k) {
     p.an++;
     A = moveOf(p);
   }
-  p.af = pv.t >= lenOf(A) ? -1 : A.cape && pv.t > A.cape.off ? pv.t - A.cape.off + A.cape.ans : pv.t;
+  p.af = pv.t >= lenOf(A) ? -1 : p.mv === 'hs' ? pv.t + CLAY.mid : A.cape && pv.t > A.cape.off ? pv.t - A.cape.off + A.cape.ans : pv.t;
   p.st = p.af >= 0 ? ST.ATK : ST.IDLE;
   p.g = true; p.vy = 0;
   if (A.arc && p.af > A.arc[0] && p.af < A.arc[2]) { const q = (p.af - A.arc[0]) / (A.arc[2] - A.arc[0]); p.g = false; return -120 * q * (1 - q); } /* on the plate the flip stays low and on the spot */
@@ -17686,10 +17871,10 @@ function stepPreview(pv, k) {
 }
 
 /* how far each hero's moves reach behind and in front of them on the hero plate. A long weapon may swing out at the back */
-const STAGE_ROOM = { liubei: [70, 98], guanyu: [60, 158], zhangfei: [72, 98], drunkfei: [60, 80], caocao: [78, 112], zhaoyun: [64, 96], lubu: [60, 158], huangzhong: [52, 100], enforcer: [70, 150], matador: [66, 112], calavera: [80, 112] };
+const STAGE_ROOM = { liubei: [70, 98], guanyu: [94, 146], zhangfei: [72, 98], drunkfei: [60, 80], caocao: [78, 112], zhaoyun: [64, 96], lubu: [60, 158], huangzhong: [52, 100], enforcer: [70, 150], matador: [66, 112], calavera: [80, 112] };
 
 /* the same for the small cards: heroes whose weapon would be cut off by the frame */
-const CARD_ROOM = { enforcer: [28, 100], guanyu: [72, 50], zhangfei: [46, 60], liubei: [54, 54], lubu: [44, 48], matador: [30, 92], calavera: [50, 46] };
+const CARD_ROOM = { enforcer: [28, 100], guanyu: [64, 62], zhangfei: [46, 60], liubei: [54, 54], lubu: [44, 48], matador: [30, 92], calavera: [50, 46] };
 
 /* draws one menu hero on its own canvas: `stage` is the big animated one, cards just stand ready */
 function drawHeroPreview(pv, now, k, stage) {
@@ -17922,7 +18107,7 @@ const SAGA = {
           ['liubei', '…What land sends a warrior like this?']],
         post: [['enforcer', 'Okay. Okay! Good game. You\'d make a heck of a winger.']] },
       { foe: 'guanyu', name: 'The Mountain That Walks',
-        pre: [['', 'The Highlander\'s axe has ended three bouts in three swings. The crowd wants a fourth.'],
+        pre: [['', 'The Highlander\'s claymore has ended three bouts in three swings. The crowd wants a fourth.'],
           ['guanyu', 'Ye\'re quick, wee ghost. But ye only have to be slow once.'],
           ['liubei', 'Then I will not be slow.']],
         post: [['liubei', 'Strength with no patience is only a falling tree.']] },
@@ -17968,7 +18153,7 @@ const SAGA = {
         pre: [['', 'The Matador of Spain bows, and asks the Highlander about the glen. Nobody else in these games has asked.'],
           ['matador', 'You fight for a glen. I fight for a sewing room. Eleven seamstresses, one landlord, one locked door.'],
           ['guanyu', 'Ye\'ve got landlords as well? Ach. I was hopin\' no\' to like ye.']],
-        post: [['guanyu', 'When I\'m done here, I\'ll have a wee word wi\' yer landlord. The axe can wait outside.']] },
+        post: [['guanyu', 'When I\'m done here, I\'ll have a wee word wi\' yer landlord. The sword can wait outside.']] },
       { foe: 'huangzhong', name: 'The Last Big Man', arena: 'market',
         pre: [['', 'The semi-final. David of Judea is half the Highlander\'s size, and everyone has heard about the last big man he fought. That one is leaning on the wall, waving.'],
           ['guanyu', 'Yer pal\'s the size of a kirk. And ye beat him wi\' a pebble?'],
@@ -17982,7 +18167,7 @@ const SAGA = {
     ],
     end: [
       'The Highlander names the boon, and the keepers of the Arena cut it into stone: the glen is free, now and always.',
-      'The walk home is long. The Golden Laurel hangs from the axe the whole way, and every village on the road comes out to see it.',
+      'The walk home is long. The Golden Laurel hangs from the claymore the whole way, and every village on the road comes out to see it.',
     ],
   },
   zhangfei: {
@@ -18104,7 +18289,7 @@ const SAGA = {
           ['caocao', 'Three games I have endured you. There will not be a fourth.']],
         post: [['drunkfei', 'Same time next generation? …No? I will come anyway.']] },
       { foe: 'guanyu', name: 'The Wall',
-        pre: [['', 'The final. The Centurion\'s legions marched across the whole world and were stopped in one place: the Highlands. The one who stopped them stands across the sand, leaning on an axe.'],
+        pre: [['', 'The final. The Centurion\'s legions marched across the whole world and were stopped in one place: the Highlands. The one who stopped them stands across the sand, leaning on a claymore.'],
           ['guanyu', 'Ye came all that way, took one look at us, and built a wall.'],
           ['caocao', 'I laid some of those stones myself. I have had ten years to think about what I should have done instead.']],
         post: [['guanyu', '…Aye. That\'s what ye should have done. The Laurel\'s yours. The glen\'s still ours.']] },
@@ -18122,7 +18307,7 @@ const SAGA = {
     ],
     fights: [
       { foe: 'guanyu', name: 'The Giant from the Cold',
-        pre: [['', 'The first bout. The Highlander of Scotland is the largest person the Medjay has ever seen, holding the largest axe.'],
+        pre: [['', 'The first bout. The Highlander of Scotland is the largest person the Medjay has ever seen, holding the largest sword.'],
           ['guanyu', 'Ye\'re a long way from yer sand, wee guardian.'],
           ['zhaoyun', 'The desert taught me one thing about large beasts. They tire.']],
         post: [['guanyu', 'Like fightin\' the wind. Away ye go, then. Get yer treasure back.']] },
@@ -18384,7 +18569,7 @@ const SAGA = {
 /* what to try after losing to each hero */
 const LOSS_TIPS = {
   liubei: 'When the Shinobi vanishes, watch the sand. One hit and the smoke is gone.',
-  guanyu: 'Grab the Highlander in mid swing. Armour does not stop a grab.',
+  guanyu: 'When the Highlander keeps his sword up, hit him at once. He cannot block.',
   zhangfei: 'Duck the thrown axe. When grabbed, press {D} at once.',
   drunkfei: 'Keep your distance. Block the amphora standing up.',
   caocao: 'Step out of the ring. Grab the Centurion when the thumb is out.',

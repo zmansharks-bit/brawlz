@@ -1616,7 +1616,7 @@ img.flag {
   aspect-ratio: 3 / 2;
   pointer-events: none;
 }
-/* the axe on his shoulder fills that corner */
+/* the sword on his shoulder fills that corner */
 #roster .card[data-id="guanyu"] img.flag { left: auto; right: 5px; }
 /* story progress: a tick per chapter along the top of the name strip. Every card gets the row in story mode, so the strips line up */
 #roster .card .badge {

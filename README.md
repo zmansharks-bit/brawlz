@@ -65,6 +65,7 @@ On phones and tablets a touch pad appears: a floating stick on the left and atta
   - Berserker: throws an axe on a cord, pulls you in and stuns you for one light. Duck, block or jump.
   - Matador: holds out a cape. Hit it and he cuts you, grab him and he cannot break free, or wait until it drops.
   - Enforcer, Reveler, David, Calavera and Centurion: a puck, an amphora, a stone from a sling, a dart, and archers in the crowd.
+- **The Highlander's raised sword:** hold `S` and he keeps the claymore up behind his shoulder for up to a second and a half. He walks slowly and cannot block. `A` is a quick kick that staggers, `D` is a run into a long throw, and letting go of `S` is a red swing. Away or down lowers the sword. Holding `S` after a heavy that touched does the same. Against it: hit him at once. If you are late, duck or jump the throw, block the kick, and dash or jump the red swing.
 - **The Shinobi's smoke bomb:** his special makes him invisible to the other player for 6 seconds, even while he swings. Only a small trail of sand at his feet gives him away. Two attacks that land do extra damage and end it. Or he can grab: two more shinobi stab you and leave their swords in, which costs a little more health for 6 seconds. Duck or jump the grab, because you cannot break free of it. Any hit ends the smoke at once.
 - **The Calavera's ghost:** his special calls a ghost with 20 health that fights in front of him for 7 seconds. While it is out, every `A` or `S` from range is a dart from him and a blow from the ghost. It copies the arrow you hold, too. To get past it, jump over it and stay close to him, dash through it once it has been out for a second, or hit it until it is gone. A grab or a parry takes half its health.
 - **Charge:** toward + `S`. If it is blocked, you still move first.
@@ -85,7 +86,7 @@ On phones and tablets a touch pad appears: a floating stick on the left and atta
 
 | Hero | Country | Weapon | Faction | Style |
 | --- | --- | --- | --- | --- |
-| Highlander | Scotland | Lochaber Axe | Heavy Hitters | Bruiser |
+| Highlander | Scotland | Claymore | Heavy Hitters | Bruiser |
 | Enforcer | Canada | Hockey Stick | Heavy Hitters | Rough and tough |
 | Berserker | Norway | Twin Hand Axes | Grapplers | Axes and grabs |
 | Reveler | Greece | Cestus (bound fists) | Grapplers | Drunk bar fighter |
