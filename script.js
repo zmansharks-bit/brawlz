@@ -14,7 +14,7 @@ const W = 960, H = 540, GROUND = 462;
 const TICK_MS = 1000 / 60;
 /* the fight runs a little slower than the screen refresh so moves are easier to read and react to */
 const GAME_SPEED = 0.8, SIM_MS = TICK_MS / GAME_SPEED;
-const PEER_PREFIX = 'brawlz-duel-v9-';
+const PEER_PREFIX = 'brawlz-duel-v10-';
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const BASE_HP = 150;
 const GRAVITY = 0.8, MOVE_SPEED = 4.6, JUMP_V = 15.5;
@@ -710,7 +710,9 @@ const LAUNCHER = {
   hits: [{ from: 7, to: 11, arm: 'main', dmg: 8, kb: 1.6, up: 12, lv: 'm', launch: true }],
 };
 const COMBO_WINDOW = 18;
-const RED_FLASH = 24, FEINT_AT = 10; /* a feint never comes before this step, so there is always something to see */
+const RED_FLASH = 24;
+/* however early the button is pressed, a feint lets the heavy go at the last moment: the blow has to look real */
+const feintAt = mv => mv.feintEnd - 2;
 /* how long a blocked hit holds the blocker */
 const blockStun = h => Math.round(8 + h.dmg * 0.45);
 
@@ -2864,7 +2866,7 @@ function updatePlayer(p, inp, opp, ctrl) {
           if (p.pl) p.fn = 'low';
         }
         p.bg = p.bgn = p.pl = 0;
-        if (p.fq && p.af >= Math.min(FEINT_AT, mv.feintEnd - 1)) {
+        if (p.fq && p.af >= feintAt(mv)) {
           const next = p.fn;
           p.af = -1; p.mv = 'n'; p.lk = p.fw = 9; p.fcd = 24; p.fq = 0; p.vx *= 0.4; p.inv = 0; mv = ch.attack;
           p.gd = Math.min(GUARD_MAX, p.gd + 6);
@@ -3427,6 +3429,12 @@ function damage(att, def, h, pt) {
           const nx = CHAR[att.c][MOVES[seq[att.cs + 1]]];
           need = Math.max(need, amv.lastHitEnd + 3 - att.af + firstActive(nx) + 9);
         }
+        if (att.mv === 'j' && def.g && def.ch === 1 && def.hp > 0 && !def.sl) {
+          /* an air A that starts a combo leaves them standing there until the attacker has landed and swung. Only as the first hit, or it would never end */
+          let y = att.y, v = att.vy, n = 0;
+          while (y < GROUND && n < 60) { v += GRAVITY; y += v; n++; }
+          need = n + firstActive(CHAR[att.c].attack) + 12; h = { ...h, kb: 0 }; def.vy = 0; def.vx = 0; att.vx *= 0.4;
+        }
         if (h.adv != null) def.hit = Math.max(def.hit, amv.total - att.af + h.adv); /* a charge that lands is never worse than one that is blocked */
         def.hit = Math.max(def.hit, Math.min(need, 80));
         if (def.sl) { def.sl = 2; def.hit = Math.min(def.hit, Math.max(12, need)); } /* one light for a parried heavy, then they can block again */
@@ -3486,14 +3494,17 @@ function knockDown(def, vx, vy, thrown) {
 }
 
 /* ----------------------------- grabs, throws, punishes and executions -----------------------------
- * A grab beats blocking. The grabbed fighter can break free by pressing grab early in the hold.
+ * A grab beats a standing block and goes over a crouch. The grabbed fighter can break free by pressing grab early in the hold.
  * Forward throw sends them flying (into the arena edge = wall splat). Holding back throws them behind.
  * Grabbing a dazed fighter is a lift-and-slam punish; grabbing a beaten ("finish") fighter is an execution. */
+/* a grab is a high move: it goes over a crouching fighter, blocking or not */
+const ducksGrab = o => !!o.cr && o.g && o.hit <= 0 && !o.fin && !(o.dz > 0);
 function grabReach(p, opp) {
   if (opp.st === ST.KO || opp.st === ST.DOWN || opp.st === ST.HELD || !opp.g || opp.mount) return false;
   if (opp.inv > 0 && !opp.fin) return false;
   if (opp.st === ST.HIT && !(opp.dz > 0) && !opp.fin) return false; /* no grabbing someone who is reeling from a hit */
   const far = opp.fin || opp.dz > 0;
+  if (ducksGrab(opp)) return false;
   const dx = (opp.x - p.x) * p.f;
   return dx > -10 && dx < GRAB_RANGE * p.ws * (far ? 1.45 : 1) * (isGrappler(p) ? 1.2 : 1) && Math.abs(opp.y - p.y) < 30;
 }
@@ -3912,6 +3923,59 @@ function napMarks(c, x, y, n, f) {
     c.font = `italic 900 ${16 + i * 4}px ${HEAD}`; c.lineWidth = 4; c.strokeStyle = PAPER_LIGHT; c.strokeText('Z', 0, 0); c.fillStyle = INK; c.fillText('Z', 0, 0);
     c.restore();
   }
+  c.restore();
+}
+
+const LEAF = [[0, -6.5], [1.8, -3.2], [5.6, -3.6], [4, 0.2], [5, 2.6], [0.8, 2.6], [0, 6], [-0.8, 2.6], [-5, 2.6], [-4, 0.2], [-5.6, -3.6], [-1.8, -3.2]];
+/* the Enforcer's friend: a rap star from the cold north. Toque, shades, puffer jacket, a gold maple leaf on a chain, a microphone */
+function drawRapStar(c, x, t) {
+  if (t < 18) return;
+  const walk = t < 42, a = t * 0.42, st = walk ? Math.sin(a) * 13 : 9, up = ease01(part01(t, 48, 55)) * (1 - part01(t, 96, 102)), nod = walk ? 0 : Math.sin(t * 0.45) * 2.2, jy = -96 + (walk ? Math.abs(Math.cos(a)) * -2 : Math.abs(nod) * 0.6);
+  c.save(); c.translate(x, 0); c.scale(-1, 1); c.lineJoin = c.lineCap = 'round';
+  c.globalAlpha *= part01(t, 18, 22); blob(c, 0, 1, 26, 5, 'rgba(40,28,16,0.22)', 0);
+  for (const d of [-1, 1]) { strokeLine(c, 0, -52, d * st * 0.6, -27, INK, 7); strokeLine(c, d * st * 0.6, -27, d * st, -4, INK, 7); blob(c, d * st + 4, -3, 8.5, 4, '#f6f4ee', 1.5); }
+  /* the far arm points at the sky */
+  const px = mix(16, 20, up), py = mix(-62, -136, up); strokeLine(c, 2, jy + 10, mix(14, 16, up), mix(-76, -108, up), INK, 11); strokeLine(c, 2, jy + 10, mix(14, 16, up), mix(-76, -108, up), '#3f6fb5', 8); strokeLine(c, mix(14, 16, up), mix(-76, -108, up), px, py, INK, 8); strokeLine(c, mix(14, 16, up), mix(-76, -108, up), px, py, '#3f6fb5', 5.4); blob(c, px, py, 3.4, 3.4, INK, 0);
+  if (up > 0.5) strokeLine(c, px, py, px + 2, py - 9, INK, 2.6);
+  /* jacket in fat quilted rolls */
+  for (let i = 0; i < 4; i++) blob(c, 0, -52 + (jy + 52) * (i / 3.3), 15 + (i === 2 ? 2 : 0), 8.4, i % 2 ? '#4b80cb' : '#3f6fb5', 1.7);
+  strokeLine(c, -6, jy + 4, 3, jy + 19, '#e8b62e', 1.9); strokeLine(c, 11, jy + 4, 5, jy + 19, '#e8b62e', 1.9);
+  at(c, 4, jy + 23, 0, () => shape(c, LEAF, '#f2c53c', 1));
+  /* head */
+  c.save(); c.translate(3, jy - 13 + nod * 0.5); c.rotate(nod * 0.05 - up * 0.2);
+  strokeLine(c, -2, 8, -1, 14, INK, 5); blob(c, 0, 0, 11.5, 11.5, '#fffaf0', 2.6);
+  c.fillStyle = '#b3261e'; c.beginPath(); c.arc(0, -2.5, 12.6, Math.PI, 0); c.closePath(); c.fill(); c.strokeStyle = INK; c.lineWidth = 1.8; c.stroke();
+  strokeLine(c, -12, -3.6, 12, -3.6, INK, 6.4); strokeLine(c, -12, -3.6, 12, -3.6, '#f6f4ee', 4); blob(c, 0, -17, 4.6, 4.6, '#f6f4ee', 1.6);
+  shape(c, [[1, -0.6], [12, -0.6], [11, 4], [3, 4.2]], INK, 1); strokeLine(c, 1, 0, -9, 0.4, INK, 1.4); strokeLine(c, 5, 7.4, 9.4, 6.4, INK, 1.5);
+  c.restore();
+  /* the near hand holds the microphone */
+  const mx = 18, my = jy + mix(8, 0, walk ? 0 : 1); strokeLine(c, -3, jy + 10, 4, jy + 26, INK, 11); strokeLine(c, -3, jy + 10, 4, jy + 26, '#4b80cb', 8); strokeLine(c, 4, jy + 26, mx, my, INK, 8); strokeLine(c, 4, jy + 26, mx, my, '#4b80cb', 5.4);
+  strokeLine(c, mx + 1, my + 6, mx + 2, my - 5, INK, 3.6); blob(c, mx + 2, my - 8, 4, 4.4, '#9aa0a8', 1.4); blob(c, mx, my, 3.4, 3.4, INK, 0);
+  c.restore();
+}
+/* an owl as wide as a cart, in black and gold, with the same chain as its friend. x, y: where its feet close */
+function drawOwl(c, x, y, t, tilt) {
+  const f = Math.sin(t * 0.55), coat = '#1d1a1c', bar = '#d9a93a';
+  c.save(); c.translate(x, y); c.rotate(tilt); c.lineJoin = c.lineCap = 'round';
+  for (const d of [-1, 1]) {
+    c.save(); c.scale(d, 1); c.translate(20, -52); c.rotate(-f * 0.55 - 0.12);
+    c.beginPath(); c.moveTo(-4, -10); c.quadraticCurveTo(44, -34, 112, -14);
+    for (let i = 0; i < 6; i++) { const q = 112 - i * 17; c.quadraticCurveTo(q + 4, 8 + i * 4, q - 14, 4 + i * 4.4); }
+    c.lineTo(-6, 20); c.closePath(); c.fillStyle = coat; c.fill(); c.strokeStyle = bar; c.lineWidth = 2.6; c.stroke();
+    for (let i = 0; i < 5; i++) { strokeLine(c, 22 + i * 16, -14, 18 + i * 16, -8, bar, 2.4); strokeLine(c, 16 + i * 16, 3, 13 + i * 16, 9, bar, 2.4); }
+    c.restore();
+  }
+  shape(c, [[-13, -14], [13, -14], [18, 8], [6, 3], [0, 11], [-6, 3], [-18, 8]], '#b98a24', 2.2);
+  blob(c, 0, -40, 28.5, 35.5, bar, 1.4); blob(c, 0, -40, 26, 33, coat, 0);
+  for (let r = 0; r < 4; r++) for (let i = -1; i < 2; i++) strokeLine(c, i * 12 + (r % 2) * 5 - 5, -46 + r * 9, i * 12 + (r % 2) * 5, -44 + r * 9, bar, 2.2);
+  strokeLine(c, -17, -60, 0, -40, '#f2c53c', 3); strokeLine(c, 17, -60, 0, -40, '#f2c53c', 3);
+  at(c, 0, -32, 0, () => { c.scale(1.5, 1.5); shape(c, LEAF, '#f2c53c', 1); });
+  blob(c, 0, -78, 26.5, 22.5, bar, 1.4); blob(c, 0, -78, 24, 20, coat, 0);
+  for (const d of [-1, 1]) {
+    blob(c, d * 9.5, -77, 8.4, 8.4, '#ffe27a', 1.8); blob(c, d * 8.6, -76, 4, 4.4, INK, 0); blob(c, d * 8.6 + 1.4, -78, 1.3, 1.3, '#fff', 0); strokeLine(c, d * 2.5, -84, d * 18, -89, bar, 3);
+    strokeLine(c, d * 9, -10, d * 9, -2, bar, 5.4); for (const e of [-4, 0, 4]) strokeLine(c, d * 9, -2, d * 9 + e, 5, '#f2c53c', 2.6);
+  }
+  shape(c, [[-3.6, -72], [3.6, -72], [0, -63]], '#f2c53c', 1.2);
   c.restore();
 }
 
@@ -4399,35 +4463,32 @@ const EXEC = {
         if (over && t >= 88) sceneText(c, s, 'GOAL!', 222, -146, 34 * (0.7 + 0.3 * part01(t, 88, 93)), '#b3261e', (124 - t) / 8);
       },
       cue: [[22, s => { Sound.hit(false); sand(s, 210, 8); sand(s, 260, 8); }], ...[30, 40, 46, 52].map(t => [t, () => knock(520)]), [76, whoosh], [86, () => { for (const f of [233, 294, 349]) Sound.tone(f, f, 1.0, 'sawtooth', 0.09); }]] },
-    /* two minutes for losing. They take the walk, they sit, and the gate is shut a little too hard */
-    { name: 'Penalty Box', len: 126, ext: 280, walk: [[62, 80]],
-      m: [[8, 4, 26, 0.9], [60, 4, 26, 0.9], [84, 4, 26, 0.9], [116, 4, 26, 0.9]],
-      o: [[4, 16, -14, 0], [13, 16, -14, 0], [18, 43, -10, 0], [48, 43, -10, 0], [56, 8, 18, 0], [76, 10, 10, 0], [80, 34, 0, 0], [83, 26, 0, 0], [88, 43, 4, 0], [94, 40, 6, 0], [102, 22, 12, 0], [105, 10, 18, 0], [109, 22, 12, 0], [113, 10, 18, 0]],
-      lean: [[6, 0], [14, -0.04], [18, 0.14], [34, 0.1], [44, 0], [80, 0.1], [83, -0.15], [88, 0.42], [95, 0.3], [104, 0]], ht: [[0, 0], [6, -0.1], [40, 0], [126, 0]],
-      ax: [[0, 0], [62, 0], [80, 100], [126, 100]],
-      v: [STAND, [10, 52, 4, 0, 4], [34, 52, 4, 0, 4], [64, 184, 4, 0, 4], [88, 186, 4, 0, 4]], vf: [[30, -1], [66, 1]], vw: [33, 64],
-      tag: [[6, 'look'], [28, 'trudge', 6], [66, 'bench', 8]],
-      hits: [], end: [88, 7, -6, 'bonk', 40],
+    /* he makes one call. A rap star from back home strolls in and calls somebody bigger: an owl, who takes them away */
+    { name: 'Friends in the North', len: 132, ext: 190, gone: 1,
+      m: [[8, 4, 26, 0.9], [108, 4, 26, 0.9], [124, 4, 26, 0.9]],
+      o: [[6, 10, -20, 0], [26, 10, -20, 0], [34, 8, 18, 0], [98, 8, 18, 0], [104, 26, -30, 0], [109, 22, -22, 0], [114, 26, -30, 0], [119, 22, -22, 0], [126, 8, 18, 0]],
+      lean: [[6, -0.08], [28, -0.08], [36, 0], [98, -0.1], [104, 0.02], [110, -0.1], [116, 0.02], [124, 0]], ht: [[0, 0], [8, 0.16], [26, 0.16], [34, 0], [78, 0], [90, -0.4], [102, -0.3], [108, 0.1], [114, -0.05], [120, 0.1], [132, 0]],
+      v: [STAND, [10, 62, 4, 0, 4], [70, 62, 4, 0, 4], [74, 62, 10, 0, 4], [84, 66, 110, 0.12, 4], [94, 84, 330, -0.1, 4], [102, 100, 620, 0, 4]], vf: [[34, 1], [60, -1]],
+      tag: [[6, 'look'], [72, 'fling', 5]],
+      hits: [[71, 0, 'tap', 0, 100]], end: [102, 0, 0, 'soft', 40],
       draw(c, s, over) {
-        const t = s.t, k = part01(t, 18, 30), drop = -340 * (1 - k * k), r = ease01(part01(t, 88, 97)) * 1.5;
-        if (over && t >= 6 && t < 18) { const m = s.a('oh'); blob(c, m.x - 1, m.y - 2, 4.4, 3.8, '#e8c15a', 1.5); sceneText(c, s, 'TWEEET!', 112, -100, 22, '#b3261e', (18 - t) / 4); }
-        if (over && t >= 32 && t < 56) sceneText(c, s, 'TWO MINUTES!', 24, -156, 26, '#b3261e', Math.min((t - 31) / 4, (56 - t) / 5));
-        if (t < 18) return;
-        c.save(); c.translate(204, (k < 1 ? drop : 0)); c.translate(14, 3); c.rotate(r); c.translate(-14, -3);
-        if (!over) {
-          /* back wall of the box and the bench */
-          shape(c, [[-62, 3], [-62, -62], [14, -62], [14, 3]], '#e9e5da', 2); strokeLine(c, -61, -58, 13, -58, '#b3261e', 5); strokeLine(c, -61, -2, 13, -2, '#e8c15a', 6); strokeLine(c, -24, -54, -24, -6, 'rgba(31,26,23,0.25)', 1.5);
-          shape(c, [[-40, -24], [10, -24], [10, -18], [-40, -18]], '#b98a50', 1.6); strokeLine(c, -33, -18, -33, 2, '#7a5a34', 4); strokeLine(c, 3, -18, 3, 2, '#7a5a34', 4);
-          strokeLine(c, 14, 3, 14, -70, INK, 5);
-        } else {
-          /* the gate: open towards us until he shuts it. In a side view it slides in from the left post */
-          const q = t < 80 ? 0 : ease01(part01(t, 83, 88)), x1 = mix(-96, -62, q);
-          strokeLine(c, -62, 4, -62, -70, INK, 6);
-          shape(c, [[-62, 5], [-62, -56], [x1, -56 + 8 * (1 - q)], [x1, 12 - 8 * q]], '#f4f1e8', 2); if (q < 0.9) strokeLine(c, -62, -51, x1, -44, '#b3261e', 4);
+        const t = s.t;
+        if (!over) { drawRapStar(c, mix(330, 148, ease01(part01(t, 18, 42))), t); return; }
+        if (t < 30 && t > 4) { const h = s.a('oh'); at(c, h.x, h.y - 2, 0.25, () => shape(c, [[-2.5, -7], [2.5, -7], [2.5, 6], [-2.5, 6]], '#2b2f38', 1.2)); }
+        if (t >= 8 && t < 28) sceneText(c, s, 'RING RING', -62, -104, 20, '#2b4a8c', Math.min((t - 7) / 3, (28 - t) / 4));
+        /* down out of the sky, feet first, and up again with somebody hanging from them */
+        if (t >= 54 && t < 103) {
+          const k = part01(t, 54, 71), v = sampleKeys(s.S.v, t), x = t < 71 ? mix(300, 62, ease01(k)) : v[0], y = t < 71 ? mix(-430, -96, 1 - (1 - k) * (1 - k)) : -(v[1] + 92);
+          drawOwl(c, x, y, t, t < 71 ? -0.25 * (1 - k) : 0);
         }
-        c.restore();
+        if (t >= 58 && t < 76) sceneText(c, s, 'HOO!', 214, -206, 34, '#b3261e', Math.min((t - 57) / 3, (76 - t) / 4));
+        if (t > 84) for (let i = 0; i < 5; i++) { /* a few feathers */
+          const n = t - 84 - i * 3, a = clamp(n / 4, 0, 1); if (n <= 0) continue;
+          const y = Math.min(-3, -190 - i * 14 + n * 4.4); at(c, 40 + i * 17 + Math.sin(n * 0.2 + i) * 12, y, y < -4 ? Math.sin(n * 0.2 + i) * 0.7 : 0.1, () => { c.globalAlpha *= a; blob(c, 0, 0, 7, 2.3, '#1d1a1c', 1.1); strokeLine(c, -6, 0, 6, 0, '#d9a93a', 1.2); });
+        }
       },
-      cue: [[6, () => { Sound.tone(2500, 2560, 0.32, 'square', 0.07); Sound.tone(2620, 2500, 0.32, 'sine', 0.12); }], [30, s => { Sound.hit(false); sand(s, 150, 8); sand(s, 210, 8); }], [67, () => Sound.tone(170, 120, 0.1, 'triangle', 0.2)], [88, () => Sound.noise(0.25, 1200, 200, 0.8, 0.9)], [97, s => { Sound.hit(false); fx.shake = Math.max(fx.shake, 14); sand(s, 230, 10); sand(s, 280, 10); }]] },
+      cue: [...[8, 15].map(t => [t, () => { for (let i = 0; i < 4; i++) setTimeout(() => Sound.tone(i % 2 ? 880 : 1040, i % 2 ? 880 : 1040, 0.05, 'triangle', 0.14), i * 55); }]), ...[22, 28, 34, 40].map((t, i) => [t, () => { Sound.tone(80, 42, 0.16, 'sine', 0.5); if (i % 2) Sound.noise(0.07, 1300, 700, 1.2, 0.25); }]),
+        [57, () => { Sound.tone(330, 300, 0.2, 'sine', 0.34); setTimeout(() => Sound.tone(310, 250, 0.45, 'sine', 0.38), 260); }], [66, whoosh], [72, s => { whoosh(); sand(s, 40, 12); sand(s, 90, 12); }], [80, whoosh], [88, whoosh], [108, () => knock(300)]] },
   ],
 
   matador: [
@@ -4648,8 +4709,22 @@ function jab(att, def, dmg, x, y) {
   emit({ k: 'hit', x: r1(x), y: r1(y), d: dmg, t: def.idx, hv: 0, a: 0, w: 0, g: 0, fin: 0, c: att.c, m: 0 });
 }
 
+/* executions are little jokes: they play slower than the fight, so everybody can follow them */
+const EXEC_PACE = 0.6;
 function updateGrab(p, inp, opp, dir, down) {
   const gp = p.gp;
+  if (isExec(p) && !game.trailer) {
+    p.gk = (p.gk || 0) + EXEC_PACE;
+    if (p.gk < 1) {
+      /* in between: both stay exactly where they are */
+      const S = sceneOf(p);
+      p.vx = p.vz = 0;
+      if (S && S.ay) { p.y = GROUND - sampleKeys(S.ay, p.gt)[0]; p.vy = 0; }
+      if (S && p.gt < S.end[0]) placeHeld(p, opp);
+      return;
+    }
+    p.gk -= 1;
+  }
   p.gt++;
   p.vx *= gp === GP.REACH && p.far ? 0.86 : 0.8; p.vz = 0;
   const t = p.gt;
@@ -4660,6 +4735,7 @@ function updateGrab(p, inp, opp, dir, down) {
       const G = opp.gho, dx = (G.x - p.x) * p.f;
       if (p.g && dx > -10 && dx < GRAB_RANGE * p.ws * (isGrappler(p) ? 1.2 : 1) && dx < (opp.x - p.x) * p.f) { p.gt = to; hurtGhost(opp, 10, 24, { x: G.x, y: G.y - 84 }); return; }
     }
+    if (t === to && !p.far && ducksGrab(opp) && opp.st !== ST.KO && Math.abs(opp.x - p.x) < GRAB_RANGE * 1.2 && Math.abs(opp.y - p.y) < 30) emit({ k: 'duck', x: r1(opp.x), y: r1(opp.y - 92), t: opp.idx, gr: 1 });
     if (t >= from && t <= to && grabReach(p, opp)) {
       if (opp.st === ST.GRAB && opp.gp === GP.REACH && opp.gt >= 3) techBreak(p, opp, true); /* both grabbed at once */
       else if (opp.st !== ST.GRAB) connectGrab(p, opp, down || p.gdn);
@@ -5245,7 +5321,7 @@ function updateAI(ai, me, opp, inp) {
       }
     }
   } else if (me.af < 0 && level && !tired && !calm && !wary) {
-    if (me.g && (o.st === ST.GUARD || o.st === ST.BLOCK) && dist < GRAB_RANGE + 4 && Math.random() < L.grab * (turtle ? 1.5 : 1)) inp.gc++;
+    if (me.g && (o.st === ST.GUARD || o.st === ST.BLOCK) && !o.cr && dist < GRAB_RANGE + 4 && Math.random() < L.grab * (turtle ? 1.5 : 1)) inp.gc++;
     else if (dist < range && Math.random() < L.atk * (hv ? 0.5 : 1)) {
       const r = Math.random();
       if (!me.g) aiPress(me, opp, inp, 'a'); /* in the air the plunge has its own roll, further down */
@@ -5283,7 +5359,7 @@ function updateAI(ai, me, opp, inp) {
   if (myMv && myMv.feintEnd && !me.nfe) {
     if (ai.fan !== me.an) {
       ai.fan = me.an;
-      const from = Math.min(FEINT_AT, myMv.feintEnd - 1);
+      const from = feintAt(myMv);
       ai.fat = saga >= 3 && Math.random() < (myMv.ub ? L.red[2] : L.feint) ? from + ((Math.random() * (myMv.feintEnd - from)) | 0) : -1;
     }
     if (me.af === ai.fat - 1) {
@@ -5437,16 +5513,16 @@ const AI_LEVELS = {
 const TUT_COURSES = {
   /* everything every hero can do, in one go. It remembers the place, so it can be done in parts */
   all: { name: 'General tutorial', steps: [
-    { k: 'move', t: 'Move', n: 1, d: 'Walk to the dummy with {<} {>}', dt: 'Walk to the dummy with the stick.' },
+    { k: 'move', t: 'Move', n: 4, d: 'Press each arrow once: {<} {>} {^} {v}', dt: 'Push the stick left, right and down. Then press {JUMP}' },
     { k: 'jump', t: 'High jump', n: 1, d: 'Tap {^} to jump. Hold it to jump twice as high.', dt: 'Tap {JUMP} to jump. Hold it to jump twice as high.' },
     { k: 'dash', t: 'Dash', n: 1, d: 'Tap {<} or {>} twice.', dt: 'Press {DASH}' },
     { k: 'light', t: 'Light', n: 3, d: 'Press {A} and keep pressing to chain.' },
     { k: 'heavy', t: 'Heavy', n: 1, d: '{S} is slow, but it hits hard.' },
     { k: 'block', t: 'Block', n: 2, d: 'Hold the arrow that points away from the dummy.', dt: 'Hold the stick away from the dummy.' },
-    { k: 'grab', t: 'Grab', n: 1, d: 'The dummy is blocking. Get close and press {D}' },
+    { k: 'grab', t: 'Grab', n: 1, d: 'It blocks standing up. Get close and press {D}' },
     { k: 'throw', t: 'Throw', n: 1, d: 'Press {D} then {<} or {>} to pick the side.', dt: 'Press {D} then push the stick to one side.' },
     { k: 'gstr', t: 'Grab strike', n: 1, d: 'Press {D} then {D} again to hit them while you hold them.' },
-    { k: 'tech', t: 'Break free', n: 1, d: 'A red ! means a grab. When held, press {D}' },
+    { k: 'tech', t: 'Break free', n: 1, d: 'A red ! means a grab. Let it hold you, then press {D}' },
     { k: 'red', t: 'Dodge', n: 2, d: 'Red cannot be blocked. At DODGE press {^} or tap {<} twice.', dt: 'Red cannot be blocked. At DODGE press {JUMP} or {DASH}' },
     { k: 'sp', t: 'Special', n: 1, d: 'Hitting and getting hit fills your gauge. It is full: press {F}' },
     { k: 'arrow', t: 'Arrows change attacks', n: 1, d: 'Hold the arrow toward the dummy and press {A}', dt: 'Hold the stick toward the dummy and press {A}' },
@@ -5454,7 +5530,7 @@ const TUT_COURSES = {
     { k: 'lows', t: 'Low poke', n: 1, d: 'Hold {v} and press {A} to hit a standing blocker.', dt: 'Stick down and {A} to hit a standing blocker.' },
     { k: 'tow', t: 'Charge', n: 1, d: 'Hold toward and press {S} to get in, even if they block.' },
     { k: 'air', t: 'Plunge', n: 1, d: 'Press {^} to jump, then {S} in the air.', dt: 'Press {JUMP} then {S} in the air.' },
-    { k: 'duck', t: 'Duck', n: 1, d: 'Hold {v} and HIGH attacks miss you.', dt: 'Hold the stick down and HIGH attacks miss you.' },
+    { k: 'duck', t: 'Duck', n: 2, d: 'Hold {v} and HIGH attacks and grabs miss you.', dt: 'Hold the stick down. HIGH attacks and grabs miss you.' },
     { k: 'over', t: 'Overhead', n: 1, d: 'Watch the marker. Block OVERHEAD standing up.' },
     { k: 'low', t: 'Low', n: 1, d: 'Block LOW crouching: hold {v} and away.', dt: 'Block LOW crouching: hold the stick down and away.' },
     { k: 'combo', t: 'Combo', n: 1, d: 'If {A} lands, {S} lands too. Press {A} then {S}' },
@@ -5464,7 +5540,6 @@ const TUT_COURSES = {
     { k: 'pheavy', t: 'Parry a heavy', n: 1, d: 'Same tap, slower swing. After it you only have time for one {A}' },
     { k: 'feint', t: 'Feint', n: 1, d: 'Press {S} then {D} to fake a heavy.' },
     { k: 'fgrab', t: 'Feint, then grab', n: 1, d: 'The dummy blocks. Press {S} {D} then {D} again.' },
-    { k: 'flow', t: 'Feint, then low', n: 1, d: 'Press {S} {D} then hold {v} and press {A}', dt: 'Press {S} {D} then stick down and {A}' },
     { k: 'fin', t: 'Red finisher', n: 1, d: 'The dummy blocks. Beat it with {A} {A} then {S}' },
     { k: 'spc', t: 'Special finish', n: 1, d: 'Land {S} then press {F} at once.' },
     { k: 'exec', t: 'Execute', n: 1, d: 'Land {S} as the last hit. Then walk up and press {D}' },
@@ -5510,8 +5585,9 @@ function tutLeave() {
 }
 
 function startTutorial() {
-  const foe = selectedChar === 'guanyu' ? 'lubu' : 'guanyu';
-  createGame({ mode: 'practice', me: 0, chars: [selectedChar, foe], arena: 'dusk' });
+  /* the general one is always played with the plain beginner's hero, whoever is picked */
+  const own = tutCourse === 'all' ? FIRST_HERO : selectedChar, foe = own === 'guanyu' ? 'lubu' : 'guanyu';
+  createGame({ mode: 'practice', me: 0, chars: [own, foe], arena: 'dusk' });
   game.tut = { course: tutCourse, i: tutCourse === 'all' ? tutPlace() : 0, c: 0, ok: 0, cd: 80, f: {}, exit: 0 };
   if (tutSteps()[game.tut.i].k === 'exec') game.players[1].hp = 14;
   game.phase = PHASE.FIGHT; game.pt = FIGHT_BANNER + 1;
@@ -5553,11 +5629,11 @@ function tutEvent(ev) {
     case 'block': case 'over': case 'low': if ((ev.k === 'block' || ev.k === 'parry') && ev.t === 0) tutCount(g); break;
     case 'grab': if (ev.k === 'grab' && ev.p === 0) tutCount(g); break;
     case 'tech': if (ev.k === 'tech') tutCount(g); break;
+    case 'duck': if (T.c && ev.k === 'duck' && ev.gr && ev.t === 0) tutCount(g); break;
     case 'red': if (ev.k === 'dodge' && ev.t === 0 && ev.red) tutCount(g); break;
     case 'parry': case 'pheavy': if (ev.k === 'parry' && ev.t === 0) tutCount(g); break;
     case 'feint': if (ev.k === 'feint' && ev.p === 0) tutCount(g); break;
     case 'fgrab': if (ev.k === 'grab' && ev.p === 0 && g.players[0].stl === 1) tutCount(g); break;
-    case 'flow': if (hit && mv === 'lp' && g.players[0].ffl) tutCount(g); break;
     case 'fin': if (hit && mv === 'rd') tutCount(g); break;
     case 'spc': if ((hit && ev.sc) || (ev.k === 'ghost' && ev.c && ev.p === 0 && g.players[0].spc)) tutCount(g); break; /* the Calavera's special does not hit: his ghost rising counts */
     case 'combo': if (hit && HEAVY_MOVES.has(mv) && g.players[1].cln) tutCount(g); break;
@@ -5587,7 +5663,9 @@ function tutorialStep(g) {
   const ready = me.st !== ST.HIT && me.st !== ST.DOWN && me.st !== ST.HELD;
   const close = range => { if (dist > range) { inp.l = dir < 0; inp.r = dir > 0; return false; } return true; };
   switch (S.k) {
-    case 'move': if (dist < 110) tutCount(g); break;
+    case 'move': /* every arrow once, in any order */
+      for (const k of ['l', 'r', 'b', 'j']) if (g.inputs[0][k] && !T.f[k]) { T.f[k] = 1; tutCount(g); }
+      break;
     case 'jump': if (me.y < GROUND - 200) tutCount(g); break;
     case 'dash': if (me.df > 0) tutCount(g); break;
     case 'throw': if (me.st === ST.GRAB && me.gp === GP.HOLD && (me.gch === 1 || me.gch === 2)) tutCount(g); break;
@@ -5601,18 +5679,16 @@ function tutorialStep(g) {
     }
     case 'block': case 'over': case 'low': case 'duck': case 'parry': case 'pheavy': case 'red':
       /* a high swing went over a crouching player */
-      if (S.k === 'duck' && d.af >= 0 && d.mv === 'n' && d.af === moveOf(d).hits[0].to && me.cr && me.g && me.hit <= 0 && dist < 110) tutCount(g);
+      if (S.k === 'duck' && !T.c && d.af >= 0 && d.mv === 'n' && d.af === moveOf(d).hits[0].to && me.cr && me.g && me.hit <= 0 && dist < 110) tutCount(g);
       if (idle && close(S.k === 'over' || S.k === 'pheavy' || S.k === 'red' ? 100 : 92) && T.cd <= 0 && ready) {
+        if (S.k === 'duck' && T.c) { if (me.g) startGrab(d, me, false); T.cd = 130; break; } /* first a swing to duck, then a grab */
         startMove(d, { block: 'n2', parry: 'n2', over: 'n3', pheavy: 'n3', low: 'lp', duck: 'n', red: 'rd' }[S.k]);
         if (S.k === 'red') emit({ k: 'ember', p: 1 });
         emit({ k: 'sw', p: 1, c: d.c, kick: 0 });
         T.cd = 120;
       }
       break;
-    case 'grab': /* the dummy turtles: crouch-blocking on the spot */
-      if (idle) { inp.b = true; inp.l = dir > 0; inp.r = dir < 0; }
-      break;
-    case 'lows': case 'tow': case 'fgrab': case 'flow': case 'fin': /* it blocks standing up, but only once the player is near: it would walk away */
+    case 'grab': case 'lows': case 'tow': case 'fgrab': case 'fin': /* it blocks standing up, but only once the player is near: it would walk away */
       if (dist < 190 && (me.af >= 0 || me.fw > 0 || d.bs > 0 || (me.st === ST.GRAB && me.gp === GP.REACH))) { inp.l = dir > 0; inp.r = dir < 0; }
       break;
     case 'airg': /* it hops on the spot */
@@ -6957,8 +7033,11 @@ function onHostData(d) {
       netSend({ t: 'init', chars: [game.players[0].c, game.players[1].c], arena: bgThemeId, k: game.players.map(p => p.look | 0) });
       break;
     }
+    case 'god':
+      if (game) startGod(d.p ? 1 : 0, clamp(d.s | 0, 1, 12000));
+      break;
     case 'i':
-      if (game) {
+      if (game && !game.god) {
         const inp = friendInput(game, d);
         if (!inp) break;
         inp.l = !!d.l; inp.r = !!d.r; inp.f = !!d.f; inp.b = !!d.b; inp.j = !!d.j; inp.a = !!d.a; inp.d = !!d.d; inp.s = !!d.s; inp.u = !!d.u;
@@ -7032,8 +7111,11 @@ function onClientData(d) {
         enterGame();
       }
       break;
+    case 'god':
+      if (game) startGod(d.p ? 1 : 0, clamp(d.s | 0, 1, 12000));
+      break;
     case 's':
-      if (game) applyState(d);
+      if (game && !game.god) applyState(d);
       break;
     case 'full':
       netClose(); showScreen('heroes'); menuMsg('That room is full.');
@@ -7214,6 +7296,7 @@ function equalTick(g) {
 }
 
 function onDisconnect(msg) {
+  if (game && game.god) return; /* each screen plays the scene to its end and leaves by itself */
   if (!game && net.role === null) return;
   leaveGame();
   menuMsg(msg);
@@ -7422,6 +7505,7 @@ const KEYMAP = {
 
 window.addEventListener('keydown', e => {
   if (e.isComposing || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (window.godListen) godListen(e);
   if (game && game.trailer) {
     /* intro trailer: Esc, Enter or Space skips it */
     if (['Escape', 'Enter', 'Space'].includes(e.code)) { e.preventDefault(); if (!e.repeat) endTrailer(); }
@@ -7988,6 +8072,7 @@ const Music = {
     if (!on) { for (const D of this.decks) D.end = D.end || m.c.currentTime + 0.2; this.cutStings(0.03); this.hold = 0; this.quiet = 0; }
     this.tick();
   },
+  hush(on) { const m = Sound.mix; if (!m) return; glide(m.music.gain, on || !this.on ? 0 : MUSIC_LEVEL, m.c.currentTime, on ? 0.05 : 0.4); if (on) { this.cutStings(0.05); Crowd.stop(m, 0.1); } },
   cutStings(tau) { const m = Sound.mix; for (const s of this.stings) { glide(s.ch.out.gain, 0, m.c.currentTime, tau); s.end = Math.min(s.end, m.c.currentTime + tau * 6); } },
   /* plays a sting now; false when the music is off, so the caller can use a plain effect instead */
   sting(id, at) {
@@ -8004,7 +8089,7 @@ const Music = {
   /* looks at the game about 25 times a second and keeps the right music and crowd going */
   tick() {
     const m = this.live();
-    if (!m) return;
+    if (!m || (game && game.god)) return;
     try {
       const now = m.c.currentTime, g = game, L = this.last;
       const over = !!g && !g.trailer && (g.phase === PHASE.WIN || !!(g.saga && g.saga.ended));
@@ -8700,7 +8785,8 @@ function updateEffects(k) {
   if (fx.slow > 0) {
     /* slow-motion finish: the camera pushes in on whoever was knocked out */
     fx.slow -= k;
-    const v = game && game.players.find(q => q.idx === fx.koT);
+    let v = game && game.players.find(q => q.idx === fx.koT);
+    if (v && v.rag && v.rag.gone) v = game.players[1 - v.idx]; /* the loser is up in the sky: stay with the winner */
     if (v) {
       const hip = v.rag ? v.rag.pts.hip : null;
       fx.zoom = Math.max(fx.zoom, 0.2 * Math.min(1, fx.slow / 12));
@@ -13420,7 +13506,7 @@ function makeRag(p, vx, vy) {
     b.vx = vx * 0.55 - uy * wv; b.vy = vy * 0.6 - 5 + ux * wv;
     wep = { a, b, len: 44, id: wid };
   }
-  const rag = { pts, wep, thud: 0, bare: !!xs };
+  const rag = { pts, wep, thud: 0, bare: !!xs, gone: !!(xs && xs.S.gone) }; /* gone: carried away, nobody falls back down */
   const all = RAG_KEYS.map(k => pts[k]);
   if (wep) all.push(wep.a, wep.b);
   for (let i = 0; i < 8; i++) ragSolve(rag, all);
@@ -13434,6 +13520,7 @@ function makeRag(p, vx, vy) {
 }
 
 function stepRag(rag, dt) {
+  if (rag.gone) return;
   if (dt <= 0.2) return; /* impact freeze */
   const all = RAG_KEYS.map(k => rag.pts[k]);
   if (rag.wep) all.push(rag.wep.a, rag.wep.b);
@@ -13465,6 +13552,7 @@ function stepRag(rag, dt) {
 
 /* the ragdoll's joints in the shape drawFighter expects (it mirrors x by the facing direction) */
 function ragPose(p) {
+  if (p.rag.pose) return p.rag.pose;
   const P = p.rag.pts, o = {};
   for (const k of RAG_KEYS) o[k] = { x: P[k].x * p.f, y: P[k].y };
   o.lean = Math.atan2((P.hd.x - P.sh.x) * p.f, -(P.hd.y - P.sh.y));
@@ -14138,6 +14226,7 @@ function drawFighter(c, p, now, ox, oy, alpha) {
   const rag = p.st === ST.KO && p.rag ? p.rag : null;
   trackIdle(p, now);
   const pose = rag ? ragPose(p) : computePose(p, now);
+  if (rag && rag.gone) return pose;
   const flash = p.fl > 0 && p.fl % 4 < 2;
   const ink = flash ? '#c0392b' : INK;
   const softInk = flash ? '#d0574b' : '#4a423b';
@@ -15474,7 +15563,24 @@ function wallBanner(c, s) {
   c.restore();
 }
 
+/* a slowed execution moves on between its steps too, so it stays smooth. Only while drawing: returns what puts everything back */
+function easeScene(g, k) {
+  const p = g && !g.trailer && g.players.length === 2 ? g.players.find(isExec) : null, S = p && sceneOf(p);
+  if (!S) return null;
+  const q = g.players[1 - p.idx], was = [p.gt, p.x, p.ox, p.y, p.oy, q.x, q.ox, q.y, q.oy], t = was[0];
+  if (p.xdS !== S || !(p.xd >= t)) p.xd = t;
+  p.xdS = S; p.xd = Math.min(t + 0.98, S.len, p.xd + EXEC_PACE * TICK_MS / SIM_MS * k);
+  const dx = S.ax ? (p.sd || p.f) * (sampleKeys(S.ax, p.xd)[0] - sampleKeys(S.ax, t)[0]) : 0, dy = S.ay ? sampleKeys(S.ay, t)[0] - sampleKeys(S.ay, p.xd)[0] : 0;
+  p.gt = p.xd; p.x += dx; p.y += dy; p.ox = p.x; p.oy = p.y;
+  if (q.st === ST.HELD && p.xd < S.end[0]) { placeHeld(p, q); q.ox = q.x; q.oy = q.y; }
+  return () => { [p.gt, p.x, p.ox, p.y, p.oy, q.x, q.ox, q.y, q.oy] = was; };
+}
 function render(now, k) {
+  const back = easeScene(game, k);
+  try { renderAll(now, k); } finally { if (back) back(); }
+}
+function renderAll(now, k) {
+  if (game && game.god) { drawGod(ctx, now); if (game) return; }
   const { dpr, scale, ox, oy } = view;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   const wall = trackWall(k);
@@ -15854,7 +15960,7 @@ function drawParryWord(c, g, k) {
 /* What can be said about a lost match: the count, then what to do. Sent by index: only ever append.
  * Only blows that the advice would really have stopped are counted under it */
 const WHY = [
-  ['grab', n => `Grabbed ${n} times.`, 'Press {D} early to break free.'],
+  ['grab', n => `Grabbed ${n} times.`, 'Duck it, or press {D} early to break free.'],
   ['low', n => `Hit low ${n} times.`, 'Hold down and away to block.'],
   ['over', n => `Hit by ${n} overheads.`, 'Block them standing up.'],
   ['red', n => `Hit by red ${n} times.`, 'Jump or dash at DODGE.'],
@@ -16084,6 +16190,7 @@ function gameTick() {
   if (!g) return;
   try {
     if (g.trailer) { trailerTick(g); return; }
+    if (g.god) { godTick(g); return; }
     if (trainOpen) { for (const p of g.players) { p.ox = p.x; p.oy = p.y; if (p.gho) p.gho.ox = p.gho.x; } return; } /* the training settings are open */
     if (g.saga && g.saga.hold) return; /* a story scene is playing: the fight waits */
     if (g.mode === 'story') {
@@ -16588,6 +16695,7 @@ function clearFx() {
 
 let wakeLock = null;
 async function enterGame() {
+  if (window.godWarm) setTimeout(godWarm, 60);
   const own = game && game.players[game.me];
   if (own) own.look = wearing(own.c);
   clearFx();
@@ -16604,6 +16712,7 @@ async function enterGame() {
 /* leaves the current match (or lobby). With no screen named, it goes back to where that match was started from. */
 function leaveGame(to) {
   const g = game;
+  if (g && g.god) { document.body.classList.remove('god'); Music.hush(false); }
   if (!to) to = g ? (g.saga ? 'saga' : g.trailer || g.tut ? 'home' : 'heroes') : (curScreen === 'lobby' ? 'heroes' : 'home');
   netClose();
   game = null;

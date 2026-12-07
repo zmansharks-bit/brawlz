@@ -2350,3 +2350,5 @@ body.nav #roster .card.cur .label,
 body.nav #roster .card.cur .badge { background: var(--crimson); color: var(--cream); }
 body.nav .card.cur .badge i { background: rgba(246, 236, 208, 0.25); }
 body.nav .card.cur .badge i.on { background: var(--gold-hi); }
+
+body.god #pad, body.god #exitBtn, body.god #trainBtn, body.god #winUi { visibility: hidden; }
