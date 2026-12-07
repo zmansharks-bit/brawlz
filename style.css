@@ -1611,6 +1611,8 @@ img.flag {
   aspect-ratio: 3 / 2;
   pointer-events: none;
 }
+/* the axe on his shoulder fills that corner */
+#roster .card[data-id="guanyu"] img.flag { left: auto; right: 5px; }
 /* story progress: a tick per chapter along the top of the name strip. Every card gets the row in story mode, so the strips line up */
 #roster .card .badge {
   flex: none;
@@ -1631,6 +1633,18 @@ img.flag {
 .card.selected .badge i { background: rgba(31, 26, 23, 0.25); }
 .card.selected .badge i.on { background: var(--ink); }
 .badge.none i { visibility: hidden; }
+/* the hero suggested to a new player */
+#roster .card .start-here {
+  position: absolute;
+  top: 0;
+  right: 0;
+  padding: 3px 8px;
+  background: var(--gold);
+  color: var(--ink);
+  font: 800 clamp(11px, 1.3vw, 16px)/1.1 var(--head, "Barlow Condensed", "Arial Narrow", sans-serif);
+  text-transform: uppercase;
+  pointer-events: none;
+}
 
 #heroes > #charInfo {
   flex: 1 1 0;
@@ -1774,6 +1788,8 @@ img.flag {
   .fac-name { margin-bottom: 2px; font-size: 11px; }
   .fac-cards { gap: 4px; }
   #roster .card .badge { gap: 2px; padding-top: 3px; }
+  /* small cards: a strip over the feet, so the face and the flag stay visible */
+  #roster .card .start-here { top: auto; bottom: 22px; left: 0; padding: 2px 0; text-align: center; }
   .badge i { width: 6px; height: 4px; }
   #heroes > #charInfo { gap: 14px; }
   #charInfo .stage { flex-basis: 24%; }

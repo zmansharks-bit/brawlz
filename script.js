@@ -14,7 +14,7 @@ const W = 960, H = 540, GROUND = 462;
 const TICK_MS = 1000 / 60;
 /* the fight runs a little slower than the screen refresh so moves are easier to read and react to */
 const GAME_SPEED = 0.8, SIM_MS = TICK_MS / GAME_SPEED;
-const PEER_PREFIX = 'brawlz-duel-v2-';
+const PEER_PREFIX = 'brawlz-duel-v3-';
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const BASE_HP = 100;
 const GRAVITY = 0.8, MOVE_SPEED = 4.6, JUMP_V = 15.5;
@@ -51,7 +51,7 @@ const WIN_ROUNDS = 3, MATCH_END_FRAMES = 150, JUGGLE_MAX = 4;
 const LAUNCH_V = 19.6, LAUNCH_RISE = 1.6, LAUNCH_FLOAT = 0.5, LAUNCH_FALL = 3.2, JUGGLE_SINK = 1.3;
 const JUGGLE_POP = 8.2, JUGGLE_POP_STEP = 0.8, JUGGLE_BOX_X = 12, JUGGLE_BOX_Y = 45;
 const GRAB_FROM = 16, GRAB_TO = 21, GRAB_TOTAL = 46, GRAB_RANGE = 62, HOLD_FRAMES = 64, TECH_WINDOW = 24;
-const FWD_REL = 15, FWD_TOTAL = 42, BACK_REL = 30, BACK_TOTAL = 54, LIFT_TOTAL = 62, EXEC_TOTAL = 84, DOWN_FRAMES = 36, FINISH_FRAMES = 200;
+const FWD_REL = 15, FWD_TOTAL = 42, BACK_REL = 30, BACK_TOTAL = 54, LIFT_TOTAL = 62, DOWN_FRAMES = 36, FINISH_FRAMES = 200;
 const METER_MAX = 100, GUARD_MAX = 100, PARRY_WINDOW = 10, GUARD_RANGE = 280;
 const SK = { hip: 52, torso: 40, neck: 5, headR: 11, upper: 22, fore: 22, thigh: 28, shin: 27 };
 const INK = '#1f1a17', PAPER = '#e6ddc5', PAPER_LIGHT = '#f3ead2', RED = '#a8322a';
@@ -67,12 +67,16 @@ const TAU = Math.PI * 2;
  * tip보다 손에 가까운 자루 부분에 맞으면 약한 타격(데미지·넉백 절반)이 된다. 긴 무기는 품 안으로 파고들면 약하다.
  */
 const WEAPONS = {
-  twin:      { from: 4,  to: 36,  r: 7,  off: 0, grip2: null, tip: 0 },
+  /* dual: one in each hand. fist: worn on the hand, so it always points along the forearm. nodrop: stays on when the fighter is knocked out */
+  twin:      { from: 4,  to: 36,  r: 7,  off: 0, grip2: null, tip: 0, dual: true },
+  khopesh:   { from: 2,  to: 30,  r: 9,  off: 3, grip2: null, tip: 0 },
+  haxe:      { from: 0,  to: 30,  r: 10, off: 4, grip2: null, tip: 0, dual: true },
+  cestus:    { from: -6, to: 10,  r: 9,  off: 0, grip2: null, tip: 0, dual: true, fist: true, nodrop: true },
   /* 장무기는 가운데를 쥐어 from이 음수: 품 안(자루)과 끝(날)을 모두 때릴 수 있다. tip 미만은 약한 자루 타격. */
   /* 관우: 중간 그립 · 사거리↓ 기동↑. tip 미만은 자루 약타. */
   glaive:    { from: -30, to: 68,  r: 14, off: 4, grip2: -16, tip: 28, back: -38 },
   serpent:   { from: -22, to: 86,  r: 8,  off: 0, grip2: -24, tip: 46, back: -42 },
-  sevenstar: { from: 4,  to: 56,  r: 10, off: 1, grip2: null, tip: 0 },
+  sevenstar: { from: 4,  to: 46,  r: 10, off: 1, grip2: null, tip: 0 },
   spear:     { from: -18, to: 80,  r: 9,  off: 0, grip2: -20, tip: 40, back: -36 },
   pike:      { from: -16, to: 74,  r: 7,  off: 0, grip2: -20, tip: 38, back: -34 },
   halberd:   { from: -20, to: 84, r: 11, off: 0, grip2: -20, tip: 42, back: -40 },
@@ -90,8 +94,8 @@ const CHARACTERS = [
   {
     id: 'liubei', name: 'Shinobi', weapon: 'twin', weaponName: 'Twin Ninjato',
     desc: 'Fast four-hit chain that ends in a lunge · quickest attacks in the arena · short reach',
-    hp: 1.12, speed: 1.18, jump: 1.06, body: '#27324a', accent: '#c0392b', fx: '#4a5fd0',
-    stats: { HP: 4, Speed: 4, Power: 2, 'Atk Spd': 5, Reach: 2 },
+    hp: 1.0, speed: 1.18, jump: 1.06, body: '#27324a', accent: '#c0392b', fx: '#4a5fd0',
+    stats: { HP: 2, Speed: 4, Power: 2, 'Atk Spd': 5, Reach: 2 },
     idle: { main: [18, 14, -0.9], off: [10, 18, -0.4], lean: 0 },
     guard: { main: [16, -4, -1.2], off: [12, 2, -1.9], lean: -0.12 },
     attack: {
@@ -121,9 +125,9 @@ const CHARACTERS = [
   },
   {
     id: 'guanyu', name: 'Highlander', weapon: 'glaive', weaponName: 'Lochaber Axe',
-    desc: 'Slow, heavy swings that can\'t be stopped once they start · big damage',
-    hp: 1.01, speed: 1.02, jump: 1.0, body: '#1f5e33', accent: '#2f8a4d', fx: '#1f9e7a',
-    stats: { HP: 3, Speed: 3, Power: 5, 'Atk Spd': 3, Reach: 3 },
+    desc: 'Toughest hero · slowest swings, biggest hits · a light hit will not stop the end of a swing',
+    hp: 1.16, speed: 0.9, jump: 1.0, body: '#1f5e33', accent: '#2f8a4d', fx: '#1f9e7a',
+    stats: { HP: 5, Speed: 2, Power: 5, 'Atk Spd': 1, Reach: 3 },
     idle: { main: [14, 8, -1.15], off: [0, 0, 0], lean: 0 },
     guard: { main: [12, -6, -1.4], lean: -0.12 },
     attack: {
@@ -138,60 +142,60 @@ const CHARACTERS = [
       main: [[8, -12, -26, -2.5], [14, 32, -2, 0.1], [18, 26, 16, 1.1], [22, -4, 22, 2.3], [26, -28, 0, 3.14], [30, -12, -28, 4.0], [34, 12, -32, 4.7], [38, 30, 10, 7.0], [44, 30, 10, 7.0]],
       lean: [[8, -0.18], [14, 0.2], [22, 0], [30, -0.12], [38, 0.28], [44, 0.28]],
       hits: [
-        { from: 12, to: 26, arm: 'main', dmg: 12, kb: 2.5, up: 8 },
-        { from: 30, to: 40, arm: 'main', dmg: 16, kb: 12, up: 6 },
+        { from: 12, to: 26, arm: 'main', dmg: 14, kb: 2.5, up: 8 },
+        { from: 30, to: 40, arm: 'main', dmg: 18, kb: 12, up: 6 },
       ],
     },
   },
   {
-    id: 'zhangfei', name: 'Berserker', weapon: 'serpent', weaponName: 'Bearded Spear',
-    desc: 'Longest reach · pokes from far away · weak once you get inside the spear',
-    hp: 0.96, speed: 1.12, jump: 1.05, body: '#4a3a2c', accent: '#8fb8d8', fx: '#5aa0d8',
-    stats: { HP: 3, Speed: 4, Power: 4, 'Atk Spd': 3, Reach: 5 },
-    idle: { main: [14, 8, -0.25], off: [0, 0, 0], lean: 0 },
-    guard: { main: [14, -6, -1.45], lean: -0.12 },
+    id: 'zhangfei', name: 'Berserker', weapon: 'haxe', weaponName: 'Twin Hand Axes',
+    desc: 'Two short axes · wins up close · stronger grabs',
+    hp: 1.06, speed: 1.12, jump: 1.05, body: '#b9ab8e', accent: '#8fb8d8', fx: '#5aa0d8',
+    stats: { HP: 4, Speed: 4, Power: 3, 'Atk Spd': 3, Reach: 2 },
+    idle: { main: [24, 18, -0.7], off: [-15, 20, -2.2], lean: 0.04 },
+    guard: { main: [17, -5, -1.35], off: [12, 4, -1.0], lean: -0.12 },
     attack: {
-      total: 32, lunge: [10, 6],
-      main: [[8, -12, 6, -0.08], [12, 40, 10, 0.05], [18, 38, 10, 0.05]],
-      lean: [[8, -0.15], [12, 0.35], [18, 0.32]],
-      hits: [{ from: 10, to: 15, arm: 'main', dmg: 14, kb: 9, up: 4 }],
+      name: 'Kindling', total: 24, lunge: [4, 6],
+      main: [[4, -6, -33, -2.3], [8, 33, -4, 0.0], [11, 28, 16, 0.9]],
+      lean: [[4, -0.12], [8, 0.28], [11, 0.3]],
+      hits: [{ from: 6, to: 10, arm: 'main', dmg: 7, kb: 4, up: 2 }],
     },
     special: {
-      name: 'War Cry', desc: 'An earth-shaking roar that stuns nearby enemies (unblockable)',
-      total: 46, armor: [4, 14], roar: { f: 14, range: 240, stun: 58, dmg: 4 },
-      main: [[8, -4, -20, -1.9], [14, 20, -24, -1.2], [30, 20, -24, -1.2]],
+      name: 'War Cry', desc: 'An earth-shaking roar that dazes anyone near who is standing on the ground (unblockable)',
+      total: 46, armor: [4, 14], roar: { f: 14, range: 170, stun: 58, dmg: 4 },
+      main: [[8, 4, -20, -1.9], [14, 27, -30, -1.1], [30, 27, -30, -1.1]],
+      off: [[8, -4, -18, -1.9], [14, -25, -28, -2.0], [30, -25, -28, -2.0]],
       lean: [[8, -0.25], [14, 0.15], [30, 0.15]],
       hits: [],
     },
   },
   {
-    id: 'drunkfei', name: 'Reveler', weapon: 'dory', weaponName: 'Hoplite Spear',
-    desc: 'Hits harder with every hit taken · chain ends in a trip · lobs an amphora from far away',
+    id: 'drunkfei', name: 'Reveler', weapon: 'cestus', weaponName: 'Cestus (bound fists)',
+    desc: 'Bound fists, shortest reach · steps in with every punch · hits harder as the Revelry meter fills',
     drunk: true, storyOf: 'zhangfei',
-    hp: 0.94, speed: 0.86, jump: 0.92, body: '#f2ede0', accent: '#2a5db0', fx: '#8e44ad',
-    stats: { HP: 2, Speed: 2, Power: 5, 'Atk Spd': 2, Reach: 4 },
-    idle: { main: [16, 10, -0.55], off: [0, 0, 0], lean: 0.06 },
-    guard: { main: [12, -2, -1.2], lean: -0.08 },
+    hp: 1.04, speed: 0.92, jump: 0.92, body: '#f2ede0', accent: '#2a5db0', fx: '#8e44ad',
+    stats: { HP: 3, Speed: 2, Power: 4, 'Atk Spd': 3, Reach: 1 },
+    idle: { main: [25, 2, 0], off: [12, 11, 0], lean: 0.06 },
+    guard: { main: [17, -10, 0], off: [13, -3, 0], lean: -0.08 },
     attack: {
-      total: 40, lunge: [12, 4],
-      main: [[10, -10, -22, -1.9], [16, 26, 6, 0.35], [22, 36, 16, 1.05], [30, 32, 12, 0.85]],
-      lean: [[10, -0.22], [16, 0.22], [22, 0.38], [30, 0.28]],
-      hits: [{ from: 14, to: 26, arm: 'main', dmg: 12, kb: 12, up: 5 }],
+      name: 'First Toast', total: 26, lunge: [5, 7],
+      main: [[5, 12, -24, 0], [10, 43, -10, 0], [13, 40, -8, 0]],
+      off: [[5, 16, 8, 0], [10, -8, 12, 0], [13, -6, 12, 0]],
+      lean: [[5, -0.2], [10, 0.34], [13, 0.3]],
+      hits: [{ from: 9, to: 12, arm: 'main', dmg: 7, kb: 4, up: 2 }],
     },
     special: {
-      name: 'Bacchanal', desc: 'Whirls the spear all around in a frenzy, then stuns nearby enemies with a roar',
-      total: 58, armor: [4, 44], noWeak: true, drive: [8, 38, 3.4],
-      roar: { f: 44, range: 220, stun: 40, dmg: 4 },
-      main: [
-        [6, 18, 0, -1.57, 28], [12, 22, 4, 1.57, 28], [18, 22, 4, 4.71, 28],
-        [24, 22, 4, 7.85, 28], [30, 22, 4, 11.0, 28], [36, 34, 10, 14.2, 0], [44, 20, -20, -1.1],
-      ],
-      lean: [[6, 0.1], [24, 0.2], [36, 0.4], [44, 0.15]],
+      name: 'Bacchanal', desc: 'Whirls with both fists out (can\'t be staggered), then takes a deep breath and roars to daze anyone near who is standing on the ground',
+      total: 92, armor: [4, 42], drive: [8, 38, 3.4],
+      roar: { f: 68, range: 170, stun: 40, dmg: 4 },
+      main: [[5, -36, 0, 0], [10, 43, -4, 0], [16, -40, 4, 0], [20, 43, -2, 0], [27, -40, 2, 0], [31, -30, -12, 0], [36, 43, -6, 0], [43, 38, 0, 0], [54, -12, 14, 0], [66, -14, 8, 0], [68, 26, -22, 0], [80, 26, -22, 0]],
+      off: [[5, 30, 6, 0], [10, -40, 4, 0], [14, 43, -4, 0], [20, -40, 2, 0], [26, 43, -4, 0], [31, 10, 10, 0], [36, -34, 10, 0], [43, -26, 12, 0], [54, 8, 16, 0], [66, 6, 14, 0], [68, -24, -20, 0], [80, -24, -20, 0]],
+      lean: [[5, -0.1], [10, 0.22], [16, -0.06], [20, 0.22], [26, -0.04], [31, -0.15], [36, 0.42], [43, 0.35], [54, -0.2], [66, -0.4], [68, 0.2], [80, 0.15]],
       hits: [
         { from: 8, to: 12, arm: 'main', dmg: 5, kb: 4, up: 2 },
-        { from: 12, to: 16, arm: 'butt', dmg: 5, kb: 4, up: 2 },
+        { from: 12, to: 16, arm: 'off', dmg: 5, kb: 4, up: 2 },
         { from: 18, to: 22, arm: 'main', dmg: 5, kb: 4, up: 2 },
-        { from: 24, to: 30, arm: 'butt', dmg: 6, kb: 6, up: 3 },
+        { from: 24, to: 28, arm: 'off', dmg: 6, kb: 6, up: 3 },
         { from: 34, to: 42, arm: 'main', dmg: 12, kb: 13, up: 6 },
       ],
     },
@@ -200,7 +204,7 @@ const CHARACTERS = [
     id: 'caocao', name: 'Centurion', weapon: 'sevenstar', weaponName: 'Gladius',
     desc: 'Tricky chain that ends low · hurls a pilum · special counters an attack',
     hp: 1.1, speed: 1.06, jump: 1.0, body: '#b22222', accent: '#c9a227', fx: '#c9962a',
-    stats: { HP: 4, Speed: 3, Power: 3, 'Atk Spd': 4, Reach: 4 },
+    stats: { HP: 4, Speed: 3, Power: 3, 'Atk Spd': 4, Reach: 3 },
     idle: { main: [18, 12, -1.0], off: [-10, 26, 0], lean: 0 },
     guard: { main: [14, -4, -1.35], off: [-6, 10, 0], lean: -0.12 },
     attack: {
@@ -211,29 +215,31 @@ const CHARACTERS = [
     },
     special: {
       name: 'Riposte', desc: 'Counter stance. If attacked during it, deflects the blow and strikes back hard',
-      total: 40, counter: [3, 30], counterHit: { dmg: 22, kb: 12, up: 6 },
+      total: 40, counter: [3, 30], counterHit: { dmg: 22, kb: 12, up: 6, hv: true },
       main: [[4, 4, 2, -0.2], [30, 4, 2, -0.2]],
       lean: [[4, -0.15], [30, -0.15]],
       hits: [],
     },
   },
   {
-    id: 'zhaoyun', name: 'Medjay', weapon: 'spear', weaponName: 'Bronze Spear',
-    desc: 'Fastest on foot · dashes recharge quickest · quick thrusts, low health',
-    hp: 0.92, speed: 1.28, jump: 1.2, body: '#f7f5ef', accent: '#1f8fb5', fx: '#1fa3a3',
-    stats: { HP: 1, Speed: 5, Power: 2, 'Atk Spd': 5, Reach: 4 },
-    idle: { main: [14, 6, -0.2], off: [0, 0, 0], lean: 0 },
-    guard: { main: [14, -6, -1.45], lean: -0.12 },
+    id: 'zhaoyun', name: 'Medjay', weapon: 'khopesh', weaponName: 'Khopesh',
+    desc: 'Fastest on foot · dashes recharge quickest · quick cuts with a short hooked sword',
+    hp: 1.0, speed: 1.28, jump: 1.2, body: '#f7f5ef', accent: '#1f8fb5', fx: '#1fa3a3',
+    stats: { HP: 2, Speed: 5, Power: 2, 'Atk Spd': 5, Reach: 2 },
+    idle: { main: [12, 24, -0.95], off: [29, 2, 0], lean: 0 },
+    guard: { main: [16, -6, -1.35], off: [20, 4, 0], lean: -0.12 },
     attack: {
-      total: 14, lunge: [4, 2.5], alt: 9,
-      main: [[3, 2, 8, -0.08], [6, 38, 6, 0.02], [9, 36, 6, 0.02]],
-      lean: [[3, -0.05], [6, 0.3], [9, 0.3]],
-      hits: [{ from: 4, to: 8, arm: 'main', dmg: 8, kb: 4, up: 2 }],
+      name: 'First Ray', total: 20, lunge: [3, 4.5],
+      main: [[3, -14, 22, 2.5], [6, 32, -8, -0.3], [9, 24, -26, -1.2]],
+      off: [[3, 22, 8, 0], [6, -14, 8, 0], [9, -16, 10, 0]],
+      lean: [[3, 0.08], [6, 0.26], [9, 0.18]],
+      hits: [{ from: 4, to: 7, arm: 'main', dmg: 6, kb: 4, up: 2 }],
     },
     special: {
-      name: 'Sandstorm Rush', desc: 'Dashes forward while invincible and pierces three times in a row',
+      name: 'Sandstorm Rush', desc: 'Dashes forward while invincible and cuts three times with the hooked blade',
       total: 34, drive: [3, 20, 7.5], inv: 12,
-      main: [[3, 2, 8, -0.08], [6, 40, -2, -0.05], [9, 4, 8, -0.05], [12, 40, 8, 0.05], [15, 4, 6, 0], [19, 42, 2, 0], [26, 40, 4, 0]],
+      main: [[3, -14, 20, 2.5], [6, 34, -8, -0.3], [9, 18, -32, -1.5], [12, 36, 8, 0.4], [15, -12, 22, 2.4], [19, 40, 0, 0], [26, 30, -20, -0.9]],
+      off: [[4, -18, 8, 0], [24, -18, 8, 0]],
       lean: [[3, 0.1], [6, 0.35], [12, 0.35], [19, 0.4], [26, 0.3]],
       hits: [
         { from: 4, to: 7, arm: 'main', dmg: 7, kb: 2, up: 1 },
@@ -244,9 +250,9 @@ const CHARACTERS = [
   },
   {
     id: 'lubu', name: 'Halberdier', weapon: 'halberd', weaponName: 'Halberd',
-    desc: 'Hits hurt even through a block · chain ends in a shoving kick',
-    hp: 0.97, speed: 1.08, jump: 1.04, body: '#b3261e', accent: '#f7f5ef', fx: '#d4692a',
-    stats: { HP: 3, Speed: 3, Power: 4, 'Atk Spd': 3, Reach: 4 },
+    desc: 'Longest reach · hits hurt even through a block · slow · weak up close',
+    hp: 0.97, speed: 0.95, jump: 1.04, body: '#b3261e', accent: '#f7f5ef', fx: '#d4692a',
+    stats: { HP: 2, Speed: 2, Power: 4, 'Atk Spd': 1, Reach: 5 },
     idle: { main: [16, 8, -0.7], off: [0, 0, 0], lean: 0 },
     guard: { main: [14, -6, -1.45], lean: -0.12 },
     attack: {
@@ -275,7 +281,7 @@ const CHARACTERS = [
     id: 'huangzhong', name: 'Deadeye', weapon: 'longbow', weaponName: 'Longbow',
     desc: 'Shoots arrows from range (duck or block them) · kicks you away up close',
     hp: 1.01, speed: 0.98, jump: 0.94, body: '#3f6b3a', accent: '#c9a227', fx: '#4f9a3f',
-    stats: { HP: 3, Speed: 3, Power: 4, 'Atk Spd': 3, Reach: 5 },
+    stats: { HP: 3, Speed: 3, Power: 3, 'Atk Spd': 4, Reach: 5 },
     idle: { main: [22, 4, -0.2], off: [8, 14, 0], lean: 0 },
     guard: { main: [16, -4, -0.55], off: [6, 8, 0], lean: -0.1 },
     attack: {
@@ -297,8 +303,8 @@ const CHARACTERS = [
   {
     id: 'enforcer', name: 'Enforcer', weapon: 'stick', weaponName: 'Hockey Stick',
     desc: 'Shoves, trips and body checks · slides a puck along the ground · throws slam you into the wall',
-    hp: 1.13, speed: 1.0, jump: 0.98, body: '#c8102e', accent: '#f4f4f0', fx: '#e63946',
-    stats: { HP: 5, Speed: 3, Power: 4, 'Atk Spd': 3, Reach: 3 },
+    hp: 1.06, speed: 0.95, jump: 0.98, body: '#c8102e', accent: '#f4f4f0', fx: '#e63946',
+    stats: { HP: 4, Speed: 2, Power: 4, 'Atk Spd': 2, Reach: 3 },
     idle: { main: [16, 26, 1.0], off: [0, 0, 0], lean: 0.04 },
     guard: { main: [16, -4, -1.3], lean: -0.12 },
     attack: {
@@ -419,38 +425,38 @@ const COMBOS = {
   ],
   zhangfei: [
     {
-      name: 'Spear Spin', total: 34, noWeak: true, lunge: [[6, 3]],
-      main: [[4, 18, 0, -1.57, 30], [9, 20, 2, 1.57, 30], [14, 20, 2, 4.71, 30], [19, 20, 2, 7.85, 30], [24, 18, 0, 11.0, 30]],
-      lean: [[4, 0], [14, 0.1], [24, 0]],
-      hits: [
-        { from: 6, to: 10, arm: 'main', dmg: 3, kb: 3, up: 1 },
-        { from: 9, to: 13, arm: 'butt', dmg: 3, kb: 3, up: 1 },
-        { from: 13, to: 17, arm: 'main', dmg: 3, kb: 3, up: 1 },
-        { from: 17, to: 22, arm: 'butt', dmg: 4, kb: 8, up: 4 },
-      ],
+      name: 'Split', total: 24, lunge: [[4, 6]],
+      main: [[4, 14, 14, -0.6], [11, 2, 20, -0.5]],
+      off: [[4, -8, -33, -2.3], [8, 33, 2, 0.1], [11, 28, 20, 1.0]],
+      lean: [[4, -0.1], [8, 0.3], [11, 0.32]],
+      hits: [{ from: 6, to: 10, arm: 'off', dmg: 7, kb: 4, up: 2 }],
     },
     {
-      name: 'Leaping Thrust', total: 42, fin: true, hop: [5, 8, 8],
-      main: [[5, -10, 4, -0.3], [11, 40, 14, 0.45], [24, 40, 14, 0.45]],
-      lean: [[5, -0.2], [11, 0.35], [24, 0.3]],
-      hits: [{ from: 10, to: 24, arm: 'main', dmg: 14, kb: 11, up: 6 }],
+      name: 'Twin Timber', total: 40, fin: true, lunge: [[12, 6]],
+      main: [[7, -4, -38, -2.5], [12, -8, -37, -2.9], [16, 32, -10, -0.3], [20, 30, 20, 0.9], [28, 30, 20, 0.9]],
+      off: [[7, -12, -36, -2.6], [12, -15, -34, -3.0], [16, 28, -14, -0.4], [20, 25, 23, 1.0], [28, 25, 23, 1.0]],
+      lean: [[7, -0.2], [12, -0.26], [16, 0.3], [20, 0.42], [28, 0.36]],
+      hits: [
+        { from: 14, to: 20, arm: 'main', dmg: 9, kb: 8, up: 4 },
+        { from: 14, to: 20, arm: 'off', dmg: 9, kb: 9, up: 5 },
+      ],
     },
   ],
   drunkfei: [
     {
-      name: 'Reeling Sweep', total: 36, noWeak: true, lunge: [[8, 3]],
-      main: [[5, -8, -24, -2.1], [12, 30, 4, 0.2], [18, 34, 18, 1.15], [26, 28, 10, 0.7]],
-      lean: [[5, -0.2], [12, 0.25], [18, 0.4], [26, 0.25]],
-      hits: [
-        { from: 8, to: 14, arm: 'main', dmg: 6, kb: 7, up: 3 },
-        { from: 14, to: 22, arm: 'main', dmg: 7, kb: 8, up: 4 },
-      ],
+      name: 'Second Toast', total: 28, lunge: [[5, 7]],
+      main: [[5, 18, -6, 0], [10, 4, 10, 0], [13, 6, 10, 0]],
+      off: [[5, -30, -14, 0], [10, 42, 0, 0], [13, 34, 14, 0]],
+      lean: [[5, -0.24], [10, 0.32], [13, 0.36]],
+      hits: [{ from: 8, to: 12, arm: 'off', dmg: 7, kb: 4, up: 2 }],
     },
     {
-      name: 'Festival Smash', total: 46, fin: true, hop: [6, 7, 5], armor: [6, 28],
-      main: [[6, -12, -18, -2.0], [14, -18, -10, -2.6], [20, 10, -28, -1.2], [26, 40, 8, 0.5], [34, 36, 12, 0.8]],
-      lean: [[6, -0.2], [14, -0.35], [26, 0.4], [34, 0.3]],
-      hits: [{ from: 18, to: 32, arm: 'main', dmg: 16, kb: 14, up: 8 }],
+      /* jar: he swings the amphora itself with both hands (see drawFighter). The jar survives */
+      name: 'Blessing of the Jar', total: 42, fin: true, jar: true, lunge: [[12, 8]],
+      main: [[6, 14, 8, 0], [12, -2, -40, 0], [16, 34, -20, 0], [20, 36, 12, 0], [28, 34, 12, 0]],
+      off: [[6, 10, 14, 0], [12, -8, -38, 0], [16, 28, -24, 0], [20, 29, 16, 0], [28, 27, 16, 0]],
+      lean: [[6, 0.16], [12, -0.24], [16, 0.26], [20, 0.46], [28, 0.4]],
+      hits: [{ from: 14, to: 20, arm: 'main', dmg: 18, kb: 10, up: 5 }],
     },
   ],
   caocao: [
@@ -469,21 +475,18 @@ const COMBOS = {
   ],
   zhaoyun: [
     {
-      name: 'Spear Twirl', total: 28, noWeak: true, lunge: [[5, 4]],
-      main: [[3, 18, 0, -1.57, 26], [7, 20, 2, 1.57, 26], [11, 20, 2, 4.71, 26], [15, 20, 2, 7.85, 26], [19, 18, 0, 10.2, 26]],
-      lean: [[3, 0], [11, 0.1], [19, 0]],
-      hits: [
-        { from: 6, to: 9, arm: 'main', dmg: 3, kb: 3, up: 1 },
-        { from: 8, to: 11, arm: 'butt', dmg: 3, kb: 3, up: 1 },
-        { from: 11, to: 14, arm: 'main', dmg: 3, kb: 3, up: 1 },
-        { from: 14, to: 18, arm: 'butt', dmg: 4, kb: 7, up: 3 },
-      ],
+      name: 'Second Ray', total: 22, lunge: [[3, 4.5]],
+      main: [[4, 18, -30, -1.5], [7, 34, 0, 0.2], [10, 10, 26, 1.6]],
+      off: [[4, 18, 8, 0], [7, -14, 8, 0], [10, -16, 10, 0]],
+      lean: [[4, 0], [7, 0.28], [10, 0.28]],
+      hits: [{ from: 5, to: 8, arm: 'main', dmg: 6, kb: 4, up: 2 }],
     },
     {
-      name: 'Rising Spear', total: 36, fin: true, hop: [5, 12, 3], rot: [[5, 0], [20, -TAU]],
-      main: [[5, 20, 18, 1.2], [10, 38, -6, -0.4], [16, 30, -26, -1.3], [26, 30, -20, -1.0]],
-      lean: [[5, 0.1], [10, 0.2]],
-      hits: [{ from: 7, to: 16, arm: 'main', dmg: 8, kb: 3, up: 13 }],
+      name: 'Glint at Midday', total: 36, fin: true, lunge: [[9, 7]],
+      main: [[6, 2, -42, -1.6], [10, 2, -43, -1.7], [14, 35, -6, 0.1], [17, 28, 22, 1.0], [24, 28, 22, 1.0]],
+      off: [[6, 26, -4, 0], [10, 28, -4, 0], [14, -14, 10, 0], [24, -16, 12, 0]],
+      lean: [[6, -0.12], [10, -0.18], [14, 0.32], [17, 0.4], [24, 0.34]],
+      hits: [{ from: 12, to: 17, arm: 'main', dmg: 16, kb: 10, up: 5 }],
     },
   ],
   lubu: [
@@ -536,7 +539,11 @@ const COMBOS = {
 };
 
 const CHAR = {};
-const MOVE_PROP = { n: 'attack', n2: 'attack2', n3: 'attack3', s: 'special', k: 'kick', j: 'airKick', p: 'punch', lp: 'lowPoke', sw: 'sweep', bh: 'backHeavy', la: 'launcher' };
+/* c3 and c4 are chain hits 3 and 4. The other codes from fa on are reserved: no fighter has those moves yet */
+const MOVE_PROP = {
+  n: 'attack', n2: 'attack2', n3: 'attack3', s: 'special', k: 'kick', j: 'airKick', p: 'punch', lp: 'lowPoke', sw: 'sweep', bh: 'backHeavy', la: 'launcher',
+  fa: 'fwdLight', ba: 'backLight', fs: 'fwdHeavy', as: 'airHeavy', c3: 'chain3', c4: 'chain4', rd: 'finisher', ag: 'airGrab',
+};
 /* fire: 프레임 숫자 | {f} | [프레임...] — 시위를 놓는 순간(들) */
 const fireFrames = mv => {
   if (mv == null || mv.fire == null) return [];
@@ -617,6 +624,8 @@ const LAUNCHER = {
   hits: [{ from: 7, to: 11, arm: 'main', dmg: 8, kb: 1.6, up: 12, lv: 'm', launch: true }],
 };
 const COMBO_WINDOW = 18;
+/* how long a blocked hit holds the blocker */
+const blockStun = h => Math.round(8 + h.dmg * 0.45);
 
 /* first frame on which a move can hurt (first hit, arrow, wave, roar, counter stance or thrown jar) */
 const firstActive = mv => Math.min(999, ...mv.hits.map(h => h.from), ...fireFrames(mv),
@@ -667,15 +676,13 @@ function retime(src, pre, post = 0) {
 }
 
 /* Duel kits. Every fighter has their own light chain (the same key pressed again and again walks through `chain`),
- * their own heavy (n3), and a trait; some also have a back+heavy projectile.
- * t = the frame each move's first hit comes out (the wind-up before it is what the opponent reacts to).
- * lv = hit heights that differ from the defaults (h high, m mid, l low, o overhead). */
+ * their own heavy (n3), and a trait; some also have a back+heavy projectile. The numbers are in MOVESET. */
 /* Factions: a shared perk for each group of fighters. */
 const FACS = {
-  heavy: { name: 'Heavy Hitters', perk: 'Their throws slam opponents into the arena wall and leave them dazed. Their big swings cannot be interrupted.' },
+  heavy: { name: 'Heavy Hitters', perk: 'Slow on their feet, slowest attacks, biggest hits. Near the end of a big swing, a hit will not stop them. Throws slam into the wall.' },
   grappler: { name: 'Grapplers', perk: 'Faster, longer grabs that are harder to break, and throws and grab strikes that hurt more.' },
   ranged: { name: 'Ranged', perk: 'Back + heavy launches a projectile.' },
-  skirmisher: { name: 'Skirmishers', perk: 'The quickest attacks, and dashes that recharge fast.' },
+  skirmisher: { name: 'Skirmishers', perk: 'Quickest attacks. Short reach. Dashes recharge fast.' },
 };
 const FACTION_OF = { liubei: 'skirmisher', zhaoyun: 'skirmisher', guanyu: 'heavy', lubu: 'heavy', zhangfei: 'grappler', drunkfei: 'grappler', caocao: 'ranged', huangzhong: 'ranged', enforcer: 'heavy' };
 /* Every hero fights for a country: [flag code, country]. */
@@ -696,16 +703,107 @@ const SIG = {
   enforcer: { on: 'punish', text: 'Punish 3 mistakes: hit them while they recover or are dazed' },
 };
 const KITS = {
-  liubei:     { style: 'Rushdown', chain: ['n', 'n2', 'lp', 'n3'], t: { n: 15, n2: 15, n3: 28, lp: 15 }, lv: { n3: 'm' }, sta: 0.75 },
-  guanyu:     { style: 'Bruiser', chain: ['n', 'n2', 'n3'], t: { n: 21, n2: 20, n3: 34 }, lv: {} },
-  zhangfei:   { style: 'Long-range poker', chain: ['n', 'lp', 'n2'], t: { n: 19, n2: 18, n3: 30 }, lv: { n: 'm', n3: 'm' } },
-  drunkfei:   { style: 'Wildcard', chain: ['n', 'n2', 'sw'], t: { n: 22, n2: 20, n3: 34 }, lv: { n: 'm' } },
-  caocao:     { style: 'Tactician', chain: ['n', 'n2', 'lp'], t: { n: 16, n2: 16, n3: 28 }, lv: {} },
-  zhaoyun:    { style: 'Hit and run', chain: ['n', 'n', 'n2'], t: { n: 14, n2: 15, n3: 26 }, lv: { n: 'm', n3: 'm' }, freeDash: true },
-  lubu:       { style: 'Guard breaker', chain: ['n', 'n2', 'k'], t: { n: 18, n2: 17, n3: 32 }, lv: {}, crush: 1.3 },
-  huangzhong: { style: 'Sharpshooter', chain: ['n', 'k'], t: { n: 17, n2: 30, n3: 30 }, lv: {} },
-  enforcer:   { style: 'Brawler', chain: ['n', 'n2', 'sw'], t: { n: 17, n2: 17, n3: 30 }, lv: {} },
+  liubei:     { style: 'Rushdown', chain: ['n', 'n2', 'c3', 'c4'], sta: 0.75 },
+  guanyu:     { style: 'Bruiser', chain: ['n', 'n2', 'c3'] },
+  zhangfei:   { style: 'Axes and grabs', chain: ['n', 'n2', 'c3'] },
+  drunkfei:   { style: 'Wildcard', chain: ['n', 'n2', 'c3'] },
+  caocao:     { style: 'Tactician', chain: ['n', 'n2', 'c3'] },
+  zhaoyun:    { style: 'Hit and run', chain: ['n', 'n2', 'c3'], freeDash: true },
+  lubu:       { style: 'Guard breaker', chain: ['n', 'n2', 'c3'], crush: 1.3 },
+  huangzhong: { style: 'Sharpshooter', chain: ['n', 'n2'] },
+  enforcer:   { style: 'Brawler', chain: ['n', 'n2', 'c3'] },
 };
+/* Speed and damage of every duel move.
+ *   t     the step its first hit comes out (the wind-up before it is what the opponent reacts to)
+ *   dmg   damage of the whole move, shared out over its hits
+ *   lv    hit height: h high, m mid, l low, o overhead
+ *   adv   how far ahead (+) or behind (-) the attacker is when it is blocked. The recovery is worked out from this
+ *   late  a leaping heavy connects this many steps after its first active one, and recovers that much longer
+ *   from  keyframes, or the field of a shared move, when the move has no table of its own
+ * FAC_MOVES holds what a faction shares, MOVESET what belongs to one hero. */
+const FAC_MOVES = {
+  skirmisher: { lp: { t: 15, dmg: 5 }, j: { t: 7, dmg: 6 }, n3: { t: 26, dmg: 16 }, la: { t: 22, dmg: 7 }, s: { t: 12 }, adv: -5 },
+  ranged:     { lp: { t: 16, dmg: 5 }, j: { t: 8, dmg: 6 }, n3: { t: 30, dmg: 18 }, la: { t: 24, dmg: 8 }, s: { t: 22 }, adv: -5 },
+  grappler:   { lp: { t: 16, dmg: 5 }, j: { t: 8, dmg: 7 }, n3: { t: 30, dmg: 18 }, la: { t: 25, dmg: 8 }, s: { t: 22 }, adv: -5 },
+  heavy:      { lp: { t: 20, dmg: 7 }, j: { t: 9, dmg: 8 }, n3: { t: 36, dmg: 22 }, la: { t: 29, dmg: 10 }, s: { t: 26 }, adv: -10 },
+};
+const SHARED_MOVE = { lp: LOW_POKE, j: AIR_KICK, la: LAUNCHER, k: KICK, sw: SWEEP };
+const MOVESET = {
+  liubei: {
+    n: { t: 14, dmg: 6, name: 'Double Cut' }, n2: { t: 14, dmg: 6 }, c3: { t: 15, dmg: 5, from: LOW_POKE, name: 'Low Poke' },
+    c4: { t: 17, dmg: 9, lv: 'm', from: { ...COMBOS.liubei[1], fin: false } },
+    n3: { from: {
+      name: 'Twin Rain', total: 36, fin: true, lunge: [[9, 7]],
+      main: [[6, 4, -41, -1.7], [10, 2, -42, -1.9], [14, 35, -4, 0.5], [17, 29, 22, 1.2], [24, 29, 22, 1.2]],
+      off: [[6, -4, -40, -1.6], [10, -6, -40, -1.8], [14, 30, -8, 0.4], [17, 24, 24, 1.1], [24, 24, 24, 1.1]],
+      lean: [[6, -0.12], [10, -0.2], [14, 0.32], [17, 0.42], [24, 0.36]],
+      hits: [
+        { from: 12, to: 17, arm: 'main', dmg: 8, kb: 8, up: 4 },
+        { from: 12, to: 17, arm: 'off', dmg: 8, kb: 9, up: 5 },
+      ],
+    } },
+  },
+  guanyu: {
+    n: { t: 22, dmg: 12, armor: 4, name: 'Axe Slash' }, n2: { t: 22, dmg: 12, armor: 4 }, n3: { t: 38, dmg: 25, late: 4 }, la: { t: 30, dmg: 10 }, s: { t: 27 },
+    c3: { t: 22, dmg: 8, lv: 'm', from: {
+      name: 'Haft Drive', total: 30, lunge: [[7, 5]],
+      main: [[6, -8, 4, -3.2], [10, 32, 6, -3.1], [14, 30, 6, -3.1]],
+      lean: [[6, -0.16], [10, 0.3], [14, 0.26]],
+      hits: [{ from: 9, to: 13, arm: 'butt', dmg: 8, kb: 10, up: 2 }],
+    } },
+  },
+  zhangfei: {
+    n: { t: 17, dmg: 7 }, n2: { t: 17, dmg: 7 },
+    c3: { t: 18, dmg: 9, lv: 'm', from: {
+      name: 'Both Bite', total: 28, lunge: [[5, 6]],
+      main: [[5, -20, 16, 2.7], [9, 34, 6, 0.0], [13, 30, 10, 0.2]],
+      off: [[5, -26, 8, 2.9], [9, 31, 16, 0.2], [13, 27, 20, 0.4]],
+      lean: [[5, -0.12], [9, 0.32], [13, 0.3]],
+      hits: [
+        { from: 7, to: 11, arm: 'main', dmg: 4, kb: 7, up: 3 },
+        { from: 7, to: 11, arm: 'off', dmg: 5, kb: 8, up: 3 },
+      ],
+    } },
+    la: { from: { ...LAUNCHER, name: 'Wall of the Fjord', lunge: [5, 4], off: [[4, -14, 30, 1.1], [8, 25, 0, -0.6], [11, 14, -37, -1.3], [16, 11, -37, -1.35]] } },
+  },
+  drunkfei: {
+    n: { t: 17, dmg: 7 }, n2: { t: 17, dmg: 7 }, c3: { t: 20, dmg: 8, from: SWEEP, name: 'Spilled Cup' }, s: { t: 16 },
+    lp: { from: { ...LOW_POKE, name: 'Dropped Coin', lunge: [3, 5], main: [[3, 6, 26, 0], [6, 36, 32, 0], [10, 33, 32, 0]] } },
+    la: { from: { ...LAUNCHER, name: 'Cork Pop', lunge: [3, 7], main: [[4, 6, 34, 0], [8, 34, 2, 0], [11, 22, -38, 0], [16, 16, -41, 0]], off: [[4, 14, 16, 0], [8, -10, 14, 0], [16, -12, 14, 0]] } },
+  },
+  caocao: { n: { t: 16, dmg: 7, name: 'Slash' }, n2: { t: 16, dmg: 7 }, c3: { t: 16, dmg: 7, from: LOW_POKE, name: 'Low Poke' }, s: { t: 11 } },
+  zhaoyun: {
+    n: { t: 14, dmg: 6 }, n2: { t: 14, dmg: 6 },
+    c3: { t: 16, dmg: 10, lv: 'l', from: {
+      name: 'Sunset', total: 24, crouch: true, lunge: [[4, 5]],
+      main: [[4, 14, -14, -1.1], [8, 33, 30, 0.45], [12, 16, 36, 0.9]],
+      off: [[4, 18, 8, 0], [8, -16, 6, 0], [12, -18, 8, 0]],
+      lean: [[4, 0.05], [8, 0.36], [12, 0.3]],
+      hits: [{ from: 6, to: 10, arm: 'main', dmg: 10, kb: 4, up: 1 }],
+    } },
+  },
+  lubu: { n: { t: 21, dmg: 10, name: 'Halberd Thrust' }, n2: { t: 21, dmg: 10 }, c3: { t: 22, dmg: 9, lv: 'm', from: KICK, name: 'Boot' }, n3: { late: 5 } },
+  huangzhong: { n: { t: 17, dmg: 8, name: 'Bow Smack' }, n2: { t: 17, dmg: 9, from: KICK, name: 'Boot' } },
+  enforcer: { n: { t: 20, dmg: 10, name: 'High Stick' }, n2: { t: 20, dmg: 10 }, c3: { t: 24, dmg: 9, from: SWEEP, name: 'Slew Foot' }, n3: { t: 35, dmg: 22 }, la: { t: 28, dmg: 10 }, s: { t: 25 } },
+};
+/* builds one duel move: wind-up from t, damage from dmg, recovery from adv */
+function fitMove(src, M, adv) {
+  const mv = retime(src, M.t - firstActive(src), 0);
+  if (M.name) mv.name = M.name;
+  if (M.dmg) {
+    const sum = mv.hits.reduce((n, h) => n + h.dmg, 0);
+    let left = M.dmg;
+    mv.hits.forEach((h, i) => { h.dmg = i === mv.hits.length - 1 ? left : Math.max(1, Math.round(M.dmg * h.dmg / sum)); left -= h.dmg; });
+  }
+  if (M.lv) for (const h of mv.hits) h.lv = M.lv;
+  if (adv == null) return mv;
+  const last = mv.hits.reduce((a, b) => (b.to >= a.to ? b : a));
+  mv.total = last.to + Math.max(8, blockStun(last) - (last.to - last.from) - adv);
+  /* keys that no longer fit before the end go */
+  for (const k of ['main', 'off', 'legs', 'lean', 'rot']) if (mv[k]) mv[k] = mv[k].filter(a => a[0] < mv.total - 4);
+  if (M.armor) mv.armor = [M.t - M.armor, M.t]; else delete mv.armor;
+  return mv;
+}
 /* back + heavy: a projectile with a long wind-up and a long recovery (the thrower is open if it misses or is jumped) */
 const BACK_HEAVY = {
   caocao: {
@@ -716,7 +814,7 @@ const BACK_HEAVY = {
     hits: [],
   },
   huangzhong: {
-    name: 'Aimed Shot', t: 30, post: 18, total: 34, fire: 22, arrow: { dmg: 10, speed: 12, life: 150, vy: -0.3 },
+    name: 'Aimed Shot', t: 30, post: 18, total: 34, fire: 22, arrow: { dmg: 12, speed: 12, life: 150, vy: -0.3 },
     main: [[4, 34, -8, 0], [22, 34, -8, 0], [26, 32, -4, 0]],
     off: [[4, 30, -6, 0], [18, 2, -10, 0], [22, 2, -10, 0], [26, 22, -4, 0]],
     lean: [[4, -0.08], [22, -0.12], [26, -0.04]],
@@ -730,7 +828,7 @@ const BACK_HEAVY = {
     hits: [],
   },
   enforcer: {
-    name: 'Slapshot', t: 30, post: 16, total: 34, puck: { f: 14, speed: 12.5, dmg: 9, life: 80 },
+    name: 'Slapshot', t: 32, post: 16, total: 34, puck: { f: 14, speed: 12.5, dmg: 10, life: 80 },
     main: [[8, -12, -22, 3.98], [12, 4, 20, 2.2], [14, 22, 24, 0.95], [18, 34, 4, 0.1], [24, 30, -6, -0.3]],
     lean: [[8, -0.15], [12, 0.25], [14, 0.4], [18, 0.3], [24, 0.15]],
     hits: [],
@@ -739,23 +837,29 @@ const BACK_HEAVY = {
 
 for (const ch of [...CHARACTERS, ...SOLDIERS]) {
   const kit = KITS[ch.id];
-  /* heroes get slow wind-ups (tm: first hit lands on frame `target`); soldiers keep their own timing */
-  const tm = (mv, target, post) => (kit ? retime(mv, target - firstActive(mv), post) : mv);
-  ch.attack = buildMoveKeys(ch, tm(ch.attack, kit && kit.t.n, 2));
-  ch.special = buildMoveKeys(ch, kit ? retime(ch.special, 8, 0) : ch.special);
-  if (COMBOS[ch.id]) {
-    ch.attack2 = buildMoveKeys(ch, tm(COMBOS[ch.id][0], kit && kit.t.n2, 2));
-    ch.attack3 = buildMoveKeys(ch, tm(COMBOS[ch.id][1], kit && kit.t.n3, 6));
-    ch.combo = ['n', 'n2', 'n3'];
-  } else {
-    ch.combo = ch.elite ? ['n', 'n'] : ['n'];
-  }
-  ch.kick = buildMoveKeys(ch, tm({ ...KICK }, 17, 3));
-  ch.airKick = buildMoveKeys(ch, { ...AIR_KICK, hits: AIR_KICK.hits.map(h => ({ ...h })) });
+  /* heroes get the speed and damage written in MOVESET and FAC_MOVES; soldiers keep their own timing */
+  ch.combo = COMBOS[ch.id] ? ['n', 'n2', 'n3'] : ch.elite ? ['n', 'n'] : ['n'];
   ch.punch = buildMoveKeys(ch, JSON.parse(JSON.stringify(WEAPONS[ch.weapon].grip2 !== null ? { ...PUNCH, ...PUNCH_TWO_HANDED } : { ...PUNCH })));
-  ch.lowPoke = buildMoveKeys(ch, tm({ ...LOW_POKE }, (kit && kit.t.lp) || 16, 2));
-  ch.sweep = buildMoveKeys(ch, tm({ ...SWEEP }, 26, 6));
-  ch.launcher = buildMoveKeys(ch, tm({ ...LAUNCHER }, 20, 18));
+  ch.kick = buildMoveKeys(ch, kit ? retime(KICK, 11, 3) : { ...KICK });
+  ch.sweep = buildMoveKeys(ch, kit ? retime(SWEEP, 19, 6) : { ...SWEEP });
+  if (kit) {
+    const F = FAC_MOVES[FACTION_OF[ch.id]], own = { n: ch.attack, n2: COMBOS[ch.id][0], n3: COMBOS[ch.id][1], s: ch.special };
+    for (const code of ['n', 'n2', 'c3', 'c4', 'lp', 'j', 'n3', 'la', 's']) {
+      const H = MOVESET[ch.id][code], at = kit.chain.indexOf(code);
+      if (!H && !F[code]) continue;
+      const M = { ...F[code], ...H };
+      /* the swing of a Heavy Hitter's S shrugs off hits for its last 10 steps */
+      if (code === 'n3' && F === FAC_MOVES.heavy) M.armor = 10;
+      const adv = code === 's' || code === 'j' ? null : code === 'n3' ? -18 - (M.late | 0) : code === 'la' ? -26 : code === 'lp' ? -5 : at === kit.chain.length - 1 ? -14 : F.adv;
+      ch[MOVE_PROP[code]] = buildMoveKeys(ch, fitMove(M.from || own[code] || SHARED_MOVE[code], M, adv));
+    }
+  } else {
+    ch.attack = buildMoveKeys(ch, ch.attack);
+    ch.special = buildMoveKeys(ch, ch.special);
+    ch.airKick = buildMoveKeys(ch, { ...AIR_KICK, hits: AIR_KICK.hits.map(h => ({ ...h })) });
+    ch.lowPoke = buildMoveKeys(ch, { ...LOW_POKE });
+    ch.launcher = buildMoveKeys(ch, { ...LAUNCHER });
+  }
   ch.fac = FACTION_OF[ch.id] || null;
   if (NATION[ch.id]) { ch.flag = NATION[ch.id][0]; ch.country = NATION[ch.id][1]; }
   if (kit) {
@@ -764,12 +868,11 @@ for (const ch of [...CHARACTERS, ...SOLDIERS]) {
     if (bh) ch.backHeavy = buildMoveKeys(ch, retime(bh, bh.t - firstActive(bh), bh.post));
     /* a heavy can be feinted (cancelled with the grab key) until just before it swings or leaps */
     for (const mv of [ch.attack3, ch.backHeavy, ch.launcher]) if (mv) mv.feintEnd = Math.min(firstActive(mv) - 4, mv.hop ? mv.hop[0] : 999);
-    for (const [code, lv] of Object.entries(kit.lv)) for (const h of ch[MOVE_PROP[code]].hits) h.lv = lv;
   }
   /* hit height: h = high (ducked by crouching), m = mid, l = low (crouch-block only), o = overhead (stand-block only).
    * hv marks heavy hits: a heavy that takes the last health sets up an execution instead of a plain knockout. */
   const lvl = (mv, lv, hv) => { if (mv) for (const h of mv.hits) { if (!h.lv) h.lv = lv; if (hv) h.hv = true; } };
-  lvl(ch.attack, 'h'); lvl(ch.attack2, 'm'); lvl(ch.attack3, 'o', true); lvl(ch.special, 'm', true);
+  lvl(ch.attack, 'h'); lvl(ch.attack2, 'm'); lvl(ch.attack3, 'o', true); lvl(ch.special, 'm', true); if (kit) lvl(ch.launcher, 'm', true);
   lvl(ch.kick, 'm'); lvl(ch.airKick, 'o'); lvl(ch.punch, 'h');
   /* only the launcher throws the opponent into the air: no other attack pops them up high */
   if (kit) for (const k of Object.values(MOVE_PROP)) if (ch[k] && k !== 'special' && k !== 'launcher') for (const h of ch[k].hits) { delete h.launch; if ((h.up ?? 3) > 8) h.up = 8; }
@@ -778,7 +881,8 @@ for (const ch of [...CHARACTERS, ...SOLDIERS]) {
 }
 
 const MOVES = MOVE_PROP;
-const MOVE_CODES = ['n', 's', 'k', 'j', 'p', 'n2', 'n3', 'lp', 'sw', 'bh', 'la'];
+/* sent over the network by index: only ever append */
+const MOVE_CODES = ['n', 's', 'k', 'j', 'p', 'n2', 'n3', 'lp', 'sw', 'bh', 'la', 'fa', 'ba', 'fs', 'as', 'c3', 'c4', 'rd', 'ag'];
 const COMBO_MOVES = new Set(['n', 'n2', 'n3', 'k']);
 
 /* 루팅 무기: 비주얼만이 아니라 공격 모션·콤보도 무기 종류에 맞춤 */
@@ -846,8 +950,8 @@ const moveOf = p => {
   return CHAR[p.c][key] || CHAR[p.c].attack;
 };
 
-const AI_RANGE = { liubei: 62, guanyu: 98, zhangfei: 140, drunkfei: 120, caocao: 86, zhaoyun: 118, lubu: 124, huangzhong: 300, enforcer: 100, sword: 72, pike: 112, archer: 400, elite: 88 };
-const AI_SP_RANGE = { liubei: 75, guanyu: 115, zhangfei: 210, drunkfei: 260, caocao: 155, zhaoyun: 160, lubu: 135, huangzhong: 380, enforcer: 190, sword: 0, pike: 0, archer: 0, elite: 0 };
+const AI_RANGE = { liubei: 62, guanyu: 98, zhangfei: 62, drunkfei: 56, caocao: 74, zhaoyun: 68, lubu: 124, huangzhong: 300, enforcer: 100, sword: 72, pike: 112, archer: 400, elite: 88 };
+const AI_SP_RANGE = { liubei: 75, guanyu: 115, zhangfei: 150, drunkfei: 170, caocao: 155, zhaoyun: 160, lubu: 135, huangzhong: 380, enforcer: 190, sword: 0, pike: 0, archer: 0, elite: 0 };
 const DRUNK_MAX = 100;
 const isFei = id => id === 'zhangfei' || id === 'drunkfei';
 const drunkLevel = p => (CHAR[p.c] && CHAR[p.c].drunk ? clamp((p.drunk || 0) / DRUNK_MAX, 0, 1) : 0);
@@ -902,11 +1006,123 @@ function ik(sx, sy, tx, ty, l1, l2, bend) {
  */
 const weaponId = p => p.lootWep || CHAR[p.c].weapon;
 
+/* ----------------------------- idle animations -----------------------------
+ * Drawing only. The simulation asks for poses with now = 0 and then none of this applies, so hits never depend on a clock.
+ *   rest   how the weapon is carried, in place of the plain ready stance, while standing and walking: main hand [x, y, angle, grip], off hand [x, y, angle]
+ *   cr, lean, hx, feet   the body while standing: crouch, lean, hips forward, [front, back] foot along the ground
+ *   len    one loop in ms. m, o, l, c, h, n: keys [ms, ...] for main hand, off hand, lean, crouch, hips and head tilt, all added on top of the rest
+ *   sway   [times per loop, hips, lean, dip]: the quiet motion underneath;  still  how much of the normal breathing is held back
+ *   free   the off hand lets go of a two-handed weapon;  plant  length of the shaft below the hand grip: its end stands on the sand
+ *   out    steps to blend out into an attack (4 if not given);  snd  [ms, sound] very quiet, see idleSound
+ * Keys start and end at 0, and the first half second is quiet because the loop starts over each time a fighter stops. */
+const IDLES = {
+  liubei: { len: 5000, rest: [[-3, 4, 0.1, 0], [-25, 3, -2.25]], cr: 9, lean: 0.14, hx: 0, feet: [5, -6], still: 0.6, sway: [2, 0.6, 0.015, 1.2],
+    /* the rear blade flips once between the fingers */
+    o: [[2300, 0, 0, 0], [2600, -2, 4, 0.5], [2760, -3, -2, -0.9], [3180, -3, -6, -5.9], [3400, 0, 3, -6.7], [3650, 0, 0, -TAU], [5000, 0, 0, -TAU]],
+    n: [[2250, 0], [2600, -0.16], [3300, -0.16], [3700, 0]] },
+  zhaoyun: { len: 4000, rest: [[-2, 2, 0.1, 0], [-9, 10, 0]], cr: 0, lean: 0, hx: 0, feet: [0, 0], still: 0.4, sway: [2, 5.5, 0.07, 1.5],
+    /* the khopesh turns one slow circle at the hip */
+    m: [[700, 0, 0, 0], [1200, 3, 1, 1.35], [1800, 0, 4, 3.1], [2300, -3, 0, 4.7], [2800, 0, 0, TAU], [4000, 0, 0, TAU]],
+    n: [[2700, 0], [3000, -0.14], [3500, -0.14], [3800, 0]] },
+  caocao: { len: 4000, rest: [[-5, 11, -0.2, 0], [-2, 1, 2.0]], cr: -3.7, lean: -0.05, hx: 0, feet: [-4, 3], still: 1, sway: [1, 0, 0.012, 0.8],
+    /* three taps of the vine staff on the greave, then a look up and a nod to the stands */
+    o: [[500, 0, 0, 0], [760, -5, 5, 0.4], [900, -1, 9, -0.75], [960, -1, 9, -0.75], [1120, -5, 5, 0.4], [1250, -1, 9, -0.75], [1310, -1, 9, -0.75], [1470, -5, 5, 0.4], [1600, -1, 9, -0.75], [1680, -1, 9, -0.75], [1950, 0, 0, 0]],
+    l: [[2000, 0], [2300, -0.05], [2600, 0.06], [3000, 0]],
+    n: [[2000, 0], [2250, -0.3], [2450, -0.3], [2650, 0.36], [2850, 0.3], [3150, 0]],
+    snd: [[900, 'tap'], [1250, 'tap'], [1600, 'tap']] },
+  huangzhong: { len: 5000, rest: [[-2, 8, 0, 0], [-16, 16, 0]], cr: 0, lean: -0.1, hx: -5, feet: [2, 2], still: 0.3, sway: [1, 1.5, 0.02, 1],
+    /* plucks the string, licks a finger, holds it up to the wind */
+    o: [[600, 0, 0, 0], [950, 23, -11, 0], [1050, 23, -11, 0], [1250, 12, -11, 0], [1300, 8, -9, 0], [1700, 8, -9, 0], [2150, 24, -36, 0], [2500, 24, -36, 0], [2900, 22, -64, 0], [3900, 23, -65, 0], [4500, 0, 0, 0]],
+    n: [[1800, 0], [2150, 0.16], [2500, 0.16], [2850, -0.24], [3800, -0.24], [4300, 0]],
+    h: [[2600, 0], [3000, 3], [3800, 3], [4400, 0]], snd: [[1250, 'pluck']] },
+  zhangfei: { len: 4000, rest: [[-2, 5, 0.1, 0], [-2, 3, 0]], cr: 2, lean: 0.04, hx: 0, feet: [4, -5], still: 0, sway: [2, 1, 0.025, 2],
+    /* rolls the shoulders, knocks the axe heads together twice, rolls the neck */
+    m: [[300, 0, 0, 0], [550, -3, -8, -0.2], [850, -7, 2, 0.15], [1150, 0, 0, 0], [1450, 8, 4, -0.95], [1600, 2, 4, -1.3], [1780, 9, 3, -0.9], [1940, 2, 4, -1.3], [2060, 5, 4, -1.15], [2500, 0, 0, 0]],
+    o: [[300, 0, 0, 0], [600, 4, -8, 0.2], [900, 7, 2, -0.15], [1150, 0, 0, 0], [1450, 17, 6, 0.5], [1600, 21, 5, 0.95], [1780, 16, 5, 0.5], [1940, 21, 5, 0.95], [2060, 18, 5, 0.8], [2500, 0, 0, 0]],
+    l: [[300, 0], [600, -0.09], [900, 0.05], [1150, 0], [1600, 0.08], [2060, 0.08], [2500, 0]],
+    n: [[2500, 0], [2750, 0.36], [3050, 0.2], [3300, -0.4], [3550, -0.2], [3800, 0]], snd: [[1600, 'clink'], [1940, 'clink']] },
+  drunkfei: { len: 5000, rest: [[-5, 9, 0, 0], [-4, 8, 0]], cr: 2, lean: 0, hx: 0, feet: [2, -2], still: 0, sway: [2, 5, 0.06, 2.5],
+    /* tips too far, catches himself over the front leg, hiccups */
+    l: [[1900, 0], [2500, 0.34], [2650, 0.36], [2900, -0.2], [3200, -0.08], [3500, 0], [3640, -0.12], [3850, 0]],
+    h: [[1900, 0], [2500, 11], [2650, 12], [2950, -5], [3400, 0]],
+    c: [[2000, 0], [2600, 9], [2850, 3], [3200, 2], [3560, 4], [3640, -3], [3900, 0]],
+    m: [[1900, 0, 0, 0], [2300, 10, 6, 0], [2600, 18, 14, 0], [2900, 6, 4, 0], [3400, 0, 0, 0]],
+    o: [[1900, 0, 0, 0], [2300, -26, 2, 0], [2600, -42, -14, 0], [2900, -32, 4, 0], [3400, 0, 0, 0]],
+    n: [[2000, 0], [2500, 0.2], [2900, -0.2], [3500, 0.1], [3640, -0.36], [3950, 0]], snd: [[3600, 'hic']] },
+  guanyu: { len: 6000, rest: [[1, 4, -1.28, 0], [-13, 29, 0]], cr: 0, lean: 0.02, hx: 0, feet: [2, -3], still: 0.5, sway: [3, 6, 0.05, 2], free: true, out: 8,
+    /* a shrug bumps the axe higher on the shoulder */
+    m: [[4200, 0, 0, 0], [4450, 0, 5, -0.07], [4620, 0, -8, 0.16], [4800, 0, -3, 0.04], [4950, 0, 1, -0.04], [5200, 0, 0, 0]],
+    c: [[4200, 0], [4450, 6], [4620, -2], [4950, 2], [5200, 0]],
+    n: [[4250, 0], [4600, 0.16], [5000, 0]], snd: [[600, 'hum0'], [1600, 'hum1'], [2600, 'hum2'], [3500, 'hum0']] },
+  lubu: { len: 4000, rest: [[1, 9, -0.87, 14], [-7, 41, 0]], cr: -3.8, lean: -0.04, hx: 0, feet: [-5, 4], still: 1, free: true, plant: 54, out: 8,
+    /* a sentry made of clockwork: chin, halberd, shoulders, hips, one a second, each in a snap */
+    n: [[800, 0], [880, -0.22], [3800, -0.22], [3880, 0]],
+    m: [[1800, 0, 0, 0], [1880, 3, -5, 0.05], [3800, 3, -5, 0.05], [3880, 0, 0, 0]],
+    o: [[2800, 0, 0, 0], [2880, -4, -4, 0], [3800, -4, -4, 0], [3880, 0, 0, 0]],
+    l: [[2800, 0], [2880, -0.07], [3800, -0.07], [3880, 0]], beat: [880, 1880, 2880, 3880] },
+  enforcer: { len: 4000, rest: [[0, 0, 0, 0], [0, 0, 0]], cr: 4, lean: 0.08, hx: 0, feet: [5, -5], still: 0.4, sway: [2, 6, 0.04, 2],
+    /* dribbles a puck that is not there (tap, tap-tap), then looks up and chews */
+    m: [[500, 0, 0, 0], [680, 3, -5, -0.16], [820, 9, 0, 0.1], [1200, 9, 0, 0.1], [1340, 2, -5, -0.1], [1460, -5, 0, 0.16], [1560, 1, -5, -0.14], [1680, 8, 0, 0.1], [2000, 0, 0, 0]],
+    n: [[300, 0], [600, 0.2], [1750, 0.2], [2100, -0.24], [3500, -0.24], [3800, 0]], snd: [[820, 'tap'], [1460, 'tap'], [1680, 'tap']] },
+};
+
+/* follows how long each drawn fighter has stood still. rw: weight of the rest stance, iw: weight of the idle motion, it: place in the loop */
+function trackIdle(p, now) {
+  const I = IDLES[p.c];
+  if (!I || !(now > 0) || now === p.iNow) return;
+  const first = p.iNow === undefined, ms = first ? 0 : clamp(now - p.iNow, 0, 100);
+  p.iNow = now;
+  const salute = inIntro1() && game.pt >= IN_B && game.pt <= IN_VS + 8;
+  const up = p.g && p.af < 0 && !p.cr && !p.ex && !p.mount && !p.lootWep && !salute && !victoryOf(p);
+  const stand = up && p.st === ST.IDLE, carry = stand || (up && p.st === ST.WALK);
+  if (first) { p.iw = stand ? 1 : 0; p.rw = carry ? 1 : 0; p.it = 0; return; }
+  if (p.st === ST.HIT || p.st === ST.BLOCK || p.st === ST.HELD || p.st === ST.DOWN || p.st === ST.KO) { p.iw = p.rw = 0; return; }
+  const out = ms / ((p.st === ST.ATK && I.out || 4) * SIM_MS);
+  if (stand) {
+    if (p.iw <= 0) p.it = p.idx === 1 ? 240 : 0;
+    const was = p.it;
+    p.it = (p.it + ms) % I.len;
+    if (I.snd) for (const [t, name] of I.snd) if (was < t && p.it >= t) idleSound(p, name);
+  }
+  p.iw = clamp(p.iw + (stand ? ms / 380 : -out), 0, 1);
+  p.rw = clamp(p.rw + (carry ? ms / 260 : -out), 0, 1);
+}
+
+/* only in a live fight, and never when the two are close */
+function idleSound(p, name) {
+  const g = game;
+  if (!g || g.mode === 'story' || g.trailer || g.phase !== PHASE.FIGHT || g.players[p.idx] !== p || Math.abs(g.players[0].x - g.players[1].x) < 120) return;
+  if (name === 'tap') Sound.tone(420, 260, 0.05, 'triangle', 0.035);
+  else if (name === 'clink') Sound.tone(2100, 1900, 0.09, 'triangle', 0.025);
+  else if (name === 'pluck') Sound.tone(330, 326, 0.5, 'triangle', 0.04);
+  else if (name === 'hic') Sound.tone(380, 620, 0.07, 'sine', 0.035);
+  else { const f = [147, 165, 196][+name[3]]; Sound.tone(f, f, 0.7, 'sine', 0.035); }
+}
+
+/* what the idle adds to a fighter's pose right now, or null. Always null for the simulation (now = 0) */
+function idleMotion(p, now) {
+  const I = IDLES[p.c];
+  if (!I || !(now > 0) || !(p.rw > 0 || p.iw > 0)) return null;
+  const ease = w => w * w * (3 - 2 * w), iw = ease(p.iw), rw = ease(p.rw), t = p.it;
+  const at = (k, n) => (k ? sampleKeys(k, t) : [0, 0, 0].slice(0, n));
+  const turn = a => Math.atan2(Math.sin(a), Math.cos(a)); /* a finished full turn must not unwind while blending out */
+  const m = at(I.m, 3), o = at(I.o, 3), [rm, ro] = I.rest, [n, sx, sl, sd] = I.sway || [0, 0, 0, 0], a = TAU * n * t / I.len;
+  return {
+    I, t, iw, rw, still: 1 - iw * I.still,
+    m: [rm[0] * rw + m[0] * iw, rm[1] * rw + m[1] * iw, rm[2] * rw + turn(m[2]) * iw, rm[3] * rw],
+    o: [ro[0] * rw + o[0] * iw, ro[1] * rw + o[1] * iw, ro[2] * rw + turn(o[2]) * iw],
+    lean: (I.lean + at(I.l, 1)[0] + Math.sin(a) * sl) * iw, cr: (I.cr + at(I.c, 1)[0] + (1 - Math.cos(a * 2)) / 2 * sd) * iw,
+    hx: (I.hx + at(I.h, 1)[0] + Math.sin(a) * sx) * iw, ht: at(I.n, 1)[0] * iw, ff: I.feet[0] * iw, fb: I.feet[1] * iw,
+    skirt: Math.cos(a) * 0.035 * sx * iw,
+  };
+}
+
 function computePose(p, now) {
   const ch = CHAR[p.c], wd = WEAPONS[weaponId(p)];
   const kit = lootKit(p);
   const style = kit || ch;
   const A = p.af >= 0 ? moveOf(p) : null;
+  const IM = idleMotion(p, now);
   let m, o, lean, GA = null;
   const VD = victoryOf(p), VP = VD ? victoryPose(p, VD, style, now) : null;
   if (VP) {
@@ -928,7 +1144,7 @@ function computePose(p, now) {
     m = GA.m; o = GA.o; lean = GA.lean;
   } else {
     m = style.idle.main.slice(); o = style.idle.off.slice(); lean = style.idle.lean;
-    const br = Math.sin(now * 0.004 + p.idx * 2);
+    const br = Math.sin(now * 0.004 + p.idx * 2) * (IM ? IM.still : 1);
     m[1] += br * 1.5; m[2] += br * 0.04; o[1] += br * 1.2;
     if (p.ex) { const pant = Math.sin(now * 0.012); lean += 0.24 + pant * 0.04; m[1] += 9 + pant * 2; o[1] += 9 + pant * 2; }
     if (inIntro1() && p.st === ST.IDLE) {
@@ -936,7 +1152,7 @@ function computePose(p, now) {
       const t = game.pt, s = clamp(Math.min((t - IN_B) / 12, (IN_VS + 8 - t) / 14), 0, 1), e = s * s * (3 - 2 * s);
       if (e > 0) {
         m[0] += (4 - m[0]) * e; m[1] += (-42 - m[1]) * e; m[2] += (nearAngle(-1.45, m[2]) - m[2]) * e;
-        if (weaponId(p) === 'twin') { o[0] += (14 - o[0]) * e; o[1] += (-36 - o[1]) * e; o[2] += (nearAngle(-1.2, o[2]) - o[2]) * e; }
+        if (wd.dual) { o[0] += (14 - o[0]) * e; o[1] += (-36 - o[1]) * e; o[2] += (nearAngle(-1.2, o[2]) - o[2]) * e; }
         lean -= 0.1 * e;
       }
     }
@@ -947,10 +1163,10 @@ function computePose(p, now) {
     }
   }
 
-  let bob = 0, crouch = 0;
+  let bob = 0, crouch = 0, LP = null; /* LP: pose of the loser in an execution */
   switch (p.st) {
     case ST.WALK: bob = -Math.abs(Math.sin(p.wp)) * 3; lean += 0.07 * Math.sign(p.vx * p.f); break;
-    case ST.IDLE: bob = Math.sin(now * 0.004 + p.idx * 2) * 1.2; crouch = 2; break;
+    case ST.IDLE: bob = Math.sin(now * 0.004 + p.idx * 2) * 1.2 * (IM ? IM.still : 1); crouch = 2; break;
     case ST.HIT:
       if (p.dz > 0 && p.g) {
         /* dazed: swaying on the spot, arms hanging */
@@ -962,7 +1178,8 @@ function computePose(p, now) {
     case ST.KO: case ST.DOWN: lean -= 0.5; m = [10, 26, 0.9]; o = [-20, 6, 0.3]; break;
     case ST.HELD: {
       const hp = heldPath(game && game.players[1 - p.idx]);
-      if (hp && hp.tag === 'kneel') { lean = 0.35 - hp.k * 0.25; crouch = 30 * hp.k; m = [6, 30, 1.3]; o = [-6, 30, 0.3]; }
+      if (hp && hp.S) { LP = loserPose(hp.S, game.players[1 - p.idx].gt); m = [LP[0], LP[1], 1.1]; o = [LP[2], LP[3], 0.3]; lean = LP[4]; crouch = LP[5]; }
+      else if (hp && hp.tag === 'kneel') { lean = 0.35 - hp.k * 0.25; crouch = 30 * hp.k; m = [6, 30, 1.3]; o = [-6, 30, 0.3]; }
       else { lean = hp && hp.tag === 'gut' ? 0.5 : -0.25; m = [10, 28, 1.1]; o = [-14, 22, 0.3]; }
       break;
     }
@@ -973,14 +1190,21 @@ function computePose(p, now) {
   if (GA && GA.cr) crouch += GA.cr;
   const low = (p.cr && p.st !== ST.HIT && p.st !== ST.KO) || (A && A.crouch);
   if (low) { crouch += 24; lean += 0.1; }
+  if (IM) {
+    m = [m[0] + IM.m[0], m[1] + IM.m[1], m[2] + IM.m[2], (m[3] || 0) + IM.m[3]];
+    o = [o[0] + IM.o[0], o[1] + IM.o[1], (o[2] || 0) + IM.o[2]];
+    lean += IM.lean; crouch += IM.cr;
+  }
 
-  const hip = { x: 0, y: -SK.hip + crouch + bob - (VP ? VP.hop : 0) };
+  const hip = { x: IM ? IM.hx : 0, y: -SK.hip + crouch + bob - (VP ? VP.hop : 0) };
   const sh = { x: hip.x + Math.sin(lean) * SK.torso, y: hip.y - Math.cos(lean) * SK.torso };
-  const hd = { x: sh.x + Math.sin(lean * 1.1) * (SK.neck + SK.headR), y: sh.y - Math.cos(lean * 1.1) * (SK.neck + SK.headR) };
+  const tilt = IM && IM.ht ? IM.ht : LP ? LP[10] : GA && GA.ht ? GA.ht : 0, nk = lean * 1.1 + tilt * 0.6;
+  const hd = { x: sh.x + Math.sin(nk) * (SK.neck + SK.headR), y: sh.y - Math.cos(nk) * (SK.neck + SK.headR) };
 
   const mainArm = ik(sh.x, sh.y, sh.x + m[0], sh.y + m[1], SK.upper, SK.fore, 1);
   let w = m[2];
-  const grip = m[3] || 0;
+  let grip = m[3] || 0;
+  if (IM && IM.I.plant && IM.iw > 0) grip = mix(grip, -1 - mainArm.hy - IM.I.plant, IM.iw); /* the hand slides on the shaft, the shaft stays put */
   if (wd.rest && !A && (p.st === ST.IDLE || p.st === ST.WALK)) {
     const room = -3 - mainArm.hy; /* how far the hand is above the ground */
     if (Math.sin(w) * wd.rest > room) w = Math.asin(clamp(room / wd.rest, -1, 1));
@@ -988,8 +1212,8 @@ function computePose(p, now) {
   let offArm, ow;
   if (wd.grip2 !== null && p.st !== ST.HIT && p.st !== ST.KO && p.st !== ST.DOWN && p.st !== ST.HELD && !(A && A.offPunch) && !((p.st === ST.GRAB || VP) && !(GA && GA.two))) {
     ow = w;
-    const g2 = grip > 0 ? -14 : wd.grip2;
-    offArm = ik(sh.x, sh.y, mainArm.hx + Math.cos(w) * g2, mainArm.hy + Math.sin(w) * g2, SK.upper, SK.fore, 1);
+    const g2 = grip > 0 ? -14 : wd.grip2, fr = IM && IM.I.free ? IM.rw : 0;
+    offArm = ik(sh.x, sh.y, mix(mainArm.hx + Math.cos(w) * g2, sh.x + o[0], fr), mix(mainArm.hy + Math.sin(w) * g2, sh.y + o[1], fr), SK.upper, SK.fore, 1);
   } else {
     ow = o[2];
     offArm = ik(sh.x, sh.y, sh.x + o[0], sh.y + o[1], SK.upper, SK.fore, 1);
@@ -1018,14 +1242,20 @@ function computePose(p, now) {
     ff = sampleKeys(A.legK, p.af);
     fb = A.tuck ? A.tuck.slice() : [-16, 0];
   }
-  if (GA && GA.ff && p.g) { ff = GA.ff; fb = GA.fb || [-16, 0]; }
+  if (GA && GA.ff && (p.g || GA.air)) { ff = GA.ff; fb = GA.fb || [-16, 0]; }
   if (VP && VP.hop) { ff = [ff[0], ff[1] - VP.hop]; fb = [fb[0], fb[1] - VP.hop]; }
-  if (p.st === ST.HELD) { ff = [8, 0]; fb = [-10, 0]; const hp = heldPath(game && game.players[1 - p.idx]); if (hp && hp.tag === 'kneel') { ff = [22, 0]; fb = [-24, 0]; } }
+  if (p.st === ST.HELD) { ff = [8, 0]; fb = [-10, 0]; const hp = heldPath(game && game.players[1 - p.idx]); if (hp && hp.tag === 'kneel') { ff = [22, 0]; fb = [-24, 0]; } if (LP) { ff = [LP[6], LP[7]]; fb = [LP[8], LP[9]]; } }
+  if (IM && p.g) { ff = [ff[0] + IM.ff, ff[1]]; fb = [fb[0] + IM.fb, fb[1]]; }
+  if (wd.fist) {
+    /* bound fists point wherever the forearm points */
+    w = Math.atan2(mainArm.hy - mainArm.ey, mainArm.hx - mainArm.ex);
+    ow = Math.atan2(offArm.hy - offArm.ey, offArm.hx - offArm.ex);
+  }
   const legF = ik(hip.x, hip.y, ff[0], ff[1], SK.thigh, SK.shin, -1);
   const legB = ik(hip.x, hip.y, fb[0], fb[1], SK.thigh, SK.shin, -1);
 
   const pose = {
-    hip, sh, hd, lean, grip,
+    hip, sh, hd, lean, grip, ht: tilt, scn: GA && GA.scn || null,
     me: { x: mainArm.ex, y: mainArm.ey }, mh: { x: mainArm.hx, y: mainArm.hy }, w,
     oe: { x: offArm.ex, y: offArm.ey }, oh: { x: offArm.hx, y: offArm.hy }, ow,
     kf: { x: legF.ex, y: legF.ey }, ff: { x: legF.hx, y: legF.hy },
@@ -1033,6 +1263,7 @@ function computePose(p, now) {
   };
   if (GA && GA.drop) pose.drop = GA.drop;
   if (VP) pose.vic = VP;
+  if (IM) pose.idl = IM;
   const rot = A && A.rotK ? sampleKeys(A.rotK, p.af)[0] : GA && GA.rot ? GA.rot : 0;
   if (rot) rotatePose(pose, rot);
   return pose;
@@ -1107,7 +1338,7 @@ function makePlayer(idx, charId) {
     rx: 0, ry: GROUND, rz: 0, wp: 0, hpLag: maxHp, trails: {}, trailAf: -1, ghosts: [],
     mount: null, lootWep: null, jTap: 0, mountHit: null, mountTip: 0, drunk: 0, drunkRage: 0,
     gp: 0, gt: 0, lgc: 0, bg: 0, cr: 0, thr: 0, fin: 0, ex: 0, rg: 0, lk: 0,
-    sig: 0, lau: 0, jg: 0, ch: 0, gch: 0, lcn: 0,
+    sig: 0, lau: 0, jg: 0, ch: 0, gch: 0, lcn: 0, nfT: 0,
   };
   resetPlayer(p);
   return p;
@@ -1144,8 +1375,14 @@ function createGame(opts) {
     inputs: [newInput(), newInput()], pending: [], lastF: -1, seen: new Set(),
     ai: { t: 0, mode: 'approach', lvl: opts.cpu || 'normal' }, lastRecv: performance.now(), projs: [],
   };
-  if (opts.mode === 'practice' && AI_LEVELS[opts.cpu] && AI_LEVELS[opts.cpu].dmg !== 1) game.players[1].dmgMul = AI_LEVELS[opts.cpu].dmg;
+  setCpuDmg(game);
   setArena(arenaFor(opts));
+}
+
+/* how hard the CPU hits (the Easy one pulls its punches) */
+function setCpuDmg(g) {
+  const L = AI_LEVELS[g.ai.lvl];
+  g.players[1].dmgMul = g.mode === 'practice' && L && L.dmg !== 1 ? L.dmg : 0;
 }
 
 function emit(ev) {
@@ -1210,6 +1447,7 @@ function nextRound() {
     return;
   }
   g.round++;
+  if (easyHelp() && g.winner === 1) g.players[1].dmgMul = EASY_DMG_LOST; /* the Easy CPU goes easier on a player who lost a round */
   g.phase = PHASE.INTRO; g.pt = 0; g.winner = -1;
   for (const p of g.players) resetPlayer(p);
 }
@@ -1228,6 +1466,7 @@ function startVictory(g, mw) {
 /* rematch: scores wiped, the fighters walk in again */
 function rematch(g) {
   g.round = 1;
+  setCpuDmg(g);
   for (const p of g.players) { p.wins = 0; p.mp = 0; p.sig = 0; p.drunk = 0; resetPlayer(p); }
   g.phase = PHASE.INTRO; g.pt = 0; g.winner = -1;
   emit({ k: 'again' });
@@ -1258,7 +1497,9 @@ function sigGain(p, what) {
 const isHeavy = p => CHAR[p.c].fac === 'heavy';
 const isGrappler = p => CHAR[p.c].fac === 'grappler';
 const throwDmg = (p, d) => Math.round(d * (isGrappler(p) ? 1.3 : 1));
-const techWin = p => (isGrappler(p) ? 16 : TECH_WINDOW);
+/* help for new players: only against the Easy CPU and in the tutorial, never online */
+const easyHelp = () => !!game && game.mode === 'practice' && !game.trailer && (!!game.tut || game.ai.lvl === 'easy');
+const techWin = p => (easyHelp() && p.idx === 1 ? 36 : isGrappler(p) ? 16 : TECH_WINDOW);
 
 /* duels: which step of the fighter's light chain comes next (pressed again inside the chain window, or cancelled from the last step) */
 function duelChainIdx(p, chaining) {
@@ -1303,7 +1544,12 @@ function updatePlayer(p, inp, opp, ctrl) {
   }
   if (inp.ac !== p.lac) { p.lac = inp.ac; if (ctrl) p.ba = 8; }
   if (inp.dc !== p.ldc) { p.ldc = inp.dc; if (ctrl) p.bd = 6; }
-  if ((inp.sc | 0) !== p.lsc) { p.lsc = inp.sc | 0; if (ctrl) p.bsp = 8; }
+  if ((inp.sc | 0) !== p.lsc) {
+    p.lsc = inp.sc | 0;
+    if (ctrl) p.bsp = 8;
+    /* the special key always answers: without a full gauge it says so, once a second at most */
+    if (ctrl && !game.story && p.mp < METER_MAX && !opp.fin && !p.fin && !(game.frame < p.nfT) && !(p.af >= 0 && p.mv === 's')) { p.nfT = game.frame + 48; emit({ k: 'nofull', p: p.idx, x: r1(p.x), y: r1(p.y - 150) }); }
+  }
   if ((inp.uc | 0) !== p.luc) { p.luc = inp.uc | 0; if (ctrl) p.bu = 8; }
   if ((inp.gc | 0) !== p.lgc) { p.lgc = inp.gc | 0; if (ctrl) p.bg = 8; }
   if (!ctrl) p.bj = p.ba = p.bd = p.bsp = p.bu = p.bg = 0;
@@ -1383,6 +1629,7 @@ function updatePlayer(p, inp, opp, ctrl) {
         /* feint: the grab key cancels a heavy during its wind-up */
         p.bg = 0; p.af = -1; p.mv = 'n'; p.lk = 9; p.vx *= 0.4; mv = ch.attack;
         p.gd = Math.min(GUARD_MAX, p.gd + 6);
+        if (!opp.fin && !opp.dz && !opp.lau) opp.hit = Math.min(opp.hit, 2); /* a feint lets them go, or chain, feint, chain would never end */
         emit({ k: 'feint', p: p.idx, x: r1(p.x), y: r1(p.y - 128) });
       }
     }
@@ -1419,6 +1666,7 @@ function updatePlayer(p, inp, opp, ctrl) {
           p.drunkRage = Math.max(p.drunkRage || 0, 110);
         }
         startMove(p, 's');
+        p.nfT = game.frame + 48; /* pressing again while it starts is not a mistake */
         if (duel) game.hitstop = Math.max(game.hitstop, 34); /* the fight freezes for the cut-in */
         emit({ k: 'sp', p: p.idx, c: p.c });
       }
@@ -1437,7 +1685,10 @@ function updatePlayer(p, inp, opp, ctrl) {
         if (kind) {
           if (kind === 'j') p.ak = true;
           if (kind === 'n3' && !duel) { p.cs = CHAR[p.c].combo.length - 1; p.cw = 0; }
+          const chained = duel && p.g && (chainOK || p.cw > 0);
           startMove(p, kind);
+          /* a heavy or launcher out of a chain is never a sure hit: they get free in time to block it */
+          if (chained && !opp.fin && !opp.dz && !opp.lau) opp.hit = Math.min(opp.hit, firstActive(moveOf(p)) - 8);
           emit({ k: 'sw', p: p.idx, c: p.c, kick: kind === 'n3' || kind === 'bh' || kind === 'la' ? 0 : 1 });
         }
       }
@@ -1451,7 +1702,7 @@ function updatePlayer(p, inp, opp, ctrl) {
           if (kind === 'j') p.ak = true;
           startMove(p, kind);
           if (duel) p.cs = ci;
-          emit({ k: 'sw', p: p.idx, c: p.c, kick: kind === 'k' || kind === 'j' ? 1 : 0 });
+          emit({ k: 'sw', p: p.idx, c: p.c, kick: moveOf(p).arms[0] === 'foot' ? 1 : 0 });
         }
       }
     }
@@ -1461,7 +1712,9 @@ function updatePlayer(p, inp, opp, ctrl) {
       p.vy = -JUMP_V * ch.jump * (p.mount ? 1.2 : 1) * wobble;
       p.g = false;
     }
-    if (p.df <= 0 && !(p.af >= 0 && (moveOf(p).air || moveOf(p).hop))) {
+    const amv = p.af >= 0 ? moveOf(p) : null;
+    /* a leap carries the fighter until they land; after that their feet grip the sand again */
+    if (p.df <= 0 && !(amv && (amv.air || (amv.hop && !(p.g && p.af > amv.hop[0]))))) {
       const mspd = MOVE_SPEED * ch.speed * (p.mount ? 1.55 : 1);
       let target = dir * mspd;
       let zTarget = zdir * mspd * 0.92;
@@ -1757,6 +2010,7 @@ function damage(att, def, h, pt) {
       def.vx = dir * 3; def.vy = Math.max(def.vy, -3); def.inv = 22;
       att.hm[def.idx] = 0xffff;
       g.hitstop = 16;
+      for (const a of g.projs || []) a.dead = true; /* a shot still in the air must not beat the winner too */
       emit({ k: 'finish', t: def.idx, a: att.idx, x: r1(def.x), y: r1(def.y - 120) });
     } else knockOut(att, def, dir * 11, -13.5);
   }
@@ -1853,16 +2107,16 @@ const VICTORY = {
     o: [[10, 12, 12, 0], [18, 16, -4, 0], [22, 4, 2, 0], [27, 16, -6, 0], [31, 4, 2, 0], [37, 14, -4, 0], [46, 8, -42, 0], [104, 8, -42, 0], [120, 14, 14, 0]],
     lean: [[10, 0], [22, 0.06], [37, 0], [46, -0.22], [104, -0.22], [120, 0]],
     shake: [46, 100], snd: [[14, 'thud'], [22, 'thump'], [31, 'thump'], [46, 'roar']] },
-  /* Berserker: throws both arms wide and howls at the stands, then stamps forward */
+  /* Berserker: throws both axes wide and howls at the stands, then stamps forward */
   zhangfei: { quote: 'Bring a bigger one tomorrow.',
-    m: [[10, 16, -30, -1.2], [18, 6, -42, -1.75], [74, 6, -42, -1.75], [84, 26, -8, -0.5]],
-    o: [[10, -6, -24, 0], [18, -22, -34, 0], [74, -22, -34, 0], [84, -16, 10, 0]],
+    m: [[10, 20, -24, -1.2], [18, 25, -34, -1.0], [74, 25, -34, -1.0], [84, 32, 4, -0.7]],
+    o: [[10, -12, -22, -2.2], [18, -26, -32, -2.2], [74, -26, -32, -2.2], [84, -24, 12, -2.5]],
     lean: [[10, -0.05], [18, -0.3], [74, -0.3], [84, 0.22], [120, 0.16]],
     cr: [[0, 0], [74, 0], [84, 10], [120, 7]],
     shake: [18, 74], snd: [[18, 'roar'], [84, 'thud']] },
   /* Reveler: uncorks his wineskin, drinks deep, wipes his mouth and toasts the crowd */
   drunkfei: { quote: 'To the loser! He is buying.',
-    m: [[12, 14, 30, -1.5]],
+    m: [[12, -8, 34, 0]],
     o: [[10, 10, 8, 0], [22, 12, -22, 0], [70, 12, -24, 0], [80, 20, -6, 0], [90, 8, -18, 0], [98, 22, -10, 0], [112, 22, -40, 0], [150, 22, -40, 0], [170, 20, -36, 0]],
     lean: [[10, 0], [22, -0.3], [70, -0.34], [80, 0.05], [98, 0.08], [112, -0.12], [170, -0.1]],
     tilt: [[14, 0], [22, -2.65], [70, -2.65], [80, -0.3], [112, 0]],
@@ -1930,7 +2184,7 @@ function victoryPose(p, V, style, now) {
   };
 }
 
-/* ----------------------------- scenes: every fighter's own grab strike / punish (p) and execution (x) -----------------------------
+/* ----------------------------- scenes: every fighter's own grab strike / punish (p); executions are in EXEC below -----------------------------
  * Times are sim frames from the start of the scene. All positions are in the attacker's space (x forward, y up from the ground).
  *   m / o     main hand and off hand: [t, x, y, weaponAngle] relative to the shoulder
  *   two       [from, to]: frames during which the off hand grips the weapon (two-handed swings)
@@ -1947,15 +2201,6 @@ const SCN = {
       v: [[0, 38, 60, 0, 60], [10, 36, 60, 0, 60], [13, 40, 60, -0.12, 60], [20, 42, 60, 0.12, 60], [36, 44, 60, 0, 60], [37, 46, 62, -0.2, 60]],
       tag: [[12, 'gut']],
       hits: [[12, 0.3, 'cut'], [20, 0.3, 'cut']], end: [37, 9, -7, 'cut'] },
-    x: { name: 'Blade Storm', len: 84, ext: 80,
-      m: [[8, -6, -32, -2.4], [12, 36, 14, 0.8], [16, 6, -22, -2.2], [22, 36, 0, 0.1], [27, 10, 20, 1.2], [34, -4, -40, -1.75], [40, -2, -42, -1.7], [46, 34, 26, 1.15], [60, 32, 28, 1.2]],
-      o: [[6, 30, -8, 0], [10, 4, -28, -2.3], [17, 36, 12, 0.7], [20, 8, -20, -2.1], [27, 36, -4, -0.1], [34, 6, -40, -1.5], [40, 8, -42, -1.45], [46, 36, 22, 1.0], [60, 34, 24, 1.1]],
-      lean: [[8, -0.1], [12, 0.3], [27, 0.3], [34, -0.2], [40, -0.25], [46, 0.55], [60, 0.4]],
-      ay: [[30, 0], [38, 52], [42, 50], [46, 0]],
-      cr: [[28, 0], [31, 14], [34, 0], [46, 0], [48, 20], [64, 12], [80, 0]],
-      v: [[0, 38, 60, 0, 60], [12, 40, 60, -0.1, 60], [17, 42, 60, 0.1, 60], [22, 44, 60, -0.1, 60], [27, 46, 60, 0.1, 60], [45, 48, 60, 0, 60], [46, 50, 44, 0.4, 30]],
-      tag: [[12, 'gut'], [30, 'kneel']],
-      hits: [[12, 0, 'cut'], [17, 0, 'cut'], [22, 0, 'cut'], [27, 0, 'cut']], end: [46, 2.5, 7, 'cut'] },
   },
   guanyu: {
     p: { name: 'Knee and Cleave', len: 72, ext: 90, two: [16, 72],
@@ -1966,30 +2211,16 @@ const SCN = {
       v: [[0, 38, 60, 0, 60], [9, 34, 60, 0, 60], [16, 56, 60, 0, 60], [40, 58, 60, 0, 60], [43, 62, 16, 1.45, 14]],
       tag: [[9, 'gut']],
       hits: [[9, 0.25, 'bam']], end: [43, 3, -5, 'cut'] },
-    x: { name: 'Headsman', len: 84, ext: 70, two: [16, 84],
-      m: [[14, 12, -6, -1.4], [24, -14, -34, -2.6], [34, -18, -32, -2.9], [38, 30, -8, -0.5], [42, 30, 22, 0.9], [62, 30, 22, 0.9]],
-      o: [[8, 30, 0, 0], [14, 14, 10, 0]],
-      lean: [[8, 0.3], [14, 0], [24, -0.22], [34, -0.28], [38, 0.35], [42, 0.45], [60, 0.35]],
-      ff: [[0, 14, 0], [4, 10, -18], [7, 30, -44], [11, 16, 0], [84, 14, 0]],
-      v: [[0, 38, 60, 0, 60], [8, 28, 60, 0, 60], [22, 40, 60, 0, 60], [84, 40, 60, 0, 60]],
-      tag: [[7, 'gut'], [8, 'kneel']],
-      hits: [[7, 0, 'bam']], end: [38, 10.5, -16, 'cut'] },
   },
   zhangfei: {
-    p: { name: 'Skewer Toss', len: 66, ext: 80, bk: -80, two: [8, 66],
-      m: [[8, 14, -6, -1.45], [12, -8, 10, 0.12], [16, 34, 6, 0.05], [22, 30, 2, -0.25], [34, 6, -30, -1.5], [46, -30, -8, -3.45], [54, -26, 0, -3.3]],
-      o: [[6, 30, 0, 0]],
-      lean: [[8, 0.1], [12, -0.12], [16, 0.36], [24, 0.1], [34, -0.22], [46, -0.48], [56, -0.2]],
-      v: [[0, 38, 60, 0, 60], [10, 62, 60, 0, 60], [16, 64, 60, 0, 60], [22, 62, 70, 0.2, 60], [34, 8, 158, 1.3, 60], [46, -62, 18, 2.7, 24]],
-      tag: [[16, 'gut']],
-      hits: [[16, 0.35, 'stab']], end: [46, -4, -5, 'bam'] },
-    x: { name: 'Hoist', len: 86, ext: 90, two: [8, 86],
-      m: [[8, 14, -6, -1.45], [11, -8, 10, 0.12], [14, 34, 6, 0.05], [20, 30, 2, -0.2], [34, 14, -22, -1.2], [50, 14, -24, -1.25], [54, 34, -12, -0.55], [62, 36, 10, 0.25]],
-      o: [[6, 30, 0, 0]],
-      lean: [[8, 0.1], [11, -0.12], [14, 0.36], [22, 0.1], [34, -0.2], [50, -0.26], [54, 0.4], [64, 0.2]],
-      v: [[0, 38, 60, 0, 60], [8, 64, 60, 0, 60], [14, 66, 60, 0, 60], [20, 64, 70, 0.15, 60], [34, 44, 176, 0.6, 60], [50, 44, 176, 0.6, 60], [54, 70, 170, 0.9, 60]],
-      tag: [[14, 'gut']],
-      hits: [[14, 0, 'stab', 1], [38, 0, 'roar']], end: [54, 14, -8, 'cut'] },
+    /* two headbutts, then the butts of both axe handles */
+    p: { name: 'Hearth Greeting', len: 62, ext: 110,
+      m: [[6, 20, 8, -1.6], [28, 10, -6, -2.2], [34, -8, -6, -2.6], [38, 38, -6, -2.95], [46, 26, 10, -1.6]],
+      o: [[6, 30, -8, -1.9], [26, 26, -6, -2.0], [34, -12, 0, -2.6], [38, 38, 6, -2.95], [46, 10, 16, -2.4]],
+      lean: [[6, -0.35], [10, 0.7], [16, -0.3], [22, 0.72], [28, -0.1], [34, -0.4], [38, 0.5], [48, 0.1]],
+      ax: [[0, 0], [30, -6], [34, -10], [38, 22], [62, 22]],
+      v: [[0, 38, 60, 0, 60], [8, 26, 60, 0, 60], [10, 28, 60, -0.1, 60], [20, 26, 60, 0, 60], [22, 28, 60, -0.15, 60], [34, 34, 60, 0, 60], [38, 66, 62, -0.3, 60]],
+      hits: [[10, 0.25, 'bam'], [22, 0.25, 'bam']], end: [38, 10, -7, 'bam'] },
   },
   drunkfei: {
     p: { name: 'Bar Brawl', len: 60, ext: 110,
@@ -1998,12 +2229,6 @@ const SCN = {
       ax: [[0, 0], [30, -6], [34, -10], [38, 26], [60, 26]],
       v: [[0, 38, 60, 0, 60], [8, 26, 60, 0, 60], [10, 28, 60, -0.1, 60], [20, 26, 60, 0, 60], [22, 28, 60, -0.15, 60], [34, 30, 60, 0, 60], [38, 62, 62, -0.3, 60]],
       hits: [[10, 0.25, 'bam'], [22, 0.25, 'bam']], end: [38, 12, -7, 'bam'] },
-    x: { name: 'Last Call', len: 88, ext: 70, two: [30, 88],
-      m: [[26, 12, -2, -1.2], [32, -22, 18, 2.5], [36, -24, 20, 2.6], [40, 28, -22, -0.95], [46, 16, -36, -1.5], [60, 14, -34, -1.45]],
-      o: [[4, 30, -6, 0], [10, 10, -32, 0], [24, 10, -32, 0], [28, 14, 0, 0]],
-      lean: [[6, 0], [10, -0.4], [24, -0.45], [30, 0.2], [36, 0.35], [40, -0.1], [48, -0.3], [62, -0.1]],
-      v: [[0, 38, 60, 0, 60], [6, 44, 60, 0, 60], [12, 46, 60, 0.12, 60], [18, 46, 60, -0.12, 60], [24, 46, 60, 0.12, 60], [30, 46, 60, -0.1, 60], [39, 46, 60, 0, 60], [40, 48, 66, -0.3, 60]],
-      hits: [[16, 0, 'gulp']], end: [40, 5, -19, 'bam'] },
   },
   caocao: {
     p: { name: 'Sweep and Pin', len: 62, ext: 70,
@@ -2014,32 +2239,17 @@ const SCN = {
       ff: [[0, 14, 0], [6, -4, -2], [11, 50, -6], [15, 22, 0], [62, 14, 0]],
       v: [[0, 38, 60, 0, 60], [9, 38, 60, 0, 60], [18, 50, 14, -1.45, 14], [62, 50, 14, -1.45, 14]],
       hits: [[10, 0.25, 'bam']], end: [32, 0, -3, 'stab'] },
-    x: { name: 'Quick Draw', len: 94, ext: 150, bk: -30,
-      m: [[8, 4, 20, 2.7], [28, 2, 22, 2.75], [31, 40, -4, 0.0], [34, 38, -2, 0.05], [46, 30, 8, 0.6], [52, 26, 26, 1.3], [70, 22, 26, 1.35]],
-      o: [[6, 10, 16, 0], [28, 8, 22, 0], [31, -14, 10, 0], [52, -8, 20, 0]],
-      lean: [[8, 0.3], [28, 0.36], [31, 0.5], [36, 0.35], [46, 0.15], [54, 0.05]],
-      cr: [[0, 0], [10, 16], [28, 18], [31, 20], [40, 14], [54, 0]],
-      ax: [[0, 0], [10, -18], [28, -20], [31, 112], [94, 112]],
-      v: [[0, 38, 60, 0, 60], [10, 40, 60, 0, 60], [94, 40, 60, 0, 60]],
-      tag: [[30, 'gut']],
-      hits: [[30, 0, 'cut', 1]], end: [52, -1.5, -3, 'cut'] },
   },
   zhaoyun: {
-    p: { name: 'Gale Flurry', len: 60, ext: 110, two: [8, 60],
-      m: [[8, 14, -6, -1.45], [10, 0, 8, 0.02], [12, 34, 0, -0.04], [15, 4, 8, 0.1], [17, 34, 8, 0.1], [20, 4, 4, -0.1], [22, 34, -8, -0.16], [25, 4, 10, 0.05], [27, 36, 2, 0], [33, -8, 26, 0.95], [38, 28, -28, -1.15], [46, 20, -34, -1.4]],
-      o: [[6, 30, 0, 0]],
-      lean: [[8, 0.1], [12, 0.3], [27, 0.32], [33, -0.05], [38, 0.22], [48, 0.05]],
-      v: [[0, 38, 60, 0, 60], [8, 76, 60, 0, 60], [12, 78, 60, -0.06, 60], [17, 80, 60, 0.06, 60], [22, 82, 60, -0.06, 60], [27, 84, 60, 0.06, 60], [37, 86, 60, 0, 60], [38, 88, 64, -0.2, 60]],
-      tag: [[12, 'gut']],
-      hits: [[12, 0.15, 'stab'], [17, 0.15, 'stab'], [22, 0.15, 'stab'], [27, 0.15, 'stab']], end: [38, 7, -11, 'cut'] },
-    x: { name: 'Skyfall', len: 86, ext: 130, two: [6, 86],
-      m: [[6, 14, -6, -1.45], [9, -6, 28, 0.9], [13, 30, -28, -1.15], [22, 12, -36, -1.5], [32, -8, -34, -2.1], [38, 30, 12, 0.95], [50, 28, 18, 1.05], [62, 20, 10, 0.4]],
-      o: [[5, 30, 0, 0]],
-      lean: [[6, 0.1], [9, 0.3], [13, 0.1], [22, -0.15], [32, -0.3], [38, 0.5], [50, 0.4], [62, 0.1]],
-      ay: [[18, 0], [32, 150], [37, 158], [39, 150], [52, 0]],
-      ax: [[0, 0], [18, 0], [34, 34], [52, 40], [86, 40]],
-      v: [[0, 38, 60, 0, 60], [11, 44, 60, 0, 60], [13, 46, 70, -0.2, 60], [30, 70, 228, -2.6, 60], [37, 76, 222, -3.3, 60], [38, 80, 205, -3.5, 60]],
-      hits: [[12, 0, 'cut', 1]], end: [38, 6, 15, 'stab'] },
+    /* twists the arm, raps them twice with the pommel, marches them two steps and shoves them away */
+    p: { name: 'Under Arrest', len: 64, ext: 120,
+      m: [[8, 10, -28, -1.8], [13, 8, -30, -2.2], [16, 33, -18, -2.7], [21, 8, -32, -2.2], [26, 33, -18, -2.7], [34, 2, 20, -1.0], [52, 8, 24, -0.5]],
+      o: [[6, 30, 0, 0], [30, 30, 2, 0], [42, 28, 4, 0], [46, 43, -4, 0], [54, 32, 0, 0]],
+      lean: [[8, 0.05], [13, -0.1], [16, 0.24], [21, 0.02], [26, 0.26], [34, 0.12], [42, 0.08], [46, 0.34], [56, 0.05]],
+      ff: [[0, 14, 0], [28, 14, 0], [32, 22, -9], [36, 12, 0], [40, 24, -9], [45, 22, 0], [64, 14, 0]],
+      ax: [[0, 0], [28, 0], [45, 36], [64, 36]],
+      v: [[0, 38, 60, 0, 60], [8, 46, 60, 0.2, 60], [15, 46, 60, 0.16, 60], [17, 49, 60, -0.1, 60], [25, 46, 60, 0.16, 60], [27, 49, 60, -0.12, 60], [32, 46, 60, 0.2, 60], [45, 82, 60, 0.2, 60], [46, 90, 60, -0.15, 60]],
+      hits: [[16, 0.3, 'bam'], [26, 0.3, 'bam']], end: [46, 8, -5, 'bam'] },
   },
   lubu: {
     p: { name: 'Throat Slam', len: 62, ext: 70,
@@ -2049,14 +2259,6 @@ const SCN = {
       v: [[0, 38, 60, 0, 60], [8, 26, 60, 0, 60], [26, 2, 140, 1.571, 60], [36, 2, 140, 1.571, 60], [42, 54, 10, 1.571, 8]],
       tag: [[7, 'gut'], [14, 'held']],
       hits: [[7, 0.25, 'bam']], end: [42, 3, -5, 'bam'] },
-    x: { name: 'Home Run', len: 84, ext: 80, two: [28, 84],
-      m: [[26, 14, -6, -1.45], [31, -26, -8, -2.85], [36, -28, -6, -3.0], [40, 36, -10, -0.15], [44, 28, 12, 0.9], [60, 26, 14, 0.95]],
-      o: [[8, 30, 0, 0], [20, 22, -40, 0], [25, 26, -50, 0], [28, 10, -20, 0]],
-      lean: [[8, 0.3], [20, -0.1], [25, -0.15], [31, -0.3], [36, -0.36], [40, 0.42], [46, 0.3], [62, 0.1]],
-      ff: [[0, 14, 0], [4, 10, -18], [7, 30, -44], [11, 16, 0], [84, 14, 0]],
-      v: [[0, 38, 60, 0, 60], [8, 30, 60, 0, 60], [20, 30, 118, 0.3, 60], [30, 36, 176, 1.3, 60], [36, 42, 150, 2.0, 60], [39, 48, 112, 2.5, 60], [40, 52, 108, 2.6, 60]],
-      tag: [[7, 'gut'], [12, 'held']],
-      hits: [[7, 0, 'bam']], end: [40, 18, -9, 'bam'] },
   },
   huangzhong: {
     p: { name: 'Point Blank', len: 58, ext: 150,
@@ -2067,14 +2269,6 @@ const SCN = {
       v: [[0, 38, 60, 0, 60], [8, 40, 60, 0, 60], [18, 112, 60, 0, 60], [31, 116, 60, 0, 60], [32, 120, 62, -0.2, 60]],
       tag: [[9, 'gut']],
       hits: [[9, 0.3, 'bam']], end: [32, 11, -5, 'shot'] },
-    x: { name: 'Pincushion', len: 96, ext: 190,
-      m: [[10, 16, -4, -0.55], [18, 34, -8, 0], [52, 34, -8, 0], [60, 32, -4, 0]],
-      o: [[6, 30, -4, 0], [12, 10, 6, 0], [18, 30, -6, 0], [32, 2, -10, 0], [36, 2, -10, 0], [38, 26, -6, 0], [41, 2, -10, 0], [43, 2, -10, 0], [45, 26, -6, 0], [49, 2, -10, 0], [52, 2, -10, 0], [56, 24, -4, 0]],
-      lean: [[6, 0.1], [9, -0.25], [14, 0], [18, -0.08], [52, -0.12], [60, -0.04]],
-      ff: [[0, 14, 0], [5, 10, -20], [9, 50, -52], [14, 16, 0], [96, 14, 0]],
-      v: [[0, 38, 60, 0, 60], [8, 40, 60, 0, 60], [20, 150, 60, 0, 60], [36, 152, 60, 0, 60], [38, 158, 60, -0.12, 60], [44, 160, 60, -0.05, 60], [46, 166, 60, -0.18, 60], [51, 168, 60, -0.1, 60], [52, 172, 62, -0.25, 60]],
-      tag: [[9, 'gut'], [22, 'held']],
-      hits: [[9, 0, 'bam'], [37, 0, 'shot'], [45, 0, 'shot']], end: [52, 10, -6, 'shot'] },
   },
   enforcer: {
     /* stick and gloves hit the sand (`drop`: from which frame to which), both fists fly, then he scoops the stick back up */
@@ -2085,56 +2279,681 @@ const SCN = {
       cr: [[0, 0], [45, 0], [51, 38], [55, 40], [62, 0]],
       v: [[0, 38, 60, 0, 60], [8, 30, 60, 0, 60], [11, 32, 60, -0.1, 60], [17, 30, 60, 0.02, 60], [18, 32, 60, -0.12, 60], [24, 30, 60, 0, 60], [25, 33, 60, -0.14, 60], [35, 32, 60, 0, 60], [36, 36, 70, -0.5, 60]],
       hits: [[11, 0.2, 'bam'], [18, 0.2, 'bam'], [25, 0.2, 'bam']], end: [36, 4, -11, 'bam'] },
-    x: { name: 'Top Shelf', len: 84, ext: 80, two: [16, 84],
-      m: [[14, 12, -6, -1.4], [24, -16, -30, -2.5], [36, -22, -28, -2.8], [40, 20, 24, 1.0], [43, 34, 6, 0.2], [48, 30, -26, -0.9], [62, 26, -30, -1.1]],
-      o: [[8, 30, 0, 0], [14, 14, 10, 0]],
-      lean: [[8, 0.3], [14, 0], [24, -0.2], [36, -0.3], [40, 0.45], [44, 0.4], [50, 0.1], [62, 0]],
-      ff: [[0, 14, 0], [4, 10, -18], [7, 30, -44], [11, 16, 0], [84, 14, 0]],
-      v: [[0, 38, 60, 0, 60], [8, 28, 60, 0, 60], [22, 46, 60, 0, 60], [84, 46, 60, 0, 60]],
-      tag: [[7, 'gut'], [8, 'kneel']],
-      hits: [[7, 0, 'bam']], end: [41, 19, -10, 'bam'] },
   },
+};
+/* ----------------------------- executions: two for every hero (D, down + D) -----------------------------
+ * Same keys as the scenes above, plus:
+ *   bk        room needed behind the attacker.  If there is no room in front the attacker swings the loser round and plays it the other way
+ *   turn, vf  [t, 1 or -1] which way the attacker / the loser looks (1 = at each other)
+ *   walk, vw  [from, to] frames in which the attacker's / the loser's legs walk as they move
+ *   under     [from, to] the attacker passes behind the loser.  hide  the attacker is out of sight
+ *   away, back, staff   frames in which the weapon is put away / slung on the back / the vine staff is in the off hand
+ *   bow       [from, to, angle]: the bow is aimed.  nock: an arrow is on the string.  ht: head tilt
+ *   tag       [t, pose from LOSER, steps to blend].  quake, shake  frames in which the loser trembles / shakes their head
+ *   lost      from this frame on the weapon is out of the hand until the next round
+ *   hits, end one more value: the height of the effect.  Kinds tap, ink, soft and dust draw no blood
+ *   draw      props, in scene space (x forward from where it began, y down from the sand). over = in front of the fighters
+ *   cue       [t, what to play or pop up]. Both screens run draw and cue from the packed frame counter `gt` */
+const LOSER = {
+  /*       main hand, off hand, lean, crouch, front foot, back foot, head tilt */
+  held:   [10, 28, -14, 22, -0.25, 0, 8, 0, -10, 0, 0],
+  gut:    [10, 28, -14, 22, 0.5, 0, 8, 0, -10, 0, 0.2],
+  stand:  [9, 38, -5, 39, 0.03, 0, 9, 0, -8, 0, 0],
+  stiff:  [3, 42, -3, 42, 0, -2, 4, 0, -3, 0, 0],
+  look:   [17, 20, 3, 24, -0.08, 4, 12, 0, -11, 0, 0],
+  knees:  [8, 34, -6, 36, 0.12, 25, -20, -1, -25, -1, 0.3],
+  sit:    [-14, 35, -19, 34, -0.2, 45, 46, -2, 40, -2, 0.15],
+  bench:  [18, 30, 12, 33, 0.42, 26, 24, 0, 17, 0, 0.5],
+  trudge: [5, 41, 1, 42, 0.26, 0, 8, 0, -8, 0, 0.5],
+  wrap:   [8, 30, 3, 33, 0, 0, 5, 0, -4, 0, 0],
+  yank:   [43, 4, -10, 26, 0.12, 2, 12, 0, -12, 0, 0],
+  shrug:  [24, 10, -22, 12, -0.06, 0, 9, 0, -9, 0, -0.1],
+  pat1:   [9, 10, 5, 34, 0.18, 2, 9, 0, -9, 0, 0.45],
+  pat2:   [5, 32, 10, 12, 0.22, 4, 9, 0, -9, 0, 0.5],
+  faint:  [10, -20, -20, 20, -0.22, 2, 8, 0, -10, 0, -0.35],
+  grope:  [30, 2, 25, 12, -0.04, 3, 11, 0, -11, 0, 0],
+  flat:   [-12, 36, 14, 38, 0, -1, 5, -1, -4, -1, 0],
+  fling:  [24, -32, -24, -30, -0.1, 2, 17, -4, -15, -6, 0],
+  pipes:  [36, 10, 31, -2, 0.05, 2, -32, -22, -20, -8, -0.25],
+  pipes2: [38, 3, 26, -14, -0.12, 2, -40, -38, -31, -24, -0.55],
+  limp:   [34, 14, 33, 8, 0.2, 2, 20, -10, 15, -8, 0.5],
+};
+const inSpan = (r, t) => !!r && t >= r[0] && t <= r[1];
+const stepAt = (keys, t) => { let v = 1; if (keys) for (const k of keys) if (t >= k[0]) v = k[1]; return v; };
+/* 0 before a, 1 after b */
+const part01 = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
+
+/* the loser's pose in an execution: each named pose blends in from the one before */
+function loserPose(S, t) {
+  let cur = LOSER.held;
+  for (const [t0, name, n = 6] of S.tag) {
+    if (t < t0) break;
+    const b = LOSER[name], a = cur, k = ease01((t - t0 + 1) / n);
+    cur = k >= 1 ? b : b.map((v, i) => mix(a[i], v, k));
+  }
+  const q = cur.slice();
+  if (inSpan(S.quake, t)) { q[0] += Math.sin(t * 2.6) * 1.6; q[2] += Math.cos(t * 2.9) * 1.6; q[10] += Math.sin(t * 2.2) * 0.05; }
+  if (inSpan(S.shake, t)) q[10] += Math.sin(t * 0.75) * 0.34;
+  if (inSpan(S.vw, t)) { const l = sceneLegs(sampleKeys(S.v, t)[0] * -stepAt(S.vf, t)); q[6] = l[0][0]; q[7] = l[0][1]; q[8] = l[1][0]; q[9] = l[1][1]; }
+  return q;
+}
+
+/* walking legs from the distance covered, so feet do not slide whatever the pace */
+function sceneLegs(dist) {
+  const a = dist * 0.11, s = Math.sin(a), c = Math.cos(a);
+  return [[3 + s * 15, -Math.max(0, c) * 9], [-3 - s * 15, -Math.max(0, -c) * 9]];
+}
+
+/* ---- small props, all drawn around (x, y) ---- */
+function puffs(c, x, y, k, size, rgb) {
+  if (k <= 0 || k >= 1) return;
+  for (let i = 0; i < 9; i++) {
+    const a = i * 2.4, d = size * (0.25 + 0.75 * k) * (0.4 + (i % 3) * 0.3);
+    c.fillStyle = `rgba(${rgb},${(0.8 * (1 - k)).toFixed(3)})`;
+    c.beginPath(); c.arc(x + Math.cos(a) * d, y + Math.sin(a) * d * 0.9 - k * 14, size * (0.3 + 0.28 * k), 0, TAU); c.fill();
+  }
+}
+function sceneText(c, s, txt, x, y, size, col, a = 1) {
+  c.save(); c.font = `italic 800 ${size}px ${HEAD}`; c.globalAlpha *= clamp(a, 0, 1);
+  /* near the arena edge the words move inwards, so they can always be read */
+  const half = c.measureText(txt).width / 2 + 12, out = 1 - 1 / (1 + fx.zoom), wx = clamp(s.wx(x), fx.zx * out + half, W - (W - fx.zx) * out - half);
+  c.translate((wx - s.org) * s.dir, y); c.scale(s.dir, 1);
+  c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+  c.lineWidth = 4; c.strokeStyle = PAPER_LIGHT; c.strokeText(txt, 0, 0); c.fillStyle = col; c.fillText(txt, 0, 0);
+  c.restore();
+}
+function shape(c, pts, fill, w = 1.4) {
+  c.beginPath(); pts.forEach(q => c.lineTo(q[0], q[1])); c.closePath(); c.fillStyle = fill; c.fill();
+  if (w) { c.strokeStyle = INK; c.lineWidth = w; c.stroke(); }
+}
+function blob(c, x, y, rx, ry, fill, w = 1.4, rot = 0) {
+  c.beginPath(); c.ellipse(x, y, rx, ry, rot, 0, TAU); c.fillStyle = fill; c.fill();
+  if (w) { c.strokeStyle = INK; c.lineWidth = w; c.stroke(); }
+}
+function at(c, x, y, rot, fn) { c.save(); c.translate(x, y); c.rotate(rot); fn(); c.restore(); }
+function flyArrow(c, x, y, ang) { at(c, x, y, ang, () => { c.scale(1.5, 1.5); strokeLine(c, -27, 0, 0, 0, INK, 3.2); drawArrow(c, { x: 0, y: 0, vx: 1, vy: 0 }); }); }
+function noteMark(c, s, x, y, a) {
+  c.save(); c.globalAlpha *= clamp(a, 0, 1); c.translate(x, y); c.scale(s.dir * 1.7, 1.7);
+  blob(c, 0, 0, 3.4, 2.6, INK, 0, -0.4); strokeLine(c, 2.8, -0.6, 2.8, -11, INK, 1.6); strokeLine(c, 2.8, -11, 7, -7.5, INK, 2);
+  c.restore();
+}
+/* a feather, stone, coin or scrap that falls under its own weight: [x, y] after n steps, resting on the sand */
+function tossed(x, y, vx, vy, n, rest = 3) {
+  const G = 0.75, yy = y + vy * n + G * n * n / 2;
+  if (yy <= -rest) return [x + vx * n, yy, n];
+  const stop = (-vy + Math.sqrt(vy * vy + 2 * G * (-rest - y))) / G;
+  return [x + vx * stop, -rest, stop];
+}
+const knock = f => { Sound.tone(f, f * 0.6, 0.07, 'triangle', 0.3); Sound.noise(0.05, 2400, 900, 1.5, 0.25); };
+const whoosh = () => Sound.swing(true);
+const sand = (s, x, n = 8, y = 0) => {
+  for (let i = 0; i < n; i++) fx.parts.push({ x: s.wx(x) + (Math.random() - 0.5) * 24, y: GROUND + y - 2, vx: (Math.random() - 0.5) * 4, vy: -Math.random() * 2.6, r: 2.5 + Math.random() * 3.5, life: 24, max: 24, col: 'rgba(170,130,84,', g: 0.02 });
+};
+
+const STAND = [0, 38, 60, 0, 60];
+const EXEC = {
+  liubei: [
+    /* gone in a puff of smoke; three strokes of ink; he kneels behind them and they fall on the click of the scabbard */
+    { name: 'Quiet Ink', len: 124, ext: 170, hide: [9, 69], away: [90, 124],
+      m: [[8, 12, -14, -1.2], [66, 38, 10, 0.25], [76, 38, 10, 0.25], [85, -2, -28, 1.95], [91, -6, -22, 2.0], [98, 12, 22, 2.0], [116, 12, 22, 2.0]],
+      o: [[8, 14, -18, -1.4], [66, 30, 22, 0.5], [74, 30, 22, 0.5], [83, -4, -26, 2.05], [90, -8, -20, 2.1], [98, 14, 26, 2.1], [116, 14, 26, 2.1]],
+      lean: [[8, 0.1], [66, 0.35], [76, 0.3], [90, 0.02], [100, 0.1], [116, 0.06]], ht: [[0, 0], [92, 0], [98, 0.3], [124, 0.2]],
+      cr: [[0, 0], [8, 10], [66, 25], [114, 25], [124, 0]], ff: [[0, 14, 0], [64, 18, 0], [116, 18, 0], [124, 14, 0]], fb: [[0, -14, 0], [64, -24, -1], [116, -24, -1], [124, -12, 0]],
+      ax: [[0, 0], [12, 0], [60, 128], [124, 128]],
+      v: [STAND, [12, 46, 4, 0, 4], [92, 46, 60, 0, 60]], vf: [[20, -1], [31, 1], [42, -1], [66, 1]],
+      tag: [[6, 'look'], [42, 'held', 3], [48, 'gut', 2], [54, 'held', 2], [60, 'stiff', 4]], quake: [8, 40],
+      hits: [[43, 0, 'ink', 0, 80], [50, 0, 'ink', 0, 60], [57, 0, 'ink', 0, 90]], end: [92, -3, -2, 'ink', 70],
+      draw(c, s, over) {
+        const t = s.t;
+        if (!over) return;
+        puffs(c, 0, -56, part01(t, 6, 34), 46, '70,70,78'); puffs(c, 128, -44, part01(t, 62, 88), 34, '70,70,78');
+        /* each stroke runs across the whole picture, thick in the middle like a brush, then dries away */
+        [[43, -0.32, -66], [50, 0.24, -58], [57, -0.06, -84]].forEach(([t0, a, y], i) => {
+          if (t < t0 || t > 76) return;
+          const k = part01(t, t0 - 1, t0 + 4), L = 620, x1 = -L + 2 * L * k;
+          c.save(); c.translate(46, y); c.rotate(i === 1 ? a + Math.PI : a); c.globalAlpha = 1 - part01(t, 62, 76);
+          c.fillStyle = '#15110f'; c.beginPath(); c.moveTo(-L, 0); c.quadraticCurveTo(0, -9, x1, 0); c.quadraticCurveTo(0, 5, -L, 0); c.fill();
+          for (let j = 0; j < 7; j++) { const q = -240 + j * 83; if (q < x1) { c.beginPath(); c.arc(q, 10 + (j * 37 % 17), 1.5 + j % 3, 0, TAU); c.fill(); } }
+          c.restore();
+        });
+        const f = part01(t, 91, 97);
+        if (f > 0 && f < 1) at(c, 120, -84, 0, () => { for (let i = 0; i < 8; i++) at(c, 0, 0, i * 0.785, () => strokeLine(c, 5 + f * 6, 0, 11 + f * 10, 0, '#fff6d0', 2)); });
+      },
+      cue: [[8, () => Sound.noise(0.4, 900, 200, 0.6, 0.5)], [43, whoosh], [50, whoosh], [57, whoosh], [64, () => Sound.noise(0.3, 500, 200, 0.6, 0.25)], [91, () => { Sound.tone(2300, 2100, 0.1, 'triangle', 0.3); Sound.tone(900, 700, 0.05, 'square', 0.12); }]] },
+    /* ropes them with his red sash, runs rings round them, and pulls */
+    { name: 'Red Thread', len: 126, ext: 160, bk: -70, away: [4, 120],
+      m: [[8, 26, 6, 0], [18, 18, -6, 0], [26, 24, 4, 0], [78, 34, -2, 0], [84, -14, 10, 0], [92, -22, 0, 0], [100, -10, 26, 0], [116, 8, 24, 0]],
+      o: [[8, 36, 6, 0], [18, 24, 6, 0], [26, -12, 14, 0], [78, 38, 4, 0], [84, -6, 14, 0], [92, -14, 8, 0], [100, 12, 24, 0]],
+      lean: [[10, 0.1], [22, -0.05], [28, 0.42], [72, 0.42], [78, 0.3], [84, -0.4], [94, -0.34], [104, 0]],
+      ax: [[0, 0], [8, 0], [24, -34], [34, 124], [44, -34], [54, 124], [64, -34], [74, -36], [84, -46], [126, -46]],
+      turn: [[34, -1], [44, 1], [54, -1], [64, 1]], under: [[34, 44], [54, 64]], walk: [[8, 74]],
+      v: [STAND, [12, 46, 4, 0, 4], [78, 46, 4, 0, 4], [84, 40, 4, -0.12, 4], [92, 44, 4, 0.05, 4]],
+      vf: [[80, -1], [82, 1], [84, -1], [86, 1], [87, -1], [88, 1], [89, -1], [90, 1], [91, -1], [92, 1]],
+      tag: [[8, 'yank'], [34, 'wrap', 10]], quake: [30, 78],
+      hits: [[84, 0, 'tap', 0, 70]], end: [92, 3, -5, 'soft', 60],
+      draw(c, s, over) {
+        const t = s.t, hand = s.a('mh'), wr = s.v('mh'), hip = s.v('hip'), sh = s.v('sh');
+        const n = t < 84 ? 6 * part01(t, 28, 66) : 6 * (1 - part01(t, 84, 92));
+        const line = (x0, y0, x1, y1, sag) => { for (const [col, w] of [[INK, 5.4], ['#d0281e', 3.4]]) { c.strokeStyle = col; c.lineWidth = w; c.lineCap = 'round'; c.beginPath(); c.moveTo(x0, y0); c.quadraticCurveTo((x0 + x1) / 2, (y0 + y1) / 2 + sag, x1, y1); c.stroke(); } };
+        if (over) for (let i = 0; i < Math.ceil(n); i++) {
+          /* the winding: one band for each half turn he has run */
+          const k = 0.05 + i * 0.17, x = mix(hip.x, sh.x, k), y = mix(hip.y, sh.y, k), w = 13 * Math.min(1, n - i);
+          line(x - w, y + 2, x + w, y - 3, 7);
+        }
+        const behind = t < 64 && (inSpan([34, 44], t) || inSpan([54, 64], t));
+        if (over === behind || t < 6) return;
+        if (t < 92) { const a = t < 30 ? wr : { x: 46, y: (hip.y + sh.y) / 2 }; line(hand.x, hand.y, mix(hand.x, a.x, part01(t, 6, 14)), mix(hand.y, a.y, part01(t, 6, 14)), t < 78 ? 12 : 0); }
+        else if (t < 104) { const k = part01(t, 92, 102); line(hand.x, hand.y, hand.x + 92 * (1 - k), hand.y - 30 * Math.sin(k * 3) + 10, 24 * Math.sin(t)); }
+      },
+      cue: [[10, () => Sound.noise(0.16, 1500, 3200, 1, 0.25)], [28, () => Sound.dash()], [38, () => Sound.dash()], [48, () => Sound.dash()], [58, () => Sound.dash()], [84, () => { Sound.noise(0.5, 500, 3600, 1.2, 0.4); Sound.tone(300, 1300, 0.35, 'sine', 0.2); }], [93, () => Sound.noise(0.06, 5000, 2500, 1, 0.5)]] },
+  ],
+
+  zhaoyun: [
+    /* their heart is weighed against a feather: it touches the sand, the blade falls once */
+    { name: 'The Feather', len: 126, ext: 150,
+      m: [[10, 4, 26, 0.6], [62, 4, 28, 0.6], [76, -10, -34, -2.1], [85, -13, -35, -2.4], [88, 38, 4, 0.5], [92, 24, 34, 1.3], [108, 12, 34, 1.2]],
+      o: [[6, 38, 2, 0], [14, 34, 26, 0], [24, 26, 4, 0], [32, 41, -14, 0], [42, 41, -14, 0], [54, 26, 8, 0], [76, 22, 10, 0], [88, -12, 16, 0], [104, 8, 22, 0]],
+      lean: [[6, 0.16], [14, 0.34], [26, 0], [62, 0.02], [84, -0.14], [88, 0.42], [94, 0.34], [110, 0]], ht: [[0, 0], [30, -0.25], [44, -0.2], [84, 0.42], [90, 0.1], [126, 0]],
+      ff: [[0, 14, 0], [84, 14, 0], [88, 34, 0], [110, 30, 0], [126, 14, 0]], fb: [[0, -14, 0], [126, -14, 0]],
+      v: [STAND, [8, 44, 4, 0, 4], [18, 62, 4, 0, 4], [86, 64, 4, 0, 4]], tag: [[8, 'knees', 9]], quake: [40, 86],
+      hits: [[10, 0, 'tap', 0, 92]], end: [88, 3, -3, 'cut', 62],
+      draw(c, s, over) {
+        const t = s.t;
+        if (!over || t < 22) return;
+        const h = s.a('oh'), k = part01(t, 40, 84), x = mix(40, 34, k) + Math.sin(k * 15) * 15 * Math.min(1, k * 5), y = t < 40 ? h.y - 7 : mix(-116, -4, k), r = t < 40 ? -0.5 : Math.cos(k * 15) * 0.6 * (k < 1 ? 1 : 0) + 0.1;
+        at(c, t < 40 ? h.x + 3 : x, y, r, () => {
+          c.scale(1.5, 1.5);
+          c.beginPath(); c.moveTo(-13, 1); c.quadraticCurveTo(-4, -8, 12, -2); c.quadraticCurveTo(0, 5, -13, 1); c.fillStyle = '#ffffff'; c.fill(); c.strokeStyle = INK; c.lineWidth = 1.1; c.stroke();
+          strokeLine(c, -17, 2, 8, -2, '#9a8f80', 0.9);
+        });
+      },
+      cue: [[40, () => Sound.tone(880, 660, 1.5, 'sine', 0.06)], [84, () => Sound.tone(98, 96, 0.7, 'sine', 0.35)]] },
+    /* hooks them by the belt and swings them until the desert joins in */
+    { name: 'Swallowed by the Sand', len: 126, ext: 180, bk: -70, away: [96, 120],
+      m: [[8, 14, 2, 0.4], [16, 36, 30, 0.5], [24, 34, 26, 0.4], [30, 40, 4, 0], [76, 40, 0, 0], [82, 36, -18, -0.6], [92, 8, 26, 0.6], [99, 18, 16, 0], [103, 24, 8, 0], [107, 18, 16, 0], [111, 24, 8, 0], [116, 10, 22, 0]],
+      o: [[8, 34, 4, 0], [24, 30, 20, 0], [30, 36, 10, 0], [76, 36, 8, 0], [82, 34, -12, 0], [92, -6, 22, 0], [99, 22, 8, 0], [103, 18, 16, 0], [107, 22, 8, 0], [111, 18, 16, 0], [116, 6, 24, 0]],
+      lean: [[8, 0.1], [16, 0.3], [24, 0.1], [32, -0.28], [76, -0.3], [82, 0.35], [94, 0]],
+      turn: [[35, -1], [48, 1], [61, -1], [72, 1]], under: [[24, 35], [48, 61]],
+      v: [STAND, [22, 42, 60, 0, 52], [28, 62, 66, 0.5, 52], [35, 0, 74, 0, 52], [41, -62, 80, -0.9, 52], [48, 0, 84, 0, 52], [54, 62, 88, 1.0, 52], [61, 0, 92, 0, 52], [66, -62, 96, -1.1, 52], [72, 0, 98, 0, 52], [78, 62, 96, 1.1, 52], [84, 84, 96, 1.5, 52], [90, 92, 12, 1.571, 52]],
+      tag: [[8, 'gut', 4], [26, 'fling', 6], [86, 'flat', 4]],
+      hits: [[16, 0, 'tap', 0, 56]], end: [90, 1, -1, 'dust', 14],
+      draw(c, s, over) {
+        const t = s.t, up = part01(t, 26, 74), fall = part01(t, 84, 94), x0 = 92 * ease01(part01(t, 76, 84)), H = 185 * up * (1 - fall);
+        /* the spinning column: bands of sand, the near half in front of the fighters, the far half behind */
+        if (H > 4) for (let i = 0; i < 13; i++) {
+          const k = i / 12, y = -k * H, w = (26 + 44 * k) * (0.5 + 0.5 * up) + Math.sin(t * 0.5 + i) * 4, a = t * 0.55 + i * 1.1;
+          c.strokeStyle = `rgba(${i % 2 ? '226,188,126' : '176,130,76'},${over ? 0.5 : 0.75})`; c.lineWidth = over ? 5 : 9; c.lineCap = 'round';
+          c.beginPath(); c.ellipse(x0 + Math.sin(i * 0.8 + t * 0.2) * 4, y, w, 8 + k * 4, 0, over ? 0.1 + (a % 1.2) : Math.PI, over ? Math.PI - 0.1 - ((a * 1.7) % 1) : TAU); c.stroke();
+        }
+        if (over && fall > 0) {
+          /* what is left: a heap with someone in it */
+          const h = 25 * ease01(part01(t, 85, 96)), mx = 92;
+          c.beginPath(); c.moveTo(mx - 78, 5); c.quadraticCurveTo(mx - 44, -h * 0.5, mx - 20, -h); c.quadraticCurveTo(mx + 4, -h * 1.35, mx + 26, -h * 0.75); c.quadraticCurveTo(mx + 52, -h * 0.3, mx + 80, 5); c.closePath();
+          c.fillStyle = '#d3a566'; c.fill(); c.strokeStyle = 'rgba(96,62,28,0.75)'; c.lineWidth = 1.6; c.stroke();
+          c.strokeStyle = 'rgba(96,62,28,0.35)'; c.beginPath(); c.moveTo(mx - 34, -h * 0.35); c.quadraticCurveTo(mx - 8, -h * 0.75, mx + 18, -h * 0.4); c.stroke();
+        }
+      },
+      cue: [[26, s => { Sound.noise(1.6, 300, 1500, 0.6, 0.5); sand(s, 40); }], [38, s => { whoosh(); sand(s, -50); }], [52, s => { whoosh(); sand(s, 60); }], [64, s => { whoosh(); sand(s, -50); }], [86, s => { Sound.noise(0.7, 700, 120, 0.5, 0.8); sand(s, 60, 14); sand(s, 120, 14); }], [99, () => Sound.noise(0.05, 3000, 1500, 1, 0.2)], [107, () => Sound.noise(0.05, 3000, 1500, 1, 0.2)]] },
+  ],
+
+  caocao: [
+    /* turns his back, holds out a thumb and waits. He never looks round */
+    { name: 'Ask the People', len: 126, ext: 110, bk: -60, turn: [[20, -1]], walk: [[20, 34]],
+      m: [[8, 10, 24, 1.1], [26, -6, 34, 1.5], [116, -6, 34, 1.5]],
+      o: [[6, 40, 0, 0], [14, 34, 24, 0], [22, 6, 26, 0], [34, 43, -3, 0], [100, 43, -3, 0], [112, 6, 26, 0]],
+      lean: [[6, 0.14], [14, 0.34], [22, 0.05], [34, -0.04], [116, -0.04]], ht: [[0, 0], [34, -0.14], [108, -0.14], [126, 0]], cr: [[0, 0], [30, -3], [112, -3], [126, 0]],
+      ax: [[0, 0], [20, 0], [34, -24], [126, -24]],
+      v: [STAND, [8, 44, 4, 0, 4], [18, 58, 4, 0, 4], [88, 58, 4, 0, 4]], tag: [[8, 'knees', 9]], quake: [44, 88],
+      hits: [[10, 0, 'tap', 0, 92]], end: [88, 2, -3, 'shot', 60],
+      draw(c, s, over) {
+        const t = s.t;
+        if (over && t >= 32 && t < 108) {
+          /* the thumb: sideways while the people think, then down */
+          const h = s.a('oh'), a = mix(0, Math.PI / 2, ease01(part01(t, 73, 78)));
+          for (const [col, w, r] of [[INK, 10, 10.4], ['#f0c79c', 6.4, 8.4]]) { blob(c, h.x - 4, h.y, r, r * 0.9, col, 0); strokeLine(c, h.x - 4, h.y, h.x - 4 - Math.cos(a) * 19, h.y + Math.sin(a) * 19, col, w); }
+          for (let i = -1; i < 2; i++) strokeLine(c, h.x - 4 + i * 4, h.y - 4, h.x - 4 + i * 4, h.y + 3, INK, 1.2);
+        }
+        /* the volley: seven arrows out of the stands behind the loser */
+        [[8, -2, 0], [30, 6, 2], [50, -1, 3], [58, 4, 4], [70, 7, 1], [86, 0, 5], [104, 5, 3]].forEach(([x, y, d], i) => {
+          const n = 81 + d - t, ang = 1.95 + i * 0.04;
+          if (over !== y > 1 || n > 9) return;
+          flyArrow(c, x - Math.cos(ang) * Math.max(0, n) * 52, y - Math.sin(ang) * Math.max(0, n) * 52, ang);
+        });
+      },
+      cue: [[38, () => Sound.tone(72, 60, 0.18, 'sine', 0.5)], [50, () => Sound.tone(72, 60, 0.18, 'sine', 0.5)], [62, () => Sound.tone(72, 60, 0.18, 'sine', 0.5)], [75, () => { Sound.tone(196, 98, 0.5, 'sawtooth', 0.16); Sound.noise(0.4, 3000, 900, 0.8, 0.3); }], [82, s => { knock(300); sand(s, 20, 5); }], [85, s => { knock(260); sand(s, 80, 5); }]] },
+    /* straightens them up, finds the right spot, steps well clear. Then the delivery comes, and is signed for */
+    { name: 'Special Delivery', len: 130, ext: 140, bk: -100, away: [3, 122], staff: [4, 92], walk: [[56, 72]],
+      m: [[8, 10, 28, 0], [38, 12, 24, 0], [44, 13, -10, 0], [56, 13, -10, 0], [62, 6, 28, 0], [96, 22, 8, 0], [101, 25, 10, 0], [104, 20, 13, 0], [108, 29, 3, 0], [114, 24, 6, 0]],
+      o: [[8, 26, 8, 0.9], [13, 22, 10, 0.2], [16, 28, 12, 0.35], [21, 10, 4, -0.5], [25, 12, 2, -0.35], [30, 20, 20, 1.2], [44, 4, 24, 1.8], [47, 12, 12, 0.05], [50, 22, 12, 0.05], [56, 10, 22, 1.5], [90, 6, 24, 1.9], [96, 26, 12, 0], [118, 26, 12, 0]],
+      lean: [[8, 0.1], [16, 0.12], [30, 0], [44, -0.08], [47, 0.1], [51, 0.22], [58, 0], [88, 0], [96, 0.06]], ht: [[0, 0], [36, 0], [42, 0.18], [46, -0.14], [60, 0], [92, 0], [98, 0.38], [116, 0.38], [130, 0]],
+      ax: [[0, 0], [56, 0], [72, -62], [130, -62]],
+      v: [STAND, [8, 54, 4, 0, 4], [15, 54, 4, -0.12, 4], [20, 54, 4, 0, 4], [47, 54, 4, 0, 4], [52, 68, 4, 0, 4], [90, 68, 60, 0, 60]], vw: [47, 52],
+      tag: [[4, 'gut', 4], [15, 'stand', 4], [24, 'stiff', 4]], quake: [72, 90],
+      hits: [[15, 0, 'tap', 0, 66], [24, 0, 'tap', 0, 98]], end: [90, 19, -7, 'bonk', 70],
+      draw(c, s, over) {
+        const t = s.t;
+        if (!over) {
+          const k = part01(t, 70, 90);
+          if (k > 0 && k < 1) { c.fillStyle = `rgba(30,18,10,${(0.34 * k).toFixed(3)})`; c.beginPath(); c.ellipse(68, 3, 14 + 22 * k, 3 + 4 * k, 0, 0, TAU); c.fill(); }
+          return;
+        }
+        if (t >= 72 && t < 124) {
+          /* a catapult stone over his head: in on a long curve, out with the customer */
+          const k = part01(t, 72, 90), n = t - 90, x = n < 0 ? mix(-400, 52, k) : 52 + n * 17, y = n < 0 ? -72 - 290 * Math.pow(1 - k, 0.7) : Math.min(-20, -72 - n * 4 + n * n * 0.36);
+          for (let i = 1; i < 4; i++) strokeLine(c, x - i * 13 - 18, y - 12 + i * 5, x - i * 13 - 50, y - 20 + i * 5, 'rgba(255,253,240,0.6)', 2.4);
+          at(c, x, y, t * 0.3, () => { shape(c, [[-21, -8], [-12, -20], [6, -22], [20, -12], [23, 6], [12, 20], [-6, 22], [-20, 11]], '#a49a8c', 2); strokeLine(c, -8, -10, 2, -3, 'rgba(40,32,26,0.5)', 1.6); strokeLine(c, 4, 10, 12, 3, 'rgba(40,32,26,0.5)', 1.6); });
+        }
+        if (t >= 92 && t < 122) {
+          /* wax tablet and stylus */
+          const o = s.a('oh'), m = s.a('mh');
+          at(c, o.x + 5, o.y - 7, -0.35, () => { c.fillStyle = '#8a5a2b'; c.strokeStyle = INK; c.lineWidth = 1.4; c.beginPath(); c.roundRect(-10, -14, 20, 27, 2); c.fill(); c.stroke(); c.fillStyle = '#f0dfae'; c.fillRect(-7, -11, 14, 21);
+            if (t > 102) { const k = part01(t, 102, 108); strokeLine(c, -5, 0, -1, 5, '#b3261e', 2.6); if (k > 0.3) strokeLine(c, -1, 5, -1 + 6 * k, 5 - 12 * k, '#b3261e', 2.6); } });
+          strokeLine(c, m.x - 3, m.y - 7, m.x + 3, m.y + 5, '#c9a227', 2.2);
+        }
+      },
+      cue: [[50, s => sand(s, 60, 4)], [73, () => Sound.tone(1500, 320, 0.42, 'sine', 0.16)], [104, () => Sound.tone(1300, 1500, 0.05, 'triangle', 0.16)], [109, () => Sound.tone(1568, 1568, 0.3, 'sine', 0.14)]] },
+  ],
+
+  huangzhong: [
+    /* one arrow in the hat, a second splits the first, a third splits the second */
+    { name: 'Splitting Hairs', len: 124, ext: 240, bow: [13, 92, -0.1], nock: [[18, 26], [42, 58], [72, 86]],
+      m: [[8, 14, 0, -0.5], [14, 36, -14, 0], [90, 36, -14, 0], [98, 18, 18, 0.3], [116, 18, 18, 0.3]],
+      o: [[6, 30, -4, 0], [13, 6, 4, 0], [17, 30, -12, 0], [24, 3, -12, 0], [26, 3, -12, 0], [29, -6, -14, 0], [36, 11, -12, 0], [40, 11, -12, 0], [43, 30, -12, 0], [54, 2, -13, 0], [58, 2, -13, 0], [61, -8, -15, 0], [68, 6, 8, 0], [72, 30, -12, 0], [82, 0, -13, 0], [86, 0, -13, 0], [89, -10, -16, 0], [98, 8, 8, 0], [114, 8, 8, 0]],
+      lean: [[6, 0.1], [9, -0.25], [14, 0], [24, -0.08], [32, 0.02], [36, 0.2], [42, 0.16], [52, -0.08], [66, 0.02], [82, -0.12], [90, -0.12], [96, 0], [102, 0.85], [112, 0.85], [122, 0]], ht: [[0, 0], [30, 0], [36, 0.2], [44, 0], [62, 0], [66, 0.2], [72, 0], [124, 0]],
+      ff: [[0, 14, 0], [5, 10, -20], [9, 50, -52], [14, 18, 0], [124, 14, 0]], fb: [[0, -16, 0], [124, -14, 0]],
+      v: [STAND, [8, 42, 4, 0, 4], [20, 150, 4, 0, 4], [28, 150, 4, 0, 4], [30, 152, 4, 0.12, 4], [38, 152, 4, 0, 4], [60, 152, 4, 0, 4], [62, 154, 4, 0.15, 4], [70, 154, 4, 0, 4], [88, 154, 4, 0, 4]],
+      tag: [[8, 'gut', 2], [18, 'stand', 6], [28, 'look', 3]], quake: [32, 88],
+      hits: [[9, 0, 'bonk', 0, 60], [28, 0, 'tap', 0, 122], [60, 0, 'tap', 0, 122]], end: [88, 5, -6, 'tap', 122],
+      draw(c, s, over) {
+        const t = s.t;
+        if (!over) return;
+        const h = s.v('hd'), va = s.va, n = t < 28 ? 0 : t < 60 ? 1 : t < 88 ? 2 : 3;
+        if (n) at(c, h.x, h.y, va, () => {
+          /* stuck through the top of the hat; the split halves of the older arrows curl away from the newest shaft */
+          const y = -13;
+          for (const [col, w] of [[INK, 4.8], ['#d9a866', 2.6]]) strokeLine(c, -26 - n * 11, y, 13, y, col, w);
+          shape(c, [[21, y], [12, y - 4], [12, y + 4]], '#c3c9d0', 1);
+          for (let i = 1; i < n; i++) for (const q of [-1, 1]) { for (const [col, w] of [[INK, 4.6], ['#e6bd84', 2.4]]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(-5 - i * 9, y); c.quadraticCurveTo(-20 - i * 9, y, -26 - i * 10, y + q * (9 + i * 5)); c.stroke(); } strokeLine(c, -26 - i * 10, y + q * (9 + i * 5), -31 - i * 10, y + q * (13 + i * 5), '#c0392b', 3.4); }
+          for (const q of [-1, 1]) strokeLine(c, -26 - n * 11, y, -34 - n * 11, y + q * 6, '#c0392b', 3.4);
+        });
+        for (const r of [26, 58, 86]) if (t >= r && t < r + 2) { const k = (t - r + 0.5) / 2; flyArrow(c, mix(60, h.x - 14, k), mix(-104, h.y - 13, k), -0.12); strokeLine(c, mix(40, h.x - 60, k), -103, mix(60, h.x - 30, k), -106, 'rgba(255,253,240,0.8)', 2); }
+        if (inSpan([30, 42], t)) sceneText(c, s, 'HM.', 4, -150, 17, INK, (42 - t) / 5);
+        if (inSpan([62, 73], t)) sceneText(c, s, 'CLOSER.', 4, -150, 17, INK, (73 - t) / 5);
+      },
+      cue: [26, 58, 86].map(t => [t, () => { Sound.tone(520, 180, 0.12, 'triangle', 0.2); Sound.noise(0.12, 3000, 1200, 1, 0.25); }]).concat([28, 60, 88].map(t => [t, () => knock(900)])) },
+    /* shoots at the sky, has a rest on their shoulder, then takes one step to the side */
+    { name: 'Weather Check', len: 128, ext: 110, bk: -60, bow: [5, 22, -1.45], nock: [[6, 17]], back: [25, 120], walk: [[84, 91]],
+      m: [[6, 14, -34, -1.4], [20, 14, -34, -1.4], [27, -6, -14, 0], [34, 4, 26, 0], [44, 6, 24, 0], [51, 13, -13, 0], [66, 13, -13, 0], [73, 4, 28, 0], [98, 4, 28, 0], [104, 22, 2, 0], [112, 22, 2, 0]],
+      o: [[6, 14, -24, 0], [10, 8, -14, 0], [17, 4, -4, 0], [20, 8, -14, 0], [28, 16, 4, 0], [36, 37, 0, 0], [82, 37, 0, 0], [90, 6, 26, 0]],
+      lean: [[8, -0.16], [20, -0.18], [30, 0], [38, 0.2], [46, 0.2], [54, 0.02], [64, 0.02], [72, 0.24], [80, 0.22], [86, -0.1], [98, 0]],
+      ht: [[0, 0], [8, -0.4], [22, -0.4], [32, 0], [46, 0], [54, -0.35], [64, -0.35], [72, 0.1], [78, 0], [81, -0.6], [86, -0.6], [92, 0.1], [128, 0]],
+      ff: [[0, 14, 0], [30, 14, 0], [38, -9, 0], [80, -9, 0], [86, 12, 0], [128, 12, 0]], fb: [[0, -14, 0], [30, -14, 0], [38, 3, 0], [80, 3, 0], [86, -12, 0], [128, -12, 0]],
+      ax: [[0, 0], [28, 0], [36, 6], [83, 6], [91, -34], [128, -34]],
+      v: [STAND, [10, 46, 4, 0, 4], [38, 46, 4, 0, 4], [44, 47, 4, 0.05, 4], [84, 47, 4, 0.04, 4], [88, 46, 4, 0, 4], [94, 46, 4, 0, 4]],
+      tag: [[6, 'stand'], [40, 'shrug', 8], [54, 'stand', 8], [86, 'look', 4]],
+      hits: [], end: [94, 2, -2, 'tap', 122],
+      draw(c, s, over) {
+        const t = s.t, n = t - 17;
+        if (!over) return;
+        if (n >= 0 && n < 14) flyArrow(c, 20 + n * 3.4, -150 - n * 30, -1.45);
+        if (t >= 82 && t < 94) { const k = part01(t, 82, 94); c.fillStyle = `rgba(30,18,10,${(0.3 * k).toFixed(3)})`; c.beginPath(); c.ellipse(46, 4, 4 + 9 * k, 2 + 2 * k, 0, 0, TAU); c.fill(); }
+        if (t >= 82 && t < 94) flyArrow(c, 46, -122 - (94 - t) * 27, 1.56);
+        else if (t >= 94) { const h = s.v('hd'), m = Math.acos(clamp(h.y / 62, -1, 1)); at(c, h.x, h.y, clamp(s.va, -m, m), () => flyArrow(c, 0, -10, 1.56)); } /* in the top of the hat, and never down through the sand */
+        if (inSpan([50, 68], t)) { const h = s.a('hd'), k = Math.sin(part01(t, 50, 68) * Math.PI); blob(c, h.x + 8, h.y + 5, 2.6, 1 + 4 * k, INK, 0); }
+        if (inSpan([54, 82], t)) sceneText(c, s, 'YAWN', 14, -138 - (t - 54) * 0.8, 18, INK, Math.min((t - 53) / 5, (82 - t) / 8));
+      },
+      cue: [[17, () => { Sound.tone(520, 180, 0.12, 'triangle', 0.2); Sound.noise(0.5, 2600, 5200, 1, 0.14); }], [52, () => Sound.tone(330, 150, 0.8, 'triangle', 0.12)], [84, () => Sound.tone(2200, 700, 0.3, 'sine', 0.1)]] },
+  ],
+
+  zhangfei: [
+    /* boots them flat, climbs aboard and rows. The ship sails on without him */
+    { name: 'Longship', len: 128, ext: 330, air: 1,
+      m: [[6, 12, 0, -1.2], [20, 18, 4, 0.6], [26, 34, 0, 1.0], [32, 26, 34, 1.35], [38, -6, 30, 1.9], [42, 0, 2, 1.4], [46, 34, 0, 1.0], [51, 26, 34, 1.35], [57, -6, 30, 1.9], [61, 0, 2, 1.4], [65, 34, 0, 1.0], [70, 26, 34, 1.35], [76, -6, 30, 1.9], [82, 10, -20, -0.8], [92, 14, 22, 0.4], [118, 14, 22, 0.4]],
+      o: [[6, 24, 0, -1.2], [20, 12, 4, 0.6], [26, 36, 4, 1.1], [32, 22, 36, 1.45], [38, -12, 30, 2.0], [42, -4, 4, 1.4], [46, 36, 4, 1.1], [51, 22, 36, 1.45], [57, -12, 30, 2.0], [61, -4, 4, 1.4], [65, 36, 4, 1.1], [70, 22, 36, 1.45], [76, -12, 30, 2.0], [82, -18, -20, -2.2], [92, 8, -10, -1.4], [97, 22, -36, -0.9], [101, 8, -38, -2.0], [105, 22, -36, -0.9], [109, 8, -38, -2.0], [113, 22, -36, -0.9], [120, 12, 10, -1]],
+      lean: [[6, -0.1], [9, -0.3], [16, 0.1], [26, 0.42], [38, -0.36], [46, 0.42], [57, -0.36], [65, 0.42], [76, -0.4], [84, 0], [94, -0.04]],
+      ff: [[0, 14, 0], [5, 10, -20], [9, 46, -50], [14, 20, -4], [20, 16, -14], [24, 30, 0], [76, 30, 0], [82, 14, -14], [90, 14, 0], [128, 14, 0]], fb: [[0, -16, 0], [16, -16, 0], [20, -8, -18], [24, -13, 0], [76, -13, 0], [82, -8, -16], [90, -14, 0], [128, -14, 0]],
+      cr: [[0, 0], [16, 8], [24, 30], [76, 30], [82, 0], [89, 10], [95, 0]],
+      ax: [[0, 0], [12, 4], [24, 88], [30, 90], [38, 134], [44, 142], [49, 144], [57, 188], [63, 196], [68, 198], [76, 238], [90, 230], [128, 230]], ay: [[0, 0], [14, 0], [19, 44], [24, 16], [76, 16], [82, 46], [89, 0]],
+      v: [STAND, [8, 42, 60, 0, 60], [9, 44, 6, 0.1, 6], [18, 46, 10, 1.571, 8], [24, 46, 10, 1.571, 8], [30, 48, 10, 1.571, 8], [38, 92, 10, 1.571, 8], [44, 100, 10, 1.571, 8], [49, 102, 10, 1.571, 8], [57, 146, 10, 1.571, 8], [63, 154, 10, 1.571, 8], [68, 156, 10, 1.571, 8], [76, 196, 10, 1.571, 8], [88, 236, 10, 1.571, 8]],
+      tag: [[8, 'gut', 2], [14, 'flat', 5]],
+      hits: [[9, 0, 'bonk', 0, 60], [24, 0, 'dust', 0, 8]], end: [88, 8, -2, 'dust', 10],
+      draw(c, s, over) {
+        const t = s.t;
+        if (!over || t < 28 || t > 96) return;
+        /* bow wave and wake, in sand */
+        const x = s.v('hip').x - 52, k = [[30, 44], [49, 63], [68, 92]].reduce((m, r) => Math.max(m, t > r[0] && t < r[1] ? Math.sin(part01(t, r[0], r[1]) * Math.PI) : 0), 0), bx = x + 150;
+        c.lineCap = 'round';
+        for (let i = 0; i < 3; i++) {
+          c.strokeStyle = i % 2 ? 'rgba(176,130,76,0.9)' : 'rgba(240,212,160,0.95)'; c.lineWidth = 5 - i;
+          c.beginPath(); c.moveTo(bx - 14 - i * 8, 5); c.quadraticCurveTo(bx + 4 - i * 6, 4 - 6 * k, bx + 6 + i * 4, -(5 + i * 4) * k); c.quadraticCurveTo(bx - 2, -(11 + i * 4) * k, bx - 12 - i * 4, -(8 + i * 4) * k); c.stroke();
+          c.beginPath(); c.moveTo(x - 10 - i * 26, 6); c.quadraticCurveTo(x - 20 - i * 26, 6 - 9 * k, x - 32 - i * 26, 6); c.stroke();
+        }
+        for (const r of [31, 50, 69]) if (t >= r && t < r + 12) sceneText(c, s, 'HEAVE!', s.a('hd').x, -176, 20, INK, (r + 12 - t) / 5);
+      },
+      cue: [[18, s => { Sound.hit(false); sand(s, 100, 10); }], ...[31, 50, 69].map(t => [t, () => { Sound.noise(0.5, 600, 1800, 0.6, 0.4); Sound.tone(130, 98, 0.3, 'sawtooth', 0.12); }]), [98, () => Sound.tone(392, 523, 0.2, 'triangle', 0.14)]] },
+    /* a notch on one side, a notch on the other, and a warning for the stands */
+    { name: 'Timber', len: 126, ext: 190, bk: -60, turn: [[24, -1], [34, 1]], walk: [[14, 24], [30, 42], [72, 79]], under: [[14, 41]],
+      m: [[6, -4, -10, -2.2], [9, -10, -16, -2.6], [12, 30, 30, 0.5], [16, 20, 24, 0.2], [24, -10, -16, -2.6], [28, 30, 30, 0.5], [32, 18, 26, 0.3], [44, 10, 28, 0.6], [50, 17, -17, -2.6], [72, 17, -17, -2.6], [78, 6, 30, 0.8], [116, 6, 30, 0.8]],
+      o: [[8, 10, 22, 0.8], [40, 8, 26, 0.8], [43, 34, -22, -1.5], [47, 34, -22, -1.5], [50, 20, -12, -1.9], [72, 20, -12, -1.9], [78, 24, -8, -2.8], [81, 43, -14, -3.1], [92, 40, -10, -3.1], [100, 4, 28, 1]],
+      lean: [[9, -0.1], [12, 0.28], [18, 0.05], [24, -0.1], [28, 0.28], [34, 0], [44, -0.12], [50, -0.05], [54, -0.28], [70, -0.28], [78, 0.04], [81, 0.14], [94, 0.1], [104, -0.08]],
+      ht: [[0, 0], [40, 0], [44, 0.3], [48, 0.3], [52, -0.2], [70, -0.2], [78, 0], [126, 0]],
+      ax: [[0, 0], [14, 0], [24, 92], [30, 92], [42, -32], [72, -32], [79, 6], [126, 6]],
+      v: [STAND, [8, 46, 4, 0, 4], [12, 46, 4, 0.04, 4], [15, 46, 4, 0, 4], [28, 46, 4, -0.04, 4], [31, 46, 4, 0, 4], [81, 46, 4, 0, 4], [85, 46, 5, 0.3, 5], [88, 46, 6, 0.95, 6], [90, 46, 8, 1.571, 8]],
+      tag: [[4, 'stiff', 6]],
+      hits: [[12, 0, 'tap', 0, 44], [28, 0, 'tap', 0, 44]], end: [90, 1, -2, 'dust', 10],
+      draw(c, s, over) {
+        const t = s.t;
+        if (!over) return;
+        for (const [t0, d] of [[12, -1], [28, 1]]) for (let i = 0; i < 5; i++) if (t >= t0) { const q = tossed(46 + d * 6, -44, d * (1.2 + i * 0.7), -5 + i * 0.9, t - t0); at(c, q[0] + (i * 7) % 4, q[1], q[2] * (0.3 + i * 0.13) + i, () => shape(c, [[-5, -2], [4, -3], [5, 2], [-4, 2]], '#e0b878', 1)); }
+        if (t >= 52 && t < 80) {
+          const k = part01(t, 52, 57), h = s.a('hd');
+          for (let i = 0; i < 3; i++) { c.strokeStyle = `rgba(31,26,23,${(0.75 - ((t * 0.08 + i / 3) % 1) * 0.75).toFixed(3)})`; c.lineWidth = 3; c.beginPath(); c.arc(h.x + 10, h.y - 4, 18 + ((t * 0.08 + i / 3) % 1) * 46, -1.1, 0.2); c.stroke(); }
+          sceneText(c, s, 'TIMBER!', 36, -178, 46 * (0.6 + 0.4 * k), '#b3261e', (80 - t) / 6);
+        }
+      },
+      cue: [[12, () => knock(520)], [28, () => knock(440)], [53, () => { Sound.tone(196, 220, 0.3, 'sawtooth', 0.2); Sound.tone(262, 165, 0.8, 'sawtooth', 0.16); Sound.roar(); }], [82, () => Sound.tone(260, 90, 0.35, 'sawtooth', 0.12)], [90, s => { fx.shake = 26; for (let i = 0; i < 5; i++) sand(s, 50 + i * 24, 6); }]] },
+  ],
+
+  drunkfei: [
+    /* an arm round the shoulders, the bill, a disagreement */
+    { name: 'The Bill', len: 124, ext: 170,
+      m: [[8, 14, 20, 0], [28, 6, 24, 0], [35, 13, -38, 0], [40, 12, -33, 0], [45, 13, -38, 0], [50, 12, -33, 0], [55, 13, -38, 0], [66, 13, -36, 0], [72, 4, 10, 0], [80, -18, 6, 0], [84, 43, -12, 0], [89, 41, -10, 0], [96, 14, 4, 0], [101, 18, -8, 0], [108, 14, 10, 0]],
+      o: [[8, 38, -6, 0], [16, 41, -2, 0], [66, 41, -2, 0], [74, 24, -6, 0], [80, 26, -6, 0], [84, -10, 10, 0], [96, -4, 20, 0]],
+      lean: [[10, 0.04], [20, 0.14], [34, 0.06], [50, 0.14], [66, 0.06], [80, -0.28], [84, 0.5], [90, 0.42], [98, -0.04], [112, 0.04]], ht: [[0, 0], [30, 0], [36, -0.1], [64, -0.1], [72, 0.2], [80, 0], [124, 0]],
+      ax: [[0, 0], [74, 0], [80, -12], [84, 16], [124, 16]],
+      v: [STAND, [10, 42, 4, 0, 4], [20, 42, 4, -0.04, 4], [34, 42, 4, 0.04, 4], [50, 42, 4, -0.04, 4], [68, 42, 4, 0, 4], [80, 46, 4, 0, 4], [84, 54, 60, 0.15, 60]], vf: [[10, -1], [70, 1]],
+      tag: [[4, 'stand'], [56, 'shrug', 7], [76, 'look', 4]], shake: [56, 70],
+      hits: [], end: [84, 10, -2, 'bonk', 98],
+      draw(c, s, over) {
+        const t = s.t;
+        if (!over) return;
+        if (t >= 32 && t < 70) {
+          /* fingers, and what they stand for */
+          const h = s.a('mh'), n = t < 42 ? 1 : t < 52 ? 2 : 3;
+          for (let i = 0; i < n; i++) for (const [col, w] of [[PAPER_LIGHT, 5], [INK, 2.8]]) strokeLine(c, h.x + 2, h.y - 4, h.x - 5 + i * 7, h.y - 21, col, w);
+          const bx = 70, by = -166, a = Math.min(1, (t - 31) / 4, (70 - t) / 4);
+          c.save(); c.globalAlpha *= a; c.fillStyle = PAPER_LIGHT; c.strokeStyle = INK; c.lineWidth = 2;
+          c.beginPath(); c.roundRect(bx - 45, by - 21, 90, 42, 8); c.fill(); c.stroke();
+          shape(c, [[bx - 34, by + 20], [bx - 20, by + 20], [bx - 42, by + 34]], PAPER_LIGHT, 2); c.fillStyle = PAPER_LIGHT; c.fillRect(bx - 34, by + 16, 14, 5);
+          for (let i = 0; i < n; i++) drawJar(c, { x: bx - 27 + i * 27, y: by + 2 }, 1.05);
+          c.restore();
+        }
+        if (t >= 96) {
+          /* his change */
+          const from = s.mark('coin', () => s.a('mh')), to = s.v('hip'), k = part01(t, 98, 112), x = mix(from.x, to.x, k), y = k >= 1 ? Math.min(to.y - 6, -5) : mix(from.y - 4, to.y - 6, k) - Math.sin(k * Math.PI) * 74;
+          blob(c, x, y, k >= 1 ? 7 : Math.max(1.4, 7 * Math.abs(Math.cos(t * 0.9))), k >= 1 ? 3.4 : 7, '#e8c15a', 1.6);
+        }
+      },
+      cue: [...[33, 43, 53].map((t, i) => [t, () => Sound.tone(440 + i * 110, 440 + i * 110, 0.12, 'triangle', 0.16)]), [58, () => Sound.tone(220, 180, 0.16, 'square', 0.06)], [65, () => Sound.tone(200, 160, 0.16, 'square', 0.06)], [98, () => Sound.tone(1900, 2400, 0.35, 'sine', 0.16)], [112, () => Sound.tone(2500, 2300, 0.25, 'triangle', 0.18)]] },
+    /* drinks the amphora dry, puts it on their head and knocks */
+    { name: 'Anyone Home', len: 124, ext: 120, jug: [31, 87],
+      m: [[6, 20, 10, 0], [10, 18, -18, 0], [20, 18, -22, 0], [26, 34, -34, 0], [31, 38, -26, 0], [36, 14, -8, 0], [40, 31, -17, 0], [43, 16, -10, 0], [47, 31, -17, 0], [52, 10, 8, 0], [60, 5, -16, 0], [70, 5, -16, 0], [78, -24, 4, 0], [84, -28, 0, 0], [88, 40, -18, 0], [92, 20, -32, 0], [102, 10, 14, 0]],
+      o: [[6, 14, 6, 0], [10, 14, -12, 0], [20, 14, -16, 0], [26, 30, -28, 0], [31, 34, -20, 0], [38, 4, 22, 0], [72, -4, 24, 0], [84, 24, 0, 0], [88, -16, 14, 0], [104, 8, 16, 0]],
+      lean: [[8, -0.2], [20, -0.38], [26, 0.08], [31, 0.16], [38, 0.04], [50, 0.05], [58, 0.46], [70, 0.46], [78, -0.1], [84, -0.28], [88, 0.46], [94, 0.36], [106, 0]], ht: [[0, 0], [8, -0.4], [20, -0.5], [26, 0], [54, 0], [60, 0.3], [70, 0.3], [76, 0], [124, 0]],
+      ff: [[0, 14, 0], [84, 14, 0], [88, 30, 0], [108, 26, 0], [124, 14, 0]], fb: [[0, -14, 0], [124, -14, 0]],
+      v: [STAND, [10, 50, 4, 0, 4], [40, 50, 4, 0, 4], [42, 50, 4, 0.06, 4], [45, 50, 4, 0, 4], [47, 50, 4, 0.06, 4], [51, 50, 4, 0, 4], [87, 50, 4, 0, 4], [88, 52, 60, 0.1, 60]],
+      tag: [[4, 'stand'], [30, 'grope', 6], [50, 'stand', 8], [62, 'grope', 6]], quake: [34, 88],
+      hits: [[40, 0, 'tap', 0, 112], [47, 0, 'tap', 0, 112]], end: [88, 7, -10, 'bonk', 112],
+      draw(c, s, over) {
+        const t = s.t;
+        if (!over) return;
+        const m = s.a('mh'), h = s.v('hd');
+        if (t < 24 && t > 3) at(c, m.x + 3, m.y - 6, mix(0, -2.2, ease01(part01(t, 5, 12))), () => drawAmphora(c));
+        else if (t >= 24 && t < 31) { const k = ease01(part01(t, 24, 31)); at(c, mix(m.x, h.x, k), mix(m.y - 10, h.y - 3, k), mix(-2.2, -Math.PI, k), () => { c.scale(1 + 0.15 * k, 1 + 0.15 * k); drawAmphora(c); }); }
+        else if (t >= 31 && t < 88) at(c, h.x, h.y - 3, s.va + Math.PI, () => { c.scale(1.15, 1.15); drawAmphora(c); });
+        else if (t >= 88) for (let i = 0; i < 11; i++) {
+          const a = i * 0.57, q = tossed(52 + Math.cos(a) * 10, -112 + Math.sin(a) * 12, Math.cos(a) * 3.6 + 2.2, Math.sin(a) * 3 - 4, t - 88), z = 4 + i % 4 * 1.8;
+          at(c, q[0], q[1], q[2] * 0.35 * (i % 2 ? 1 : -1) + i, () => shape(c, [[-z, -z * 0.6], [z * 0.8, -z], [z, z * 0.7], [-z * 0.4, z * 0.8]], i % 3 ? '#b5652f' : '#2a1c14', 1.3));
+        }
+        for (const [t0, dx] of [[40, 0], [47, 10]]) if (t >= t0 && t < t0 + 10) sceneText(c, s, 'KNOCK', 66 + dx, -150 - (t - t0), 20, INK, (t0 + 10 - t) / 4);
+        if (inSpan([60, 74], t)) sceneText(c, s, '...', 52, -152, 26, INK);
+      },
+      cue: [...[10, 14, 18].map(t => [t, () => Sound.tone(320, 190, 0.14, 'sine', 0.2)]), [31, () => knock(240)], [40, () => knock(380)], [47, () => knock(380)], [88, () => Sound.noise(0.35, 4200, 900, 0.8, 0.7)]] },
+  ],
+
+  guanyu: [
+    /* lifts them upright like a log, staggers three steps and heaves. The stands give marks */
+    { name: 'Caber Toss', len: 130, ext: 290, back: [3, 124], walk: [[42, 70]],
+      m: [[8, 24, 26, 0], [16, 27, 42, 0], [22, 27, 42, 0], [36, 25, 31, 0], [68, 25, 31, 0], [72, 26, 40, 0], [77, 34, -26, 0], [84, 26, -34, 0], [96, 8, 24, 0], [102, 10, -20, 0], [116, 10, -20, 0]],
+      o: [[8, 22, 28, 0], [16, 24, 44, 0], [22, 24, 44, 0], [36, 22, 34, 0], [68, 22, 34, 0], [72, 22, 42, 0], [77, 30, -28, 0], [84, 20, -34, 0], [96, -10, 24, 0], [116, -12, 26, 0]],
+      lean: [[8, 0.2], [16, 0.34], [22, 0.3], [36, -0.2], [46, -0.04], [54, -0.26], [62, 0.02], [70, -0.12], [73, 0.16], [77, -0.3], [86, -0.2], [98, 0]], ht: [[0, 0], [30, -0.3], [72, -0.3], [96, 0], [102, -0.35], [120, -0.35], [130, 0]],
+      cr: [[0, 0], [8, 12], [16, 32], [22, 32], [36, 4], [68, 4], [73, 20], [77, -3], [88, 0]],
+      ax: [[0, 0], [40, 0], [48, 26], [52, 24], [60, 54], [64, 50], [71, 76], [130, 76]],
+      v: [STAND, [14, 30, 4, 0, 4], [22, 30, 5, 0, 4], [36, 28, 54, 0.02, 4], [46, 46, 54, -0.12, 4], [54, 54, 54, 0.14, 4], [62, 82, 54, -0.12, 4], [70, 104, 52, 0, 4], [73, 106, 36, 0, 4], [74, 106, 92, 0, 52], [77, 114, 136, 0.6, 52], [84, 152, 206, 3.6, 52], [90, 188, 124, 6.2, 52], [94, 214, 10, 7.854, 52]],
+      tag: [[6, 'stiff', 8]],
+      hits: [], end: [94, 2, -3, 'dust', 10],
+      draw(c, s, over) {
+        const t = s.t;
+        if (over || t < 100) return;
+        /* marks from the front row */
+        [['IX', 150], ['X', 192], ['IX', 234]].forEach(([n, x], i) => {
+          const k = ease01(part01(t, 100 + i * 5, 106 + i * 5));
+          if (k <= 0) return;
+          c.save(); c.globalAlpha *= Math.min(1, k * 2); c.translate(x, -128 + 26 * (1 - k)); strokeLine(c, 0, 14, 0, 40, '#7a5a34', 3.4);
+          c.fillStyle = PAPER_LIGHT; c.strokeStyle = INK; c.lineWidth = 2; c.beginPath(); c.roundRect(-17, -16, 34, 32, 3); c.fill(); c.stroke(); c.restore();
+          if (k > 0.5) sceneText(c, s, n, x, -127 + 26 * (1 - k), 22, '#b3261e');
+        });
+      },
+      cue: [[24, () => Sound.tone(90, 150, 0.4, 'sawtooth', 0.14)], [48, s => { Sound.tone(90, 50, 0.14, 'sine', 0.4); sand(s, 30, 4); }], [58, s => { Sound.tone(90, 50, 0.14, 'sine', 0.4); sand(s, 54, 4); }], [70, s => { Sound.tone(90, 50, 0.14, 'sine', 0.4); sand(s, 76, 4); }], [75, () => { whoosh(); Sound.tone(140, 260, 0.3, 'sawtooth', 0.16); }], [94, s => { fx.shake = 22; sand(s, 190, 8); sand(s, 240, 8); }], ...[102, 107, 112].map((t, i) => [t, () => Sound.tone(523 + i * 130, 523 + i * 130, 0.14, 'triangle', 0.16)])] },
+    /* tucks them under one arm and plays them */
+    { name: 'Pipe Tune', len: 128, ext: 100, bk: -70, back: [3, 122],
+      m: [[8, 32, 10, 0], [18, 26, 30, 0], [28, 21, 27, 0], [34, 21, 24, 0], [37, 18, 34, 0], [48, 21, 24, 0], [52, 18, 34, 0], [63, 21, 24, 0], [67, 18, 34, 0], [80, 20, 26, 0], [88, 18, 36, 0], [93, 22, 34, 0], [102, 6, 28, 0]],
+      o: [[8, 28, 18, 0], [20, 30, 22, 0], [28, 36, 18, 0], [86, 36, 18, 0], [94, 10, 26, 0], [102, 8, 12, 0], [118, 8, 12, 0]],
+      lean: [[8, 0.3], [18, 0.26], [28, -0.06], [37, 0.04], [46, -0.1], [52, 0.04], [61, -0.1], [67, 0.04], [78, -0.08], [90, 0.1], [98, 0], [106, 0.16], [118, 0.16]],
+      ht: [[0, 0], [28, -0.05], [84, 0], [96, 0.1], [104, 0.55], [118, 0.55], [128, 0]], cr: [[0, 0], [10, 14], [18, 16], [28, 0], [37, 4], [46, 0], [52, 4], [61, 0], [67, 4], [78, 0]],
+      v: [STAND, [8, 30, 60, -0.1, 52], [12, 20, 56, -0.5, 52], [26, -22, 66, -1.45, 52], [37, -22, 64, -1.42, 52], [46, -22, 67, -1.46, 52], [52, -22, 64, -1.42, 52], [61, -22, 67, -1.46, 52], [67, -22, 64, -1.42, 52], [80, -22, 66, -1.46, 52], [88, -22, 62, -1.5, 52], [94, -18, 8, -1.571, 52]], vf: [[9, -1]],
+      tag: [[6, 'gut', 3], [16, 'pipes', 8], [35, 'pipes2', 3], [42, 'pipes', 8], [50, 'pipes2', 3], [57, 'pipes', 8], [65, 'pipes2', 3], [74, 'pipes', 8], [82, 'limp', 10]],
+      hits: [], end: [94, 0.5, -1, 'soft', 10],
+      draw(c, s, over) {
+        const t = s.t;
+        if (!over || t < 18) return;
+        const h = s.a('hd'), sh = s.v('sh'), on = t >= 26 && t < 92;
+        if (on) {
+          /* the blowpipe, and cheeks full of air until a squeeze lets it out */
+          const sq = [37, 52, 67].some(q => t >= q && t < q + 9) ? 0.35 : t > 80 ? 0.2 : 1, mx = h.x + 10, my = h.y + 5;
+          for (const [col, w] of [[INK, 5], ['#d9c49a', 2.8]]) strokeLine(c, mx + 1, my, sh.x - 4, sh.y - 5, col, w);
+          blob(c, h.x + 6.5, h.y + 4, 3 + 3.4 * sq, 2.6 + 3 * sq, '#e79a7c', 1.3);
+        }
+        if (t < 90) {
+          /* his near arm goes over the top of them */
+          const a = s.a('sh'), b = s.a('me'), d = s.a('mh');
+          limb(c, a, b, d, INK, 5.2); blob(c, d.x, d.y, 3.4, 3.4, INK, 0);
+        }
+        [36, 41, 51, 56, 66, 71].forEach((t0, i) => { const k = part01(t, t0, t0 + 30); if (k > 0 && k < 1) noteMark(c, s, sh.x + 20 + (i % 3) * 18 + k * 26, -112 - (i % 2) * 14 - k * 62, (1 - k) * 2.5); });
+        if (t >= 80 && t < 94) puffs(c, sh.x + 24, sh.y + 8, part01(t, 80, 94), 13, '255,255,255');
+      },
+      cue: [[28, () => { Sound.tone(117, 117, 1.45, 'sawtooth', 0.1); Sound.tone(233, 233, 1.45, 'sawtooth', 0.05); }], ...[[36, 466], [51, 587], [66, 523]].map(([t, f]) => [t, () => { Sound.tone(f, f, 0.32, 'sawtooth', 0.12); Sound.tone(f * 2, f * 2, 0.3, 'square', 0.03); }]), [80, () => { Sound.tone(520, 60, 0.75, 'sawtooth', 0.13); Sound.tone(117, 40, 0.75, 'sawtooth', 0.1); }]] },
+  ],
+
+  lubu: [
+    /* tick, tock, tick, tock, cuckoo */
+    { name: 'Cuckoo Clock', len: 122, ext: 130, two: [84, 116],
+      m: [[8, -2, 22, -1.5], [22, 4, 12, -1.5], [26, 2, -14, -1.0], [30, 10, -20, -0.5], [32, 8, -16, -0.06], [36, 6, -26, -0.5], [40, 20, -34, -0.35], [44, 6, -22, 0.02], [48, 6, -26, -0.5], [52, 10, -22, -0.5], [56, 8, -16, -0.06], [60, 6, -26, -0.5], [64, 20, -34, -0.35], [68, 6, -22, 0.02], [73, 2, 10, -1.5], [80, 2, 26, 1.9], [83, 4, 34, 1.9], [86, 24, -6, 2.15], [94, 24, -8, 2.15], [104, 8, 8, 1.57 - TAU / 2]],
+      o: [[5, 36, 0, 0], [10, 40, -4, 0], [14, 36, 2, 0], [18, 40, -4, 0], [26, -8, 26, 0], [78, -8, 26, 0]],
+      lean: [[8, 0.16], [18, 0.14], [26, -0.04], [78, -0.04], [83, 0.14], [86, -0.12], [96, -0.06]], ht: [[0, 0], [72, 0], [76, -0.1], [122, 0]], cr: [[0, 0], [76, 0], [83, 18], [86, -3], [104, 0]],
+      v: [STAND, [10, 54, 4, 0, 4], [32, 56, 4, 0, 4], [37, 56, 4, 0.26, 4], [43, 56, 4, 0.2, 4], [49, 56, 4, -0.22, 4], [55, 56, 4, -0.18, 4], [61, 56, 4, 0.26, 4], [67, 56, 4, 0.2, 4], [73, 56, 4, -0.2, 4], [80, 54, 4, 0, 4], [86, 50, 60, 0, 60]],
+      tag: [[6, 'stiff', 6]],
+      hits: [[32, 0, 'tap', 0, 108], [44, 0, 'tap', 0, 108], [56, 0, 'tap', 0, 108], [68, 0, 'tap', 0, 108]], end: [86, 4, -14, 'bonk', 100],
+      draw(c, s, over) {
+        const t = s.t;
+        if (!over) {
+          /* the case of the clock behind them: they are the pendulum */
+          const a = Math.min(1, part01(t, 22, 30), 1 - part01(t, 100, 114));
+          if (a <= 0) return;
+          c.save(); c.globalAlpha *= a; c.translate(56, 0);
+          shape(c, [[-38, 2], [-38, -138], [38, -138], [38, 2]], '#7a4a26', 2); shape(c, [[-29, -4], [-29, -130], [29, -130], [29, -4]], '#4a2c18', 1.2);
+          shape(c, [[-50, -134], [0, -206], [50, -134]], '#94602f', 2);
+          blob(c, 0, -152, 15, 15, PAPER_LIGHT, 1.8); for (let i = 0; i < 12; i++) at(c, 0, -152, i * Math.PI / 6, () => strokeLine(c, 0, -11, 0, -13, INK, 1.4));
+          strokeLine(c, 0, -152, 0, -162, INK, 2.2); const m = t < 78 ? -0.5 + Math.floor((t - 20) / 12) * 0.1 : 0; strokeLine(c, 0, -152, Math.sin(m) * 7, -152 - Math.cos(m) * 7, INK, 2.6);
+          /* the little door at the top */
+          const k = ease01(part01(t, 76, 80)) * (1 - ease01(part01(t, 100, 106)));
+          c.fillStyle = '#2a1810'; c.fillRect(-8, -187, 16, 15);
+          if (k > 0) {
+            const x = -8 - 34 * k, y = -180 + Math.sin(t * 0.9) * 2;
+            c.strokeStyle = '#8a929b'; c.lineWidth = 2; c.beginPath(); for (let i = 0; i <= 8; i++) c.lineTo(mix(-4, x + 8, i / 8), y + (i % 2 ? 4 : -2)); c.stroke();
+            blob(c, x, y, 10, 7, '#e8b04a', 1.6); blob(c, x - 8, y - 6, 5.6, 5.4, '#e8b04a', 1.6); shape(c, [[x - 13, y - 8], [x - 22, y - 8 - (t % 8 < 4 ? 4 : 1)], [x - 13, y - 4]], '#b3261e', 1.2); blob(c, x - 9, y - 7, 1.3, 1.3, INK, 0);
+          } else strokeLine(c, 0, -187, 0, -172, '#94602f', 14);
+          c.restore();
+          return;
+        }
+        for (const [t0, w, x] of [[32, 'TICK', 112], [44, 'TOCK', 2], [56, 'TICK', 112], [68, 'TOCK', 2]]) if (t >= t0 && t < t0 + 11) sceneText(c, s, w, x, -158, 22, INK, (t0 + 11 - t) / 4);
+        if (t >= 77 && t < 98) sceneText(c, s, 'CUCKOO!', -22, -206, 26, '#b3261e', (98 - t) / 5);
+      },
+      cue: [[12, () => Sound.noise(0.06, 2000, 1000, 1, 0.2)], ...[32, 44, 56, 68].map((t, i) => [t, () => knock(i % 2 ? 620 : 880)]), [77, () => Sound.tone(784, 784, 0.13, 'sine', 0.3)], [83, () => Sound.tone(622, 622, 0.26, 'sine', 0.3)]] },
+    /* an apple on the head, five paces, one throw. Not a scratch on them. They faint anyway */
+    { name: 'The Apple', len: 134, ext: 230, bk: -150, walk: [[18, 38]], lost: 55,
+      m: [[8, 2, 18, -1.5], [38, 2, 18, -1.5], [46, -22, -20, -0.05], [52, -26, -20, -0.04], [55, 40, -16, 0], [60, 34, 2, 0], [72, 4, 28, 0], [120, 4, 28, 0]],
+      o: [[5, 20, 10, 0], [10, 30, -30, 0], [14, 34, -30, 0], [18, 10, 16, 0], [40, 8, 20, 0], [46, 36, -14, 0], [52, 36, -14, 0], [56, -10, 12, 0], [70, 8, 10, 0], [78, 30, -4, 0], [84, 24, 2, 0], [103, 12, 6, 0], [108, 15, -12, 0], [112, 18, -6, 0], [116, 15, -12, 0], [120, 18, -6, 0], [124, 15, -12, 0], [130, 12, 10, 0]],
+      lean: [[10, 0.12], [18, 0], [40, 0], [46, -0.2], [52, -0.28], [55, 0.4], [62, 0.25], [72, 0]], ht: [[0, 0], [38, 0], [46, 0.12], [54, 0.12], [64, 0], [104, 0], [108, 0.12], [134, 0]],
+      ff: [[0, 14, 0], [52, 14, 0], [55, 30, 0], [66, 24, 0], [74, 14, 0], [134, 14, 0]], fb: [[0, -14, 0], [134, -14, 0]],
+      ax: [[0, 0], [18, 0], [38, -112], [134, -112]],
+      v: [STAND, [8, 50, 4, 0, 4], [92, 50, 4, 0, 4], [95, 50, 5, 0.35, 5], [98, 50, 8, 1.571, 8]],
+      tag: [[6, 'stiff', 6], [66, 'pat1', 4], [72, 'pat2', 4], [78, 'shrug', 5], [88, 'faint', 4]], quake: [20, 64],
+      hits: [], end: [98, 1, -1, 'soft', 10],
+      draw(c, s, over) {
+        const t = s.t, h = s.v('hd'), o = s.a('oh');
+        /* the halberd ends up in the sand behind them */
+        if (!over) { if (t >= 62) at(c, 190, -34, 0.95 + (t < 72 ? Math.sin(t * 2) * (72 - t) * 0.006 : 0), () => { c.beginPath(); drawWeapon(c, 'halberd', -54, 0, 0, 1, 0, INK); }); return; }
+        if (t >= 55 && t < 62) { const k = part01(t, 54, 62), x = mix(-60, 150, k); at(c, x, -126 + 20 * k * k * k, 0.02, () => drawWeapon(c, 'halberd', 0, 0, 0, 1, 0, INK)); for (let i = 0; i < 3; i++) strokeLine(c, x - 60, -130 + i * 5, x - 100 - i * 14, -130 + i * 5, 'rgba(255,253,240,0.7)', 2); }
+        const apple = half => {
+          c.beginPath(); if (half) { c.arc(0, 0, 7.6, half > 0 ? -Math.PI / 2 : Math.PI / 2, half > 0 ? Math.PI / 2 : Math.PI * 1.5); c.closePath(); } else c.arc(0, 0, 7.6, 0, TAU);
+          c.fillStyle = '#d0281e'; c.fill(); c.strokeStyle = INK; c.lineWidth = 1.5; c.stroke();
+          if (half) strokeLine(c, half * 1.4, -5.4, half * 1.4, 5.4, '#fff3d0', 2.8);
+          strokeLine(c, 0, -7, 1.5, -11, INK, 1.8); if (half >= 0) blob(c, 5, -10, 3.6, 1.8, '#5a8a3a', 0.8, -0.4);
+        };
+        if (t > 3 && t < 14) at(c, o.x + 2, o.y - 8, 0, () => apple(0));
+        else if (t >= 14 && t < 57) at(c, h.x, h.y - 21, s.va, () => apple(0));
+        else if (t >= 57) {
+          const q = tossed(54, -130, 1.8, -3, t - 57, 6);
+          at(c, q[0], q[1], q[2] * 0.2, () => apple(1));
+          /* his half comes back to him */
+          const k = part01(t, 57, 80);
+          if (k < 1) at(c, mix(46, o.x + 4, k), mix(-130, o.y - 5, k) - Math.sin(k * Math.PI) * 60, t * 0.5, () => apple(-1));
+          else if (t < 126) at(c, o.x + 4, o.y - 6, 0, () => { const z = t < 109 ? 1 : t < 117 ? 0.75 : 0.5; c.scale(z, z); apple(-1); });
+        }
+        if (inSpan([80, 90], t)) sceneText(c, s, 'PHEW!', 52, -156, 20, INK, (90 - t) / 3);
+      },
+      cue: [[14, () => Sound.tone(500, 420, 0.06, 'sine', 0.15)], ...[20, 24, 28, 32, 36].map(t => [t, () => Sound.tone(150, 90, 0.07, 'triangle', 0.2)]), [55, whoosh], [57, () => { knock(1100); Sound.noise(0.1, 4000, 2000, 1, 0.4); }], [63, s => { Sound.tone(140, 60, 0.2, 'sine', 0.4); sand(s, 190, 6); }], [92, () => Sound.tone(900, 260, 0.35, 'sine', 0.14)], [108, () => Sound.noise(0.09, 3200, 1400, 1.5, 0.4)], [116, () => Sound.noise(0.09, 3200, 1400, 1.5, 0.4)]] },
+  ],
+
+  enforcer: [
+    /* sits them down, one lazy lap, and shoots. Red light, horn */
+    { name: 'Empty Net', len: 124, ext: 280, bk: -60, two: [14, 92], turn: [[40, -1], [58, 1]], under: [[40, 58]],
+      m: [[10, 12, -2, -1.2], [20, 18, 22, 0.7], [28, 22, 22, 0.65], [34, 14, 22, 0.75], [40, 22, 22, 0.65], [46, 14, 22, 0.75], [52, 22, 22, 0.65], [58, 18, 22, 0.7], [64, 18, 22, 0.7], [70, -18, -24, -2.6], [73, -22, -24, -2.8], [76, 22, 26, 0.8], [80, 34, 0, -0.2], [90, 20, -30, -1.0], [96, 14, -42, -0.3], [102, 14, -36, -0.3], [108, 14, -42, -0.3], [116, 14, -36, -0.3]],
+      o: [[6, 40, -8, 0], [12, 34, 24, 0], [90, 10, -20, 0], [96, -10, -42, 0], [102, -10, -36, 0], [108, -10, -42, 0], [116, -10, -36, 0]],
+      lean: [[6, 0.14], [12, 0.34], [24, 0.2], [40, 0.32], [60, 0.28], [70, -0.2], [73, -0.28], [76, 0.44], [82, 0.3], [94, -0.14], [114, -0.1]], ht: [[0, 0], [90, 0], [96, -0.3], [114, -0.3], [124, 0]],
+      ff: [[0, 14, 0], [24, 14, 0], [30, 18, 0], [60, 18, 0], [76, 26, 0], [94, 14, 0], [124, 14, 0]], fb: [[0, -14, 0], [26, -14, 0], [32, -36, -12], [40, -20, 0], [46, -36, -12], [56, -20, 0], [62, -14, 0], [124, -14, 0]], cr: [[0, 0], [24, 6], [60, 8], [76, 12], [92, 0]],
+      ax: [[0, 0], [24, 0], [40, 134], [58, -34], [66, -30], [73, -14], [76, 4], [124, 4]],
+      v: [STAND, [8, 46, 4, 0, 4], [16, 62, 4, 0, 4], [76, 62, 4, 0, 4], [84, 204, 4, 0, 4]], tag: [[8, 'sit', 8]], quake: [66, 76],
+      hits: [[12, 0, 'tap', 0, 88], [76, 0, 'bonk', 0, 24]], end: [84, -0.8, 0, 'tap', 40],
+      draw(c, s, over) {
+        const t = s.t, k = part01(t, 10, 22), y = k < 1 ? -330 * (1 - k * k) : 0, hit = t >= 84 ? Math.exp(-(t - 84) * 0.12) * Math.sin((t - 84) * 0.9) : 0, b = 9 * Math.max(0, hit) + (t >= 84 ? 5 : 0);
+        if (t < 10) return;
+        c.save(); c.translate(204, y);
+        if (!over) {
+          /* side on: the open mouth is towards him, the back of the net bulges when they hit it */
+          c.strokeStyle = 'rgba(250,250,246,0.95)'; c.lineWidth = 1.5;
+          for (let i = 0; i <= 7; i++) { const q = i / 7; c.beginPath(); c.moveTo(q * 34, -88); c.quadraticCurveTo(q * (52 + b), -40, q * 66, 2); c.stroke(); }
+          for (let i = 1; i <= 7; i++) { const q = i / 8; c.beginPath(); c.moveTo(0, -88 * (1 - q)); c.lineTo(mix(34, 66, q) + Math.sin(q * 3.1) * b, -88 * (1 - q)); c.stroke(); }
+          strokeLine(c, 0, -88, 34, -88, INK, 6.4); strokeLine(c, 0, -88, 34, -88, '#d0281e', 4); strokeLine(c, 34, -88, 66, 2, INK, 5); strokeLine(c, 34, -88, 66, 2, '#d0281e', 3); strokeLine(c, 0, 3, 66, 3, INK, 5.4); strokeLine(c, 0, 3, 66, 3, '#f4f4f0', 3);
+          /* the goal lamp */
+          const on = t >= 85, q = t * 0.5;
+          if (on) { c.save(); c.translate(17, -106); for (const a of [q, q + Math.PI]) { c.rotate(0); c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.cos(a - 0.28) * 92, Math.sin(a - 0.28) * 40); c.lineTo(Math.cos(a + 0.28) * 92, Math.sin(a + 0.28) * 40); c.closePath(); c.fillStyle = 'rgba(255,60,40,0.42)'; c.fill(); } c.restore(); }
+          strokeLine(c, 17, -90, 17, -98, INK, 7); blob(c, 17, -105, 9, 9, on ? '#ff4a32' : '#8a2a22', 1.8);
+        } else {
+          if (t >= 84) {
+            /* caught: the near side of the mesh is in front of them */
+            c.strokeStyle = 'rgba(250,250,246,0.6)'; c.lineWidth = 1.2;
+            for (let i = 0; i <= 7; i++) { const q = i / 7; c.beginPath(); c.moveTo(q * 34, -88); c.quadraticCurveTo(q * (52 + b), -40, q * 66, 2); c.stroke(); }
+            for (let i = 1; i <= 7; i++) { const q = i / 8; c.beginPath(); c.moveTo(0, -88 * (1 - q)); c.lineTo(mix(34, 66, q) + Math.sin(q * 3.1) * b, -88 * (1 - q)); c.stroke(); }
+            strokeLine(c, 34, -88, 66, 2, INK, 5); strokeLine(c, 34, -88, 66, 2, '#d0281e', 3);
+          }
+          strokeLine(c, 0, 5, 0, -88, INK, 7.4); strokeLine(c, 0, 5, 0, -88, '#d0281e', 4.8);
+        }
+        c.restore();
+        if (over && t >= 76 && t < 88) for (let i = 0; i < 4; i++) strokeLine(c, s.v('hip').x - 30 - i * 14, -6 - i * 9, s.v('hip').x - 84 - i * 14, -6 - i * 9, 'rgba(255,253,240,0.75)', 2.4);
+        if (over && t >= 88) sceneText(c, s, 'GOAL!', 222, -146, 34 * (0.7 + 0.3 * part01(t, 88, 93)), '#b3261e', (124 - t) / 8);
+      },
+      cue: [[22, s => { Sound.hit(false); sand(s, 210, 8); sand(s, 260, 8); }], ...[30, 40, 46, 52].map(t => [t, () => knock(520)]), [76, whoosh], [86, () => { for (const f of [233, 294, 349]) Sound.tone(f, f, 1.0, 'sawtooth', 0.09); }]] },
+    /* two minutes for losing. They take the walk, they sit, and the gate is shut a little too hard */
+    { name: 'Penalty Box', len: 126, ext: 280, walk: [[62, 80]],
+      m: [[8, 4, 26, 0.9], [60, 4, 26, 0.9], [84, 4, 26, 0.9], [116, 4, 26, 0.9]],
+      o: [[4, 16, -14, 0], [13, 16, -14, 0], [18, 43, -10, 0], [48, 43, -10, 0], [56, 8, 18, 0], [76, 10, 10, 0], [80, 34, 0, 0], [83, 26, 0, 0], [88, 43, 4, 0], [94, 40, 6, 0], [102, 22, 12, 0], [105, 10, 18, 0], [109, 22, 12, 0], [113, 10, 18, 0]],
+      lean: [[6, 0], [14, -0.04], [18, 0.14], [34, 0.1], [44, 0], [80, 0.1], [83, -0.15], [88, 0.42], [95, 0.3], [104, 0]], ht: [[0, 0], [6, -0.1], [40, 0], [126, 0]],
+      ax: [[0, 0], [62, 0], [80, 100], [126, 100]],
+      v: [STAND, [10, 52, 4, 0, 4], [34, 52, 4, 0, 4], [64, 184, 4, 0, 4], [88, 186, 4, 0, 4]], vf: [[30, -1], [66, 1]], vw: [33, 64],
+      tag: [[6, 'look'], [28, 'trudge', 6], [66, 'bench', 8]],
+      hits: [], end: [88, 7, -6, 'bonk', 40],
+      draw(c, s, over) {
+        const t = s.t, k = part01(t, 18, 30), drop = -340 * (1 - k * k), r = ease01(part01(t, 88, 97)) * 1.5;
+        if (over && t >= 6 && t < 18) { const m = s.a('oh'); blob(c, m.x - 1, m.y - 2, 4.4, 3.8, '#e8c15a', 1.5); sceneText(c, s, 'TWEEET!', 112, -100, 22, '#b3261e', (18 - t) / 4); }
+        if (over && t >= 32 && t < 56) sceneText(c, s, 'TWO MINUTES!', 24, -156, 26, '#b3261e', Math.min((t - 31) / 4, (56 - t) / 5));
+        if (t < 18) return;
+        c.save(); c.translate(204, (k < 1 ? drop : 0)); c.translate(14, 3); c.rotate(r); c.translate(-14, -3);
+        if (!over) {
+          /* back wall of the box and the bench */
+          shape(c, [[-62, 3], [-62, -62], [14, -62], [14, 3]], '#e9e5da', 2); strokeLine(c, -61, -58, 13, -58, '#b3261e', 5); strokeLine(c, -61, -2, 13, -2, '#e8c15a', 6); strokeLine(c, -24, -54, -24, -6, 'rgba(31,26,23,0.25)', 1.5);
+          shape(c, [[-40, -24], [10, -24], [10, -18], [-40, -18]], '#b98a50', 1.6); strokeLine(c, -33, -18, -33, 2, '#7a5a34', 4); strokeLine(c, 3, -18, 3, 2, '#7a5a34', 4);
+          strokeLine(c, 14, 3, 14, -70, INK, 5);
+        } else {
+          /* the gate: open towards us until he shuts it. In a side view it slides in from the left post */
+          const q = t < 80 ? 0 : ease01(part01(t, 83, 88)), x1 = mix(-96, -62, q);
+          strokeLine(c, -62, 4, -62, -70, INK, 6);
+          shape(c, [[-62, 5], [-62, -56], [x1, -56 + 8 * (1 - q)], [x1, 12 - 8 * q]], '#f4f1e8', 2); if (q < 0.9) strokeLine(c, -62, -51, x1, -44, '#b3261e', 4);
+        }
+        c.restore();
+      },
+      cue: [[6, () => { Sound.tone(2500, 2560, 0.32, 'square', 0.07); Sound.tone(2620, 2500, 0.32, 'sine', 0.12); }], [30, s => { Sound.hit(false); sand(s, 150, 8); sand(s, 210, 8); }], [67, () => Sound.tone(170, 120, 0.1, 'triangle', 0.2)], [88, () => Sound.noise(0.25, 1200, 200, 0.8, 0.9)], [97, s => { Sound.hit(false); fx.shake = Math.max(fx.shake, 14); sand(s, 230, 10); sand(s, 280, 10); }]] },
+  ],
 };
 
 function sceneOf(att) {
   if (!att || att.st !== ST.GRAB) return null;
-  const S = SCN[att.c];
-  if (!S) return null;
-  return att.gp === GP.PUNISH || att.gp === GP.STRIKE ? S.p : att.gp === GP.EXEC ? S.x : null;
+  if (isExec(att)) return EXEC[att.c] ? EXEC[att.c][att.gp === GP.EXEC2 ? 1 : 0] : null;
+  return SCN[att.c] && (att.gp === GP.PUNISH || att.gp === GP.STRIKE) ? SCN[att.c].p : null;
 }
+
+const isExec = p => p.st === ST.GRAB && (p.gp === GP.EXEC || p.gp === GP.EXEC2);
+/* which way a scene runs. The attacker may look the other way in it, so this is not always p.f */
+const sceneDir = (p, S) => p.f * (S ? stepAt(S.turn, p.gt) : 1);
 
 /* a scene needs room: its origin slides away from the arena edge during the first frames if it has to */
 function startScene(p) {
   const S = sceneOf(p);
-  p.sx0 = p.sx = p.x;
+  p.sx0 = p.sx = p.x; p.sd = p.f; p.swap = 0;
   if (!S) return;
   const ext = S.ext || 60, bk = S.bk || 0;
-  p.sx = p.f > 0 ? clamp(p.x, 24 - bk, W - 24 - ext) : clamp(p.x, 24 + ext, W - 24 + bk);
+  const room = d => (d > 0 ? clamp(p.x, 24 - bk, W - 24 - ext) : clamp(p.x, 24 + ext, W - 24 + bk));
+  /* an execution too close to the edge is played the other way: the attacker swings the loser round first */
+  if (isExec(p) && Math.abs(room(p.f) - p.x) > 40 && Math.abs(room(-p.f) - p.x) < Math.abs(room(p.f) - p.x)) { p.f = p.sd = -p.f; p.swap = 1; }
+  p.sx = room(p.f);
 }
 
 function runScene(p, opp, gp, t) {
-  const S = sceneOf(p), exec = gp === GP.EXEC, endT = S.end[0];
-  const org = (p.sx0 ?? p.x) + ((p.sx ?? p.x) - (p.sx0 ?? p.x)) * ease01(t / 10);
-  p.x = clamp(org + p.f * (S.ax ? sampleKeys(S.ax, t)[0] : 0), 24, W - 24);
+  const S = sceneOf(p), exec = isExec(p), endT = S.end[0], dir = p.sd || p.f;
+  p.f = dir * stepAt(S.turn, t);
+  const org = (p.sx0 ?? p.x) + ((p.sx ?? p.x) - (p.sx0 ?? p.x)) * ease01(t / clamp(Math.abs((p.sx ?? p.x) - (p.sx0 ?? p.x)) / 7, 10, 20));
+  p.x = clamp(org + dir * (S.ax ? sampleKeys(S.ax, t)[0] : 0), 24, W - 24);
   p.vx = 0;
   if (S.ay) { const h = sampleKeys(S.ay, t)[0]; p.y = GROUND - h; p.vy = 0; p.g = h < 1; }
-  const hp = heldPath(p), vx0 = p.x + p.f * hp.cx, vy0 = GROUND - hp.cy;
+  const hp = heldPath(p), vx0 = p.x + dir * hp.cx;
   if (t < endT) placeHeld(p, opp);
   /* a punish on a dazed opponent hurts more than a strike out of a plain grab */
   const total = exec ? 0 : gp === GP.PUNISH ? 24 : throwDmg(p, 14);
   for (const h of S.hits) {
     if (h[0] !== t) continue;
+    const vy0 = GROUND - (h[4] || hp.cy);
     if (!exec && h[1] > 0) jab(p, opp, Math.max(1, Math.round(total * h[1])), vx0, vy0);
     game.hitstop = Math.max(game.hitstop, h[3] ? 9 : 4);
     emit({ k: 'xfx', x: r1(vx0), y: r1(vy0), kind: h[2], big: h[3] ? 1 : 0, c: p.c, t: opp.idx, ax: r1(p.x), f: p.f });
   }
   if (t === endT) {
-    const evx = S.end[1], evy = S.end[2];
+    const evx = S.end[1], evy = S.end[2], vy0 = GROUND - (S.end[4] || hp.cy);
     emit({ k: 'xfx', x: r1(vx0), y: r1(vy0), kind: S.end[3] || 'bam', big: 1, c: p.c, t: opp.idx, ax: r1(p.x), f: p.f });
     if (exec) {
       p.mp = Math.min(METER_MAX, p.mp + 50);
-      emit({ k: 'execd', x: r1(vx0), y: r1(vy0), c: p.c, a: p.idx });
-      knockOut(p, opp, p.f * evx, evy);
+      emit({ k: 'execd', x: r1(vx0), y: r1(vy0), c: p.c, a: p.idx, kd: S.end[3] });
+      knockOut(p, opp, dir * evx, evy);
     } else {
       const used = S.hits.reduce((n, h) => n + (h[1] || 0), 0);
       opp.st = ST.HIT;
@@ -2146,6 +2965,7 @@ function runScene(p, opp, gp, t) {
 }
 
 function sceneAnim(p, style, S) {
+  const legs = S.walk && S.walk.some(r => inSpan(r, p.gt)) ? sceneLegs(sampleKeys(S.ax, p.gt)[0] * stepAt(S.turn, p.gt)) : null;
   const t = p.gt, L = S.len, g = style.guard.main, i = style.idle.main, io = style.idle.off || [0, 0, 0];
   const m = S.m
     ? sampleKeys([[0, g[0], g[1], nearAngle(g[2], S.m[0][3])], ...S.m, [L, i[0], i[1], nearAngle(i[2], S.m[S.m.length - 1][3])]], t)
@@ -2153,9 +2973,10 @@ function sceneAnim(p, style, S) {
   const o = sampleKeys([[0, 40, -6, 0], ...(S.o || [[10, io[0], io[1], io[2] || 0]]), [L, io[0], io[1], io[2] || 0]], t);
   return {
     m, o, lean: sampleKeys([[0, 0.2], ...S.lean, [L, 0]], t)[0],
-    ff: S.ff ? sampleKeys(S.ff, t) : null, fb: S.fb ? sampleKeys(S.fb, t) : null,
+    ff: legs ? legs[0] : S.ff ? sampleKeys(S.ff, t) : null, fb: legs ? legs[1] : S.fb ? sampleKeys(S.fb, t) : null,
     cr: S.cr ? sampleKeys(S.cr, t)[0] : 0, rot: S.rot ? sampleKeys(S.rot, t)[0] : 0,
-    two: !!S.two && t >= S.two[0] && t <= S.two[1],
+    two: inSpan(S.two, t), air: S.air, ht: S.ht ? sampleKeys(S.ht, t)[0] : 0,
+    scn: isExec(p) ? { away: inSpan(S.away, t), back: inSpan(S.back, t), staff: inSpan(S.staff, t), aim: inSpan(S.bow, t) ? S.bow[2] : null, nock: !!S.nock && S.nock.some(r => inSpan(r, t)) } : null,
     drop: S.drop && t >= S.drop[0] && t < S.drop[1] ? t - S.drop[0] + 1 : 0,
   };
 }
@@ -2169,6 +2990,7 @@ function heldPath(att) {
   const S = sceneOf(att);
   if (S) {
     const v = sampleKeys(S.v, t), ax = S.ax ? sampleKeys(S.ax, t)[0] : 0;
+    if (isExec(att)) return { cx: v[0] - ax, cy: v[1], rot: v[2], piv: v[3], tag: '', S };
     let tag = 'held', t0 = 0;
     if (S.tag) for (const [tt, name] of S.tag) if (t >= tt) { tag = name; t0 = tt; }
     return { cx: v[0] - ax, cy: v[1], rot: v[2], piv: v[3], tag, k: tag === 'kneel' ? ease01((t - t0) / 14) : 0 };
@@ -2180,17 +3002,12 @@ function heldPath(att) {
       const s = ease01((t - 4) / 26), th = s * Math.PI;
       return { cx: Math.cos(th) * 39 - 1, cy: 60 + Math.sin(th) * 92 - s * 46, rot: -s * 1.5 * Math.PI, piv: 60 - s * 50, tag: 'held' };
     }
-    case GP.PUNISH: case GP.EXEC2: case GP.STRIKE: {
+    case GP.PUNISH: case GP.STRIKE: {
       if (t < 8) { const s = ease01(t / 8); return { cx: 38 - 12 * s, cy: 60, rot: 0, piv: 60, tag: 'gut' }; }
       if (t < 26) { const s = ease01((t - 8) / 18); return { cx: mix(26, 2, s), cy: mix(60, 140, s), rot: mix(0, 1.571, s), piv: 60, tag: 'held' }; }
       if (t < 36) return { cx: 2 + Math.sin(t * 1.7) * 1.5, cy: 140 + Math.sin(t * 2.3) * 1.5, rot: 1.571, piv: 60, tag: 'held' };
       const s = clamp((t - 36) / 6, 0, 1), q = s * s;
       return { cx: mix(2, 54, q), cy: mix(140, 10, q), rot: 1.571, piv: mix(60, 8, q), tag: 'held' };
-    }
-    case GP.EXEC: {
-      if (t < 8) { const s = ease01(t / 8); return { cx: 38 - 10 * s, cy: 60, rot: 0, piv: 60, tag: 'gut' }; }
-      const k = ease01((t - 8) / 14);
-      return { cx: mix(28, 40, k), cy: 60, rot: 0, piv: 60, tag: 'kneel', k };
     }
   }
   return null;
@@ -2199,16 +3016,18 @@ function heldPath(att) {
 function placeHeld(p, opp) {
   const h = heldPath(p);
   if (!h) return;
-  let x = p.x + p.f * h.cx;
+  const S = sceneOf(p), dir = S && p.sd ? p.sd : p.f;
+  let x = p.x + dir * (S && p.swap ? mix(-38, h.cx, ease01(p.gt / 12)) : h.cx);
   if (x < 24) { p.x += 24 - x; x = 24; } else if (x > W - 24) { p.x -= x - (W - 24); x = W - 24; }
   p.x = clamp(p.x, 24, W - 24);
   opp.x = x; opp.z = p.z; opp.y = GROUND - (h.cy - h.piv); opp.vx = opp.vy = opp.vz = 0; opp.g = true;
-  opp.f = -p.f; opp.st = ST.HELD;
+  opp.f = -dir * (S ? stepAt(S.vf, p.gt) : 1); opp.st = ST.HELD;
   p.inv = Math.max(p.inv, 2); opp.inv = Math.max(opp.inv, 2);
 }
 
 /* a scripted blow inside a punish: hurts but never finishes the round on its own */
 function jab(att, def, dmg, x, y) {
+  if (att.dmgMul) dmg = Math.max(1, Math.round(dmg * att.dmgMul));
   def.hp = Math.max(1, def.hp - dmg); def.fl = 10;
   att.mp = Math.min(METER_MAX, att.mp + dmg);
   game.hitstop = Math.max(game.hitstop, 5);
@@ -2273,25 +3092,7 @@ function updateGrab(p, inp, opp, dir, down) {
       if (opp.st !== ST.KO) knockDown(opp, p.f * 3, -5, false);
     }
     if (t >= LIFT_TOTAL) endGrab(p);
-  } else if (gp === GP.EXEC2) {
-    if (t < 42) placeHeld(p, opp);
-    if (t === 7) emit({ k: 'bam', x: r1(front.x), y: r1(front.y) });
-    if (t === 42) {
-      p.mp = Math.min(METER_MAX, p.mp + 50);
-      emit({ k: 'execd', x: r1(opp.x), y: GROUND - 10, c: p.c, a: p.idx });
-      knockOut(p, opp, p.f * 5, 10);
-    }
-    if (t >= LIFT_TOTAL + 10) endGrab(p);
-  } else if (gp === GP.EXEC) {
-    if (t < 38) placeHeld(p, opp);
-    if (t === 7) emit({ k: 'bam', x: r1(front.x), y: r1(front.y) });
-    if (t === 38) {
-      p.mp = Math.min(METER_MAX, p.mp + 50);
-      emit({ k: 'execd', x: r1(opp.x), y: r1(opp.y - 60), c: p.c, a: p.idx });
-      knockOut(p, opp, p.f * 10.5, -16);
-    }
-    if (t >= EXEC_TOTAL) endGrab(p);
-  }
+  } else endGrab(p);
 }
 
 /* arm, lean and leg keyframes of the grabber for each grab phase */
@@ -2313,23 +3114,15 @@ const GRAB_ANIM = {
     lean: [[0, 0.18], [8, 0.3], [26, -0.12], [36, -0.15], [42, 0.55], [50, 0.3], [72, 0]],
     legs: [[0, 14, 0], [4, 10, -18], [7, 30, -44], [11, 16, 0], [72, 14, 0]],
   },
-  [GP.EXEC]: {
-    off: [[0, 38, -8, 0], [8, 30, 0, 0], [14, 14, 10, 0], [84, 10, 14, 0]],
-    lean: [[0, 0.18], [8, 0.3], [14, 0], [24, -0.22], [34, -0.28], [38, 0.35], [42, 0.45], [60, 0.35], [84, 0]],
-    legs: [[0, 14, 0], [4, 10, -18], [7, 30, -44], [11, 16, 0], [84, 14, 0]],
-    swing: [[24, -14, -34, -2.6], [34, -18, -32, -2.9], [38, 30, -8, -0.5], [42, 30, 22, 0.9], [62, 30, 22, 0.9]],
-  },
 };
-GRAB_ANIM[GP.PUNISH] = GRAB_ANIM.lift; GRAB_ANIM[GP.EXEC2] = GRAB_ANIM.lift; GRAB_ANIM[GP.STRIKE] = GRAB_ANIM.lift;
+GRAB_ANIM[GP.PUNISH] = GRAB_ANIM.lift; GRAB_ANIM[GP.STRIKE] = GRAB_ANIM.lift;
 
 function grabAnim(p, style) {
   const S = sceneOf(p);
   if (S) return sceneAnim(p, style, S);
   const a = GRAB_ANIM[p.gp] || GRAB_ANIM[GP.HOLD], t = p.gt;
-  const g = style.guard.main, i = style.idle.main;
-  let m = g.slice(0, 3);
-  if (a.swing) m = sampleKeys([[0, g[0], g[1], g[2]], [14, g[0], g[1], g[2]], ...a.swing, [EXEC_TOTAL, i[0], i[1], nearAngle(i[2], 0.9)]], t);
-  return { m, o: sampleKeys(a.off, t), lean: sampleKeys(a.lean, t)[0], ff: a.legs ? sampleKeys(a.legs, t) : null };
+  const g = style.guard.main;
+  return { m: g.slice(0, 3), o: sampleKeys(a.off, t), lean: sampleKeys(a.lean, t)[0], ff: a.legs ? sampleKeys(a.legs, t) : null };
 }
 
 function block(att, def, h, pt) {
@@ -2337,10 +3130,10 @@ function block(att, def, h, pt) {
   /* specials chip through a block; so do the hits of a guard-crushing fighter */
   const crush = !game.story && CHAR[att.c] && CHAR[att.c].crush > 1;
   const chip = att.mv === 's' ? Math.round(h.dmg * 0.25) : crush ? Math.max(1, Math.round(h.dmg * 0.22)) : 0;
-  if (chip) def.hp = Math.max(1, def.hp - chip);
+  if (chip) def.hp = Math.max(1, def.hp - Math.max(1, Math.round(chip * (att.dmgMul || 1))));
   def.st = ST.BLOCK;
-  def.bs = Math.round(8 + h.dmg * 0.45);
-  def.vx = dir * h.kb * 0.6;
+  def.bs = blockStun(h);
+  def.vx = dir * (!game.story && att.mv === 'n3' ? Math.min(h.kb * 0.6, 3) : h.kb * 0.6); /* a blocked heavy leaves them close enough to hit back */
   const guardMul = CHAR[def.c] && CHAR[def.c].drunk ? 1.55 : 1;
   if (game.story) def.gd -= (h.gd ?? h.dmg * 1.6) * guardMul;
   def.mp = Math.min(METER_MAX, def.mp + h.dmg * 0.6);
@@ -2387,9 +3180,10 @@ function doRoar(p, opp) {
   const targets = game.mode === 'story' && p.idx === 0 ? storyFoes() : [opp];
   for (const t of targets) {
     if (t.st === ST.KO || t.inv > 0) continue;
+    if (!game.story && (!t.g || t.st === ST.BLOCK)) continue; /* jump over it; somebody still reeling from a blocked hit is spared */
     if (Math.hypot(t.x - p.x, (t.z || 0) - (p.z || 0)) > R.range * p.ws || Math.abs(t.y - p.y) > 160) continue;
-    damage(p, t, { dmg: R.dmg, kb: 2, up: 0 }, { x: t.x, y: t.y - 70 });
-    if (t.st !== ST.KO) { t.hit = R.stun; t.dz = R.stun; t.vx *= 0.3; }
+    damage(p, t, { dmg: R.dmg, kb: 2, up: 0, hv: !game.story }, { x: t.x, y: t.y - 70 });
+    if (t.st !== ST.KO && !t.fin) { t.hit = R.stun; t.dz = R.stun; t.vx *= 0.3; }
   }
 }
 
@@ -2421,6 +3215,7 @@ function updateAI(ai, me, opp, inp) {
       else if (ai.thr === 2) { inp.l = me.f > 0; inp.r = me.f < 0; }
       else { inp.l = me.f < 0; inp.r = me.f > 0; }
     } else if (me.gp === GP.REACH && opp.fin) inp.b = !!ai.exv;
+    if (L.rest) ai.rest = L.rest[1];
     return;
   }
   ai.thr = null;
@@ -2439,6 +3234,13 @@ function updateAI(ai, me, opp, inp) {
     return;
   }
   ai.exw = 0; ai.pl = null;
+  /* the Easy CPU catches its breath after every attack sequence */
+  if (L.rest) {
+    if (me.af >= 0) ai.rest = L.rest[0] + ((Math.random() * (L.rest[1] - L.rest[0])) | 0);
+    else if (ai.rest > 0) ai.rest--;
+  }
+  const calm = ai.rest > 0 && me.af < 0;
+  const hv = isHeavy(me) && !L.rest; /* big weapons swing less often, so a person gets a turn */
 
   if (--ai.t <= 0) {
     ai.t = 10 + (Math.random() * 22) | 0;
@@ -2469,35 +3271,36 @@ function updateAI(ai, me, opp, inp) {
   if (tired && dist < 200) { mv = -dir; crouch = false; }
   inp.l = mv < 0; inp.r = mv > 0; inp.b = crouch;
   /* sees a grab winding up: sometimes swats it away with a quick attack */
-  if (opp.st === ST.GRAB && opp.gp === GP.REACH && !opp.far && dist < 110 && me.af < 0 && !tired && Math.random() < L.swat) inp.ac++;
-  if (me.mp >= METER_MAX && me.af < 0 && dist < AI_SP_RANGE[me.c] * me.ws && Math.random() < 0.05) {
+  if (opp.st === ST.GRAB && opp.gp === GP.REACH && !opp.far && dist < 110 && me.af < 0 && !tired && !calm && Math.random() < L.swat) inp.ac++;
+  if (me.mp >= METER_MAX && me.af < 0 && !calm && dist < AI_SP_RANGE[me.c] * me.ws && Math.random() < L.sp) {
     if (me.c !== 'caocao' || (opp.af >= 0 && opp.af < 8)) inp.sc++;
   }
   const level = Math.abs(opp.y - me.y) < 80;
   if (me.c === 'huangzhong') {
     /* archer: keeps mid distance, shoots from range, swings the bow up close */
-    if (adx < 110) mv = -dir;
+    if (adx < 110) mv = ai.mode === 'retreat' ? -dir : mv === dir ? 0 : mv; /* does not back off all the time, or it would block everything */
     else if (adx > 340) mv = dir;
     else if (adx > 200 && Math.random() < 0.35) mv = 0;
     inp.l = mv < 0; inp.r = mv > 0;
-    if (me.af < 0 && level && !tired) {
-      if (dist < 95 && Math.random() < L.atk * 1.3) { if (Math.random() < 0.3) { inp.b = true; inp.l = inp.r = false; } inp.ac++; }
+    if (me.af < 0 && level && !tired && !calm) {
+      if (dist < 95 && Math.random() < L.atk * (L.rest ? 1.3 : 0.5)) { if (Math.random() < 0.3) { inp.b = true; inp.l = inp.r = false; } inp.ac++; }
     }
-  } else if (me.af < 0 && level && !tired) {
+  } else if (me.af < 0 && level && !tired && !calm) {
     if ((opp.st === ST.GUARD || opp.st === ST.BLOCK) && dist < 66 && Math.random() < L.grab) inp.gc++;
-    else if (dist < range && Math.random() < L.atk) {
+    else if (dist < range && Math.random() < L.atk * (hv ? 0.5 : 1)) {
       const r = Math.random();
-      if (r < 0.58) inp.ac++;
-      else if (r < 0.74) inp.uc++;
-      else if (r < 0.9 || dist > 68) { inp.b = true; inp.l = inp.r = false; inp.ac++; }
+      if (r < L.mix[0]) inp.ac++;
+      else if (r < L.mix[1]) inp.uc++;
+      else if (r < L.mix[2] || dist > 68) { inp.b = true; inp.l = inp.r = false; inp.ac++; }
       else { inp.b = true; inp.l = inp.r = false; inp.uc++; }
     }
   }
   const myMv = me.af >= 0 ? moveOf(me) : null, seq = CHAR[me.c].chainSeq;
   /* keeps a chain going, or ends it early with a heavy */
-  if (myMv && seq && me.cs >= 0 && me.cs < seq.length - 1 && me.af > myMv.lastHitEnd + 2 && !tired && dist < range * 1.4) {
+  if (myMv && seq && me.cs >= 0 && me.cs < seq.length - 1 && me.af > myMv.lastHitEnd + 2 && !tired && dist < range * 1.4 && me.cs + 1 < L.hits) {
     if (ai.chn !== me.an) { ai.chn = me.an; ai.chv = Math.random(); }
-    if (ai.chv < L.chain) inp.ac++; else if (ai.chv < L.chain + 0.13) inp.uc++;
+    const cg = L.chain * (hv ? 0.7 : 1);
+    if (ai.chv < cg) inp.ac++; else if (!L.rest && ai.chv < cg + 0.13) inp.uc++;
   }
   /* a launcher that landed: follow it up with a chain */
   if (myMv && me.mv === 'la' && me.lcn && me.af > myMv.lastHitEnd + 2 && Math.random() < 0.3 + L.chain * 0.6) inp.ac++;
@@ -2508,7 +3311,7 @@ function updateAI(ai, me, opp, inp) {
   }
   if (ai.ff > 0 && me.af < 0) { if (--ai.ff === 1) { if (ai.fgrab && dist < 80) inp.gc++; else if (dist < range) inp.ac++; } }
   /* projectile fighters throw from range (hold back + heavy) */
-  if (CHAR[me.c].backHeavy && me.af < 0 && level && !tired) {
+  if (CHAR[me.c].backHeavy && me.af < 0 && level && !tired && !calm) {
     const lob = me.c === 'drunkfei';
     if (dist > (lob ? 270 : 210) && dist < (lob ? 420 : 600) && Math.random() < L.proj) { inp.l = dir > 0; inp.r = dir < 0; inp.b = false; inp.uc++; }
   }
@@ -2519,11 +3322,14 @@ function updateAI(ai, me, opp, inp) {
 }
 
 /* ----------------------------- CPU difficulty -----------------------------
- * Chances are per decision or per frame (see updateAI). dmg scales the damage the CPU deals. */
+ * Chances are per decision or per frame (see updateAI). dmg scales the damage the CPU deals.
+ * mix: up to the first number it starts a chain, up to the second a heavy, up to the third a low, else a launcher.
+ * hits: longest chain. sp: special per step with a full gauge. rest: steps it stands off after every attack sequence. */
+const EASY_DMG_LOST = 0.6;
 const AI_LEVELS = {
-  easy:   { label: 'Easy',   atk: 0.04,  read: 0.15, hold: 0.15, parry: 0,    cgParry: 0,    cgHold: 0.35, tech: 0.1,  punish: 0.04, swat: 0.01, grab: 0.03, feint: 0,    proj: 0.015, dodge: 0.015, chain: 0.3,  dmg: 0.8 },
-  normal: { label: 'Normal', atk: 0.075, read: 0.5,  hold: 0.3,  parry: 0.08, cgParry: 0.25, cgHold: 0.6,  tech: 0.3,  punish: 0.1,  swat: 0.05, grab: 0.06, feint: 0.22, proj: 0.03,  dodge: 0.05,  chain: 0.55, dmg: 1 },
-  hard:   { label: 'Hard',   atk: 0.11,  read: 0.9,  hold: 0.4,  parry: 0.2,  cgParry: 0.45, cgHold: 0.5,  tech: 0.65, punish: 0.3,  swat: 0.12, grab: 0.1,  feint: 0.35, proj: 0.04,  dodge: 0.08,  chain: 0.7,  dmg: 1 },
+  easy:   { label: 'Easy',   atk: 0.02,  read: 0.15, hold: 0.15, parry: 0,    cgParry: 0,    cgHold: 0.35, tech: 0.1,  punish: 0.04, swat: 0,    grab: 0.015, feint: 0,   proj: 0.01,  dodge: 0.01,  chain: 0.5,  dmg: 0.7, sp: 0.01, mix: [0.75, 0.9, 1], hits: 2, rest: [45, 80] },
+  normal: { label: 'Normal', atk: 0.13,  read: 0.5,  hold: 0.3,  parry: 0.08, cgParry: 0.25, cgHold: 0.6,  tech: 0.3,  punish: 0.25, swat: 0.05, grab: 0.06, feint: 0.22, proj: 0.03,  dodge: 0.05,  chain: 0.78, dmg: 1, sp: 0.05, mix: [0.7, 0.82, 0.94], hits: 9 },
+  hard:   { label: 'Hard',   atk: 0.24,  read: 0.9,  hold: 0.4,  parry: 0.3,  cgParry: 0.5,  cgHold: 0.48, tech: 0.65, punish: 0.7,  swat: 0.2,  grab: 0.1,  feint: 0.35, proj: 0.04,  dodge: 0.08,  chain: 0.9,  dmg: 1, sp: 0.05, mix: [0.76, 0.84, 0.95], hits: 9 },
 };
 
 /* ----------------------------- tutorial -----------------------------
@@ -3407,6 +4213,7 @@ function updateProjs() {
   const g = game;
   if (!g.projs || !g.projs.length) return;
   for (const a of g.projs) {
+    if (a.dead) continue;
     a.x += a.vx; a.y += a.vy; a.life--;
     if (a.kind === 'arrow') a.vy += 0.03;
     if (a.kind === 'jar') a.vy += 0.36;
@@ -3427,7 +4234,7 @@ function updateProjs() {
       if (Math.abs((a.z || 0) - (t.z || 0)) > Z_HIT) continue;
       const hb = hurtbox(t), pad = a.kind === 'wave' ? 16 : a.kind === 'jar' ? 12 : a.kind === 'puck' ? 7 : 4;
       if (a.x < hb.x0 - pad || a.x > hb.x1 + pad || a.y < hb.y0 - pad || a.y > hb.y1) continue;
-      const h = { dmg: a.dmg, kb: a.kind === 'wave' ? 7 : a.kind === 'jar' ? 6 : a.kind === 'puck' ? 5 : 3, up: 2, proj: 1, stun: a.stun || 0 };
+      const h = { dmg: a.dmg, kb: a.kind === 'wave' ? 7 : a.kind === 'jar' ? 6 : a.kind === 'puck' ? 5 : 3, up: 2, proj: 1, stun: a.stun || 0, hv: !g.story };
       const pt = { x: a.x, y: a.y };
       const fromFront = t.f === (a.vx < 0 ? 1 : -1);
       const guarding = !t.noGuard && t.g && t.af < 0 && t.df <= 0 && t.hit <= 0 && fromFront && (t.st === ST.BLOCK || t.backT > 0);
@@ -5076,12 +5883,15 @@ function popText(x, y, txt, size, col, life = 50) {
   fx.texts.push({ x, y, txt, life, max: life, size, col });
 }
 
+/* blows in an execution that leave no stains */
+const BLOODLESS = { tap: 1, ink: 1, soft: 1, dust: 1, bonk: 1 };
+
 function handleEvent(ev) {
   Crowd.event(ev);
   switch (ev.k) {
     case 'sw':
       if (ev.kick) Sound.noise(0.1, 700, 1600, 0.8, 0.2);
-      else Sound.swing(ev.c === 'guanyu' || ev.c === 'lubu' || ev.c === 'enforcer' || isFei(ev.c));
+      else Sound.swing(ev.c === 'guanyu' || ev.c === 'lubu' || ev.c === 'enforcer');
       break;
     case 'dash': {
       Sound.dash();
@@ -5230,6 +6040,13 @@ function handleEvent(ev) {
     case 'feint':
       Sound.noise(0.09, 500, 1100, 0.7, 0.14);
       break;
+    case 'nofull': {
+      Sound.tone(150, 110, 0.16, 'triangle', 0.22);
+      popText(ev.x, ev.y, 'NOT FULL YET', 20, INK, 44);
+      const np = game && game.players[ev.p];
+      if (np) np.shk = 18; /* the gauge shakes */
+      break;
+    }
     case 'toss':
       Sound.noise(0.16, 400, 1400, 0.8, 0.2);
       break;
@@ -5239,7 +6056,7 @@ function handleEvent(ev) {
       break;
     case 'shatter':
       Sound.noise(0.18, 2600, 700, 1.4, 0.4);
-      sparks(ev.x, ev.y, 12, 'rgba(138,90,43,', 4);
+      sparks(ev.x, ev.y, 12, 'rgba(181,101,47,', 4);
       break;
     case 'winded':
       Sound.tone(260, 120, 0.3, 'triangle', 0.2);
@@ -5254,7 +6071,10 @@ function handleEvent(ev) {
       Sound.grab();
       sparks(ev.x, ev.y, 8, 'rgba(31,26,23,', 4);
       fx.shake = Math.max(fx.shake, 5);
-      if (ev.m === 2) { popText(ev.x, ev.y - 44, (SCN[ev.c] && !ev.dn ? SCN[ev.c].x.name : 'Execution').toUpperCase(), 36, RED, 50); fx.cine = 130; Sound.special(); }
+      if (ev.m === 2) {
+        const name = EXEC[ev.c][ev.dn ? 1 : 0].name.toUpperCase(), room = 70 + name.length * 12; /* a long name near the edge stays on the screen */
+        popText(clamp(ev.x, room, W - room), ev.y - 44, name, 36, RED, 50); fx.cine = 200; Sound.special();
+      }
       else if (ev.m === 1) { popText(ev.x, ev.y - 44, 'PUNISH!', 30, '#c98a12', 60); fx.cine = 70; }
       break;
     case 'tech':
@@ -5289,11 +6109,21 @@ function handleEvent(ev) {
         setTimeout(() => Sound.tone(784, 784, 0.5, 'triangle', 0.26), 300);
       }, true);
       fx.combo = null;
+      if (!game || game.trailer) break;
+      matchDone();
+      if (game.mode === 'practice') cpuLosses = ev.w === 1 && game.ai.lvl !== 'easy' ? cpuLosses + 1 : 0;
       break;
     case 'again':
       fx.flash = Math.max(fx.flash, 0.55); fx.parts.length = 0;
       break;
     case 'execd':
+      fx.exec = 260;
+      if (BLOODLESS[ev.kd]) {
+        fx.flash = 0.35;
+        sparks(ev.x, ev.y, 14, ev.kd === 'ink' ? 'rgba(21,17,15,' : 'rgba(170,130,84,', 5);
+        if (ev.kd === 'dust' || ev.kd === 'tap') Sound.hit(true);
+        break;
+      }
       Sound.hit(true);
       fx.flash = 0.8;
       impact(ev.x, ev.y, rgbOf((CHAR[ev.c] && CHAR[ev.c].fx) || '#a8322a'), true);
@@ -5303,7 +6133,6 @@ function handleEvent(ev) {
         const a = Math.random() * TAU, s = 3 + Math.random() * 9;
         fx.parts.push({ x: ev.x, y: ev.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 3, r: 1.5 + Math.random() * 4, life: 40, max: 40, col: Math.random() < 0.5 ? 'rgba(31,26,23,' : 'rgba(168,40,32,', g: 0.25 });
       }
-      fx.exec = 260;
       break;
     case 'xfx': {
       /* a blow inside a punish or execution scene */
@@ -5312,6 +6141,13 @@ function handleEvent(ev) {
       if (ev.kind === 'roar') {
         Sound.roar(); fx.shake = Math.max(fx.shake, 12);
         for (let i = 0; i < 3; i++) fx.rings.push({ x: ev.ax, y: ev.y, r: 10 + i * 30, grow: 9, life: 34, max: 34, col: '168,40,32', w: 6 - i * 1.5 });
+        break;
+      }
+      if (BLOODLESS[ev.kind]) {
+        if (ev.kind === 'tap') fx.rings.push({ x: ev.x, y: ev.y, r: 5, grow: 3, life: 12, max: 12, col: '31,26,23', w: 3 });
+        if (ev.kind === 'dust') for (let i = 0; i < 12; i++) fx.parts.push({ x: ev.x + (Math.random() - 0.5) * 60, y: GROUND - 2, vx: (Math.random() - 0.5) * 6, vy: -Math.random() * 3, r: 3 + Math.random() * 4, life: 28, max: 28, col: 'rgba(170,130,84,', g: 0 });
+        if (ev.kind === 'bonk') { Sound.hit(true); impact(ev.x, ev.y, '31,26,23', !!ev.big); fx.rings.push({ x: ev.x, y: ev.y, r: 8, grow: 5, life: 16, max: 16, col: '31,26,23', w: 4 }); }
+        fx.shake = Math.max(fx.shake, ev.kind === 'dust' || ev.kind === 'bonk' ? 12 : 3);
         break;
       }
       Sound.hit(!!ev.big);
@@ -6981,6 +7817,42 @@ function drawWeapon(c, type, hx, hy, ang, s, now, ink, grip = 0) {
   bronze.addColorStop(0, '#f0cf8a'); bronze.addColorStop(0.5, '#cf9a48'); bronze.addColorStop(1, '#9a6a2a');
 
   switch (type) {
+    case 'khopesh': {
+      /* Egyptian sickle sword: a straight stem that swells into a deep hook */
+      strokeLine(c, -8, 0, 1, 0, '#1f6fb5', 4);
+      c.fillStyle = '#c9a227'; c.fillRect(-10.5, -2.8, 3.4, 5.6); c.fillRect(0, -3, 2.6, 6);
+      c.beginPath();
+      c.moveTo(2, -2.6); c.lineTo(16, -2.6); c.bezierCurveTo(18, -15, 35, -14, 38, 4);
+      c.lineTo(33, 6.5); c.bezierCurveTo(30, -5.5, 23, -5, 21.5, 2.6); c.lineTo(2, 2.6); c.closePath();
+      c.fillStyle = bronze; c.fill(); c.strokeStyle = ink; c.lineWidth = 2; c.stroke();
+      c.strokeStyle = 'rgba(255,248,220,0.8)'; c.lineWidth = 1.8;
+      c.beginPath(); c.moveTo(19, -5); c.bezierCurveTo(21, -12.5, 33, -11.5, 36, 2); c.stroke();
+      break;
+    }
+    case 'haxe': {
+      /* ship's carpenter's axe: short ash handle, bearded blade on the cutting side */
+      strokeLine(c, -11, 0, 29, 0, '#8a6238', 3.8);
+      strokeLine(c, -11, 0, -8, 0, '#2a221c', 4.8);
+      c.beginPath();
+      c.moveTo(20, -3.6); c.lineTo(29, -3.6); c.quadraticCurveTo(32, 5, 34, 14);
+      c.quadraticCurveTo(23, 18.5, 14, 13); c.quadraticCurveTo(20, 9, 20, 2); c.closePath();
+      c.fillStyle = silver; c.fill(); c.strokeStyle = ink; c.lineWidth = 1.2; c.stroke();
+      c.strokeStyle = 'rgba(255,255,255,0.85)'; c.lineWidth = 1.2;
+      c.beginPath(); c.moveTo(16.5, 13); c.quadraticCurveTo(24, 16.4, 32, 13); c.stroke();
+      break;
+    }
+    case 'cestus': {
+      /* leather straps wound round the forearm and fist, bronze studs over the knuckles */
+      strokeLine(c, -15, 0, -2, 0, ink, 8.4);
+      strokeLine(c, -15, 0, -2, 0, '#c08a58', 6);
+      c.strokeStyle = '#6b3d1e'; c.lineWidth = 1.3;
+      for (const x of [-14, -10, -6]) { c.beginPath(); c.moveTo(x, -3); c.lineTo(x + 2.6, 3); c.stroke(); }
+      c.fillStyle = '#c08a58'; c.strokeStyle = ink; c.lineWidth = 1.3;
+      c.beginPath(); c.roundRect(-4, -6.4, 12.4, 12.8, 5); c.fill(); c.stroke();
+      c.fillStyle = '#e8c15a';
+      for (const y of [-3.6, 0, 3.6]) { c.beginPath(); c.arc(7.4, y, 1.7, 0, TAU); c.fill(); c.lineWidth = 0.7; c.stroke(); }
+      break;
+    }
     case 'twin': {
       /* ninjato: wrapped grip, square guard, straight blade with a slanted tip */
       strokeLine(c, -8, 0, 0, 0, '#1c1c1c', 3.6);
@@ -7039,11 +7911,11 @@ function drawWeapon(c, type, hx, hy, ang, s, now, ink, grip = 0) {
       c.beginPath(); c.arc(-10.5, 0, 3.2, 0, TAU); c.fill();
       c.beginPath(); c.roundRect(-1.5, -6, 3.6, 12, 1.6); c.fill();
       c.beginPath();
-      c.moveTo(2, -5); c.quadraticCurveTo(18, -3.4, 30, -5.2);
-      c.lineTo(46, -5); c.lineTo(60, 0); c.lineTo(46, 5);
-      c.lineTo(30, 5.2); c.quadraticCurveTo(18, 3.4, 2, 5); c.closePath();
+      c.moveTo(2, -5); c.quadraticCurveTo(14, -3.4, 24, -5.2);
+      c.lineTo(37, -5); c.lineTo(50, 0); c.lineTo(37, 5);
+      c.lineTo(24, 5.2); c.quadraticCurveTo(14, 3.4, 2, 5); c.closePath();
       c.fillStyle = silver; c.fill(); c.strokeStyle = ink; c.lineWidth = 1.2; c.stroke();
-      strokeLine(c, 5, 0, 52, 0, 'rgba(60,66,74,0.5)', 0.9);
+      strokeLine(c, 5, 0, 43, 0, 'rgba(60,66,74,0.5)', 0.9);
       break;
     }
     case 'spear': {
@@ -7079,12 +7951,19 @@ function drawWeapon(c, type, hx, hy, ang, s, now, ink, grip = 0) {
     }
     case 'stick': {
       /* hockey stick: taped knob, long shaft, taped blade */
-      strokeLine(c, -40, 0, 72, 0, '#d9b77a', 3.4);
+      strokeLine(c, -40, 0, 72, 0, ink, 5.2); /* the outline keeps the pale shaft visible on the sand */
+      strokeLine(c, -40, 0, 72, 0, '#e8c88c', 3.2);
       strokeLine(c, -40, 0, -33, 0, '#f4f4f0', 4.2);
       strokeLine(c, 8, 0, 20, 0, '#1c1c1c', 3.8);
       c.beginPath(); c.moveTo(70, 1.9); c.lineTo(74.5, -1.6); c.lineTo(84.5, -19.5); c.lineTo(79.5, -21.5); c.lineTo(69.5, -2.2); c.closePath();
       c.fillStyle = '#1c1c1c'; c.fill(); c.strokeStyle = ink; c.lineWidth = 1; c.stroke();
       strokeLine(c, 75, -6.5, 80.5, -17, '#f4f4f0', 1.4);
+      break;
+    }
+    case 'longbow': {
+      /* only when it is not in a hand: slung on the back or lying on the sand. Its string runs along the x axis */
+      strokeLine(c, -36, 2, 36, 2, 'rgba(60,50,40,0.8)', 1);
+      c.strokeStyle = '#8a6230'; c.lineWidth = 3.6; c.beginPath(); c.moveTo(-36, 2); c.quadraticCurveTo(0, -20, 36, 2); c.stroke();
       break;
     }
     case 'saber': {
@@ -7108,9 +7987,10 @@ function drawBow(c, p, pose, ink) {
   const drawing = nextFire != null && p.af < nextFire;
   const long = weaponId(p) === 'longbow';
   const span = long ? 36 : 30, belly = long ? 18 : 14;
-  if (pose.vic && pose.vic.aim) {
-    /* victory shot: the bow points at the sky, the string hand holds the arrow until it is let go */
-    const ang = SKY_SHOT, ca = Math.cos(ang), sa = Math.sin(ang);
+  const scn = pose.scn && pose.scn.aim !== null ? pose.scn : null, nock = scn ? scn.nock : pose.vic && pose.vic.nock;
+  if (scn || (pose.vic && pose.vic.aim)) {
+    /* victory shot (at the sky) or an execution: the string hand holds the arrow until it is let go */
+    const ang = scn ? scn.aim : SKY_SHOT, ca = Math.cos(ang), sa = Math.sin(ang);
     c.save(); c.translate(mh.x, mh.y); c.rotate(ang);
     c.strokeStyle = '#8a6230'; c.lineWidth = 3.6; c.lineCap = 'round';
     c.beginPath(); c.moveTo(-4, -span); c.quadraticCurveTo(belly, 0, -4, span); c.stroke();
@@ -7118,8 +7998,8 @@ function drawBow(c, p, pose, ink) {
     const tip = s => [mh.x - 4 * ca - s * span * sa, mh.y - 4 * sa + s * span * ca];
     const [ax, ay] = tip(-1), [bx, by] = tip(1);
     c.strokeStyle = 'rgba(60,50,40,0.8)'; c.lineWidth = 1;
-    c.beginPath(); c.moveTo(ax, ay); if (pose.vic.nock) c.lineTo(oh.x, oh.y); c.lineTo(bx, by); c.stroke();
-    if (pose.vic.nock) drawArrow(c, { x: oh.x + ca * 26, y: oh.y + sa * 26, vx: ca, vy: sa });
+    c.beginPath(); c.moveTo(ax, ay); if (nock) c.lineTo(oh.x, oh.y); c.lineTo(bx, by); c.stroke();
+    if (nock) drawArrow(c, { x: oh.x + ca * 26, y: oh.y + sa * 26, vx: ca, vy: sa });
     return;
   }
   const swinging = !drawing && p.af >= 0 && mv && mv.hits && mv.hits.length;
@@ -7134,7 +8014,10 @@ function drawBow(c, p, pose, ink) {
   }
   if (!drawing) {
     c.strokeStyle = 'rgba(60,50,40,0.75)'; c.lineWidth = 1;
-    c.beginPath(); c.moveTo(-4, -span); c.lineTo(-4, span); c.stroke();
+    /* idle: plucked once, then it hums */
+    const il = pose.idl, pt = il && il.iw > 0.9 ? il.t : 0;
+    const sx = pt > 1050 && pt < 1250 ? oh.x - mh.x : pt >= 1250 && pt < 1900 ? -4 + Math.sin(pt * 0.09) * 5 * (1 - (pt - 1250) / 650) : -4;
+    c.beginPath(); c.moveTo(-4, -span); if (sx !== -4) c.lineTo(Math.min(sx, 4), pt < 1250 ? oh.y - mh.y : 0); c.lineTo(-4, span); c.stroke();
     c.restore();
     return;
   }
@@ -7182,14 +8065,19 @@ function drawCape(c, p, pose, now) {
   const back = 8 + Math.max(0, drag) * 3 + (p.st === ST.DASH ? 20 : 0) + (p.g ? 0 : 6);
   const t = now * 0.008 + p.idx;
   const len = 62;
+  /* it stops at the sand, and the rest lies along the ground towards the hips */
+  const rag = p.st === ST.KO && p.rag, side = pose.hip.x < sh.x ? -1 : 1;
+  const floor = rag ? GROUND + 3 : Math.abs(p.spin || 0) < 0.3 && p.ry != null ? GROUND - p.ry + 3 : 1e9;
   const front = [], rear = [];
   for (let i = 0; i <= 5; i++) {
     const k = i / 5;
     const wave = Math.sin(t + i * 1.1) * 3 * k;
-    const x = sh.x - 2 - back * k * k + wave;
-    const y = sh.y + 2 + len * k - (back * 0.35 + lift * 0.8) * k * k;
+    let x = sh.x - 2 - back * k * k + wave;
+    let y = sh.y + 2 + len * k - (back * 0.35 + lift * 0.8) * k * k;
+    const over = Math.max(0, y - floor);
+    y -= over; x += side * over * 0.9;
     front.push([x + 3, y]);
-    rear.push([x - 6 - 8 * k + Math.sin(t * 1.3 + i) * 2 * k, y - 2 * k]);
+    rear.push([x - 6 - 8 * k + Math.sin(t * 1.3 + i) * 2 * k, y - (over ? 7 : 2) * k]);
   }
   c.beginPath();
   c.moveTo(front[0][0], front[0][1]);
@@ -7210,9 +8098,11 @@ function drawHead(c, ch, p, pose, now, ink) {
 
   c.save();
   c.translate(hd.x, hd.y); /* everything below is drawn around the middle of the head, facing right */
+  const idl = pose.idl;
+  if (pose.ht) c.rotate(pose.ht);
 
   /* behind the head: headband tails, wild hair */
-  if (id === 'liubei') {
+  if (id === 'liubei' && !(fx.xs && fx.xs.q === p && fx.xs.S.jug && inSpan(fx.xs.S.jug, fx.xs.t))) {
     c.strokeStyle = ch.accent; c.lineWidth = 3;
     c.beginPath(); c.moveTo(-10, -6);
     c.quadraticCurveTo(-18 - drag, -9 + flutter, -32 - drag * 1.6, -3 + flutter * 1.5);
@@ -7225,7 +8115,7 @@ function drawHead(c, ch, p, pose, now, ink) {
       c.strokeStyle = col; c.lineWidth = w;
       c.beginPath();
       for (let i = 0; i < 9; i++) {
-        const a = -Math.PI * 1.05 + i * (Math.PI * 0.8 / 8);
+        const a = -Math.PI * 1.42 + i * (Math.PI * 0.52 / 8); /* behind the neck: the cap holds the rest down */
         const jit = Math.sin(i * 12.9898) * 3 + Math.sin(now * 0.03 + i) * 1.2;
         const len = R + 7 + jit;
         c.moveTo(Math.cos(a) * (R - 2), Math.sin(a) * (R - 2));
@@ -7238,6 +8128,7 @@ function drawHead(c, ch, p, pose, now, ink) {
   c.beginPath(); c.arc(0, 0, R, 0, TAU);
   c.fillStyle = PAPER_LIGHT; c.fill();
   c.strokeStyle = ink; c.lineWidth = 3; c.stroke();
+  if (fx.xs && fx.xs.q === p && fx.xs.S.jug && inSpan(fx.xs.S.jug, fx.xs.t)) { c.restore(); return; } /* head in an amphora: no hat sticks out */
   if (ch.soldier) { c.restore(); drawSoldierHead(c, ch, p, hd, ink, now); c.save(); c.translate(hd.x, hd.y); }
 
   switch (id) {
@@ -7261,8 +8152,12 @@ function drawHead(c, ch, p, pose, now, ink) {
       break;
     }
     case 'zhangfei':
-      /* a stripe of blue war paint through the eye */
-      strokeLine(c, 5.8, -7.5, 4.6, 5.5, '#3f8fd0', 2.6);
+      /* knitted sea cap with a rolled brim, pulled down over the wild hair */
+      c.fillStyle = '#2f5d7c';
+      c.beginPath(); c.moveTo(-R - 0.5, -4.5); c.quadraticCurveTo(-R - 1, -R - 8, -1, -R - 8.5); c.quadraticCurveTo(R, -R - 6, R + 0.5, -6); c.closePath(); c.fill(); outline(1.3);
+      c.strokeStyle = 'rgba(246,236,208,0.35)'; c.lineWidth = 1;
+      for (const x of [-6, -2, 2, 6]) { c.beginPath(); c.moveTo(x * 1.3, -7); c.lineTo(x * 0.9, -R - 5.5); c.stroke(); }
+      strokeLine(c, -R - 0.5, -5, R + 0.5, -6.6, ink, 5.6); strokeLine(c, -R - 0.5, -5, R + 0.5, -6.6, '#8fb8d8', 3.4);
       break;
     case 'drunkfei': {
       /* dark curls, an ivy wreath and a few grapes */
@@ -7317,7 +8212,8 @@ function drawHead(c, ch, p, pose, now, ink) {
     }
     case 'lubu': {
       /* morion: tall comb, boat-shaped brim, red plume */
-      const sway = Math.sin(now * 0.01 + p.idx) * 3 - drag;
+      let sway = Math.sin(now * 0.01 + p.idx) * 3 * (idl ? idl.still : 1) - drag;
+      if (idl && idl.I.beat) for (const b of idl.I.beat) { const d = (idl.t - b + idl.I.len) % idl.I.len; if (d < 900) sway += Math.sin(d * 0.022) * 8 * (1 - d / 900) * idl.iw; } /* the plume wobbles after every adjustment */
       c.strokeStyle = '#c0392b'; c.lineWidth = 4.6; c.lineCap = 'round';
       c.beginPath(); c.moveTo(-4, -R - 6); c.quadraticCurveTo(-12 + sway, -R - 25, -25 + sway, -R - 12); c.stroke();
       c.fillStyle = steel;
@@ -7440,8 +8336,11 @@ function makeRag(p, vx, vy) {
     pts[k] = { x: p.rx + p.f * (lx * c - ly * s), y: p.ry + lx * s + ly * c - piv, r: k === 'hd' ? SK.headR : 2.5 };
   }
   let wep = null;
-  const wid = weaponId(p);
-  if (wid !== 'bow' && wid !== 'longbow') {
+  const wid = weaponId(p), xs = fx.xs && fx.xs.q === p ? fx.xs : null;
+  if (xs) {
+    /* executed: their weapon has been lying on the sand since the scene began */
+    if (!WEAPONS[wid].nodrop) { const [x, y] = LAID, a = { x: xs.wx(x), y: GROUND + y, r: 3, vx: 0, vy: 0 }; wep = { a, b: { ...a, x: a.x + xs.dir * 44 }, len: 44, id: wid }; }
+  } else if (wid !== 'bow' && wid !== 'longbow' && !WEAPONS[wid].nodrop) {
     /* the weapon leaves the hand and spins away on its own */
     const wa = (pose.w || 0) - spin, ux = p.f * Math.cos(wa), uy = Math.sin(wa);
     const a = { x: pts.mh.x, y: pts.mh.y, r: 3 }, b = { x: a.x + ux * 44, y: a.y + uy * 44, r: 3 };
@@ -7450,14 +8349,15 @@ function makeRag(p, vx, vy) {
     b.vx = vx * 0.55 - uy * wv; b.vy = vy * 0.6 - 5 + ux * wv;
     wep = { a, b, len: 44, id: wid };
   }
-  const rag = { pts, wep, thud: 0 };
+  const rag = { pts, wep, thud: 0, bare: !!xs };
   const all = RAG_KEYS.map(k => pts[k]);
   if (wep) all.push(wep.a, wep.b);
   for (let i = 0; i < 8; i++) ragSolve(rag, all);
-  const hip = pts.hip, w = 0.085 * (Math.sign(vx) || -p.f) * (0.7 + Math.random() * 0.6);
+  const hip = pts.hip, w = 0.085 * (Math.sign(vx) || -p.f) * (0.7 + Math.random() * 0.6) * (xs ? Math.min(1, Math.hypot(vx, vy) / 10) : 1);
+  const jit = xs ? Math.min(3, Math.hypot(vx, vy) * 0.3) : 3; /* someone laid gently on the sand does not jump */
   for (const k of RAG_KEYS) {
     const q = pts[k], dx = q.x - hip.x, dy = q.y - hip.y;
-    q.vx = vx - w * dy + (Math.random() - 0.5) * 3; q.vy = vy + w * dx + (Math.random() - 0.5) * 3;
+    q.vx = vx - w * dy + (Math.random() - 0.5) * jit; q.vy = vy + w * dx + (Math.random() - 0.5) * jit;
   }
   return rag;
 }
@@ -7615,7 +8515,12 @@ function drawSkate(c, knee, foot, col) {
 
 /* things worn on the back, drawn before the body: cape, quiver */
 function drawBackGear(c, ch, p, pose, now, ink) {
-  if (pose.vic && pose.vic.hide && weaponId(p) === 'twin') {
+  if (pose.scn && pose.scn.back) {
+    /* long weapons and the bow are slung across the back when an execution needs both hands */
+    const wid = weaponId(p), mx = (pose.sh.x + pose.hip.x) / 2 - 5, my = (pose.sh.y + pose.hip.y) / 2;
+    drawWeapon(c, wid, mx, my, (wid === 'longbow' ? -1.2 : -2.15) + pose.lean, p.ws, now, ink, wid === 'longbow' ? 0 : 16);
+  }
+  if (((pose.vic && pose.vic.hide) || (pose.scn && pose.scn.away)) && weaponId(p) === 'twin') {
     /* blades put away: two lacquered scabbards cross his back, the hilts stand up behind the shoulders */
     for (const [dx, dy, ang] of [[-5, 2, 2.05], [-1, 3, 2.4]]) {
       drawWeapon(c, 'twin', pose.sh.x + dx, pose.sh.y + dy, ang, p.ws, now, ink);
@@ -7653,7 +8558,7 @@ function drawOutfit(c, ch, p, pose, now, ink) {
     let dx = (pose.kf.x + pose.kb.x) / 2 - hip.x, dy = (pose.kf.y + pose.kb.y) / 2 - hip.y;
     const d = Math.hypot(dx, dy);
     if (d < 4) { dx = 0; dy = 1; } else { dx /= d; dy /= d; }
-    c.save(); c.translate(hip.x, hip.y); c.rotate(Math.atan2(dy, dx) - Math.PI / 2);
+    c.save(); c.translate(hip.x, hip.y); c.rotate(Math.atan2(dy, dx) - Math.PI / 2 + (pose.idl ? pose.idl.skirt : 0));
     c.beginPath(); c.moveTo(-w0, -3); c.lineTo(w0, -3); c.lineTo(w1, len); c.lineTo(-w1, len); c.closePath();
     c.fillStyle = fill; c.fill(); outline(1.4);
     if (deco) { c.save(); c.clip(); deco(len, w1); c.restore(); }
@@ -7702,12 +8607,10 @@ function drawOutfit(c, ch, p, pose, now, ink) {
       c.fillStyle = gold; c.beginPath(); c.arc(1.5, 34.8, 2.2, 0, TAU); c.fill();
       break;
     case 'zhangfei':
-      /* fur mantle over the shoulders, leather belt */
-      c.fillStyle = '#9a8a72';
-      c.beginPath(); c.moveTo(-11, -2); c.quadraticCurveTo(0, -8.5, 9.5, -1);
-      c.lineTo(10.5, 6.5); c.lineTo(6.5, 4.5); c.lineTo(4.5, 10); c.lineTo(0.5, 5.5); c.lineTo(-3, 11); c.lineTo(-7, 5.5); c.lineTo(-12.5, 9);
-      c.closePath(); c.fill(); outline(1.2);
-      lines('rgba(60,46,32,0.6)', 1, [[-6, -2, -7, 3], [-1, -4, -1.5, 1.5], [4, -3, 4.6, 1.5]]);
+      /* rowing harness over a plain shirt, leather belt */
+      lines('#5a3a22', 2.6, [[-3.6, 3, 3.4, 31], [3.4, 3, -3.4, 31]]);
+      lines('#5a3a22', 2.8, [[-5, 15.5, 5, 15]]);
+      c.fillStyle = '#c9a227'; c.beginPath(); c.arc(0, 16, 2.1, 0, TAU); c.fill(); outline(0.8);
       lines('#3a2a1c', 3.6, [[-5, 34.5, 5, 33.8]]);
       c.fillStyle = gold; c.beginPath(); c.arc(1.2, 34.2, 2.3, 0, TAU); c.fill();
       break;
@@ -7715,6 +8618,8 @@ function drawOutfit(c, ch, p, pose, now, ink) {
       /* blue sash, rope belt, an amphora swinging at the hip */
       lines(ch.accent, 2.8, [[-3, 2.5, 3.4, 24]]);
       lines('#8a6a3c', 2.6, [[-5, 33.5, 5, 32.8]]);
+      const jm = p.af >= 0 && p.st === ST.ATK ? moveOf(p) : null;
+      if ((jm && (jm.jar || jm.toss)) || (fx.xs && fx.xs.p === p && fx.xs.S.jug)) break; /* the jar is in his hands, or broken */
       const sw = Math.sin(now * 0.015 + p.idx) * 2;
       c.fillStyle = '#b5643a';
       c.beginPath(); c.ellipse(-13, 45 + sw, 5.6, 7.4, 0.2, 0, TAU); c.fill(); outline(1.3);
@@ -7762,6 +8667,7 @@ function drawOutfit(c, ch, p, pose, now, ink) {
 function drawFighter(c, p, now, ox, oy, alpha) {
   const ch = CHAR[p.c];
   const rag = p.st === ST.KO && p.rag ? p.rag : null;
+  trackIdle(p, now);
   const pose = rag ? ragPose(p) : computePose(p, now);
   const flash = p.fl > 0 && p.fl % 4 < 2;
   const ink = flash ? '#c0392b' : INK;
@@ -7795,12 +8701,24 @@ function drawFighter(c, p, now, ox, oy, alpha) {
   /* things about to be thrown or shot: the pilum in the throwing hand, the puck waiting on the sand */
   const amv = !rag && p.af >= 0 && p.st === ST.ATK ? moveOf(p) : null;
   if (amv && amv.wave && p.af < amv.wave.f) drawPilum(c, pose.oh.x, pose.oh.y, -0.1);
+  if (amv && amv.toss && p.af < amv.toss.f) drawJar(c, { x: pose.oh.x, y: pose.oh.y - 8 });
   if (amv && amv.puck && p.af < amv.puck.f) { c.fillStyle = '#17171a'; c.beginPath(); c.ellipse(52, -5, 8, 3.6, 0, 0, TAU); c.fill(); }
 
   /* back arm (and the second sword of a twin-blade fighter) */
-  const away = !!(pose.vic && pose.vic.hide); /* weapons put away during a victory move */
-  if (weaponId(p) === 'twin' && !rag && !away) drawWeapon(c, 'twin', pose.oh.x, pose.oh.y, pose.ow, p.ws, now, ink);
+  /* weapons put away during a victory move or an execution; the loser of an execution has dropped theirs */
+  const scn = pose.scn, xs = fx.xs, gone = !!xs && ((xs.q === p && (p.st === ST.HELD || !!rag)) || (xs.p === p && !!xs.S.lost && xs.t >= xs.S.lost));
+  const away = gone || !!(pose.vic && pose.vic.hide) || !!(scn && (scn.away || scn.back));
+  const wid = weaponId(p), wd = WEAPONS[wid], held = (!away || !!wd.nodrop) && (!rag || wd.nodrop);
+  if (wd.dual && held && !wd.fist) drawWeapon(c, wid, pose.oh.x, pose.oh.y, pose.ow, p.ws, now, ink);
+  if (ch.id === 'caocao') drawVineStaff(c, pose, ink);
   limb(c, pose.sh, pose.oe, pose.oh, softInk, 4.2);
+  if (wd.fist && held) drawWeapon(c, wid, pose.oh.x, pose.oh.y, pose.ow, p.ws, now, ink);
+  if (wid === 'haxe' && held) {
+    /* a tarred ship's cord joins the two axe handles */
+    const ax = pose.mh.x - Math.cos(pose.w) * 10, ay = pose.mh.y - Math.sin(pose.w) * 10, bx = pose.oh.x - Math.cos(pose.ow) * 10, by = pose.oh.y - Math.sin(pose.ow) * 10;
+    c.strokeStyle = '#2a221c'; c.lineWidth = 1.8;
+    c.beginPath(); c.moveTo(bx, by); c.quadraticCurveTo((ax + bx) / 2, Math.min(-4, Math.max(ay, by) + 24), ax, ay); c.stroke();
+  }
 
   limb(c, pose.hip, pose.kb, pose.fb, softInk, 4.6);
   limb(c, pose.hip, pose.kf, pose.ff, ink, 4.6);
@@ -7816,22 +8734,101 @@ function drawFighter(c, p, now, ox, oy, alpha) {
   drawHead(c, ch, p, pose, now, ink);
 
   /* main weapon and front arm */
-  const wid = weaponId(p);
-  if (wid === 'bow' || wid === 'longbow') drawBow(c, p, pose, ink);
+  if (wid === 'bow' || wid === 'longbow') { if (!away && !(rag && rag.bare)) drawBow(c, p, pose, ink); }
   else if (!rag && pose.drop) drawDropped(c, ch, wid, pose, p, now, ink);
-  else if (!rag && !away) drawWeapon(c, wid, pose.mh.x, pose.mh.y, pose.w, p.ws, now, ink, pose.grip);
+  else if (held && !wd.fist) drawWeapon(c, wid, pose.mh.x, pose.mh.y, pose.w, p.ws, now, ink, pose.grip);
+  /* the Reveler's amphora leaves his hip when he swings or throws it */
+  if (amv && amv.jar) {
+    /* held by the neck, so the belly of the jar leads the swing */
+    const hx = (pose.mh.x + pose.oh.x) / 2, hy = (pose.mh.y + pose.oh.y) / 2, a = Math.atan2(hy - pose.sh.y, hx - pose.sh.x);
+    drawJar(c, { x: hx + Math.cos(a) * 13, y: hy + Math.sin(a) * 13, a: a - Math.PI / 2 }, 1.4);
+  }
   limb(c, pose.sh, pose.me, pose.mh, ink, 4.6);
+  if (wd.fist && held) drawWeapon(c, wid, pose.mh.x, pose.mh.y, pose.w, p.ws, now, ink);
 
   const glove = ch.id === 'enforcer' && !pose.drop;
   c.fillStyle = glove ? ch.body : ink;
-  c.beginPath(); c.arc(pose.mh.x, pose.mh.y, glove ? 4.6 : 3.2, 0, TAU); c.fill();
+  if (!wd.fist) { c.beginPath(); c.arc(pose.mh.x, pose.mh.y, glove ? 4.6 : 3.2, 0, TAU); c.fill(); }
   if (glove) { c.strokeStyle = ink; c.lineWidth = 1.2; c.stroke(); }
-  c.beginPath(); c.arc(pose.oh.x, pose.oh.y, glove ? 4.2 : 2.8, 0, TAU); c.fill();
+  if (!wd.fist) { c.beginPath(); c.arc(pose.oh.x, pose.oh.y, glove ? 4.2 : 2.8, 0, TAU); c.fill(); }
+  if (ch.id === 'zhaoyun') strokeLine(c, mix(pose.oe.x, pose.oh.x, 0.45), mix(pose.oe.y, pose.oh.y, 0.45), mix(pose.oe.x, pose.oh.x, 0.8), mix(pose.oe.y, pose.oh.y, 0.8), '#1f6fb5', 6.4); /* lapis bracer */
   if (glove) c.stroke();
   if (pose.vic && pose.vic.cup) drawWineskin(c, pose.oh.x, pose.oh.y, pose.vic.tilt, ink);
+  if (pose.idl && pose.idl.iw > 0.5) drawIdleBits(c, p, pose, ink);
 
   c.restore();
   return pose;
+}
+
+/* the Centurion's vine staff, his badge of rank: in the off hand while he stands or walks, tucked in the belt for everything else */
+function drawVineStaff(c, pose, ink) {
+  const k = pose.scn && pose.scn.staff ? 1 : pose.idl ? pose.idl.rw : 0, a = mix(2.5, pose.ow, k), x = mix(pose.hip.x + 4, pose.oh.x, k), y = mix(pose.hip.y - 6, pose.oh.y, k);
+  const ca = Math.cos(a), sa = Math.sin(a);
+  for (const [col, w] of [[ink, 4.6], ['#a9743c', 2.6]]) strokeLine(c, x - ca * 8, y - sa * 8, x + ca * 32, y + sa * 32, col, w);
+  for (const d of [9, 20]) strokeLine(c, x + ca * d - sa * 2, y + sa * d + ca * 2, x + ca * d + sa * 2, y + sa * d - ca * 2, ink, 1.2);
+}
+
+/* small things that belong to an idle: breath, a glint, a hummed note, a hiccup, gum */
+function drawIdleBits(c, p, pose, ink) {
+  const { I, t, iw } = pose.idl, { hd, mh, oh } = pose;
+  const part = (a, b) => (t > a && t < b ? (t - a) / (b - a) : -1);
+  const alpha = c.globalAlpha;
+  c.globalAlpha = alpha * iw;
+  if (p.c === 'zhangfei') {
+    for (const s of [700, 2700]) {
+      /* two puffs of breath */
+      const k = part(s, s + 1000);
+      if (k < 0) continue;
+      c.fillStyle = `rgba(255,255,255,${(0.75 * (1 - k)).toFixed(3)})`;
+      for (const [dx, dy, r] of [[0, 0, 4], [7, -3, 5], [13, 1, 3.4]]) { c.beginPath(); c.arc(hd.x + 15 + dx * (0.5 + k) + k * 12, hd.y + 5 + dy - k * 9, r * (0.6 + k * 0.9), 0, TAU); c.fill(); c.strokeStyle = `rgba(90,110,130,${(0.45 * (1 - k)).toFixed(3)})`; c.lineWidth = 1; c.stroke(); }
+    }
+    for (const s of [1600, 1940]) {
+      const k = part(s, s + 140);
+      if (k < 0) continue;
+      const x = (mh.x + Math.cos(pose.w) * 25 + oh.x + Math.cos(pose.ow) * 25) / 2, y = (mh.y + Math.sin(pose.w) * 25 + oh.y + Math.sin(pose.ow) * 25) / 2;
+      for (let i = 0; i < 5; i++) { const a = -2.9 + i * 0.66, r = 6 + k * 9; strokeLine(c, x + Math.cos(a) * r, y + Math.sin(a) * r, x + Math.cos(a) * (r + 5), y + Math.sin(a) * (r + 5), '#fff3b8', 1.8); }
+    }
+  } else if (p.c === 'zhaoyun') {
+    /* sunlight runs along the curve of the blade */
+    const k = part(2750, 3450);
+    if (k >= 0) {
+      const bx = 12 + k * 22, by = -11 * Math.sin(Math.PI * Math.min(1, k * 0.9 + 0.1)), ca = Math.cos(pose.w), sa = Math.sin(pose.w);
+      const x = mh.x + ca * bx - sa * by, y = mh.y + sa * bx + ca * by, r = 10 * Math.sin(Math.PI * k);
+      c.fillStyle = '#fffbe0'; c.beginPath();
+      for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, q = i % 2 ? r * 0.28 : r; c.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); }
+      c.closePath(); c.fill(); c.strokeStyle = 'rgba(160,100,20,0.7)'; c.lineWidth = 0.8; c.stroke();
+    }
+  } else if (p.c === 'huangzhong') {
+    /* one finger up in the wind */
+    if (t > 2150 && t < 4100) strokeLine(c, oh.x, oh.y, oh.x + (t < 2550 ? -3 : 0.5), oh.y - 8, ink, 2.4);
+  } else if (p.c === 'guanyu') {
+    for (const s of [600, 1600, 2600, 3500]) {
+      /* a hummed note drifts up */
+      const k = part(s, s + 1300);
+      if (k < 0) continue;
+      const x = hd.x + 20 + k * 10, y = hd.y - 2 - k * 26;
+      c.globalAlpha = alpha * iw * Math.min(1, k * 6, (1 - k) * 2.5);
+      c.save(); c.translate(x, y); c.scale(p.f, 1); /* a note is never mirrored */
+      c.fillStyle = ink; c.beginPath(); c.ellipse(0, 0, 3.4, 2.6, -0.4, 0, TAU); c.fill();
+      strokeLine(c, 2.8, -0.6, 2.8, -11, ink, 1.6); strokeLine(c, 2.8, -11, 7, -7.5, ink, 2);
+      c.restore();
+    }
+  } else if (p.c === 'drunkfei') {
+    const k = part(3600, 4500);
+    if (k >= 0) {
+      /* hiccup bubbles */
+      c.strokeStyle = '#8e44ad'; c.fillStyle = 'rgba(230,205,245,0.8)'; c.lineWidth = 1.4;
+      c.globalAlpha = alpha * iw * Math.min(1, (1 - k) * 2.5);
+      for (const [dx, dy, r] of [[14, 0, 3.2], [20, -9, 4.4], [13, -17, 2.4]]) { c.beginPath(); c.arc(hd.x + dx + k * 5, hd.y + dy - k * 16, r * Math.min(1, k * 8), 0, TAU); c.fill(); c.stroke(); }
+    }
+  } else if (p.c === 'enforcer' && t > 2000) {
+    /* chews, then blows a small gum bubble that pops */
+    const ht = pose.idl.ht, x = hd.x + Math.cos(ht) * 10.5 - Math.sin(ht) * 5, y = hd.y + Math.sin(ht) * 10.5 + Math.cos(ht) * 5, k = part(2900, 3500), pop = part(3500, 3640);
+    if (t < 2900) { c.fillStyle = ink; c.beginPath(); c.ellipse(x - 2.5, y, 2.6, 0.8 + Math.abs(Math.sin(t * 0.012)) * 1.6, 0, 0, TAU); c.fill(); }
+    if (k >= 0) { const r = 1.5 + k * 5; c.fillStyle = '#f49ac1'; c.strokeStyle = ink; c.lineWidth = 1.1; c.beginPath(); c.arc(x + r, y, r, 0, TAU); c.fill(); c.stroke(); }
+    if (pop >= 0) for (let i = 0; i < 6; i++) { const a = i * TAU / 6, r = 6 + pop * 4; strokeLine(c, x + 6 + Math.cos(a) * r, y + Math.sin(a) * r, x + 6 + Math.cos(a) * (r + 3), y + Math.sin(a) * (r + 3), '#f49ac1', 2); }
+  }
+  c.globalAlpha = alpha;
 }
 
 /* A weapon thrown down for a fist fight: it falls out of the hand and lies flat on the sand until the fighter
@@ -8023,9 +9020,14 @@ function drawPlayerBar(c, p, left, isMe) {
 
   /* special gauge */
   const my = by + bh + 3, mh = 7;
+  if (p.shk > 0) p.shk--;
+  c.save();
+  if (p.shk > 0) c.translate(Math.sin(p.shk * 1.9) * 4 * p.shk / 18, 0);
   const mfrac = clamp(p.mp / METER_MAX, 0, 1), full = mfrac >= 1;
   strip(my, mh, 1, 3); c.fillStyle = empty; c.fill();
   strip(my, mh, mfrac, 3); c.fillStyle = full ? `rgba(246,213,104,${0.75 + Math.sin(renderFrame * 0.25) * 0.25})` : '#d9ae3c'; c.fill();
+  if (p.shk > 0) { strip(my, mh, 1, 3); c.strokeStyle = '#f6ecd0'; c.lineWidth = 1.5; c.stroke(); }
+  c.restore();
   if (full) {
     c.font = `italic 800 15px ${HEAD}`; c.fillStyle = '#f6d568'; c.textAlign = left ? 'right' : 'left';
     c.fillText('SPECIAL READY', left ? bx + bw - 4 : bx + 4, my + mh + 14);
@@ -8362,7 +9364,7 @@ function drawSeatedRider(c, p, basePose, now, ink, soft, bob) {
   if (wid === 'bow' || wid === 'longbow') drawBow(c, p, seat, ink);
   else drawWeapon(c, wid, mh.x, mh.y, seat.w, p.ws, now, ink, seat.grip);
   limb(c, sh, me, mh, ink, 4.2);
-  if (wid === 'twin') drawWeapon(c, 'twin', oh.x, oh.y - 8, seat.ow, p.ws, now, ink);
+  if (WEAPONS[wid].dual) drawWeapon(c, wid, oh.x, oh.y - 8, seat.ow, p.ws, now, ink);
 
   c.fillStyle = ink;
   c.beginPath(); c.arc(mh.x, mh.y, 2.8, 0, TAU); c.fill();
@@ -8430,6 +9432,7 @@ const rgbOf = hex => { const n = parseInt(hex.slice(1), 16); return `${(n >> 16)
 
 /* 궤적은 지난 그리기 이후의 공격 프레임 사이를 소수 프레임으로 나눠 샘플링한다. 한 프레임에 40°씩 도는 회전도 매끄러운 호가 된다. */
 function updateTrails(p, now) {
+  trackIdle(p, now);
   const mv = p.af >= 0 && p.st === ST.ATK ? moveOf(p) : null;
   const arms = mv ? mv.arms.filter(a => a !== 'fist') : [];
   for (const arm of Object.keys(p.trails)) {
@@ -8437,13 +9440,15 @@ function updateTrails(p, now) {
     p.trails[arm].splice(0, 3);
     if (!p.trails[arm].length) delete p.trails[arm];
   }
-  if (!arms.length) { p.trailAf = -1; return; }
+  if (!arms.length) { p.trailAf = -1; p.trI = [p.iw, p.rw]; return; }
   if (p.af === p.trailAf) return;
   const from = p.trailAf >= 0 && p.trailAf < p.af ? p.trailAf : p.af - 0.34;
   const steps = Math.max(1, Math.min(6, Math.ceil((p.af - from) * 3)));
-  const q = Object.assign({}, p);
+  const q = Object.assign({}, p), [iw, rw] = p.trI || [p.iw, p.rw];
+  p.trI = [p.iw, p.rw];
   for (let s = 1; s <= steps; s++) {
     q.af = from + (p.af - from) * s / steps;
+    q.iw = mix(iw, p.iw, s / steps); q.rw = mix(rw, p.rw, s / steps); /* the idle fades out evenly along the trail */
     const pose = computePose(q, now);
     for (const arm of arms) {
       const sg = bladeSeg(q, pose, arm, p.rx, p.ry);
@@ -8474,12 +9479,18 @@ function drawTrail(c, p) {
   }
 }
 
-function drawJar(c, a) {
+/* the Reveler's wine amphora, mouth up, painted band. There is only one kind, at every size */
+function drawAmphora(c, lw = 1.8) {
+  c.fillStyle = '#b5652f'; c.strokeStyle = INK; c.lineWidth = lw; c.lineJoin = 'round';
+  c.beginPath(); c.moveTo(-7, -20); c.lineTo(7, -20); c.lineTo(6, -13); c.bezierCurveTo(21, -8, 20, 14, 7, 21); c.lineTo(-7, 21); c.bezierCurveTo(-20, 14, -21, -8, -6, -13); c.closePath(); c.fill(); c.stroke();
+  c.fillStyle = '#2a1c14'; c.fillRect(-15.6, -3, 31.2, 5); c.fillRect(-14, 6, 28, 2);
+  for (const q of [-1, 1]) { c.lineWidth = 3; c.beginPath(); c.moveTo(q * 6, -18); c.quadraticCurveTo(q * 20, -20, q * 15, -6); c.stroke(); }
+}
+
+function drawJar(c, a, s = 1) {
   c.save();
-  c.translate(a.x, a.y); c.rotate((a.life || 0) * -0.3 * Math.sign(a.vx || 1));
-  c.fillStyle = '#8a5a2b'; c.strokeStyle = INK; c.lineWidth = 2;
-  c.beginPath(); c.ellipse(0, 3, 8, 10, 0, 0, TAU); c.fill(); c.stroke();
-  c.fillRect(-4, -13, 8, 7); c.strokeRect(-4, -13, 8, 7);
+  c.translate(a.x, a.y); c.scale(s * 0.6, s * 0.6); c.rotate(a.a ?? (a.life || 0) * -0.3 * Math.sign(a.vx || 1));
+  drawAmphora(c, 2.8);
   c.restore();
 }
 
@@ -8504,6 +9515,9 @@ function drawTell(c, p) {
   c.font = `800 14px ${HEAD}`; c.textAlign = 'center'; c.textBaseline = 'middle';
   c.lineWidth = 3; c.strokeStyle = PAPER_LIGHT; c.strokeText(label, 0, -s - 9);
   c.fillStyle = col; c.fillText(label, 0, -s - 9);
+  /* against the Easy CPU and in the tutorial: what to do about it */
+  const coach = easyHelp() && p.idx === 1 && { OVERHEAD: 'BLOCK STANDING', LOW: 'CROUCH AND BLOCK' }[mv.toss ? 'OVERHEAD' : label]; /* the lobbed jar comes down from above */
+  if (coach) { c.globalAlpha = 1; c.lineWidth = 4; c.lineJoin = 'round'; c.strokeText(coach, 0, s + 12); c.fillText(coach, 0, s + 12); }
   c.restore();
 }
 
@@ -8537,6 +9551,51 @@ function drawPuck(c, a) {
   c.fillStyle = '#17171a'; c.strokeStyle = '#f3ead2'; c.lineWidth = 1.2;
   c.beginPath(); c.ellipse(0, 0, 8, 3.6, 0, 0, TAU); c.fill(); c.stroke();
   c.fillStyle = 'rgba(255,255,255,0.35)'; c.beginPath(); c.ellipse(-1, -1.2, 5, 1.2, 0, 0, TAU); c.fill();
+  c.restore();
+}
+
+/* ----------------------------- drawing an execution -----------------------------
+ * fx.xs is the scene being shown. It is worked out from the attacker's packed state (place, side, frame), so host and guest
+ * see the same thing, and it stays up until the next round so nothing vanishes next to the body. */
+const LAID = [72, -3]; /* where the loser's weapon lies */
+
+function bodyPoint(p, pose, k) {
+  if (p.rag) return p.rag.pts[k];
+  const turned = p.st === ST.HELD, a = turned ? -(p.spin || 0) : 0, piv = turned ? p.piv || 0 : 0, x = pose[k].x, y = pose[k].y + piv;
+  return { x: p.rx + p.f * (x * Math.cos(a) - y * Math.sin(a)), y: p.ry + x * Math.sin(a) + y * Math.cos(a) - piv };
+}
+
+function trackScene(g, now) {
+  let s = fx.xs;
+  const p = g.players.length === 2 ? g.players.find(isExec) : null;
+  if (p) {
+    const S = sceneOf(p);
+    if (!s || s.p !== p || s.S !== S || p.gt < s.t) s = fx.xs = { p, q: g.players[1 - p.idx], S, t: 0, marks: {} };
+    const was = s.t;
+    s.t = p.gt; s.dir = sceneDir(p, S); s.org = p.x - s.dir * (S.ax ? sampleKeys(S.ax, p.gt)[0] : 0);
+    s.wx = x => s.org + s.dir * x;
+    for (const [t, fn] of S.cue) if (was < t && s.t >= t) fn(s);
+  } else if (s) {
+    if (g.phase !== PHASE.KO || g.players[s.p.idx] !== s.p) { fx.xs = null; return null; }
+    s.t = s.S.len;
+  }
+  if (!s) return null;
+  const pose = {}, pt = (w, k) => { const b = bodyPoint(w, w.rag ? null : pose[w.idx] || (pose[w.idx] = computePose(w, now)), k); return { x: (b.x - s.org) * s.dir, y: b.y - GROUND }; };
+  s.a = k => pt(s.p, k); s.v = k => pt(s.q, k);
+  s.mark = (name, fn) => s.marks[name] || (s.marks[name] = fn()); /* a place remembered from the first time it is asked for */
+  const hd = s.v('hd'), sh = s.v('sh');
+  s.va = Math.atan2(hd.x - sh.x, sh.y - hd.y); /* which way the loser's neck points: 0 = upright */
+  return s;
+}
+
+function drawScene(c, s, over, now) {
+  c.save(); c.translate(s.org, GROUND); c.scale(s.dir, 1); c.lineCap = 'round'; c.lineJoin = 'round';
+  const wid = weaponId(s.q);
+  if (!over && s.q.st === ST.HELD && !WEAPONS[wid].nodrop) {
+    const k = part01(s.t, 0, 8);
+    drawWeapon(c, wid, mix(50, LAID[0], k), mix(-64, LAID[1], k * k), 1.1 * (1 - k), 1, now, INK);
+  }
+  if (s.S.draw) s.S.draw(c, s, over);
   c.restore();
 }
 
@@ -8605,8 +9664,12 @@ function render(now, k) {
     ctx.beginPath(); ctx.ellipse(st.x, st.y, st.rx, st.ry, st.rot, 0, TAU); ctx.fill();
   }
 
+  const xs = trackScene(g, now), unseen = p => !!xs && xs.p === p && p.st === ST.GRAB && inSpan(xs.S.hide, xs.t);
+  if (xs) drawScene(ctx, xs, false, now);
+
   // 그림자 (발 밑: 점프 높이와 z 깊이 반영)
   for (const p of g.players) {
+    if (unseen(p)) continue;
     const gz = groundSy(p.rz || 0);
     const rg = p.st === ST.KO && p.rag ? p.rag.pts.hip : null;
     const hgt = rg ? Math.max(0, gz - rg.y - 30) : Math.max(0, gz - toScreen(p.rx, p.ry, p.rz || 0).sy), sc = clamp(1 - hgt / 320, 0.3, 1);
@@ -8626,8 +9689,11 @@ function render(now, k) {
 
   // 무기 궤적 + 캐릭터: z가 클수록(앞쪽) 나중에 그려 가림
   const order = g.players.slice().sort((a, b) => (a.rz || 0) - (b.rz || 0));
+  /* an execution looks the same whoever plays it: the attacker in front, unless the scene takes them behind */
+  if (xs) { order[0] = xs.q; order[1] = xs.p; if (xs.S.under && xs.S.under.some(r => inSpan(r, xs.t))) order.reverse(); }
   const meP = g.players[g.me];
   for (const p of order) {
+    if (unseen(p)) continue;
     const scr = toScreen(p.rx, p.ry, p.rz || 0);
     drawTrail(ctx, p);
     const fade = g.mode === 'story' && p !== meP && p.st === ST.KO ? clamp(1 - (p.kt - 40) / 30, 0, 1) : 1;
@@ -8652,7 +9718,7 @@ function render(now, k) {
       ctx.strokeStyle = 'rgba(30,110,220,0.8)'; ctx.lineWidth = 1.5;
       ctx.strokeRect(hb.x0, hb.y0, hb.x1 - hb.x0, hb.y1 - hb.y0);
       const hits = moveOf(p).hits;
-      const arms = p.af >= 0 && moveOf(p).arms.length ? moveOf(p).arms : weaponId(p) === 'twin' ? ['main', 'off'] : ['main'];
+      const arms = p.af >= 0 && moveOf(p).arms.length ? moveOf(p).arms : WEAPONS[weaponId(p)].dual ? ['main', 'off'] : ['main'];
       for (const arm of arms) {
         const active = p.af >= 0 && hits.some(h => h.arm === arm && p.af >= h.from && p.af <= h.to);
         const sgm = bladeSeg(p, pose, arm, scr.sx, scr.sy);
@@ -8674,6 +9740,7 @@ function render(now, k) {
     ctx.restore();
   }
 
+  if (xs) drawScene(ctx, xs, true, now);
   if (g.projs) for (const a of g.projs) { if (a.kind === 'wave') drawWave(ctx, a); else if (a.kind === 'jar') drawJar(ctx, a); else if (a.kind === 'puck') drawPuck(ctx, a); else drawArrow(ctx, a); }
   if (g.phase === PHASE.WIN) drawVictoryProps(ctx, g);
 
@@ -8692,7 +9759,7 @@ function render(now, k) {
 
   // 내 캐릭터 표시
   const me = g.players[g.me];
-  if (me && me.st !== ST.KO && !g.trailer && !(g.saga && g.saga.hold) && g.phase !== PHASE.WIN) {
+  if (me && me.st !== ST.KO && !xs && !g.trailer && !(g.saga && g.saga.hold) && g.phase !== PHASE.WIN) {
     const mscr = toScreen(me.rx, me.ry, me.rz || 0);
     const yy = mscr.sy - 150 + Math.sin(now * 0.006) * 3;
     ctx.fillStyle = RED;
@@ -8756,7 +9823,7 @@ function render(now, k) {
   drawCutin(ctx);
   if (!(inIntro1() && game.pt < IN_B) && !scene) drawHUD(ctx);
   if (game.tut) drawTutorial(ctx);
-  if (game.trailer ? game.phase === PHASE.KO && game.pt < 80 : !(game.saga && game.saga.ended)) drawPhaseBanner(ctx);
+  if (game.trailer ? game.phase === PHASE.KO && game.pt < 80 && !xs : /* the trailer films an execution too close for a banner */ !(game.saga && game.saga.ended)) drawPhaseBanner(ctx);
   if (game.trailer) drawTrailer(ctx, now);
   if (game.phase === PHASE.WIN) drawWinScreen(ctx, game);
   if (g.saga && g.saga.champ) drawChampion(g, now);
@@ -8913,6 +9980,7 @@ function syncWinUi() {
   if (!on) { if (el.contains(document.activeElement)) document.activeElement.blur(); return; }
   const online = g.mode === 'host' || g.mode === 'client';
   $('winHero').classList.toggle('hidden', online);
+  $('winEasy').classList.toggle('hidden', online || !g.ai || g.ai.lvl === 'easy' || cpuLosses < 2);
   $('winMenu').textContent = online ? 'Leave match' : 'Main menu';
   placeWinUi();
   focusStart();
@@ -8967,9 +10035,17 @@ function frame(ts) {
 }
 
 /* ----------------------------- screens and menus ----------------------------- */
-let selectedChar = localStorage.getItem('sb_char') || 'liubei';
-let cpuLevel = localStorage.getItem('sb_cpu') || 'normal';
-if (!CHAR[selectedChar]) selectedChar = 'liubei';
+/* a first visit starts on the Centurion, marked START HERE until the first finished match */
+const FIRST_HERO = 'caocao';
+if (!localStorage.getItem('sb_char')) localStorage.setItem('sb_new', '1');
+let selectedChar = localStorage.getItem('sb_char') || FIRST_HERO;
+if (!CHAR[selectedChar]) selectedChar = FIRST_HERO;
+/* sb_level is only written when a player picks a level. The older sb_cpu was also written by itself as 'normal', so that value is no choice */
+const oldLevel = localStorage.getItem('sb_cpu');
+let cpuLevel = localStorage.getItem('sb_level') || (oldLevel === 'hard' ? 'hard' : 'easy');
+let cpuLosses = 0; /* matches lost in a row to the Normal or Hard CPU */
+/* a match was finished: the START HERE mark goes */
+function matchDone() { try { localStorage.removeItem('sb_new'); } catch (e) { /* private mode */ } }
 const previews = [];
 const SCREENS = ['loading', 'home', 'heroes', 'saga', 'lobby'];
 const MODE_NAME = { friend: 'Play a Friend', cpu: 'Versus CPU', story: 'Story', tutorial: 'Tutorial', browse: 'Heroes' };
@@ -9280,6 +10356,7 @@ function resetPv(pv, id) {
   pv.p.f = 1;
   if (CHAR[id].drunk) pv.p.drunk = 60;
   pv.t = 0; pv.step = 0;
+  pv.rest = pv === guidePv ? 0 : IDLES[id].len; /* heroes show their idle first; the move sheet starts with the moves */
 }
 const stagePv = { cv: $('heroStage') }, sagaPv = { cv: $('sagaCanvas') }, guidePv = { cv: $('guideCanvas') }, champPv = { cv: $('champCanvas') }, homeA = {}, homeB = {};
 
@@ -9307,6 +10384,7 @@ function buildRoster() {
       const label = document.createElement('div');
       label.className = 'label'; label.textContent = ch.name;
       card.append(cv, flag, badge, label);
+      if (ch.id === FIRST_HERO) { const st = document.createElement('div'); st.className = 'start-here hidden'; st.textContent = 'Start here'; card.append(st); }
       card.addEventListener('click', () => selectChar(ch.id));
       row.appendChild(card);
       const pv = { card, cv, badge };
@@ -9338,6 +10416,7 @@ function refreshHeroScreen() {
     pv.badge.classList.toggle('none', !n);
     pv.badge.classList.toggle('hidden', menuMode !== 'story');
   }
+  $('roster').querySelector('.start-here').classList.toggle('hidden', !localStorage.getItem('sb_new'));
   selectChar(selectedChar);
 }
 
@@ -9407,11 +10486,10 @@ function buildMenu() {
   for (const id of ['foeName', 'foeNext']) $(id).addEventListener('click', () => stepFoe(1));
   go('practiceBtn', () => { goFullscreen(); startCpuMatch(); });
   const setCpu = lv => {
-    cpuLevel = AI_LEVELS[lv] ? lv : 'normal';
-    localStorage.setItem('sb_cpu', cpuLevel);
+    cpuLevel = AI_LEVELS[lv] ? lv : 'easy';
     for (const b of $('cpuLevel').querySelectorAll('button')) { b.classList.toggle('on', b.dataset.lv === cpuLevel); b.setAttribute('aria-pressed', b.dataset.lv === cpuLevel); }
   };
-  for (const b of $('cpuLevel').querySelectorAll('button')) b.addEventListener('click', () => setCpu(b.dataset.lv));
+  for (const b of $('cpuLevel').querySelectorAll('button')) b.addEventListener('click', () => { setCpu(b.dataset.lv); localStorage.setItem('sb_level', cpuLevel); });
   setCpu(cpuLevel);
 
   /* story */
@@ -9434,6 +10512,13 @@ function buildMenu() {
     const g = game;
     if (!g || g.phase !== PHASE.WIN) return;
     if (g.mode === 'client') netSend({ t: 'again' }); else g.again = 1;
+  });
+  /* two matches lost in a row: a rematch against the Easy CPU */
+  $('winEasy').addEventListener('click', () => {
+    const g = game;
+    if (!g || g.phase !== PHASE.WIN || g.mode !== 'practice') return;
+    setCpu('easy'); localStorage.setItem('sb_level', 'easy');
+    g.ai.lvl = 'easy'; g.again = 1;
   });
   $('winHero').addEventListener('click', () => leaveGame('heroes'));
   $('winMenu').addEventListener('click', () => leaveGame('home'));
@@ -9483,76 +10568,68 @@ function setupInstallGuide() {
   }
 }
 
-/* Menu text for each hero: how they play, what the special does (sp), what fills its gauge (sig), names for their moves, two tips.
- * The Shinobi's sig is empty on purpose: the fight code cannot award that signature yet. */
+/* Menu text for each hero: the one plan (play), what the special does (sp), what fills its gauge (sig), two tips. */
 const GUIDE = {
   liubei: {
-    play: 'Fast hands, short reach. Stay close.',
+    play: 'Get close and keep pressing {A}.',
     sp: 'Five fast cuts, moving forward',
     sig: 'Land the last chain hit 3 times',
-    nm: { n: 'Double Cut' },
-    tips: ['Dash in before you swing.', 'When they keep blocking, grab.'],
+    tips: ['The third hit is LOW.', 'When they keep blocking, grab.'],
   },
   guanyu: {
-    play: 'Slow, armoured swings. Trade hits and win.',
+    play: 'Take a hit. Give a bigger one.',
     sp: 'Armoured spin, then a chop',
     sig: 'Take 3 hits during armoured swings',
-    nm: { n: 'Axe Slash' },
-    tips: ['Feint the heavy, then grab.', 'Do not swing first every time.'],
+    tips: ['A hit will not stop the end of your swing.', 'Feint the slow heavy, then grab.'],
   },
   zhangfei: {
-    play: 'Longest reach. Weak up close.',
-    sp: 'Dazes anyone near. Cannot be blocked',
+    play: 'Get close, chop, then grab.',
+    sp: 'Dazes anyone near. Cannot be blocked, only jumped',
     sig: 'Land 3 grabs',
-    nm: { n: 'Long Thrust' },
-    tips: ['Poke from far away, then step back.', 'After War Cry, grab for a free punish.'],
+    tips: ['Your grab is quicker than most. Use it on blockers.', 'After War Cry, grab for a free punish.'],
   },
   drunkfei: {
-    play: 'Hits harder as the Revelry meter fills.',
-    sp: 'Spinning frenzy, then a dazing roar',
+    play: 'Stumble in, punch, throw.',
+    sp: 'Whirling fists, then a dazing roar. Jump the roar',
     sig: 'Knock them down 3 times',
-    nm: { n: 'Wild Swing', sw: 'Stumble Trip' },
-    tips: ['Throw the amphora only from far away.', 'A crouching block does not stop it.'],
+    tips: ['You hit harder as the Revelry meter fills.', 'The third hit knocks them flat.'],
   },
   caocao: {
-    play: 'High, mid, low. Pilum from range.',
+    play: 'Throw the pilum, then walk in.',
     sp: 'Counter stance. Punishes a melee hit',
     sig: 'Parry 3 attacks',
-    nm: { n: 'Slash' },
-    tips: ['Throw the pilum only from far away.', 'Use Riposte against slow heavies.'],
+    tips: ['Your chain goes high, mid, low by itself.', 'Throw the pilum only from far away.'],
   },
   zhaoyun: {
-    play: 'Fastest on foot, least health. Hit and run.',
-    sp: 'Rushes through attacks, then three stabs',
+    play: 'Run in, cut, run out.',
+    sp: 'Rushes through attacks, then three cuts',
     sig: 'Dash through 3 attacks',
-    nm: { n: 'Quick Thrust' },
-    tips: ['Dash in, poke, dash out.', 'Every chain hit is mid, so grab blockers.'],
+    tips: ['The third hit is LOW.', 'Your dash recharges fast. Leave after the chain.'],
   },
   lubu: {
-    play: 'Hits hurt even through a block.',
+    play: 'Keep them at the tip.',
     sp: 'Armoured spinning charge',
     sig: 'Land 3 heavies',
-    nm: { n: 'Halberd Thrust' },
-    tips: ['Keep hitting a blocker. The damage adds up.', 'Fight at the end of the halberd.'],
+    tips: ['Blocked hits still hurt them.', 'The shaft is weak up close. Kick them out.'],
   },
   huangzhong: {
-    play: 'Shoot from range. Up close, kick them away.',
+    play: 'Kick them away, then shoot.',
     sp: 'Three arrows in a row',
     sig: 'Land 3 aimed shots',
-    nm: { n: 'Bow Smack' },
-    tips: ['Take the aimed shot only from far away.', 'Bow Smack, then Boot, makes space.'],
+    tips: ['The second hit is the kick.', 'Take the aimed shot only from far away.'],
   },
   enforcer: {
-    play: 'Shove them, trip them, slam them into walls.',
+    play: 'Shove them to the wall, then throw.',
     sp: 'Armoured charge, one big hit',
     sig: 'Punish 3 mistakes',
-    nm: { n: 'High Stick', sw: 'Slew Foot' },
-    tips: ['A standing block does not stop the puck.', 'Body Check goes straight through attacks.'],
+    tips: ['A standing block does not stop the puck.', 'A throw into the wall dazes them.'],
   },
 };
-const MOVE_NAME = { lp: 'Low Poke', sw: 'Leg Sweep', k: 'Boot' };
 const LV_NAME = { h: 'High', l: 'Low', o: 'Overhead' };                      /* mid is the normal case and is left blank */
 const SHOT_LV = { huangzhong: 'h', drunkfei: 'o', enforcer: 'l' };           /* how each projectile has to be blocked */
+
+/* {A} and {D} in menu text: the key on a computer, the button's name on a phone */
+const keyWords = t => t.replace(/\{(\w)\}/g, (m, k) => (FINE_POINTER ? k : { A: 'Light', D: 'Grab' }[k]));
 
 /* the hero's own moves. The moves everyone shares are on the controls sheet */
 function showCharGuide(id) {
@@ -9561,7 +10638,7 @@ function showCharGuide(id) {
   const kbd = t => `<kbd>${t}</kbd>`;
   const lvOf = mv => (mv.hits.length ? mv.hits[0].lv : '');
   const row = (keys, name, lv, note) => `<li><span class="keys">${keys}</span><b>${name}${note ? `<small>${note}</small>` : ''}</b><span class="lv ${lv || ''}">${LV_NAME[lv] || ''}</span></li>`;
-  const nameOf = code => G.nm[code] || MOVE_NAME[code] || ch[MOVES[code]].name || 'Strike';
+  const nameOf = code => ch[MOVES[code]].name;
   let rows = '';
   ch.chainSeq.forEach((code, i) => { rows += row(kbd(K.a) + (i ? `<i>×${i + 1}</i>` : ''), nameOf(code), lvOf(ch[MOVES[code]])); });
   rows += row(kbd(K.s), nameOf('n3'), lvOf(ch.attack3));
@@ -9570,7 +10647,7 @@ function showCharGuide(id) {
   $('charGuideTitle').textContent = ch.name;
   $('charGuideFlag').src = flagURL(ch.flag);
   $('charGuideLand').textContent = ch.country;
-  $('charGuideText').innerHTML = `<p class="mv-play">${G.play}</p>` + G.tips.map(t => `<p>${t}</p>`).join('')
+  $('charGuideText').innerHTML = `<p class="mv-play">${keyWords(G.play)}</p>` + G.tips.map(t => `<p>${t}</p>`).join('')
     + (G.sig ? `<p><b>Signature</b>${G.sig} to fill the special gauge.</p>` : '');
   $('charGuideMoves').innerHTML = rows;
   resetPv(guidePv, id);
@@ -9594,7 +10671,7 @@ function selectChar(id) {
   $('infoFlag').src = flagURL(ch.flag);
   $('infoName').textContent = ch.name;
   $('infoCountry').textContent = ch.country;
-  $('infoDesc').textContent = GUIDE[id].play;
+  $('infoDesc').textContent = keyWords(GUIDE[id].play);
   const stats = $('infoStats');
   stats.innerHTML = '';
   for (const [label, v] of Object.entries(ch.stats)) {
@@ -9622,15 +10699,22 @@ function sizePreviews() {
   sizeCanvas(guidePv.cv);
 }
 
-/* walks a menu hero through their moves: light chain, heavy, launcher, projectile, special. Returns how high they are off the ground. */
+/* walks a menu hero through their idle and then their moves: light chain, heavy, launcher, projectile, special. Returns how high they are off the ground. */
 function stepPreview(pv, k) {
   const p = pv.p, pc = CHAR[p.c], pch = pc.chainSeq || pc.combo;
   const seq = [...pch, ...(pch.includes('n3') ? [] : ['n3']), 'la', ...(pc.backHeavy ? ['bh'] : []), 's'];
+  if (pv.rest > 0) {
+    /* one loop of the idle before every run through the moves */
+    pv.rest -= k * TICK_MS;
+    p.af = -1; p.st = ST.IDLE; p.g = true; p.vy = 0;
+    return 0;
+  }
   pv.t += k * GAME_SPEED;
   let A = moveOf(p);
   if (pv.t >= A.total + (p.mv === 's' ? 40 : 14)) {
     pv.t = 0;
     pv.step = (pv.step + 1) % seq.length;
+    if (!pv.step) pv.rest = IDLES[p.c].len;
     p.mv = seq[pv.step];
     p.an++;
     A = moveOf(p);
@@ -9646,7 +10730,10 @@ function stepPreview(pv, k) {
 }
 
 /* how far each hero's moves reach behind and in front of them on the hero plate. A long weapon may swing out at the back */
-const STAGE_ROOM = { liubei: [70, 98], guanyu: [60, 150], zhangfei: [60, 166], drunkfei: [60, 156], caocao: [78, 108], zhaoyun: [60, 170], lubu: [60, 158], huangzhong: [52, 100], enforcer: [70, 136] };
+const STAGE_ROOM = { liubei: [70, 98], guanyu: [60, 150], zhangfei: [72, 98], drunkfei: [60, 80], caocao: [78, 100], zhaoyun: [64, 96], lubu: [60, 158], huangzhong: [52, 100], enforcer: [70, 136] };
+
+/* the same for the small cards: heroes whose weapon would be cut off by the frame */
+const CARD_ROOM = { enforcer: [28, 100], guanyu: [72, 50], zhangfei: [46, 60], liubei: [54, 54], lubu: [44, 48] };
 
 /* draws one menu hero on its own canvas: `stage` is the big animated one, cards just stand ready */
 function drawHeroPreview(pv, now, k, stage) {
@@ -9661,6 +10748,8 @@ function drawHeroPreview(pv, now, k, stage) {
   else { p.af = -1; p.mv = 'n'; p.st = ST.IDLE; p.g = true; }
   const tall = pv === sagaPv;
   let s = Math.min(chh / 150, cw / 96), x = cw * 0.42;
+  const cr = !stage && CARD_ROOM[p.c];
+  if (cr) { s = Math.min(chh / 178, cw / (cr[0] + cr[1])); x = cr[0] * s + (cw - (cr[0] + cr[1]) * s) / 2; }
   if (tall) {
     drawStandard(c, CHAR[p.c].flag, cw, chh);
     s = Math.min(chh * 0.7 / 182, cw / 132); x = cw * 0.3;
@@ -9909,7 +10998,7 @@ const SAGA = {
     fights: [
       { foe: 'huangzhong', name: 'Feathers',
         pre: [['', 'The first bout. The Deadeye of England would like the Berserker to stay very far away.'],
-          ['huangzhong', 'That\'s a lot of spear. Shame it only reaches so far.'],
+          ['huangzhong', 'Two axes and no bow. Shame about your reach.'],
           ['zhangfei', 'HA! Shoot, little bird! I have walked through hail bigger than your arrows!']],
         post: [['zhangfei', 'You shoot well. Come north some day. We have bears that need shooting.']] },
       { foe: 'zhaoyun', name: 'Sun and Snow', arena: 'sands',
@@ -9918,7 +11007,7 @@ const SAGA = {
           ['zhangfei', 'Good! I was getting cold!']],
         post: [['zhaoyun', 'The sand will remember you. Fight well, snow-walker.']] },
       { foe: 'enforcer', name: 'Children of Winter',
-        pre: [['', 'A stranger in red steps out, sees the Berserker\'s furs, and breaks into a wide grin.'],
+        pre: [['', 'A stranger in red steps out, sees the Berserker\'s knitted cap, and breaks into a wide grin.'],
           ['enforcer', 'Finally, somebody who looks like they\'ve shovelled a driveway. No hard feelings, eh?'],
           ['zhangfei', 'I understand none of your words. But I like you. Now FIGHT!']],
         post: [['enforcer', 'Beauty. Absolute beauty. Buy you a coffee after.']] },
@@ -10207,12 +11296,12 @@ const SAGA = {
 /* what to try after losing to each hero */
 const LOSS_TIPS = {
   liubei: 'The third chain hit is low. Crouch and block it.',
-  guanyu: 'The swings are slow. Block late to parry.',
-  zhangfei: 'Get inside the spear. The shaft does half damage.',
-  drunkfei: 'Finish early. The Reveler hits harder as the fight goes on.',
+  guanyu: 'Grab the Highlander in mid swing. Armour does not stop a grab.',
+  zhangfei: 'Stay out of reach. When grabbed, press {D} at once.',
+  drunkfei: 'Keep your distance. Block the amphora standing up.',
   caocao: 'Jump the pilum. Wait out the counter stance.',
-  zhaoyun: 'Every chain hit is mid. Block, then hit back.',
-  lubu: 'Blocking still hurts. Dash through or parry.',
+  zhaoyun: 'Block the chain, crouch for the third hit, then hit back.',
+  lubu: 'Get inside. Up close the shaft is weak.',
   huangzhong: 'Duck the arrows and get close.',
   enforcer: 'Stay off the walls. Jump the puck.',
 };
@@ -10312,6 +11401,7 @@ function sagaMatchEnd(g, mw) {
   const S = g.saga;
   if (S.ended) return;
   S.ended = true; S.hold = true;
+  matchDone();
   const D = SAGA[S.hero], f = D.fights[S.i], last = S.i === SAGA_LEN - 1;
   if (mw !== 0) { showSagaResult(g, false, mw); return; }
   sagaSave(S.hero, S.i + 1);
@@ -10344,7 +11434,7 @@ function showSagaResult(g, won, mw) {
     Crowd.cheer(0.9);
   } else {
     title = mw < 0 ? 'Draw' : 'Defeated';
-    sub = LOSS_TIPS[f.foe] || '';
+    sub = keyWords(LOSS_TIPS[f.foe] || '');
     Music.result(false, () => {});
   }
   $('resultTitle').textContent = title;
@@ -10370,7 +11460,7 @@ const TRAILER = [
   { k: 'fight', len: 150, cap: 'PARRY', a: 'caocao', b: 'guanyu', arena: 'gate', x: [400, 560], run: shotParry },
   { k: 'fight', len: 126, cap: 'LAUNCH', a: 'zhaoyun', b: 'zhangfei', arena: 'dusk', x: [430, 512], run: shotLaunch },
   { k: 'fight', len: 138, cap: 'SPECIAL', a: 'lubu', b: 'huangzhong', arena: 'market', x: [372, 548], run: shotSpecial },
-  { k: 'fight', len: 150, cap: 'EXECUTION', a: 'enforcer', b: 'liubei', arena: 'night', x: [450, 506], run: shotExec },
+  { k: 'fight', len: 206, cap: 'EXECUTION', a: 'enforcer', b: 'liubei', arena: 'night', x: [450, 506], run: shotExec },
   { k: 'cover', len: 270 },
 ];
 

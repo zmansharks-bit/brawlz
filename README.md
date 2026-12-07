@@ -44,7 +44,7 @@ On phones and tablets a touch pad appears: a floating stick on the left and atta
 - **Launcher:** `↓` + `S` pops the opponent into the air. Keep pressing `A` to juggle: they float at first and fall faster with every hit. It is the only attack that launches, and it recovers slowly, so a launcher that misses or is blocked can be punished.
 - **Special:** hits given, taken and blocked fill the gauge. A full gauge unlocks the hero's special, which opens with a cut-in.
 - **Signature feat:** every hero has a feat of their own (for example, three perfect parries for the Centurion). Doing it three times fills the special gauge at once.
-- **Execution:** win a round with a heavy attack and the loser is left open for a finisher with `D`.
+- **Execution:** win a round with a heavy attack and the loser is left open for a finisher with `D` or `↓` + `D`. Every hero has two of their own.
 - **Win screen:** when a match ends, the winner does their own victory move and you choose Rematch, Change hero or Main menu. Nothing restarts by itself.
 
 ## Heroes
@@ -54,19 +54,19 @@ On phones and tablets a touch pad appears: a floating stick on the left and atta
 | Highlander | Scotland | Lochaber Axe | Heavy Hitters | Bruiser |
 | Halberdier | Switzerland | Halberd | Heavy Hitters | Guard breaker |
 | Enforcer | Canada | Hockey Stick | Heavy Hitters | Brawler |
-| Berserker | Norway | Bearded Spear | Grapplers | Long-range poker |
-| Reveler | Greece | Hoplite Spear | Grapplers | Wildcard |
+| Berserker | Norway | Twin Hand Axes | Grapplers | Axes and grabs |
+| Reveler | Greece | Cestus (bound fists) | Grapplers | Wildcard |
 | Centurion | Italy | Gladius | Ranged | Tactician |
 | Deadeye | England | Longbow | Ranged | Sharpshooter |
 | Shinobi | Japan | Twin Ninjato | Skirmishers | Rushdown |
-| Medjay | Egypt | Bronze Spear | Skirmishers | Hit and run |
+| Medjay | Egypt | Khopesh | Skirmishers | Hit and run |
 
 Factions share a perk:
 
-- **Heavy Hitters:** throws slam opponents into the arena wall and leave them dazed, and their big swings cannot be interrupted.
+- **Heavy Hitters:** slow on their feet, the slowest attacks and the biggest hits. A hit does not stop the end of a big swing, and throws slam opponents into the arena wall and leave them dazed.
 - **Grapplers:** faster, longer grabs that are harder to break, and throws and grab strikes that hurt more.
 - **Ranged:** back + heavy launches a projectile.
-- **Skirmishers:** the quickest attacks, and dashes that recharge fast.
+- **Skirmishers:** the quickest attacks, short reach, and dashes that recharge fast.
 
 ## Playing online
 
