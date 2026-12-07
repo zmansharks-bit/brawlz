@@ -4009,7 +4009,8 @@ function onDisconnect(msg) {
 const KEYS = ['l', 'r', 'f', 'b', 'j', 'a', 'd', 's', 'u', 'g'];
 const localInput = newInput();
 const noKeys = () => { const o = {}; for (const k of KEYS) o[k] = false; return o; };
-const padHeld = noKeys(), keyHeld = noKeys(), mouseHeld = noKeys();
+const padHeld = noKeys(), keyHeld = noKeys(), mouseHeld = noKeys(); /* padHeld is the touch pad */
+const gpHeld = noKeys(); /* gamepad */
 let padRects = [];
 
 function pressCounter(k) {
@@ -4023,7 +4024,7 @@ function pressCounter(k) {
 
 function refreshInput() {
   for (const k of KEYS) {
-    const held = padHeld[k] || keyHeld[k] || mouseHeld[k];
+    const held = padHeld[k] || keyHeld[k] || mouseHeld[k] || gpHeld[k];
     if (held && !localInput[k]) pressCounter(k);
     localInput[k] = held;
   }
@@ -4242,9 +4243,149 @@ window.addEventListener('keyup', e => {
   refreshInput();
 });
 window.addEventListener('blur', () => {
-  for (const k of KEYS) { keyHeld[k] = false; padHeld[k] = false; mouseHeld[k] = false; }
+  for (const k of KEYS) { keyHeld[k] = false; padHeld[k] = false; mouseHeld[k] = false; gpHeld[k] = false; }
+  gpLeave('away'); /* frames may stop now, so the next poll could come long after */
   refreshInput();
 });
+
+/* ----------------------------- gamepad -----------------------------
+ * pollGamepad runs once per drawn frame. In a fight it fills gpHeld, so a pad feeds the same localInput as the keyboard.
+ * Everywhere else it sends the key events the keyboard would. All connected pads play as the local player. */
+const GP_BUTTONS = { ok: [0], back: [1], light: [2], heavy: [3], dash: [4, 6], sp: [5, 7], up: [12], down: [13], left: [14], right: [15] };
+const GP_NAMES = Object.keys(GP_BUTTONS);
+const GP_ARROWS = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' };
+const GP_ON = 0.38, GP_OFF = 0.28; /* the stick has to pass ON to count and fall under OFF to stop counting */
+const GP_QUIET = 450;              /* ms without menu presses when a match ends, so mashing cannot pick a button */
+const GP_IDLE = 20000;             /* a pad left alone this long does not rumble: the player is on the keyboard */
+let gpRumbleOn = true;             /* rumble switch */
+const gpPads = new Map();          /* slot -> { id, stick, lock, used }. lock: 1 = held since another screen, 2 = never seen at rest */
+const gpTap = { k: '', t: 0 };
+let gpWas = {}, gpCtx = '', gpQuiet = 0;
+
+function gpList() {
+  try {
+    const out = [], list = navigator.getGamepads ? navigator.getGamepads() : null;
+    for (let i = 0; list && i < list.length; i++) if (list[i] && list[i].connected !== false) out.push([i, list[i]]);
+    return out;
+  } catch (e) { return []; } /* blocked by the page's permissions */
+}
+
+/* where pad presses go right now: 'fight', or the menu or overlay on top */
+function gpContext() {
+  if (!document.hasFocus()) return 'away'; /* like the keyboard, a pad only reaches the window in front */
+  if (game && game.trailer) return 'trailer';
+  if (talkState) return 'talk';
+  const sheet = ['controlsGuide', 'charGuide', 'installGuide'].find(id => !$(id).classList.contains('hidden'));
+  if (sheet) return sheet;
+  if (curScreen !== 'game') return curScreen;
+  if (winUiOn) return 'winUi';
+  return $('storyResult').classList.contains('hidden') ? 'fight' : 'storyResult';
+}
+
+/* on a change of screen, what is already held counts for nothing until it is let go.
+ * Only walking and crouching carry over into a fight, as held arrow keys do. */
+function gpLeave(ctx) {
+  for (const S of gpPads.values()) {
+    for (const n of GP_NAMES) {
+      const carry = ctx === 'fight' && (n === 'left' || n === 'right' || n === 'down');
+      if (S.lock[n] !== 2) S.lock[n] = carry ? 0 : 1;
+    }
+  }
+  if (gpCtx && ['talk', 'winUi', 'storyResult'].includes(ctx)) gpQuiet = performance.now() + GP_QUIET;
+  gpCtx = ctx;
+}
+
+/* adds what one pad holds to `now`, and the directions that may move a menu to `step` */
+function gpRead(slot, pad, now, step) {
+  let S = gpPads.get(slot);
+  if (!S || S.id !== pad.id) {
+    S = { id: pad.id, stick: {}, lock: {}, used: performance.now() };
+    /* odd pads can report a button or an axis as always on: trust each one only after it has been seen at rest */
+    if (pad.mapping !== 'standard') for (const n of GP_NAMES) S.lock[n] = 2;
+    gpPads.set(slot, S);
+  }
+  const axes = pad.axes || [], btns = pad.buttons || [];
+  const x = +axes[0] || 0, y = +axes[1] || 0, st = S.stick;
+  const before = { ...st };
+  const past = (n, v) => { st[n] = v > (st[n] ? GP_OFF : GP_ON); };
+  past('left', -x); past('right', x); past('up', -y); past('down', y);
+  for (const n of GP_NAMES) {
+    const btn = GP_BUTTONS[n].some(i => { const b = btns[i]; return !!b && (b.pressed || (typeof b === 'number' ? b : b.value) > 0.5); });
+    if (!btn && !st[n]) S.lock[n] = 0;
+    else if (!S.lock[n]) {
+      now[n] = true; S.used = performance.now();
+      /* a stick sliding into a corner is one step, not two. The D-pad may roll from one direction to the next. */
+      if (btn || !Object.keys(GP_ARROWS).some(m => m !== n && st[m] && before[m])) step[n] = true;
+    }
+  }
+}
+
+function pollGamepad() {
+  const pads = gpList();
+  if (!pads.length && !gpPads.size) return;
+  const ctx = gpContext();
+  if (ctx !== gpCtx) gpLeave(ctx);
+  for (const slot of gpPads.keys()) if (!pads.some(q => q[0] === slot)) gpPads.delete(slot);
+  const now = {}, step = {}, was = gpWas;
+  for (const [slot, pad] of pads) gpRead(slot, pad, now, step);
+  gpWas = now;
+  const hit = n => now[n] && !was[n], fight = ctx === 'fight';
+
+  const held = !fight ? {} : { l: now.left, r: now.right, b: now.down, j: now.up || now.ok, a: now.light, u: now.heavy, g: now.back, s: now.sp, d: now.dash };
+  let changed = false;
+  for (const k of KEYS) if (gpHeld[k] !== !!held[k]) { gpHeld[k] = !!held[k]; changed = true; }
+  if (changed) refreshInput();
+  if (!pads.length) { gpCtx = ''; return; }
+  if (fight) {
+    if (game) gpDash(hit);
+  } else if (ctx !== 'away' && performance.now() >= gpQuiet) {
+    const dir = Object.keys(GP_ARROWS).find(n => hit(n) && step[n]);
+    const code = hit('ok') ? 'Enter' : hit('back') ? 'Escape' : dir && GP_ARROWS[dir];
+    if (code) gpMenuKey(ctx, code);
+  }
+}
+
+/* the dash button, and a direction tapped twice (same timing as the arrow keys) */
+function gpDash(hit) {
+  if (hit('dash')) {
+    const me = game.players[game.me], foe = game.players[1 - game.me];
+    localInput.dx = (localInput.r ? 1 : 0) - (localInput.l ? 1 : 0) || (me && foe && foe.x < me.x ? -1 : 1);
+  }
+  for (const k of ['left', 'right']) {
+    if (!hit(k)) continue;
+    const t = performance.now();
+    if (gpTap.k === k && t - gpTap.t < 270) { gpTap.t = 0; localInput.dx = k === 'left' ? -1 : 1; pressCounter('d'); }
+    else { gpTap.k = k; gpTap.t = t; }
+  }
+}
+
+/* sends one key to the focused element. If no handler takes it: the first press puts the focus on a button, Enter then clicks it. */
+function gpMenuKey(ctx, code) {
+  const root = ctx === 'talk' || ctx === 'trailer' ? null : $(ctx);
+  const visible = el => el.getClientRects().length > 0;
+  const act = document.activeElement, el = root && act && root.contains(act) && visible(act) ? act : null;
+  const send = type => (el || document.body).dispatchEvent(new KeyboardEvent(type, { key: code, code, bubbles: true, cancelable: true }));
+  const keyDown = keyHeld[KEYMAP[code]]; /* the same arrow is down on the keyboard: do not let go of it */
+  const free = send('keydown');
+  if (!keyDown) send('keyup');
+  /* while a game exists the fight keys swallow the arrows, even under the result card: with nothing focused, still pick a button */
+  const lost = !el && code.startsWith('Arrow') && root && !root.contains(document.activeElement);
+  if ((!free && !lost) || !root || code === 'Escape' || gpContext() !== ctx) return;
+  if (!el) {
+    const btns = [...root.querySelectorAll('button')].filter(b => visible(b) && !b.disabled);
+    const first = btns.find(b => b.classList.contains('primary')) || btns[0]; /* the main button, not Back or the corner ? */
+    if (first) first.focus({ focusVisible: true });
+  } else if (code === 'Enter' && el.matches('button, a, input[type="checkbox"]')) el.click();
+}
+
+function gpRumble(ms, strong, weak) {
+  if (!gpRumbleOn || !gpPads.size || !game || game.trailer) return;
+  for (const [slot, pad] of gpList()) {
+    const S = gpPads.get(slot), v = pad.vibrationActuator;
+    if (!S || performance.now() - S.used > GP_IDLE || !v || !v.playEffect) continue;
+    try { Promise.resolve(v.playEffect('dual-rumble', { startDelay: 0, duration: ms, strongMagnitude: strong, weakMagnitude: weak })).catch(() => {}); } catch (e) { /* not supported */ }
+  }
+}
 
 /* ----------------------------- 효과음 (Web Audio 합성) ----------------------------- */
 const Sound = {
@@ -4964,6 +5105,7 @@ function handleEvent(ev) {
       fx.shake = Math.max(fx.shake, ev.fin ? 10 : ev.g ? 3 : ev.hv ? 12 : 5);
       if (ev.hv && !ev.g) fx.flash = 0.35;
       if (game && ev.t === game.me && navigator.vibrate) { try { navigator.vibrate(ev.hv ? 60 : 25); } catch (e) { /* ignore */ } }
+      if (game && ev.t === game.me && (ev.hv || ev.fin)) gpRumble(120, 0.35, 0.3);
       break;
     }
     case 'gko':
@@ -5073,6 +5215,7 @@ function handleEvent(ev) {
       fx.slow = Math.round((18 + KO_SLOW * 2) / GAME_SPEED); fx.koT = ev.t; fx.cine = 0;
       /* duels: the loser's body becomes a ragdoll */
       const v = game && !game.story ? game.players[ev.t] : null;
+      if (game && ev.t === game.me) gpRumble(320, 0.6, 0.45);
       if (v) v.rag = makeRag(v, ev.vx ?? -v.f * 12, ev.vy ?? -12);
       break;
     }
@@ -7546,6 +7689,7 @@ function frame(ts) {
   const dt = Math.min(100, ts - (lastTs || ts));
   lastTs = ts;
   const k = dt / TICK_MS;
+  pollGamepad();
   if (game) {
     acc += dt;
     let steps = 0;
@@ -7824,7 +7968,8 @@ function leaveGame(to) {
   bgThemeId = MENU_ARENA;
   buildBackground();
   $('spBtn').classList.remove('ready');
-  for (const k of KEYS) { padHeld[k] = keyHeld[k] = mouseHeld[k] = false; }
+  for (const k of KEYS) { padHeld[k] = keyHeld[k] = mouseHeld[k] = gpHeld[k] = false; }
+  gpLeave('away'); /* what the pad still holds is not a new press in the next game */
   refreshInput();
   if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
   showScreen(to);
