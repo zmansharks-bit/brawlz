@@ -4362,7 +4362,7 @@ const EXEC = {
         }
         if (t >= 124 && t < 142) sceneText(c, s, 'HIC!', -6, -150 - (t - 124) * 0.5, 24, '#8e1f3c', Math.min((t - 123) / 3, (142 - t) / 4));
       },
-      cue: [[6, () => Sound.tone(260, 620, 0.06, 'sine', 0.3)], ...[14, 18, 22].map(t => [t, () => Sound.tone(320, 190, 0.14, 'sine', 0.2)]), [42, whoosh], [44, () => { Sound.noise(0.35, 4200, 900, 0.8, 0.7); Sound.tone(1300, 900, 0.2, 'triangle', 0.14); }], [76, whoosh], [112, s => { knock(150); sand(s, 86, 6); }], [124, () => Sound.tone(420, 640, 0.09, 'sine', 0.2)], [161, s => { Sound.tone(90, 45, 0.25, 'sine', 0.5); sand(s, 118, 10); sand(s, 158, 10); }]] },
+      cue: [[6, () => Sound.tone(260, 620, 0.06, 'sine', 0.3)], ...[14, 18, 22].map(t => [t, () => Sound.tone(320, 190, 0.14, 'sine', 0.2)]), [42, whoosh], [44, () => { if (!Sound.play('shatter')) Sound.noise(0.35, 4200, 900, 0.8, 0.7); Sound.tone(1300, 900, 0.2, 'triangle', 0.14); }], [76, whoosh], [112, s => { knock(150); sand(s, 86, 6); }], [124, () => Sound.tone(420, 640, 0.09, 'sine', 0.2)], [161, s => { Sound.tone(90, 45, 0.25, 'sine', 0.5); sand(s, 118, 10); sand(s, 158, 10); }]] },
   ],
 
   guanyu: [
@@ -7802,7 +7802,18 @@ function gpRumble(ms, strong, weak) {
 }
 
 /* ----------------------------- 효과음 (Web Audio 합성) ----------------------------- */
+/* Recorded effects live in sfx/ (sources and licences: sfx/CREDITS.md). Here: how many takes of each there are, and its volume.
+ * They are fetched after the first click. Until then, or when a file is missing, every sound below falls back to the synth. */
+const SFX = {
+  hit: [4, 0.85], heavy: [3, 1.25], cut: [3, 0.75], stab: [2, 0.9], swing: [3, 0.16], whoosh: [3, 0.17], block: [3, 0.42], parry: [2, 0.8],
+  cloth: [3, 0.14], sand: [3, 0.17], grab: [2, 0.55], fall: [2, 0.65], bow: [2, 0.35], arrow: [1, 0.45], shatter: [2, 0.4], wall: [1, 1.1], boom: [1, 0.9], break: [1, 0.75],
+  click: [2, 0.2], ko: [1, 1.1], people: [1, 1], applause: [1, 1],
+};
+const SFX_VOICES = 14, SFX_SAME = 3; /* recordings sounding at once: in all, and of one name */
+/* what a hero's weapon does to a body; everyone else lands plain blows */
+const HIT_KIND = { liubei: 'cut', guanyu: 'cut', zhangfei: 'cut', zhaoyun: 'cut', lubu: 'cut', caocao: 'stab', matador: 'stab', huangzhong: 'stab', calavera: 'stab' };
 const Sound = {
+  buf: {}, loading: false, kicks: [0, 0], /* recordings by name; whether each fighter's last swing was a punch or kick */
   ctx: null, noiseBuf: null, enabled: true,
   mix: null, at: 0, /* the buses (see makeMix), and a start delay that only offline tests use */
   init() {
@@ -7821,6 +7832,7 @@ const Sound = {
           Music.tick(); /* the music starts as soon as the browser lets it */
         };
         if (!Music.on) this.mix.music.gain.value = 0;
+        this.load();
       }
       /* 'suspended' or, on iPhones after a call, 'interrupted' */
       if (this.ctx.state !== 'running') Promise.resolve(this.ctx.resume()).catch(() => {});
@@ -7853,22 +7865,87 @@ const Sound = {
     o.connect(g).connect(this.mix.fx);
     o.start(t); o.stop(t + dur + 0.02);
   },
-  swing(heavy) { this.noise(heavy ? 0.2 : 0.12, heavy ? 500 : 1000, heavy ? 1400 : 2600, 0.9, heavy ? 0.24 : 0.16); },
-  hit(heavy) {
+  /* four files at a time, the fight sounds first; a page opened from disk cannot fetch and keeps the synth */
+  load() {
+    if (this.loading || !window.fetch || !/^http/.test(location.protocol)) return;
+    this.loading = true;
+    const list = [];
+    for (const name of Object.keys(SFX)) for (let i = 1; i <= SFX[name][0]; i++) list.push([name, i]);
+    const next = async () => {
+      while (list.length) {
+        const [name, i] = list.shift();
+        try {
+          const res = await fetch(`sfx/${name}${i}.m4a`);
+          if (!res.ok) continue;
+          const data = await res.arrayBuffer();
+          const b = await new Promise((ok, no) => { const p = this.ctx.decodeAudioData(data, ok, no); if (p && p.catch) p.catch(() => {}); });
+          (this.buf[name] = this.buf[name] || []).push(name === 'people' ? this.looped(b) : { b, off: this.onset(b) });
+        } catch (e) { /* the synth plays instead */ }
+      }
+    };
+    for (let k = 0; k < 4; k++) next();
+  },
+  /* some browsers keep the short silence that the file format puts in front: a hit has to start at once */
+  onset(b) {
+    const d = b.getChannelData(0), n = Math.min(d.length, b.sampleRate * 0.1);
+    let top = 0, i = 0;
+    for (const v of d) top = Math.max(top, Math.abs(v));
+    while (i < n && Math.abs(d[i]) < top * 0.02) i++;
+    return i < n ? Math.max(0, i / b.sampleRate - 0.001) : 0;
+  },
+  /* the end fades into the start, so it can go round without a seam */
+  looped(b) {
+    const r = b.sampleRate, d = b.getChannelData(0).subarray(Math.ceil(r * 0.1), b.length - Math.ceil(r * 0.1)), f = Math.round(r * 0.6), n = d.length - f;
+    const out = this.ctx.createBuffer(1, n, r), o = out.getChannelData(0);
+    for (let i = 0; i < n; i++) o[i] = i < f ? d[i] * Math.sqrt(i / f) + d[n + i] * Math.sqrt(1 - i / f) : d[i];
+    return { b: out, off: 0 };
+  },
+  /* Plays a recording, each time a little different. o: gain, rate. False when it is not loaded, and the caller then uses the synth. */
+  play(name, o = {}) {
+    const set = this.buf[name];
+    if (!set || !set.length || !this.ok()) return false;
+    const c = this.ctx, m = this.mix, t = c.currentTime + this.at, list = m.sfx = (m.sfx || []).filter(v => v.end > t);
+    const same = list.filter(v => v.name === name);
+    if (same.some(v => t - v.t < 0.02)) return true; /* twice in the same moment is only louder */
+    const old = same.length >= SFX_SAME ? same[0] : list.length >= SFX_VOICES ? list[0] : null;
+    if (old) { glide(old.g.gain, 0, t, 0.01); old.s.stop(t + 0.06); list.splice(list.indexOf(old), 1); }
+    let k = Math.floor(Math.random() * set.length);
+    if (set.length > 1 && set[k] === set.last) k = (k + 1) % set.length;
+    const take = set.last = set[k], s = c.createBufferSource(), rate = (o.rate || 1) * (0.95 + Math.random() * 0.1);
+    const g = gainNode(c, SFX[name][1] * (o.gain || 1) * (0.88 + Math.random() * 0.24), m.fx);
+    s.buffer = take.b; s.playbackRate.value = rate; s.connect(g);
+    s.onended = () => g.disconnect();
+    s.start(t, take.off);
+    list.push({ name, s, g, t, end: t + (take.b.duration - take.off) / rate });
+    return true;
+  },
+  /* the recording carries the sound of the cloth and the air, a little of the synth keeps the sweep */
+  swing(heavy) {
+    const k = this.play(heavy ? 'whoosh' : 'swing') ? 0.45 : 1;
+    this.noise(heavy ? 0.2 : 0.12, heavy ? 500 : 1000, heavy ? 1400 : 2600, 0.9, (heavy ? 0.24 : 0.16) * k);
+  },
+  /* kind: 'cut' or 'stab' for a blade, nothing for a plain blow */
+  hit(heavy, kind) {
+    if (kind ? this.play(kind, { gain: heavy ? 0.9 : 1 }) : !heavy && this.play('hit')) { if (heavy) this.play('heavy', { gain: 0.8 }); return; }
+    if (heavy && this.play('heavy')) return;
     this.noise(heavy ? 0.22 : 0.12, heavy ? 900 : 1800, 300, 1.2, heavy ? 1.3 : 0.6); /* the crack is what small speakers play of a heavy hit */
     this.tone(heavy ? 120 : 190, 40, heavy ? 0.28 : 0.16, 'sine', 0.55);
   },
-  dash() { this.noise(0.16, 500, 2000, 0.7, 0.18); },
-  ko() { this.tone(110, 98, 1.8, 'triangle', 0.5); this.tone(166, 150, 1.4, 'sine', 0.25); this.noise(0.5, 400, 120, 0.6, 0.4); },
-  block() { this.tone(1400, 900, 0.12, 'square', 0.08); this.noise(0.08, 5000, 3000, 2, 0.3); },
-  parry() { this.tone(1800, 2400, 0.25, 'triangle', 0.3); this.tone(2700, 2700, 0.35, 'sine', 0.15); },
-  gbreak() { this.noise(0.4, 2000, 200, 0.8, 0.6); this.tone(300, 80, 0.4, 'square', 0.15); },
+  dash() { this.noise(0.16, 500, 2000, 0.7, this.play('cloth') ? 0.09 : 0.18); this.play('sand'); },
+  /* a body lands on the sand */
+  fall() { if (!this.play('fall')) this.hit(false); },
+  slam() { if (!this.play('wall')) this.hit(true); },
+  bow() { if (!this.play('bow')) this.tone(520, 180, 0.12, 'triangle', 0.15); },
+  ko() { if (this.play('ko')) return; this.tone(110, 98, 1.8, 'triangle', 0.5); this.tone(166, 150, 1.4, 'sine', 0.25); this.noise(0.5, 400, 120, 0.6, 0.4); },
+  block() { if (this.play('block')) return; this.tone(1400, 900, 0.12, 'square', 0.08); this.noise(0.08, 5000, 3000, 2, 0.3); },
+  parry() { if (this.play('parry')) return; this.tone(1800, 2400, 0.25, 'triangle', 0.3); this.tone(2700, 2700, 0.35, 'sine', 0.15); },
+  gbreak() { if (this.play('break')) return; this.noise(0.4, 2000, 200, 0.8, 0.6); this.tone(300, 80, 0.4, 'square', 0.15); },
   roar() { this.noise(0.8, 320, 110, 0.5, 0.8); this.tone(95, 60, 0.8, 'sawtooth', 0.22); },
   special() { this.tone(220, 440, 0.45, 'triangle', 0.3); this.tone(330, 660, 0.45, 'sine', 0.15); },
-  grab() { this.noise(0.1, 400, 1200, 1, 0.35); this.tone(150, 80, 0.14, 'sine', 0.4); },
+  grab() { if (this.play('grab')) return; this.noise(0.1, 400, 1200, 1, 0.35); this.tone(150, 80, 0.14, 'sine', 0.4); },
 };
 
-/* ----------------------------- music and crowd (Web Audio, all synthesized) -----------------------------
+/* ----------------------------- music and crowd (Web Audio, synthesized; the stands also use two recordings) -----------------------------
  * Signal path: music, effects and crowd each have their own gain, then one master compressor used as a limiter.
  * Nothing here touches the simulation: it only reads the game state and the events both players' browsers already get. */
 const NOISE_SECS = 3, MUSIC_LEVEL = 0.27, CROWD_LEVEL = 1.6, FX_LEVEL = 1.4;
@@ -8277,9 +8354,12 @@ const Music = {
 
 /* ---- the crowd ----
  * Many voices are suggested by noise in two bands (the body of a voice and its edge) that flutters at a few beats a second.
- * Bigger reactions add a handful of rough, sliding voices under the noise. There are never words. */
+ * Bigger reactions add a handful of rough, sliding voices under the noise. There are never words.
+ * When the recordings are loaded, a hall full of people and their clapping carry the sound and the noise is only a little air on top. */
+const PEOPLE_LEVEL = 1.75, CLAP_LEVEL = 1.1; /* the recordings, set to the loudness of the noise they replace */
 const Crowd = {
   bed: null, now: null, muted: false,
+  recorded() { return !!(Sound.buf.people && Sound.buf.applause); },
   /* one reaction channel; everything in it is stopped and disconnected together */
   group(m, t, len) {
     const c = m.c, out = gainNode(c, 1, m.crowd), nodes = [out], srcs = [];
@@ -8297,10 +8377,21 @@ const Crowd = {
     };
     return G;
   },
-  /* left and right noise, each in two fluttering bands; returns the gain that shapes the whole */
-  voicesOfNoise(m, G, f1, f2, deep) {
-    const c = m.c, env = G.keep(gainNode(c, 0, G.out)), mg = G.keep(c.createChannelMerger(2));
-    mg.connect(env);
+  /* left and right noise, each in two fluttering bands; returns the gain that shapes the whole.
+   * air: how much of the noise stays when the recorded people are there; clap: how loud they clap */
+  voicesOfNoise(m, G, f1, f2, deep, air = 1, clap = 0) {
+    const c = m.c, env = G.keep(gainNode(c, 0, G.out)), mg = G.keep(c.createChannelMerger(2)), real = air < 1 && this.recorded();
+    mg.connect(real ? G.keep(gainNode(c, air, env)) : env);
+    if (real) {
+      /* two places in the same recording, left and right */
+      const hall = G.keep(c.createChannelMerger(2)), P = Sound.buf.people[0].b, A = Sound.buf.applause[0];
+      hall.connect(G.keep(gainNode(c, PEOPLE_LEVEL, env)));
+      for (const side of [0, 1]) {
+        const s = c.createBufferSource(); s.buffer = P; s.loop = true; s.playbackRate.value = 1.04 + side * 0.05; s.connect(hall, 0, side);
+        G.src(s, G.t, (Math.random() * 0.4 + side * 0.5) * P.duration);
+      }
+      if (clap) { const s = c.createBufferSource(); s.buffer = A.b; s.connect(G.keep(gainNode(c, clap * CLAP_LEVEL, env))); G.src(s, G.t, A.off); }
+    }
     for (const side of [0, 1]) {
       const pre = G.keep(gainNode(c, 1));
       G.noise(0.9 + side * 0.13, pre);
@@ -8313,7 +8404,7 @@ const Crowd = {
     return env;
   },
   makeBed(m, t) {
-    const G = this.group(m, t, 36000), env = this.voicesOfNoise(m, G, 820, 2450, 0.28);
+    const G = this.group(m, t, 36000), env = this.voicesOfNoise(m, G, 820, 2450, 0.28, 0);
     return { G, env, next: 0, level: 0 };
   },
   swell(b, t, level) { glide(b.env.gain, level * (0.02 + Math.random() * 0.018), t, 0.5); b.next = t + 1 + Math.random() * 1.2; b.level = level; },
@@ -8322,7 +8413,7 @@ const Crowd = {
   playCheer(m, t, size) {
     const c = m.c, len = 0.9 + size * 2.1, G = this.group(m, t, len), att = 0.15 + size * 0.3, hold = len * 0.35, v = 0.04 + size * 0.2; /* people need a moment to react */
     const shape = (g, k) => { g.setValueAtTime(0.0001, t); g.linearRampToValueAtTime(k, t + att); g.linearRampToValueAtTime(k * 0.75, t + hold); g.exponentialRampToValueAtTime(0.0004, t + len - 0.02); };
-    const env = this.voicesOfNoise(m, G, 880 + size * 120, 2300 + size * 300, 0.3);
+    const env = this.voicesOfNoise(m, G, 880 + size * 120, 2300 + size * 300, 0.3, 0.3, 0.6);
     shape(env.gain, v);
     /* an open "ah" shape shared by a few voices that each rise and fall in their own time */
     const vox = G.keep(gainNode(c, 0, G.out)), a = G.keep(filterNode(c, 'bandpass', 760, 2.5, vox)), b = G.keep(filterNode(c, 'bandpass', 1180, 3, vox));
@@ -8335,7 +8426,7 @@ const Crowd = {
       o.frequency.linearRampToValueAtTime(f * (0.8 + Math.random() * 0.15), t + len);
       G.osc('sine', 5 + Math.random() * 4, G.keep(gainNode(c, f * 0.02, o.frequency)));
     }
-    if (size >= 0.6) this.claps(m, G, t + 0.4, len - 0.5, 9, 0.16 * size);
+    if (size >= 0.6 && !this.recorded()) this.claps(m, G, t + 0.4, len - 0.5, 9, 0.16 * size);
     return G;
   },
   /* many hands clapping: steady noise whose gain jumps up at random moments, so it costs a few nodes and not one per clap */
@@ -8375,10 +8466,10 @@ const Crowd = {
   /* for the player who lost: quieter, shorter and without the chant, so the low phrase can be heard */
   WIN_SECS: 12, LOST_SECS: 6,
   playWin(m, t, lost) {
-    const c = m.c, secs = lost ? this.LOST_SECS : this.WIN_SECS, G = this.group(m, t, secs + 1), env = this.voicesOfNoise(m, G, 950, 2500, 0.3).gain, beat = 0.6, t0 = t + 8 * beat;
+    const c = m.c, secs = lost ? this.LOST_SECS : this.WIN_SECS, G = this.group(m, t, secs + 1), env = this.voicesOfNoise(m, G, 950, 2500, 0.3, 0.25, 1).gain, beat = 0.6, t0 = t + 8 * beat;
     env.setValueAtTime(0.0001, t); env.linearRampToValueAtTime(0.2, t + 0.2); env.linearRampToValueAtTime(0.13, t + 1.6); env.linearRampToValueAtTime(0.05, t + 4.2);
     env.linearRampToValueAtTime(0.035, t + secs - 1); env.linearRampToValueAtTime(0, t + secs + 0.9);
-    this.claps(m, G, t + 0.3, 4.6, 26, 0.1);
+    if (!this.recorded()) this.claps(m, G, t + 0.3, 4.6, 26, 0.1);
     if (lost) { G.out.gain.value = 0.4; return G; }
     const ho = G.keep(gainNode(c, 0, G.out)), a = G.keep(filterNode(c, 'bandpass', 480, 2, ho)), b = G.keep(filterNode(c, 'bandpass', 880, 2.5, ho)), hand = G.keep(gainNode(c, 0, G.out));
     const breath = G.keep(gainNode(c, 1.3)); breath.connect(a); breath.connect(b); G.noise(0.95, breath);
@@ -8463,6 +8554,9 @@ window.addEventListener('pageshow', () => Music.wake());
 /* some phones only let the sound come back on the next touch or key */
 for (const k of ['pointerup', 'touchend', 'keydown']) window.addEventListener(k, () => { if (Sound.ctx && Sound.ctx.state !== 'running' && !document.hidden) Sound.init(); }, { passive: true });
 
+/* every menu button clicks; the touch pad and the story text have their own sounds */
+document.addEventListener('click', e => { if (e.target.closest && e.target.closest('button, input[type="checkbox"]') && !e.target.closest('#pad, #talk')) Sound.play('click'); });
+
 /* ----------------------------- 이펙트 ----------------------------- */
 const fx = { parts: [], slashes: [], texts: [], rings: [], bursts: [], streaks: [], cutin: null, shake: 0, flash: 0, zoom: 0, zx: W / 2, zy: H / 2, stains: [], combo: null, slow: 0, koT: -1, cine: 0, bars: 0, exec: 0, marks: [] }; /* marks: craters, and arrows stuck in the sand */
 
@@ -8507,7 +8601,8 @@ function handleEvent(ev) {
   if (!game || !game.menu) Crowd.event(ev);
   switch (ev.k) {
     case 'sw':
-      if (ev.kick) Sound.noise(0.1, 700, 1600, 0.8, 0.2);
+      Sound.kicks[ev.p] = ev.kick;
+      if (ev.kick) Sound.noise(0.1, 700, 1600, 0.8, Sound.play('cloth') ? 0.1 : 0.2);
       else Sound.swing(ev.c === 'guanyu' || ev.c === 'lubu' || ev.c === 'enforcer');
       break;
     case 'dash': {
@@ -8518,7 +8613,7 @@ function handleEvent(ev) {
       break;
     }
     case 'hit': {
-      Sound.hit(ev.hv);
+      Sound.hit(ev.hv, Sound.kicks[1 - ev.t] ? '' : HIT_KIND[ev.c]);
       if (!ev.a) addStains(ev);
       if (game && game.mode !== 'story' && !ev.g) {
         const c0 = fx.combo;
@@ -8581,9 +8676,11 @@ function handleEvent(ev) {
     case 'horse':
       popText(ev.x, ev.y, `Horse -${ev.d}`, 16, '#8a7355', 28);
       break;
-    case 'shoot':
-      Sound.tone(520, 180, 0.12, 'triangle', 0.15);
+    case 'shoot': {
+      const by = game && game.players[ev.p];
+      if (by && by.c !== 'huangzhong') Sound.swing(false); else Sound.bow(); /* a dart is thrown, an arrow comes off a string */
       break;
+    }
     case 'land':
       if (ev.sk) sparks(ev.x + 8, ev.y - 4, 16, 'rgba(255,190,60,', 6);
       for (let i = 0; i < (ev.hv ? 18 : 8); i++) {
@@ -8593,8 +8690,8 @@ function handleEvent(ev) {
       if (ev.hv) {
         fx.rings.push({ x: ev.x, y: ev.y - 4, r: 10, grow: 7, life: 18, max: 18, col: '120,100,80', w: 4 });
         fx.shake = Math.max(fx.shake, 9);
-        Sound.noise(0.3, 300, 90, 0.7, 0.5);
-      }
+        if (!Sound.play('fall')) Sound.noise(0.3, 300, 90, 0.7, 0.5);
+      } else Sound.play('sand');
       break;
     case 'deflect':
       Sound.block();
@@ -8634,12 +8731,12 @@ function handleEvent(ev) {
       else { Sound.tone(294, 294, 0.16, 'sawtooth', 0.12); Sound.tone(440, 440, 0.34, 'sawtooth', 0.1); Sound.noise(0.45, 1800, 4200, 0.8, 0.16); } /* a horn, and the arrows on their way */
       break;
     case 'arrows':
-      knock(300); knock(240);
+      if (!Sound.play('arrow')) { knock(300); knock(240); }
       for (const d of [-20, 2, 22]) for (let i = 0; i < 4; i++) fx.parts.push({ x: ev.x + d, y: GROUND - 2, vx: (Math.random() - 0.5) * 3, vy: -Math.random() * 2.6, r: 2 + Math.random() * 3, life: 22, max: 22, col: 'rgba(170,130,84,', g: 0.03 });
       fx.marks.push({ x: ev.x, life: 90, max: 90 });
       break;
     case 'crater':
-      Sound.tone(95, 32, 0.5, 'sine', 0.7); Sound.noise(0.45, 500, 90, 0.6, 0.8);
+      Sound.tone(95, 32, 0.5, 'sine', 0.7); if (!Sound.play('boom')) Sound.noise(0.45, 500, 90, 0.6, 0.8);
       fx.shake = Math.max(fx.shake, 14);
       fx.marks.push({ x: ev.x, life: 180, max: 180, pit: 1 });
       fx.rings.push({ x: ev.x, y: GROUND - 4, r: 14, grow: 7, life: 16, max: 16, col: '120,100,80', w: 5 });
@@ -8690,13 +8787,13 @@ function handleEvent(ev) {
       break;
     case 'ole':
       /* a blow went into the Matador's cape */
-      Sound.noise(0.26, 500, 1900, 0.7, 0.4);
+      Sound.noise(0.26, 500, 1900, 0.7, Sound.play('cloth', { gain: 2, rate: 0.8 }) ? 0.2 : 0.4);
       popText(clamp(ev.x, 80, W - 80), ev.y, 'OLÉ', 48, RED, 46);
       fx.rings.push({ x: ev.cx, y: ev.y + 80, r: 14, grow: 5, life: 14, max: 14, col: '200,32,42', w: 5 });
       break;
     case 'sweep':
       /* the cape brushes a shot aside */
-      Sound.noise(0.14, 700, 2200, 0.8, 0.3);
+      Sound.noise(0.14, 700, 2200, 0.8, Sound.play('cloth', { gain: 1.6 }) ? 0.15 : 0.3);
       sparks(ev.x, ev.y, 7, 'rgba(200,32,42,', 4);
       if (!ev.g) popText(ev.x, ev.y - 22, 'SWEPT ASIDE', 18, '#c98a12', 36); /* the ghost: its -14 says enough */
       break;
@@ -8743,7 +8840,7 @@ function handleEvent(ev) {
       for (let i = 0; i < 8; i++) fx.parts.push({ x: ev.x, y: GROUND - 3, vx: (Math.random() - 0.5) * 5, vy: -Math.random() * 2.4, r: 1.5 + Math.random() * 2.5, life: 20, max: 20, col: 'rgba(235,240,245,', g: 0.1 });
       break;
     case 'shatter':
-      Sound.noise(0.18, 2600, 700, 1.4, 0.4);
+      if (!Sound.play('shatter')) Sound.noise(0.18, 2600, 700, 1.4, 0.4);
       sparks(ev.x, ev.y, 12, 'rgba(181,101,47,', 4);
       break;
     case 'winded':
@@ -8778,7 +8875,7 @@ function handleEvent(ev) {
       fx.shake = Math.max(fx.shake, 7);
       break;
     case 'wall':
-      Sound.hit(true);
+      Sound.slam();
       popText(ev.x + (ev.x < W / 2 ? 60 : -60), ev.y - 20, 'WALL SLAM!', 28, RED, 70);
       sparks(ev.x, ev.y, 18, 'rgba(120,100,80,', 6);
       fx.shake = Math.max(fx.shake, 13);
@@ -8817,7 +8914,7 @@ function handleEvent(ev) {
         if (ev.kd === 'dust' || ev.kd === 'tap') Sound.hit(true);
         break;
       }
-      Sound.hit(true);
+      Sound.hit(true, HIT_KIND[ev.c]);
       fx.flash = 0.8;
       impact(ev.x, ev.y, rgbOf((CHAR[ev.c] && CHAR[ev.c].fx) || '#a8322a'), true);
       fx.slashes.push({ x: ev.x, y: ev.y, a: -0.5, len: 140, life: 20, max: 20 });
@@ -8843,8 +8940,8 @@ function handleEvent(ev) {
         fx.shake = Math.max(fx.shake, ev.kind === 'dust' || ev.kind === 'bonk' ? 12 : 3);
         break;
       }
-      Sound.hit(!!ev.big);
-      if (ev.kind === 'shot') Sound.tone(520, 180, 0.12, 'triangle', 0.15);
+      Sound.hit(!!ev.big, ev.kind === 'bam' ? '' : ev.kind === 'stab' || ev.kind === 'shot' ? 'stab' : HIT_KIND[ev.c]);
+      if (ev.kind === 'shot') Sound.bow();
       impact(ev.x, ev.y, col, !!ev.big);
       const flat = ev.kind === 'stab' || ev.kind === 'shot';
       fx.slashes.push({ x: ev.x, y: ev.y, a: flat ? (Math.random() - 0.5) * 0.2 : -0.9 + Math.random() * 1.8, len: (flat ? 130 : 100) * (ev.big ? 1.5 : 1), life: 16, max: 16 });
@@ -8873,7 +8970,7 @@ function handleEvent(ev) {
       popText(ev.x, ev.y, 'DODGED', 20, INK, 36);
       break;
     case 'thud':
-      Sound.hit(false);
+      Sound.fall();
       fx.shake = Math.max(fx.shake, 7);
       for (let i = 0; i < 10; i++) {
         fx.parts.push({ x: ev.x + (Math.random() - 0.5) * 30, y: ev.y - 2, vx: (Math.random() - 0.5) * 5, vy: -Math.random() * 2.2, r: 3 + Math.random() * 4, life: 26, max: 26, col: 'rgba(120,100,80,', g: -0.02 });

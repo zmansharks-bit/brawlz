@@ -2,7 +2,7 @@
 
 A real-time 1v1 stickman fighting game that runs in the browser. Eleven heroes from eleven countries meet in a Roman arena. Play a friend online with a room code, fight the CPU, or play a six-chapter story for every hero.
 
-There is nothing to install and no build step: the game is one HTML page, one stylesheet and one script. Every fighter, weapon, flag and arena is drawn in code on a canvas, and every sound is made in code with Web Audio. The repository holds no image or audio files.
+There is nothing to install and no build step: the game is one HTML page, one stylesheet and one script. Every fighter, weapon, flag and arena is drawn in code on a canvas, and the music is made in code with Web Audio. The fight and crowd sounds are short public domain recordings, with sounds made in code behind them. The repository holds no image files.
 
 Play it: https://zmansharks-bit.github.io/stick_brawl/
 
@@ -129,6 +129,7 @@ index.html     page structure, screens, loading of PeerJS and the title font
 style.css      menus, hero roster, story screens, touch pad
 script.js      heroes, moves, drawing, physics, hit detection, CPU, story, intro trailer, network, sound
 god.js         a hidden scene, drawn in 3D with WebGL
+sfx/           recorded sound effects, and CREDITS.md with their sources
 manifest.json  install-to-home-screen settings
 LICENSE        Apache License 2.0
 NOTICE         copyright and attribution notice of the original project, and third-party notices
@@ -152,5 +153,6 @@ Third-party:
 
 - [PeerJS](https://github.com/peers/peerjs), MIT License, loaded from a CDN at runtime.
 - [Barlow Condensed](https://fonts.google.com/specimen/Barlow+Condensed) by Jeremy Tribby, SIL Open Font License, loaded from Google Fonts at runtime.
+- Sound effects in `sfx/`: CC0 and public domain recordings, listed in [`sfx/CREDITS.md`](sfx/CREDITS.md).
 
 This fork is released under the same Apache License 2.0. If you reuse it, keep the license, the `NOTICE` file and the credit above.
