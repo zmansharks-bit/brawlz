@@ -5273,7 +5273,7 @@ function jab(att, def, dmg, x, y) {
 }
 
 /* executions are little jokes: they play slower than the fight, so everybody can follow them */
-const EXEC_PACE = 0.6;
+const EXEC_PACE = 0.5;
 function updateGrab(p, inp, opp, dir, down) {
   const gp = p.gp;
   if (gp === GP.GOL) { p.vx = 0; if (!golHolds(p)) endGrab(p); return; } /* Goliath has them: updateGol runs it */
