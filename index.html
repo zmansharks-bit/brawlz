@@ -97,6 +97,11 @@
           <button id="mHow" class="quiet" type="button" data-nav>Controls</button>
           <button id="mOptions" class="quiet" type="button" data-nav>Options</button>
         </nav>
+        <div class="rows" id="tutorial">
+          <button id="tutAdv" type="button" data-nav>Advanced <b></b></button>
+          <button id="tutBasics" type="button" data-nav>Basics</button>
+          <button id="tutBack" type="button" data-nav>Back</button>
+        </div>
         <!-- the switch rows press the hidden checkboxes, which hold the real settings -->
         <div class="rows" id="options">
           <button type="button" role="switch" data-opt="soundOpt" data-nav>Sound effects <b></b></button>
@@ -228,6 +233,31 @@
       </div>
     </section>
 
+    <!-- loading screen before a match: the moves only your hero has -->
+    <div id="matchCard" class="hidden">
+      <header class="h-head">
+        <h2 id="cardName"></h2>
+        <img id="cardFlag" class="flag" alt="">
+        <span id="cardLand" class="bar-label"></span>
+        <span class="bar-label own">Your own moves</span>
+      </header>
+      <div class="card-body">
+        <div class="stage"><canvas id="cardCanvas"></canvas></div>
+        <div class="card-side">
+          <ul id="cardMoves"></ul>
+          <p id="cardKey"></p>
+        </div>
+      </div>
+      <div class="bar">
+        <span class="bar-label">Against</span>
+        <img id="cardFoeFlag" class="flag" alt="">
+        <b id="cardFoe"></b>
+        <span id="cardTip"></span>
+        <span id="cardGo"></span>
+      </div>
+      <div class="load-bar"><div id="cardFill"></div></div>
+    </div>
+
     <!-- story dialogue -->
     <div id="talk" class="hidden">
       <div class="talk-box" id="talkBox">
@@ -256,6 +286,8 @@
     <!-- win screen buttons: laid over the winner's victory move when a match ends -->
     <div id="winUi" class="rows hidden">
       <button id="winAgain" type="button" data-nav>Rematch</button>
+      <button id="winAdv" class="hidden" type="button" data-nav>Advanced</button>
+      <button id="winPlay" class="hidden" type="button" data-nav>Play now</button>
       <button id="winEasy" class="hidden" type="button" data-nav>Try Easy</button>
       <button id="winHero" type="button" data-nav>Change hero</button>
       <button id="winMenu" type="button" data-nav>Main menu</button>

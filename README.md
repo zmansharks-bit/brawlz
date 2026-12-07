@@ -13,7 +13,7 @@ Play it: https://zmansharks-bit.github.io/stick_brawl/
 | **Play a Friend** | Pick a hero and create a room. Send your friend the 4-character room code or the invite link (`?room=CODE`). Best of 3: first to 2 rounds wins. |
 | **Versus CPU** | Fight the computer on Easy, Normal or Hard. Choose the opponent or leave it on Random. |
 | **Story** | Six chapters for each hero, with scenes before and after every fight. The fifth chapter is the hero's rival and the sixth is the final. Progress is saved in the browser. |
-| **Tutorial** | Goes over everything every hero can do, from walking to combos, parries, feints and executions. It remembers where you stopped. |
+| **Tutorial** | Basics: seven short steps, then one round against an Easy opponent with half their health. Advanced: everything else every hero can do, from throws to combos, parries, feints and executions. It remembers where you stopped. |
 | **Hero Tutorials** | Only what the picked hero does differently: their trick, their special and their own way to fill the gauge. |
 | **Training** | A practice dummy that gets its health back after your combo. Make it stand, block, attack or fight back, fill the special gauge, and practise executions. |
 | **Heroes** | The roster by faction, with each hero's playstyle, move list and tips. |

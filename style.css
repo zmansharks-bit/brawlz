@@ -1478,8 +1478,10 @@ kbd.ar.d::before { transform: rotate(90deg); }
 body.touch .home-col .logo,
 body.touch .home-col .logo-sub { margin-left: 22px; }
 body.touch:not(.nav) #mFriend:not(:active) { background: var(--cream); color: var(--ink); }
-#home[data-sub="options"] #homeMenu,
+#home:not([data-sub=""]) #homeMenu,
+#home:not([data-sub="tutorial"]) #tutorial,
 #home:not([data-sub="options"]) #options { display: none; }
+#tutorial b { margin-left: auto; font-weight: 800; color: var(--gold-hi); }
 #options button { height: 48px; font-size: 30px; }
 #options b {
   margin-left: auto;
@@ -1506,8 +1508,8 @@ body.keys #optControls { display: none; }
 @media (max-height: 470px) {
   .home-col { width: 260px; }
   /* phones: two columns, so every row stays big enough to tap */
-  #home:not([data-sub="options"]) .home-col { width: 440px; }
-  #home:not([data-sub="options"]) #homeMenu { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; align-items: center; }
+  #home[data-sub=""] .home-col { width: 440px; }
+  #home[data-sub=""] #homeMenu { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; align-items: center; }
   #homeMenu button:not(.quiet) + .quiet { margin-top: 0; }
   #home .logo { font-size: clamp(40px, 14vh, 58px); }
   #home .logo-sub { display: none; }
@@ -1515,8 +1517,8 @@ body.keys #optControls { display: none; }
   .rows button { height: 40px; font-size: 26px; }
   .rows button.quiet { height: 30px; }
   .rows button:not(.quiet) + .quiet { margin-top: 4px; }
-  #home[data-sub="options"] .logo { display: none; }
-  #home[data-sub="options"] .logo-sub { display: block; margin: 0 0 0 22px; font-size: 20px; line-height: 1; }
+  #home:not([data-sub=""]) .logo { display: none; }
+  #home:not([data-sub=""]) .logo-sub { display: block; margin: 0 0 0 22px; font-size: 20px; line-height: 1; }
   #options { min-height: 0; overflow-y: auto; touch-action: pan-y; gap: 1px; }
   #home #options.rows { margin-top: 12px; }
   #options button { height: 40px; font-size: 24px; }
@@ -2087,6 +2089,82 @@ button.sure { background: var(--crimson); color: var(--cream); }
   #lobbyMsg { font-size: 15px; }
   #lobbyWatch,
   #netInfo { margin: 0; font-size: 14px; }
+}
+
+/* ---------- loading screen before a match: under EXIT, over the touch pad ---------- */
+#matchCard {
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: max(12px, env(safe-area-inset-top)) var(--side) 0;
+  background: rgba(14, 10, 8, 0.92);
+  color: var(--cream);
+  cursor: pointer;
+}
+#matchCard.hidden { display: none; }
+#matchCard .h-head { flex: none; height: 76px; }
+#cardName { font-size: 76px; font-weight: 900; line-height: 0.9; text-shadow: var(--slab); }
+#cardFlag { width: 42px; height: 28px; }
+#cardLand { margin-left: -8px; font-size: 24px; }
+#matchCard .own { margin-left: auto; font-size: 24px; color: var(--cream); }
+.card-body { flex: 1; min-height: 0; display: flex; gap: 24px; }
+.card-body .stage {
+  flex: 0 0 28%;
+  background: #f0dfb4;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 24px) 100%, 0 100%);
+}
+.card-side { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+#cardMoves { flex: 1; display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+#cardMoves li {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  max-height: 190px;
+  padding: 4px 38px 4px 20px;
+  background: var(--night);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%);
+}
+#cardMoves .keys { flex: 0 0 300px; display: flex; align-items: center; gap: 6px; font: 700 40px/1 var(--head); white-space: nowrap; }
+body.touch #cardMoves .keys { flex-basis: 320px; font-size: 30px; }
+#cardMoves b { flex: 1; font: 700 32px/1.08 var(--head); text-wrap: balance; }
+#cardKey { display: flex; flex-wrap: wrap; gap: 2px 32px; margin: 12px 0 2px; font: 600 22px/1.2 var(--head); }
+#cardKey b { margin-right: 4px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: var(--gold-hi); }
+#matchCard .bar { flex: none; gap: 12px; }
+#cardFoeFlag { flex: none; width: 33px; height: 22px; }
+#cardFoe { flex: none; font: italic 900 32px/1 var(--head); text-transform: uppercase; }
+#cardTip { min-width: 0; font: 600 24px/1.1 var(--head); }
+#cardGo { flex: none; margin-left: auto; font: italic 800 24px/1 var(--head); letter-spacing: 0.04em; text-transform: uppercase; color: var(--gold-hi); }
+#cardFill { width: 0; height: 100%; background: var(--gold); }
+@media (max-width: 1100px) {
+  #cardMoves .keys { flex-basis: 200px; font-size: 26px; }
+  body.touch #cardMoves .keys { flex-basis: 230px; font-size: 22px; }
+  #cardMoves b { font-size: 26px; }
+}
+@media (max-height: 470px) {
+  #matchCard { gap: 6px; padding-top: max(6px, env(safe-area-inset-top)); }
+  #matchCard .h-head { height: 38px; gap: 12px; }
+  #cardName { font-size: 40px; }
+  #cardFlag { width: 24px; height: 16px; }
+  #cardLand { margin-left: -4px; font-size: 16px; }
+  #matchCard .h-head .own { font-size: 16px; }
+  .card-body { gap: 14px; }
+  .card-body .stage { flex-basis: 24%; }
+  #cardMoves { gap: 3px; }
+  #cardMoves li { padding: 2px 22px 2px 12px; }
+  #matchCard kbd { border-bottom-width: 2px; }
+  #cardMoves .keys { flex-basis: 140px; font-size: 20px; }
+  body.touch #cardMoves .keys { flex-basis: 196px; font-size: 18px; }
+  #cardMoves b { font-size: 20px; line-height: 1; }
+  #cardKey { gap: 0 18px; margin: 5px 0 0; font-size: 15px; }
+  #matchCard .bar { gap: 8px; }
+  #matchCard .bar-label { font-size: 13px; }
+  #cardFoeFlag { width: 21px; height: 14px; }
+  #cardFoe { font-size: 22px; }
+  #cardTip { font-size: 17px; }
+  #cardGo { font-size: 17px; }
 }
 
 /* ---------- story dialogue: a band on the top edge, with the speaker's name hanging from it ---------- */
