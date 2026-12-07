@@ -2073,6 +2073,7 @@ button.sure { background: var(--crimson); color: var(--cream); }
   text-shadow: var(--slab);
 }
 #lobbyMsg { margin: 0; font: 600 22px/1.2 var(--head); }
+#lobbyWatch,
 #netInfo { margin: 4px 0 0; font: 600 18px/1.2 var(--head); color: var(--dim); }
 .lobby-actions { gap: 8px; margin-top: 22px; }
 .lobby-actions button { background: rgba(246, 236, 208, 0.1); }
@@ -2084,6 +2085,7 @@ button.sure { background: var(--crimson); color: var(--cream); }
   .lobby-actions { margin-top: 12px; }
   #lobbyTitle { font-size: 14px; }
   #lobbyMsg { font-size: 15px; }
+  #lobbyWatch,
   #netInfo { margin: 0; font-size: 14px; }
 }
 

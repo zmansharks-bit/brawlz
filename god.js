@@ -240,7 +240,7 @@ const godPrint = w => { let h = 2166136261; for (let r = 0; r < 4000; r++) for (
 let godTyped = '';
 function godListen(e) {
   if (e.repeat || !/^Key[A-Z]$/.test(e.code)) return;
-  if (!game || game.trailer || game.menu || game.god || game.mode === 'story' || game.phase !== PHASE.FIGHT || trainOpen || !e.getModifierState('CapsLock')) { godTyped = ''; return; }
+  if (!game || game.trailer || game.menu || game.watch || game.god || game.mode === 'story' || game.phase !== PHASE.FIGHT || trainOpen || !e.getModifierState('CapsLock')) { godTyped = ''; return; }
   godTyped = (godTyped + e.code[3]).slice(-GOD_KEY[0]);
   if (godTyped.length === GOD_KEY[0] && godPrint(godTyped) === GOD_KEY[1]) { godTyped = ''; startGod(game.me); }
 }
@@ -404,7 +404,10 @@ function startGod(who, late = 0) {
 }
 /* every sim step while it plays: the fight stands still, and the other screen is told until it has surely heard */
 function godTick(g) {
-  if (g.mode === 'host' || g.mode === 'client') netSend({ t: 'god', p: g.god.who, s: Math.round(performance.now() - g.god.t0) });
+  if (g.mode !== 'host' && g.mode !== 'client') return;
+  const m = { t: 'god', p: g.god.who, s: Math.round(performance.now() - g.god.t0) };
+  netSend(m);
+  if ((g.god.told = (g.god.told | 0) + 1) % 6 === 1) fansTell(m);
 }
 
 /* ---- sounds. [second, what]. Cues rather than timers, so leaving early also ends the noise ---- */

@@ -107,7 +107,7 @@ Factions share a perk:
 
 ## Playing online
 
-Matches are peer to peer over WebRTC, using [PeerJS](https://github.com/peers/peerjs) to connect the two browsers. The player who creates the room runs the fight and sends the state to the other player.
+Matches are peer to peer over WebRTC, using [PeerJS](https://github.com/peers/peerjs) to connect the two browsers. The player who creates the room runs the fight and sends the state to the other player. The first to join is the opponent; up to eight more people can open the same link and watch.
 
 - There is no relay server, so a few mobile networks cannot connect to each other. Two computers on home internet, or two devices on the same Wi-Fi, work best.
 - If the host puts the game in a background tab, the browser pauses it and the match stops until they return.

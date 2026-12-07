@@ -7316,7 +7316,7 @@ async function buildRankScreen() {
  * Host-Authoritative: Host만 물리/충돌/체력을 계산하고 60Hz로 상태를 보낸다.
  * Client는 자신의 패드 입력만 보낸다. 입력의 "눌림"은 카운터로 보내므로 패킷 순서가 바뀌어도 누락되지 않는다.
  */
-const net = { peer: null, conn: null, role: null, code: '', joinTimer: 0, hostTries: 0, nat: null, linkTimer: 0 };
+const net = { peer: null, conn: null, role: null, code: '', joinTimer: 0, hostTries: 0, nat: null, linkTimer: 0, fans: [], fanEv: [] };
 
 /* PeerJS 기본 TURN(*.turn.peerjs.com)은 도메인이 사라져 DNS 오류만 내므로 STUN만 직접 지정한다. */
 const ICE_SERVERS = [
@@ -7376,6 +7376,8 @@ function startNatProbe() {
 }
 
 async function updateLinkInfo() {
+  if (game && game.watch) { netSend({ t: 'w' }); return; } /* somebody watching: a sign of life, nothing else */
+  for (const F of [...net.fans]) if (performance.now() - F.at > FAN_QUIET) dropFan(F);
   const pc = net.conn && net.conn.peerConnection;
   if (!pc || !game) return;
   try {
@@ -7400,7 +7402,7 @@ function genCode() {
 
 function netSend(msg) {
   const c = net.conn;
-  if (!c || !c.open) return;
+  if (!c || !c.open || (game && game.watch && msg.t !== 'w')) return;
   try {
     const dc = c.dataChannel;
     if (dc && dc.readyState !== 'open') return; /* the link is going down: nothing more to send */
@@ -7415,6 +7417,7 @@ function netClose() {
   /* let go of the link first: closing it on purpose must not be reported as a lost connection */
   const c = net.conn, p = net.peer;
   net.peer = null; net.conn = null; net.role = null;
+  for (const F of net.fans.splice(0)) { fanSend(F, fanPack({ t: 'bye' })); try { F.c.close(); } catch (e) { /* ignore */ } }
   if (c) { if (c.open) { try { c.send({ t: 'bye' }); } catch (e) { /* ignore */ } } try { c.close(); } catch (e) { /* ignore */ } }
   if (p) { try { p.destroy(); } catch (e) { /* ignore */ } }
 }
@@ -7439,27 +7442,35 @@ function hostRoom(retry) {
   const waitingMsg = 'Waiting for your friend.';
   peer.on('open', () => {
     if (net.peer !== peer) return;
+    if (game) return; /* only the line to the meeting server came back */
     lobbyMsg(waitingMsg);
-    $('copyBtn').classList.remove('hidden');
+    $('copyBtn').classList.remove('hidden'); $('lobbyWatch').classList.remove('hidden');
     if (navCtx() === 'lobby') focusStart();
   });
+  /* new visitors come through the meeting server, so a room in a match goes back to it when that line drops */
+  peer.on('disconnected', () => setTimeout(() => { if (net.peer === peer && game && !peer.destroyed && peer.disconnected) peer.reconnect(); }, 4000));
   peer.on('connection', conn => {
     if (net.peer !== peer) return;
-    if (game) {
-      conn.on('open', () => { conn.send({ t: 'full' }); setTimeout(() => conn.close(), 500); });
-      return;
-    }
-    if (net.conn) { try { net.conn.close(); } catch (e) { /* ignore */ } }
-    net.conn = conn;
     const theirs = conn.metadata && conn.metadata.nat;
-    lobbyMsg('Friend found. Connecting.');
-    conn.on('data', onHostData);
+    let met = false, fan = null;
+    if (!game) lobbyMsg('Friend found. Connecting.');
+    /* Whoever gets through first is the fighter, everybody after that watches. Only a real hello counts:
+     * an attempt that never got through (a reload, a second try) holds no place */
+    conn.on('data', d => {
+      if (net.peer !== peer || !d || typeof d !== 'object') return;
+      if (net.conn === conn) { onHostData(d); return; }
+      if (fan) { fanData(fan, d); return; }
+      if (met || d.t !== 'hello') return;
+      met = true;
+      if (!net.conn && !game) { net.conn = conn; onHostData(d); } else fan = addFan(conn);
+    });
+    setTimeout(() => { if (!met) { try { conn.close(); } catch (e) { /* ignore */ } } }, 40000);
     const lost = (msg, lobbyText) => {
-      if (net.conn !== conn) return;
-      if (game) { onDisconnect(msg); return; }
-      net.conn = null;
+      if (fan) { dropFan(fan); return; }
+      if (net.peer !== peer) return;
+      if (net.conn === conn) { if (game) { onDisconnect(msg); return; } net.conn = null; }
       try { conn.close(); } catch (e) { /* ignore */ }
-      lobbyMsg(lobbyText);
+      if (!game && !met) lobbyMsg(lobbyText);
     };
     conn.on('close', () => lost('Your friend left.', 'Your friend dropped out. The room is still open.'));
     conn.on('error', err => lost('Connection lost.',
@@ -7468,13 +7479,12 @@ function hostRoom(retry) {
         : 'Connection failed. The room is still open.'));
   });
   peer.on('error', err => {
-    if (net.peer !== peer) return;
+    if (net.peer !== peer || game) return;
     if (err.type === 'unavailable-id' && net.hostTries++ < 5) {
       peer.destroy(); net.peer = null;
       hostRoom(true);
       return;
     }
-    if (game) return;
     netClose();
     showScreen('heroes');
     menuMsg('Could not create the room. Try again.');
@@ -7518,6 +7528,59 @@ function onHostData(d) {
   }
 }
 
+/* ----------------------------- spectators (the host's side) -----------------------------
+ * They get the same state as the friend, always after the friend, written out once for all of them. They only ever say that they
+ * are still there: nothing here can reach the fight. One whose line is full misses steps instead of piling them up. */
+const FAN_MAX = 8, FAN_FULL = 8192, FAN_QUIET = 12000, FAN_FRESH = 24; /* people, bytes waiting in a line, ms of silence, steps an event is still worth sending */
+const fanText = new TextEncoder();
+const fanPack = m => fanText.encode(JSON.stringify(m));
+/* straight into the channel: conn.send would write the same state out again for everybody */
+function fanSend(F, bytes) {
+  try { const dc = F.c.dataChannel; if (dc && dc.readyState === 'open') dc.send(bytes); } catch (e) { /* the line is going down */ }
+}
+const fanFree = F => { const dc = F.c.dataChannel; return !!dc && dc.bufferedAmount <= FAN_FULL; };
+
+function addFan(conn) {
+  const F = { c: conn, at: performance.now(), n: 0, ev: [], from: 0 };
+  if (!game || net.fans.length >= FAN_MAX) {
+    fanSend(F, fanPack({ t: 'full' })); setTimeout(() => { try { conn.close(); } catch (e) { /* ignore */ } }, 500);
+    return null;
+  }
+  net.fans.push(F);
+  /* the state goes along, so they start where the fight is now */
+  fanSend(F, fanPack({ t: 'init', w: 1, chars: game.players.map(p => p.c), arena: bgThemeId, k: game.players.map(p => p.look | 0), s: { ...packState(game), e: [] } }));
+  return F;
+}
+function dropFan(F) {
+  const i = net.fans.indexOf(F);
+  if (i < 0) return;
+  net.fans.splice(i, 1);
+  try { F.c.close(); } catch (e) { /* ignore */ }
+}
+function fanData(F, d) {
+  if (d.t === 'w') F.at = performance.now();
+  else if (d.t === 'bye' || ++F.n > 50) dropFan(F); /* a real page sends nothing else */
+}
+function fansState(g, m) {
+  const L = net.fans;
+  net.fanEv.push(...m.e);
+  if (L.length > 2 && (g.frame & 1)) return; /* from three on every second step, to keep the host's line free */
+  const e = net.fanEv, all = fanPack({ ...m, e, yw: undefined, yt: undefined }); /* the friend's own hints stay with the friend */
+  net.fanEv = [];
+  for (const F of L) {
+    const fresh = !F.from || g.frame - F.from < FAN_FRESH;
+    if (!fanFree(F)) { F.from = F.from || g.frame; if (fresh) F.ev.push(...e); continue; }
+    fanSend(F, F.ev.length && fresh ? fanPack({ ...m, e: [...F.ev, ...e], yw: undefined, yt: undefined }) : all);
+    F.ev = []; F.from = 0;
+  }
+}
+/* the same message to all of them */
+function fansTell(m) {
+  if (!net.fans.length) return;
+  const all = fanPack(m);
+  for (const F of net.fans) if (fanFree(F)) fanSend(F, all);
+}
+
 function joinRoom() {
   if (!peerAvailable()) return;
   const code = $('codeInput').value.toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -7547,11 +7610,12 @@ function joinRoom() {
       if (!game && net.conn === conn && st === 'checking') lobbyMsg('Friend found. Connecting.');
     });
     conn.on('open', () => {
+      if (net.conn !== conn) { conn.close(); return; } /* given up meanwhile: it must not take the fighter's place */
       lobbyMsg('Connected.');
       conn.send({ t: 'hello', c: selectedChar, v: 1, k: wearing(selectedChar), x: execWon(selectedChar) ? 1 : 0 }); /* k: the second colours (1) or not. x: the second execution is unlocked */
     });
     conn.on('data', onClientData);
-    conn.on('close', () => { if (net.conn === conn) { if (game) onDisconnect('Connection lost.'); else fail('Connection lost. Join again.'); } });
+    conn.on('close', () => { if (net.conn === conn) { if (game) onDisconnect(game.watch ? 'The match ended or the connection was lost.' : 'Connection lost.'); else fail('Connection lost. Join again.'); } });
     conn.on('error', err => fail(err && err.type === 'negotiation-failed' ? p2pFailMsg(net.nat && net.nat.kind) : 'Connection lost. Join again.'));
   });
   peer.on('error', err => {
@@ -7568,6 +7632,7 @@ function onClientData(d) {
     case 'init':
       if (!game) {
         clearTimeout(net.joinTimer);
+        if (d.w === 1) { startWatch(d); break; }
         createGame({ mode: 'client', me: 1, chars: d.chars, winRounds: ONLINE_ROUNDS, code: net.code, arena: d.arena });
         game.players[0].look = Array.isArray(d.k) && d.k[0] === 1 ? 1 : 0;
         enterGame();
@@ -7580,12 +7645,26 @@ function onClientData(d) {
       if (game && !game.god) applyState(d);
       break;
     case 'full':
-      netClose(); showScreen('heroes'); menuMsg('That room is full.');
+      netClose(); showScreen('heroes'); menuMsg('The room is full.');
       break;
     case 'bye':
-      onDisconnect('Your friend left.');
+      onDisconnect(game && game.watch ? 'A player left. The match is over.' : 'Your friend left.');
       break;
   }
+}
+
+/* Watching: the guest's screen without a fighter of its own. `me` is nobody, so everything that compares with it, or looks up
+ * players[me], finds neither of the two (not -1 or -2: those already mean a draw and a match still going) */
+const NOBODY = 9;
+function startWatch(d) {
+  createGame({ mode: 'client', me: NOBODY, chars: d.chars, winRounds: ONLINE_ROUNDS, code: net.code, arena: d.arena });
+  const g = game;
+  g.watch = true;
+  g.players.forEach((p, i) => { p.look = Array.isArray(d.k) && d.k[i] === 1 ? 1 : 0; });
+  if (d.s && Array.isArray(d.s.p)) applyState(d.s);
+  for (const p of g.players) { p.rx = p.x; p.ry = p.y; p.hpLag = p.hp; }
+  g.vT = g.pt; /* on the win screen: the sounds so far are over */
+  enterGame();
 }
 
 function packPlayer(p) {
@@ -7620,8 +7699,7 @@ function unpackGhost(p, a) {
   G.vx = was == null ? 0 : G.x - was; G.seen = 1;
   if (G.gs === 1 && Math.abs(G.vx) > 0.5) G.st = ST.WALK;
 }
-function broadcastState() {
-  const g = game;
+function packState(g) {
   const pj = g.projs.map(packProj);
   const m = { t: 's', f: g.frame, ph: g.phase, pt: g.pt, rd: g.round, w: g.winner, p: g.players.map(packPlayer), e: g.pending, pj };
   if (g.players.some(p => p.gho)) m.gh = g.players.map(packGhost); /* only while a ghost is out */
@@ -7629,8 +7707,14 @@ function broadcastState() {
   packWhy(g, m);
   if (g.wf) m.wf = g.wf;
   if (g.slowNet) m.sl = 1; /* only past the limit of equal timing */
+  if (net.fans.length) m.wn = net.fans.length;
+  return m;
+}
+function broadcastState() {
+  const g = game, m = packState(g);
   equalSent(g);
   netSend(m);
+  if (net.fans.length) fansState(g, m);
   g.pending = [];
 }
 
@@ -7645,7 +7729,7 @@ function applyState(d) {
     if (g.seen.size > 2000) g.seen.clear();
   }
   if (d.f <= g.lastF) return;
-  g.lastF = d.f; g.slowNet = d.sl === 1;
+  g.lastF = d.f; g.slowNet = d.sl === 1; g.fans = clamp(d.wn | 0, 0, FAN_MAX);
   const newRound = d.rd !== g.round;
   g.phase = d.ph; g.pt = d.pt; g.round = d.rd; g.winner = d.w; g.wf = readWall(d.wf);
   d.p.forEach((a, i) => { unpackPlayer(g.players[i], a); unpackGhost(g.players[i], d.gh && d.gh[i]); unpackGol(g.players[i], d.go && d.go[i]); });
@@ -7679,6 +7763,7 @@ function inputMoved() {
 /* guest: messages can overtake each other on the way, so each one is numbered */
 let inputSeq = 0;
 function sendInput(g, step) {
+  if (g.watch) return;
   const now = JSON.stringify(localInput);
   if (!step && now === g.told) return;
   g.told = now;
@@ -8898,7 +8983,7 @@ const Crowd = {
       case 'gbreak': this.cheer(0.6); break;
       case 'finish': this.gasp(); break;
       case 'execd': case 'ko': this.cheer(1); break;
-      case 'win': { const lost = ev.w != null && !!game && ev.w !== game.me; this.react(2, lost ? this.LOST_SECS : this.WIN_SECS, (m, t) => this.playWin(m, t, lost)); break; }
+      case 'win': { const lost = ev.w != null && !!game && !game.watch && ev.w !== game.me; this.react(2, lost ? this.LOST_SECS : this.WIN_SECS, (m, t) => this.playWin(m, t, lost)); break; }
     }
   },
 };
@@ -9276,13 +9361,13 @@ function handleEvent(ev) {
       break;
     case 'win':
       /* the win screen opens with a fanfare (a low phrase for the loser) and the crowd; with the music off, three plain notes */
-      Music.result(!!game && ev.w === game.me, () => {
+      Music.result(!!game && (game.watch || ev.w === game.me), () => {
         Sound.tone(392, 392, 0.16, 'triangle', 0.24);
         setTimeout(() => Sound.tone(523, 523, 0.16, 'triangle', 0.24), 150);
         setTimeout(() => Sound.tone(784, 784, 0.5, 'triangle', 0.26), 300);
       }, true);
       fx.combo = null;
-      if (!game || game.trailer) break;
+      if (!game || game.trailer || game.watch) break;
       matchDone();
       if (game.mode === 'practice') cpuLosses = ev.w === 1 && game.ai.lvl !== 'easy' ? cpuLosses + 1 : 0;
       break;
@@ -15051,6 +15136,7 @@ function smokeBurst(x, n, y = GROUND - 50) {
 function smokeAlpha(g, p) {
   if (!(p.sm > 0)) return 1;
   if (p.idx === g.me || g.menu || g.trailer) return 0.7;
+  if (g.watch) return p.st === ST.GRAB && p.gp !== GP.REACH ? 1 : 0.4; /* whoever watches sees him faintly */
   return p.st === ST.GRAB && p.gp !== GP.REACH ? 1 : 0;
 }
 /* hidden, and walking: sand at his feet */
@@ -15424,8 +15510,10 @@ function drawHUD(c) {
     hudText(c, 'HITS', 0, 20, `italic 800 20px ${HEAD}`, INK);
     c.restore();
   }
-  if (g.link) hudText(c, g.link, W / 2, 105, `700 13px ${HEAD}`, null, true);
-  if (g.slowNet) hudText(c, g.me === 0 ? 'SLOW CONNECTION: YOU ACT SOONER' : 'SLOW CONNECTION: YOUR FRIEND ACTS SOONER', W / 2, 122, `700 13px ${HEAD}`, null, true);
+  const fans = g.mode === 'host' ? net.fans.length : g.fans | 0;
+  const info = g.watch ? 'WATCHING' : [g.link, fans && `${fans} WATCHING`].filter(Boolean).join('  ·  ');
+  if (info) hudText(c, info, W / 2, 105, `700 ${g.watch ? 15 : 13}px ${HEAD}`, null, true);
+  if (g.slowNet && !g.watch) hudText(c, g.me === 0 ? 'SLOW CONNECTION: YOU ACT SOONER' : 'SLOW CONNECTION: YOUR FRIEND ACTS SOONER', W / 2, 122, `700 13px ${HEAD}`, null, true);
 }
 
 function drawStoryHUD(c) {
@@ -16036,6 +16124,7 @@ function toolTell(p, mv) {
 }
 /* the first three matches in which this player meets a cape or a ghost, it also says what to do about it */
 function newTo(what) {
+  if (game.watch) return false;
   const N = game.newTo || (game.newTo = {});
   if (N[what] == null) {
     N[what] = 9;
@@ -17210,6 +17299,7 @@ function packWhy(g, m) {
   if (g.phase === PHASE.WIN && matchWinner(g) === 0) m.yt = whyTip(g, 1) || 0;
 }
 function readWhy(g, d) {
+  if (g.watch) return;
   const ok = a => Array.isArray(a) && a.length === 2 && a.every(Number.isInteger);
   if (ok(d.yw) && d.yw[0] > (g.wordN | 0)) { g.wordN = d.yw[0]; showWord(g, d.yw[1]); }
   g.tip = g.phase === PHASE.WIN && ok(d.yt) && d.yt[0] >= 0 && d.yt[0] < WHY.length && d.yt[1] > 0 && d.yt[1] < 100 ? d.yt : null;
@@ -17302,11 +17392,11 @@ function drawWinScreen(c, g) {
     c.beginPath(); c.moveTo(ex(-600), -600); c.lineTo(far, -600); c.lineTo(far, H + 600); c.lineTo(ex(H + 600), H + 600); c.closePath(); c.fill();
     c.beginPath(); c.moveTo(ex(-600), -600); c.lineTo(ex(H + 600), H + 600); c.stroke();
     const ch = CHAR[P[mw].c], mine = mw === g.me, V = VICTORY[ch.id];
-    const tip = mine ? null : myTip(g);
+    const tip = mine || g.watch ? null : myTip(g);
     if (tip) c.translate(0, -14); /* two lines instead of the winner's one */
     c.font = `800 22px ${HEAD}`; c.fillStyle = mine ? '#e9c04c' : '#e0463a';
-    spacedText(c, mine ? 'VICTORY' : 'DEFEAT', x - 4, 92, 8); /* it adds half the spacing, which suits centred text */
-    const name = ch.name.toUpperCase();
+    if (!g.watch) spacedText(c, mine ? 'VICTORY' : 'DEFEAT', x - 4, 92, 8); /* it adds half the spacing, which suits centred text */
+    const name = ch.name.toUpperCase() + (g.watch ? ' WINS' : '');
     slab(name, 150, fitFont(c, name, 'italic 900', 100, 400));
     c.font = `800 40px ${HEAD}`; c.fillStyle = '#f6ecd0';
     c.fillText(`${P[mw].wins} – ${P[1 - mw].wins}`, x, 214);
@@ -17338,9 +17428,10 @@ function syncWinUi() {
   el.classList.toggle('hidden', !on);
   if (!on) { if (el.contains(document.activeElement)) document.activeElement.blur(); return; }
   const online = g.mode === 'host' || g.mode === 'client';
+  $('winAgain').classList.toggle('hidden', !!g.watch);
   $('winHero').classList.toggle('hidden', online);
   $('winEasy').classList.toggle('hidden', online || !g.ai || g.ai.lvl === 'easy' || cpuLosses < 2);
-  $('winMenu').textContent = online ? 'Leave match' : 'Main menu';
+  $('winMenu').textContent = g.watch ? 'Leave' : online ? 'Leave match' : 'Main menu';
   placeWinUi();
   focusStart();
 }
@@ -17426,7 +17517,7 @@ function showScreen(name) {
   if (name === 'home') setOptions(false);
   if (name !== 'game') { talkState = null; $('talk').classList.add('hidden'); $('storyResult').classList.add('hidden'); $('winUi').classList.add('hidden'); winUiOn = false; }
   const inGame = name === 'game';
-  $('pad').classList.toggle('hidden', !inGame);
+  $('pad').classList.toggle('hidden', !inGame || (!!game && !!game.watch));
   $('exitBtn').classList.toggle('hidden', !inGame);
   trainOpen = false; $('trainUi').classList.add('hidden');
   $('trainBtn').classList.toggle('hidden', !inGame || !game || !game.train);
@@ -17555,12 +17646,12 @@ let exitTimer = 0;
 function resetExit() {
   clearTimeout(exitTimer);
   $('exitBtn').classList.remove('sure');
-  $('exitBtn').textContent = 'Exit';
+  $('exitBtn').textContent = game && game.watch ? 'Leave' : 'Exit';
 }
 function pressExit() {
   const b = $('exitBtn');
   b.blur(); /* the fight needs the keyboard back */
-  if (b.classList.contains('sure')) { leaveGame(); return; }
+  if (b.classList.contains('sure') || (game && game.watch)) { leaveGame(); return; } /* nobody's fight ends when a spectator goes */
   b.classList.add('sure');
   b.textContent = 'Leave';
   exitTimer = setTimeout(resetExit, 3000);
@@ -17849,7 +17940,7 @@ function showLobby(code, msg, copy) {
   $('roomCode').textContent = code;
   lobbyMsg(msg);
   netInfo('');
-  $('copyBtn').classList.toggle('hidden', !copy);
+  $('copyBtn').classList.toggle('hidden', !copy); $('lobbyWatch').classList.toggle('hidden', !copy);
   showScreen('lobby');
 }
 
