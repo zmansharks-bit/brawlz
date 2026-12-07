@@ -289,8 +289,8 @@ const CHARACTERS = [
   {
     id: 'huangzhong', name: 'David', weapon: 'sling', weaponName: 'Sling',
     desc: 'Slings stones from range (duck or block them) · kicks you away up close',
-    hp: 1.01, speed: 0.98, jump: 0.94, body: '#ead7a9', accent: '#2f5fb8', fx: '#3f72c8',
-    stats: { HP: 3, Speed: 3, Power: 3, 'Atk Spd': 4, Reach: 5 },
+    hp: 1.01, speed: 1.1, jump: 0.94, body: '#ead7a9', accent: '#2f5fb8', fx: '#3f72c8',
+    stats: { HP: 3, Speed: 4, Power: 3, 'Atk Spd': 4, Reach: 5 },
     idle: { main: [20, 8, -1.1], off: [8, 14, 0], lean: 0 },
     guard: { main: [18, 2, -1.45], off: [8, 10, 0], lean: -0.1 },
     /* the crook of the staff in the face */
@@ -1395,7 +1395,7 @@ const MOVESET = {
   },
   /* lash: a stone in the sling, snapped at them like a whip. The shots are whirled up by slingState */
   huangzhong: {
-    n: { t: 17, dmg: 7 }, n2: { t: 17, dmg: 7, adv: -10 },
+    n: { t: 16, dmg: 7 }, n2: { t: 16, dmg: 7, adv: -10 },
     /* one turn of the sling and a stone goes after them. They are free by then: it can be ducked or blocked */
     c3: { t: 24, from: {
       name: 'Quick Stone', total: 46, shotLv: 'h', fire: 24, arrow: { dmg: 7, speed: 13, life: 60, vy: -0.15 }, legBase: STANCE,
@@ -5128,7 +5128,7 @@ function callGol(p, opp) {
   const G = p.gol = golMake(), d = G.f = opp.x >= p.x ? 1 : -1;
   G.x = G.ox = d > 0 ? W + GOL.out : -GOL.out;
   G.leap = p.spc && opp.st === ST.HIT && opp.hit > 0 && !opp.lau && !opp.fin ? 1 : 0;
-  G.n = G.leap ? GOL.leap : Math.round(clamp(Math.abs(golSpot(opp, d) - G.x) / 10, 46, 90));
+  G.n = G.leap ? GOL.leap : Math.round(clamp(Math.abs(golSpot(opp, d) - G.x) / 12.5, 37, 72));
   emit({ k: 'gol', p: p.idx, x: r1(p.x), y: r1(p.y - 158) });
 }
 /* he is fair: nobody is grabbed while they cannot jump because of somebody else */
@@ -5198,7 +5198,7 @@ function updateGol(p, opp) {
   G.ox = G.x; G.gt++; G.life--;
   if (G.gs < 5 && (!fight || p.fin || opp.fin)) { golFree(p, opp, G); golSet(G, 5); }
   if (G.gs === 5) {
-    G.x += G.f * Math.min(11, 1 + G.gt * 0.5);
+    G.x += G.f * Math.min(13.5, 1 + G.gt * 0.6);
     if (G.x < -GOL.out || G.x > W + GOL.out) p.gol = null;
     return;
   }
@@ -5207,7 +5207,7 @@ function updateGol(p, opp) {
   if (!G.on && !G.leap) G.f = opp.x >= p.x ? 1 : -1; /* behind them, seen from David */
   const gap = golSpot(opp, G.f) - G.x;
   if (G.gs === 1) {
-    G.x += clamp(gap / Math.max(1, G.n), G.leap ? -60 : -16, G.leap ? 60 : 16);
+    G.x += clamp(gap / Math.max(1, G.n), G.leap ? -60 : -19, G.leap ? 60 : 19);
     if (G.n > 0) G.n--;
     if (G.n > 0 || Math.abs(golSpot(opp, G.f) - G.x) > 24) return;
     const reel = G.leap && opp.st === ST.HIT && opp.hit > 0 && opp.g && !opp.lau && !game.players.some(q => q.st === ST.HELD);
