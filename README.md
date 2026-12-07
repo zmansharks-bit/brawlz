@@ -14,9 +14,12 @@ Play it: https://zmansharks-bit.github.io/stick_brawl/
 | **Versus CPU** | Fight the computer on Easy, Normal or Hard. Choose the opponent or leave it on Random. |
 | **Story** | Six chapters for each hero, with scenes before and after every fight. The fifth chapter is the hero's rival and the sixth is the final. Progress is saved in the browser. |
 | **Tutorial** | Three short courses against a dummy. Basics: moving, light and heavy attacks, blocking, grabs, dodging a red attack and executions. Moves: attacks with an arrow held, ducking, high and low blocks, the launcher and the plunge. Mind games: the parry, feints, the red finisher and the special finish. |
+| **Training** | A practice dummy that gets its health back after your combo. Make it stand, block, attack or fight back, fill the special gauge, and practise executions. |
 | **Heroes** | The roster by faction, with each hero's playstyle, move list and tips. |
 
-On the first visit a short intro trailer plays after the loading screen. Skip it with the Skip button, Esc, Enter or Space. It can be replayed from the main menu with "Watch intro".
+Every hero has a second colour. Win that hero's story to unlock it.
+
+On the first visit a short intro trailer plays after the loading screen. Skip it with the Skip button, Esc, Enter or Space. It can be replayed from Options with "Watch intro".
 
 ## Controls
 
