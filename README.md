@@ -10,7 +10,7 @@ Play it: https://zmansharks-bit.github.io/stick_brawl/
 
 | Mode | What it is |
 | --- | --- |
-| **Play a Friend** | Pick a hero and create a room. Send your friend the 4-character room code or the invite link (`?room=CODE`). First to 3 rounds wins. |
+| **Play a Friend** | Pick a hero and create a room. Send your friend the 4-character room code or the invite link (`?room=CODE`). Best of 3: first to 2 rounds wins. |
 | **Versus CPU** | Fight the computer on Easy, Normal or Hard. Choose the opponent or leave it on Random. |
 | **Story** | Six chapters for each hero, with scenes before and after every fight. The fifth chapter is the hero's rival and the sixth is the final. Progress is saved in the browser. |
 | **Tutorial** | Goes over everything every hero can do, from walking to combos, parries, feints and executions. It remembers where you stopped. |
@@ -49,7 +49,7 @@ On every visit a short intro trailer plays after the loading screen. Skip it wit
 | Feint, then low | `S`, `D`, then `↓` + `A` |
 | Combo | land `A`, then `S`, then dash at them and go on with `A` |
 | Red finisher | `A`, `A`, `S` if they block |
-| Special (when the gauge is full) | `F` |
+| Special (when the gauge is full) | `W` |
 | Block | hold the arrow that points away from your opponent |
 
 On phones and tablets a touch pad appears: a floating stick on the left and attack buttons on the right. The game is played in landscape.

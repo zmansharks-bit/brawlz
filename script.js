@@ -14,7 +14,7 @@ const W = 960, H = 540, GROUND = 462;
 const TICK_MS = 1000 / 60;
 /* the fight runs a little slower than the screen refresh so moves are easier to read and react to */
 const GAME_SPEED = 0.8, SIM_MS = TICK_MS / GAME_SPEED;
-const PEER_PREFIX = 'brawlz-duel-v11-';
+const PEER_PREFIX = 'brawlz-duel-v12-';
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const BASE_HP = 150;
 const GRAVITY = 0.8, MOVE_SPEED = 4.6, JUMP_V = 15.5;
@@ -44,8 +44,8 @@ const ST = { IDLE: 0, WALK: 1, AIR: 2, ATK: 3, HIT: 4, DASH: 5, KO: 6, GUARD: 7,
 /* Duel moves: grab phases. REACH = trying to grab, HOLD = got them (can be broken), FWD/BACK = throws,
  * PUNISH = lift-and-slam on a dazed opponent, EXEC/EXEC2 = executions on a beaten opponent. */
 const GP = { REACH: 1, HOLD: 2, FWD: 3, BACK: 4, PUNISH: 5, EXEC: 6, EXEC2: 7, STRIKE: 8, SHADOW: 9 };
-/* a match is best of 5 (first to 3 rounds); a launched fighter can be juggled a few times before dropping */
-const WIN_ROUNDS = 3, MATCH_END_FRAMES = 150, JUGGLE_MAX = 6;
+/* a match is best of 5 (first to 3 rounds), online best of 3; a launched fighter can be juggled a few times before dropping */
+const WIN_ROUNDS = 3, ONLINE_ROUNDS = 2, MATCH_END_FRAMES = 150, JUGGLE_MAX = 6;
 /* Air combos. A launched fighter shoots up fast (LAUNCH_V, with LAUNCH_RISE times normal gravity), then drifts down
  * slowly: never faster than LAUNCH_FALL, plus JUGGLE_SINK for every juggle hit after the first, so long juggles end
  * by themselves. Each juggle hit pops them back up by JUGGLE_POP (a little less every time). While helpless in the
@@ -5855,7 +5855,7 @@ function drawKeyText(c, text, x, y, maxW) {
 
 function drawTutorial(c) {
   const T = game.tut, N = tutSteps().length, S = tutSteps()[Math.min(T.i, N - 1)];
-  const K = FINE_POINTER ? { A: 'A', S: 'S', D: 'D', F: 'F' } : { A: 'LIGHT', S: 'HEAVY', D: 'GRAB', F: 'SPECIAL' };
+  const K = FINE_POINTER ? { A: 'A', S: 'S', D: 'D', F: 'W' } : { A: 'LIGHT', S: 'HEAVY', D: 'GRAB', F: 'SPECIAL' };
   const done = T.fin || game.phase === PHASE.KO;
   if (fx.exec > 0) T.exd = 1; /* they got the execution, so there is nothing left to say */
   if (game.phase === PHASE.KO && game.pt < 80) return; /* the K.O. banner has the screen */
@@ -7136,7 +7136,7 @@ function onHostData(d) {
     case 'hello': {
       const clientChar = CHAR[d.c] ? d.c : CHARACTERS[0].id;
       if (!game) {
-        createGame({ mode: 'host', me: 0, chars: [selectedChar, clientChar], code: net.code, arena: mapPick });
+        createGame({ mode: 'host', me: 0, chars: [selectedChar, clientChar], winRounds: ONLINE_ROUNDS, code: net.code, arena: mapPick });
         game.players[1].look = d.k === 1 ? 1 : 0; game.players[1].x1 = d.x === 1 ? 0 : 1;
         enterGame();
       }
@@ -7216,7 +7216,7 @@ function onClientData(d) {
     case 'init':
       if (!game) {
         clearTimeout(net.joinTimer);
-        createGame({ mode: 'client', me: 1, chars: d.chars, code: net.code, arena: d.arena });
+        createGame({ mode: 'client', me: 1, chars: d.chars, winRounds: ONLINE_ROUNDS, code: net.code, arena: d.arena });
         game.players[0].look = Array.isArray(d.k) && d.k[0] === 1 ? 1 : 0;
         enterGame();
       }
@@ -7606,10 +7606,10 @@ const KEYMAP = {
   /* movement is on the arrow keys only (right hand); flat 2D arena: up jumps, down crouches */
   ArrowLeft: 'l', ArrowRight: 'r', ArrowUp: 'j', ArrowDown: 'b',
   Space: 'j',
-  /* The four actions sit side by side on the left hand's resting keys: A light, S heavy, D grab / feint, F special.
-   * (Z X B V, the old layout, still work.) No modifier keys: on a Mac, Cmd/Ctrl/Option trigger system shortcuts.
+  /* The four actions are on W A S D: A light, S heavy, D grab / feint, and W above them the special.
+   * (F, the old special key, and the older Z X B V still work.) No modifier keys: on a Mac, Cmd/Ctrl/Option trigger system shortcuts.
    * Dash has no key: double-tap left or right. */
-  KeyA: 'a', KeyS: 'u', KeyD: 'g', KeyF: 's',
+  KeyW: 's', KeyA: 'a', KeyS: 'u', KeyD: 'g', KeyF: 's',
   KeyZ: 'a', KeyX: 'u', KeyB: 'g', KeyV: 's',
 };
 
@@ -17355,13 +17355,13 @@ Object.assign(GUIDE, {
 LV_NAME.b = 'Bait';
 Object.assign(SHOT_LV, { calavera: 'h', matador: 'b' });
 
-/* {A} {S} {D} {F} in menu text: the key on a computer, the button's name on a phone */
-const keyWords = t => t.replace(/\{(\w)\}/g, (m, k) => (FINE_POINTER ? k : { A: 'Light', S: 'Heavy', D: 'Grab', F: 'Special' }[k]));
+/* {A} {S} {D} {F} in menu text: the key on a computer, the button's name on a phone. {F} is the special, on W */
+const keyWords = t => t.replace(/\{(\w)\}/g, (m, k) => (FINE_POINTER ? (k === 'F' ? 'W' : k) : { A: 'Light', S: 'Heavy', D: 'Grab', F: 'Special' }[k]));
 
 /* the hero's attacks, one row for every arrow with light and with heavy. Grabs, feints and defence are on the controls sheet */
 function showCharGuide(id) {
   const ch = CHAR[id], G = GUIDE[id];
-  const K = FINE_POINTER ? { a: 'A', s: 'S', d: 'D', f: 'F' } : { a: 'Light', s: 'Heavy', d: 'Grab', f: 'Special' };
+  const K = FINE_POINTER ? { a: 'A', s: 'S', d: 'D', f: 'W' } : { a: 'Light', s: 'Heavy', d: 'Grab', f: 'Special' };
   const kbd = t => `<kbd>${t}</kbd>`;
   const lvOf = mv => (mv.hits.length ? mv.hits[0].lv : mv.shotLv || '');
   const row = (keys, name, lv, note) => `<li><span class="keys">${keys}</span><b>${name}${note ? `<small>${note}</small>` : ''}</b><span class="lv ${lv || ''}">${LV_NAME[lv] || ''}</span></li>`;
