@@ -11908,17 +11908,15 @@ function drawCutin(c) {
   }
   c.restore();
   c.strokeStyle = PAPER_LIGHT; c.lineWidth = 5;
-  c.beginPath(); c.moveTo(-80, y0 + sk); c.lineTo(W + 80, y0); c.stroke();
+  c.beginPath(); c.moveTo(-80, y0 + sk); c.lineTo(W + 80, y0); c.moveTo(-80, y0 + hgt + sk); c.lineTo(W + 80, y0 + hgt); c.stroke();
   if (P && P.st !== ST.KO) {
-    /* cut off by the band's lower edge only: the head stands out over the top one */
+    /* the whole fighter, feet just inside the band's slanted lower edge; head and weapon may stand out over the top */
+    const px = left ? W * 0.22 : W * 0.78;
     c.save();
-    c.beginPath(); c.moveTo(-80, -600); c.lineTo(W + 80, -600); c.lineTo(W + 80, y0 + hgt); c.lineTo(-80, y0 + hgt + sk); c.closePath(); c.clip();
-    c.translate(left ? W * 0.24 : W * 0.76, y0 + hgt + (left ? 188 : 168)); c.scale(2.7, 2.7);
+    c.translate(px, y0 + hgt + sk * (1 - (px + 80) / (W + 160)) - 14); c.scale(1.85, 1.85);
     drawFighter(c, P, performance.now(), 0, 0, 1);
     c.restore();
   }
-  c.beginPath(); c.moveTo(-80, y0 + hgt + sk); c.lineTo(W + 80, y0 + hgt);
-  c.strokeStyle = PAPER_LIGHT; c.lineWidth = 5; c.stroke();
   c.textAlign = left ? 'right' : 'left'; c.textBaseline = 'middle';
   const tx = left ? W - 60 : 60, ty = y0 + hgt / 2 + (left ? 8 : 42); /* the middle of the slanted band on that side */
   let size = 74;
