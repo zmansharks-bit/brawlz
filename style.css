@@ -1812,6 +1812,7 @@ img.flag {
   .cpu-level,
   .stepper { height: 40px; }
   .cpu-level button { width: 60px; padding: 0; font-size: 16px; }
+  #tutCourse button { width: auto; padding: 0 12px; white-space: nowrap; }
   .stepper { width: 190px; padding-left: 0; }
   #storyProg { font-size: 18px; }
 }
@@ -1849,6 +1850,7 @@ img.flag {
 }
 .mv-side p + p { margin-top: 8px; }
 .mv-side .mv-play { font: italic 800 30px/1.1 var(--head); }
+.mv-side .mv-key { color: var(--dim); }
 .mv-side b { margin-right: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--gold); }
 .mv-list { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .ctl-cols li { border-bottom: 1px solid var(--rule); }
@@ -1856,7 +1858,7 @@ img.flag {
 .ctl-cols li {
   display: flex;
   align-items: center;
-  min-height: clamp(44px, 9vh, 76px);
+  min-height: clamp(36px, 6.4vh, 60px);
   padding: 3px 0;
 }
 /* the same plates as the story chapters; together they fill the page */
@@ -1867,6 +1869,7 @@ img.flag {
   clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%);
 }
 .mv-list .keys { flex: 0 0 170px; font-size: 24px; white-space: nowrap; color: var(--dim); }
+body.touch .mv-list .keys { flex-basis: 250px; } /* button names are longer than key names */
 .mv-list .keys i { margin-left: 6px; font: 800 26px/1 var(--head); color: var(--cream); }
 .mv-list b,
 .ctl-cols b {
@@ -1875,17 +1878,18 @@ img.flag {
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
-.mv-list b { font-size: clamp(24px, 4vh, 32px); }
+.mv-list b { font-size: clamp(22px, 3.3vh, 30px); }
 .mv-list small { display: block; margin: 5px 0 4px; font: 600 18px/1.1 var(--head); letter-spacing: 0; text-transform: none; }
 .mv-list .lv { padding: 0; border-radius: 0; background: none; font: 700 20px/1 var(--head); letter-spacing: 0.08em; text-transform: uppercase; color: var(--cream); }
 .mv-list .lv.l,
 .mv-list .lv.o { color: var(--gold-hi); }
+.mv-list .lv.r { color: #ff7a63; }
 
 /* ---------- controls sheet: keys on a computer, pad buttons on a phone ---------- */
 body.keys .k-pad,
 body.touch .k-keys,
 body.touch .ctl-top { display: none; }
-.ctl-top { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: center; justify-items: start; margin: 14px 0 24px; --cap: 72px; }
+.ctl-top { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: center; justify-items: start; margin: 6px 0 14px; --cap: 64px; }
 .ctl-top div,
 .ctl-top span { font: 800 22px/1 var(--head); letter-spacing: 0.04em; text-transform: uppercase; }
 .ctl-top kbd { width: var(--cap); height: var(--cap); margin: 0; font-size: calc(var(--cap) * 0.5); border-bottom-width: 6px; }
@@ -1899,11 +1903,15 @@ body.touch .ctl-top { display: none; }
 .ctl-move .d ~ span:not(.down) { margin: 0 0 0 8px; }
 .ctl-move .up + kbd + span { grid-column: 1; }
 .ctl-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 48px; }
-.ctl-cols li { min-height: clamp(40px, 6.2vh, 54px); white-space: nowrap; }
+.ctl-cols li { min-height: clamp(32px, 4.4vh, 50px); padding: 1px 0; white-space: nowrap; }
 .ctl-cols b { flex: 0 0 170px; }
 .ctl-cols span { color: var(--dim); }
-.ctl-marks { display: flex; flex-wrap: wrap; gap: 4px 48px; padding-top: 18px !important; font-size: 20px; }
+.ctl-marks { display: flex; flex-wrap: wrap; gap: 4px 48px; padding-top: 10px !important; font-size: 20px; }
 .ctl-marks b { margin-right: 6px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: var(--gold-hi); }
+/* the first time it opens by itself: only what a new player needs */
+#controlsGuide.first .more,
+#controlsGuide:not(.first) .ctl-rest { display: none; }
+#controlsGuide.first .ctl-cols ul { display: contents; } /* the few rows left share both columns */
 
 /* ---------- full-screen sheet (iOS) ---------- */
 #installGuide ol { height: 100%; display: grid; grid-template-rows: repeat(3, minmax(64px, 180px)); align-content: center; gap: 8px; counter-reset: step; }
@@ -1934,6 +1942,7 @@ body.touch .ctl-top { display: none; }
   .mv-list { gap: 2px; }
   .mv-list li { min-height: 32px; padding: 2px 24px 2px 10px; }
   .mv-list .keys { flex-basis: 110px; font-size: 14px; }
+  body.touch .mv-list .keys { flex-basis: 146px; }
   .mv-list .keys i { font-size: 16px; }
   .mv-list b { font-size: 18px; }
   .mv-list small { margin: 2px 0; font-size: 13px; }

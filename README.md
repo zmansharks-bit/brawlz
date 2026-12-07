@@ -13,7 +13,7 @@ Play it: https://zmansharks-bit.github.io/stick_brawl/
 | **Play a Friend** | Pick a hero and create a room. Send your friend the 4-character room code or the invite link (`?room=CODE`). First to 3 rounds wins. |
 | **Versus CPU** | Fight the computer on Easy, Normal or Hard. Choose the opponent or leave it on Random. |
 | **Story** | Six chapters for each hero, with scenes before and after every fight. The fifth chapter is the hero's rival and the sixth is the final. Progress is saved in the browser. |
-| **Tutorial** | A guided practice fight against a dummy: moving, dashing, attack chains, the launcher, feints, blocking, grabs and executions. |
+| **Tutorial** | Three short courses against a dummy. Basics: moving, light and heavy attacks, blocking, grabs, dodging a red attack and executions. Moves: attacks with an arrow held, ducking, high and low blocks, the launcher and the plunge. Mind games: the parry, feints, the red finisher and the special finish. |
 | **Heroes** | The roster by faction, with each hero's playstyle, move list and tips. |
 
 On the first visit a short intro trailer plays after the loading screen. Skip it with the Skip button, Esc, Enter or Space. It can be replayed from the main menu with "Watch intro".
@@ -28,9 +28,17 @@ On the first visit a short intro trailer plays after the loading screen. Skip it
 | Crouch | `↓` |
 | Light attack | `A` (press again to continue the chain) |
 | Heavy attack | `S` |
+| Lunge | toward + `A` |
+| Parting cut | away + `A` |
+| Low poke | `↓` + `A` |
+| Charge | toward + `S` |
+| Step back and strike, or a projectile | away + `S` |
 | Launcher | `↓` + `S` |
-| Projectile (heroes that have one) | back + `S` |
+| Air attacks | `↑` then `A` or `S` |
 | Grab, or feint during a heavy wind-up | `D` |
+| Feint, then grab | `S`, `D`, `D` |
+| Feint, then low | `S`, `D`, then `↓` + `A` |
+| Red finisher | `A`, `A`, `S` |
 | Special (when the gauge is full) | `F` |
 | Block | hold the arrow that points away from your opponent |
 
@@ -39,10 +47,15 @@ On phones and tablets a touch pad appears: a floating stick on the left and atta
 ## How fights work
 
 - **Block** by holding away from your opponent. **Overhead** attacks must be blocked standing, **low** attacks crouching, and **high** attacks can be ducked.
-- **Perfect parry:** start blocking at the last moment. The attacker is left dazed, and a grab on a dazed fighter becomes a punish.
+- **Arrows change attacks.** Hold toward, away or down when you press `A` or `S`. After a block, `A` and `S` give the plain attack while you keep holding away; let go and press away again for the away move.
+- **Charge:** toward + `S`. If it is blocked, you still move first.
+- **Perfect parry:** tap away once, just before the hit. The attacker is left dazed, and a grab on a dazed fighter becomes a punish.
+- **Feints:** `D` during the wind-up of a heavy calls it off. Then `D` again grabs at once and `↓` + `A` goes low at once. A feinted low that lands can be followed with `A`.
+- **Red attacks** cannot be blocked or parried. The attacker glows, then flashes red with the word DODGE: jump or dash, you have half a second. `A`, `A`, `S` is a red finisher once the second hit has touched them. The Berserker's and the Reveler's roars are red too.
+- **Markers:** one dark arrow is a light attack, two amber arrows a heavy.
 - **Grabs** beat blocking. Press `D` early to break free. After a grab, press `D` to strike or hold `←` / `→` to throw.
 - **Launcher:** `↓` + `S` pops the opponent into the air. Keep pressing `A` to juggle: they float at first and fall faster with every hit. It is the only attack that launches, and it recovers slowly, so a launcher that misses or is blocked can be punished.
-- **Special:** hits given, taken and blocked fill the gauge. A full gauge unlocks the hero's special, which opens with a cut-in.
+- **Special:** hits given, taken and blocked fill the gauge. A full gauge unlocks the hero's special, which opens with a cut-in. Pressed right after `S` or toward + `S` lands, it connects.
 - **Signature feat:** every hero has a feat of their own (for example, three perfect parries for the Centurion). Doing it three times fills the special gauge at once.
 - **Execution:** win a round with a heavy attack and the loser is left open for a finisher with `D` or `↓` + `D`. Every hero has two of their own.
 - **Win screen:** when a match ends, the winner does their own victory move and you choose Rematch, Change hero or Main menu. Nothing restarts by itself.
@@ -65,7 +78,7 @@ Factions share a perk:
 
 - **Heavy Hitters:** slow on their feet, the slowest attacks and the biggest hits. A hit does not stop the end of a big swing, and throws slam opponents into the arena wall and leave them dazed.
 - **Grapplers:** faster, longer grabs that are harder to break, and throws and grab strikes that hurt more.
-- **Ranged:** back + heavy launches a projectile.
+- **Ranged:** away + heavy launches a projectile.
 - **Skirmishers:** the quickest attacks, short reach, and dashes that recharge fast.
 
 ## Playing online
