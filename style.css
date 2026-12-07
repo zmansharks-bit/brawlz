@@ -1505,6 +1505,10 @@ body.keys #optControls { display: none; }
 }
 @media (max-height: 470px) {
   .home-col { width: 260px; }
+  /* phones: two columns, so every row stays big enough to tap */
+  #home:not([data-sub="options"]) .home-col { width: 440px; }
+  #home:not([data-sub="options"]) #homeMenu { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; align-items: center; }
+  #homeMenu button:not(.quiet) + .quiet { margin-top: 0; }
   #home .logo { font-size: clamp(40px, 14vh, 58px); }
   #home .logo-sub { display: none; }
   #home .rows { margin-top: 14px; }
@@ -1819,7 +1823,6 @@ img.flag {
   .cpu-level,
   .stepper { height: 40px; }
   .cpu-level button { width: 60px; padding: 0; font-size: 16px; }
-  #tutCourse button { width: auto; padding: 0 12px; white-space: nowrap; }
   .stepper { width: 190px; padding-left: 0; }
   #storyProg { font-size: 18px; }
 }

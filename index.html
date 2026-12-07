@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,600;0,700;0,800;1,700;1,800;1,900&display=swap">
 
-  <link rel="stylesheet" href="style.css?v=96">
+  <link rel="stylesheet" href="style.css?v=97">
   <script src="https://unpkg.com/peerjs@1.5.1/dist/peerjs.min.js"></script>
 </head>
 <body>
@@ -91,6 +91,7 @@
           <button id="mCpu" type="button" data-nav>Versus CPU</button>
           <button id="mStory" type="button" data-nav>Story</button>
           <button id="mTutorial" type="button" data-nav>Tutorial</button>
+          <button id="mHeroTut" type="button" data-nav>Hero Tutorials</button>
           <button id="mTraining" type="button" data-nav>Training</button>
           <button id="mHeroes" type="button" data-nav>Heroes</button>
           <button id="mHow" class="quiet" type="button" data-nav>Controls</button>
@@ -177,9 +178,6 @@
           <button id="storyGo" class="go primary" type="button" data-nav>Begin</button>
         </div>
         <div class="act act-tutorial">
-          <div class="cpu-level" id="tutCourse" role="group" aria-label="Course" tabindex="0" data-nav>
-            <button type="button" tabindex="-1" data-course="all">General</button><button type="button" tabindex="-1" data-course="hero">This hero</button>
-          </div>
           <button id="tutorialBtn" class="go primary" type="button" data-nav>Start</button>
         </div>
         <div class="act act-training">
@@ -361,6 +359,6 @@
     </div>
   </div>
 
-  <script src="script.js?v=96"></script>
+  <script src="script.js?v=97"></script>
 </body>
 </html>

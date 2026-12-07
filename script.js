@@ -5499,18 +5499,12 @@ const tutSteps = () => (game.tut.course === 'all' ? TUT_COURSES.all.steps : game
 const tutPlace = () => clamp(localStorage.getItem('sb_tut_at') | 0, 0, TUT_COURSES.all.steps.length - 1);
 /* the first lessons use plain attacks only */
 const tutPlain = () => game.tut.course === 'all' && game.tut.i < TUT_COURSES.all.steps.findIndex(S => S.k === 'arrow');
-/* the course picked on the hero screen. It moves on to the hero's own when the general one is finished */
-let tutCourse = TUT_COURSES[localStorage.getItem('sb_course')] ? localStorage.getItem('sb_course') : 'all';
-function setCourse(id) {
-  tutCourse = id;
-  localStorage.setItem('sb_course', id);
-  for (const b of $('tutCourse').children) { b.classList.toggle('on', b.dataset.course === id); b.setAttribute('aria-pressed', b.dataset.course === id); }
-}
+let tutCourse = 'all'; /* Tutorial on the main menu is the general one, Hero Tutorials the hero's own */
 function tutLeave() {
   const all = game.tut.course === 'all', who = CHAR[game.players[0].c].name;
   menuMode = 'tutorial';
   leaveGame('heroes');
-  if (all) { localStorage.setItem('sb_tut_at', 0); setCourse('hero'); }
+  if (all) { localStorage.setItem('sb_tut_at', 0); tutCourse = 'hero'; }
   menuMsg(all ? 'General tutorial done. Next: what your hero does differently.' : `${who} done. Pick another hero, or fight the Easy CPU.`);
   focusStop(all ? $('tutorialBtn') : heroCard(selectedChar));
 }
@@ -16149,7 +16143,7 @@ let cpuLosses = 0; /* matches lost in a row to the Normal or Hard CPU */
 function matchDone() { try { localStorage.removeItem('sb_new'); } catch (e) { /* private mode */ } }
 const previews = [];
 const SCREENS = ['loading', 'home', 'heroes', 'saga', 'lobby'];
-const MODE_NAME = { friend: 'Play a Friend', cpu: 'Versus CPU', story: 'Story', tutorial: 'Tutorial', training: 'Training', browse: 'Heroes' };
+const MODE_NAME = { friend: 'Play a Friend', cpu: 'Versus CPU', story: 'Story', tutorial: 'Hero Tutorials', training: 'Training', browse: 'Heroes' };
 const FAC_ORDER = ['heavy', 'grappler', 'ranged', 'skirmisher', 'brawler'];
 const MENU_ARENA = 'gate'; /* the arena shown behind the menus */
 let curScreen = 'loading';
@@ -16341,7 +16335,7 @@ function menuNav(e) {
   if (!shown(el)) el = null;
   if (dx || dy) document.body.classList.add('nav');
   if (!el) { focusStart(); return true; }
-  const card = el.classList.contains('card'), map = el.classList.contains('map-step'), setting = map || el.id === 'cpuLevel' || el.id === 'tutCourse' || el.id === 'foeStep';
+  const card = el.classList.contains('card'), map = el.classList.contains('map-step'), setting = map || el.id === 'cpuLevel' || el.id === 'foeStep';
 
   if (enter) {
     if (card) selectChar(el.dataset.id);
@@ -16354,7 +16348,6 @@ function menuNav(e) {
     selectChar(previews[(i + dx + n) % n].p.c);
     focusStop(heroCard(selectedChar));
   } else if (dx && el.id === 'cpuLevel') stepLevel(dx);
-  else if (dx && el.id === 'tutCourse') { const b = $('tutCourse').children[Object.keys(TUT_COURSES).indexOf(tutCourse) + dx]; if (b) b.click(); }
   else if (dx && el.id === 'foeStep') stepFoe(dx);
   else if (dx && el.id === 'dumStep') stepDummy(dx);
   else if (dx && el.dataset.tr) stepTrain(el.dataset.tr, dx);
@@ -16774,11 +16767,12 @@ function buildMenu() {
   const go = (id, fn) => $(id).addEventListener('click', () => { Sound.init(); fn(); });
 
   /* main menu */
-  for (const id of ['mFriend', 'mCpu', 'mStory', 'mTutorial', 'mTraining', 'mHeroes']) $(id).addEventListener('click', () => { homeLast = id; });
+  for (const id of ['mFriend', 'mCpu', 'mStory', 'mTutorial', 'mHeroTut', 'mTraining', 'mHeroes']) $(id).addEventListener('click', () => { homeLast = id; });
   go('mFriend', () => { openHeroes('friend'); firstGameCard(); });
   go('mCpu', () => { openHeroes('cpu'); firstGameCard(); });
   go('mStory', () => { openHeroes('story'); firstGameCard(); });
-  go('mTutorial', () => openHeroes('tutorial'));
+  go('mTutorial', () => { goFullscreen(); tutCourse = 'all'; startTutorial(); });
+  go('mHeroTut', () => openHeroes('tutorial'));
   go('mTraining', () => { openHeroes('training'); firstGameCard(); });
   go('mHeroes', () => openHeroes('browse'));
   go('mHow', () => openSheet('controlsGuide'));
@@ -16859,9 +16853,7 @@ function buildMenu() {
   $('winMenu').addEventListener('click', () => leaveGame('home'));
 
   /* tutorial */
-  for (const b of $('tutCourse').children) b.addEventListener('click', () => setCourse(b.dataset.course));
-  setCourse(tutCourse);
-  go('tutorialBtn', () => { goFullscreen(); menuMsg(''); startTutorial(); });
+  go('tutorialBtn', () => { goFullscreen(); menuMsg(''); tutCourse = 'hero'; startTutorial(); });
 
   setupTraining(go);
 
