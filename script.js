@@ -14,7 +14,7 @@ const W = 960, H = 540, GROUND = 462;
 const TICK_MS = 1000 / 60;
 /* the fight runs a little slower than the screen refresh so moves are easier to read and react to */
 const GAME_SPEED = 0.8, SIM_MS = TICK_MS / GAME_SPEED;
-const PEER_PREFIX = 'brawlz-duel-v7-';
+const PEER_PREFIX = 'brawlz-duel-v8-';
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const BASE_HP = 150;
 const GRAVITY = 0.8, MOVE_SPEED = 4.6, JUMP_V = 15.5;
@@ -2528,8 +2528,9 @@ function simStep() {
   else if (g.trailer) trailerStep(g);
   else if (g.train) trainStep(g);
   else if (g.mode === 'practice') updateAI(g.ai, P[1], P[0], g.inputs[1]);
-  updatePlayer(P[0], g.inputs[0], P[1], ctrl);
-  updatePlayer(P[1], g.inputs[1], P[0], ctrl);
+  const one = equalFirst(g); /* who moves and hits first: online it takes turns, so ties are shared. Offline it is always player 1 */
+  updatePlayer(P[one], g.inputs[one], P[1 - one], ctrl);
+  updatePlayer(P[1 - one], g.inputs[1 - one], P[one], ctrl);
   if (g.train) trainHold(g);
   if (g.phase === PHASE.INTRO && g.round === 1) introWalk(g);
   for (const p of P) {
@@ -2544,8 +2545,8 @@ function simStep() {
   for (const p of P) if (p.gho) updateGhost(p, P[1 - p.idx]);
 
   if (g.phase === PHASE.FIGHT) {
-    checkHits(P[0], P[1]);
-    checkHits(P[1], P[0]);
+    checkHits(P[one], P[1 - one]);
+    checkHits(P[1 - one], P[one]);
     for (const p of P) if (p.gho && g.phase === PHASE.FIGHT) ghostContact(p, P[1 - p.idx]);
     /* a blow that just decided the round also stops everything still in the air */
     if (g.story) updateProjs();
@@ -3851,8 +3852,19 @@ const sand = (s, x, n = 8, y = 0) => {
 
 /* the Centurion's fist with the thumb out: a = 0 sideways, a quarter turn = down. d is the side it points to */
 function drawThumb(c, x, y, a, d) {
-  for (const [col, w, r] of [[INK, 10, 10.4], ['#f0c79c', 6.4, 8.4]]) { blob(c, x, y, r, r * 0.9, col, 0); strokeLine(c, x, y, x + d * Math.cos(a) * 19, y + Math.sin(a) * 19, col, w); }
-  for (let i = -1; i < 2; i++) strokeLine(c, x + i * 4, y - 4, x + i * 4, y + 3, INK, 1.2);
+  c.save(); c.translate(x, y); c.scale(d * 0.85, 0.85); c.rotate(a - Math.PI / 2); c.lineJoin = c.lineCap = 'round'; c.strokeStyle = INK;
+  const skin = '#ffc93c', dark = '#e79a1c';
+  /* back of the hand running into a thick thumb that points down */
+  c.beginPath(); c.moveTo(-11, -9); c.quadraticCurveTo(-4, -13, 5, -12); c.lineTo(7, 7);
+  c.quadraticCurveTo(2, 10, 2.5, 15); c.quadraticCurveTo(3, 22, -1.5, 22); c.quadraticCurveTo(-5, 22, -5.5, 17); c.quadraticCurveTo(-6, 11, -11, 6); c.closePath();
+  c.fillStyle = skin; c.lineWidth = 3.4; c.stroke(); c.fill();
+  /* four curled fingers, one above the other */
+  for (let i = 0; i < 4; i++) {
+    const w = [10, 12.5, 13, 12][i], y0 = -13 + i * 5.3;
+    c.beginPath(); c.roundRect(1.5, y0, w, 5.6, 2.8); c.fillStyle = skin; c.lineWidth = 3; c.stroke(); c.fill();
+  }
+  for (let i = 0; i < 4; i++) { const w = [10, 12.5, 13, 12][i], y0 = -13 + i * 5.3; c.beginPath(); c.roundRect(1.5, y0, w, 5.6, 2.8); c.fillStyle = skin; c.fill(); c.strokeStyle = dark; c.lineWidth = 1.1; c.stroke(); }
+  c.restore();
 }
 /* a block of stone from a catapult */
 function drawStone(c, x, y, rot, k = 1) {
@@ -4629,7 +4641,7 @@ function updateGrab(p, inp, opp, dir, down) {
   const front = { x: p.x + p.f * 30, y: p.y - 70 };
   if (gp === GP.HOLD) {
     placeHeld(p, opp);
-    if (t <= techWin(p) && opp.bg > 0) { techBreak(p, opp, false); return; }
+    if (t <= techWin(p) && (opp.bg > 0 || equalBreak(opp))) { techBreak(p, opp, false); return; }
     /* the grabber picks: the grab key again = their own strike, an arrow key = a throw to that side */
     if (p.bg > 0) { p.bg = 0; p.gch = 3; }
     else if (p.gch !== 3 && dir) p.gch = dir === p.f ? 1 : 2;
@@ -6754,6 +6766,7 @@ async function updateLinkInfo() {
     if (!pair || !game) return;
     const rtt = pair.currentRoundTripTime;
     game.link = rtt != null ? `${Math.round(rtt * 1000)} MS` : '';
+    if (rtt != null) equalWire(game, rtt * 1000);
   } catch (e) { /* 통계 미지원 브라우저 */ }
 }
 
@@ -6862,7 +6875,8 @@ function onHostData(d) {
     }
     case 'i':
       if (game) {
-        const inp = game.inputs[1];
+        const inp = friendInput(game, d);
+        if (!inp) break;
         inp.l = !!d.l; inp.r = !!d.r; inp.f = !!d.f; inp.b = !!d.b; inp.j = !!d.j; inp.a = !!d.a; inp.d = !!d.d; inp.s = !!d.s; inp.u = !!d.u;
         inp.jc = d.jc | 0; inp.ac = d.ac | 0; inp.dc = d.dc | 0; inp.sc = d.sc | 0; inp.uc = d.uc | 0; inp.g = !!d.g; inp.gc = d.gc | 0; inp.dx = Math.sign(d.dx | 0);
         inp.ah = d.ah == null ? -1 : d.ah | 0; inp.uh = d.uh == null ? -1 : d.uh | 0;
@@ -6985,6 +6999,8 @@ function broadcastState() {
   if (g.players.some(p => p.gho)) m.gh = g.players.map(packGhost); /* only while a ghost is out */
   packWhy(g, m);
   if (g.wf) m.wf = g.wf;
+  if (g.slowNet) m.sl = 1; /* only past the limit of equal timing */
+  equalSent(g);
   netSend(m);
   g.pending = [];
 }
@@ -7000,13 +7016,117 @@ function applyState(d) {
     if (g.seen.size > 2000) g.seen.clear();
   }
   if (d.f <= g.lastF) return;
-  g.lastF = d.f;
+  g.lastF = d.f; g.slowNet = d.sl === 1;
   const newRound = d.rd !== g.round;
   g.phase = d.ph; g.pt = d.pt; g.round = d.rd; g.winner = d.w; g.wf = readWall(d.wf);
   d.p.forEach((a, i) => { unpackPlayer(g.players[i], a); unpackGhost(g.players[i], d.gh && d.gh[i]); });
   g.projs = (d.pj || []).map(([k, x, y, vx, vy, o, life, spc]) => ({ kind: PROJ_KINDS[k] || 'arrow', x, y, vx, vy, owner: g.players[o] || g.players[0], life, spc }));
   readWhy(g, d);
   if (newRound) for (const p of g.players) { p.rx = p.x; p.ry = p.y; p.rz = p.z; p.hpLag = p.hp; p.trails = {}; p.trailAf = -1; }
+}
+
+/* ----------------------------- equal online timing -----------------------------
+ * The host runs the fight, so the host's keys would act at once, while the friend's keys travel there and the result travels back.
+ * To make it equal, the host's own keys wait as long as that round trip takes. The host measures it: the friend names the newest
+ * fight step on their screen, and the host knows when it sent that step. Offline play never comes here. */
+const EQ_CAP = 140; /* ms: the longest the host's keys ever wait. Past it the fight stays playable, but the host is ahead, and the screen says so */
+const EQ_SPARE = 45; /* ms the friend's answer may take on top of the browser's own ping, so a friend who answers late on purpose gains little */
+const EQ_SIDES = ['l', 'r', 'f', 'b'];
+/* hold: how long the host's keys wait now. own, friend: key changes not used yet. sent: when each step left. trips: the last round trips. ping: the browser's */
+const equalOf = g => g.eq || (g.eq = { hold: 0, raw: 0, over: 0, own: [], told: '', friend: [], n: 0, shown: -1, sent: [], trips: [], ping: [] });
+
+/* a key changed: the guest sends it at once instead of with the next step, the host notes the moment. Once per key event, after all of it is done */
+let inputWait = false;
+function inputMoved() {
+  if (inputWait || !game || (game.mode !== 'host' && game.mode !== 'client')) return;
+  inputWait = true;
+  queueMicrotask(() => {
+    inputWait = false;
+    if (!game) return;
+    if (game.mode === 'client') sendInput(game, false); else if (game.mode === 'host') holdInput(game);
+  });
+}
+
+/* guest: messages can overtake each other on the way, so each one is numbered */
+let inputSeq = 0;
+function sendInput(g, step) {
+  const now = JSON.stringify(localInput);
+  if (!step && now === g.told) return;
+  g.told = now;
+  const m = { t: 'i', ...localInput, n: ++inputSeq };
+  if (step && g.drawnF >= 0) { m.e = g.drawnF; m.w = Math.round(performance.now() - g.drawnT); } /* the step on screen, and for how long already */
+  netSend(m);
+}
+function equalDrawn(g) {
+  if (g.drawnF !== g.lastF) { g.drawnF = g.lastF; g.drawnT = performance.now(); }
+}
+
+/* host: the friend's keys. Returns a fresh input to fill in, or null for a message that came too late */
+function friendInput(g, d) {
+  const q = equalOf(g), now = performance.now(), n = d.n | 0, e = d.e | 0;
+  if (n <= q.n) return null;
+  q.n = n;
+  const s = q.sent[e & 255];
+  if (d.e != null && e > q.shown && s && s[0] === e) {
+    q.shown = e;
+    q.trips.push(clamp(now - s[1] - clamp(+d.w || 0, 0, 50), 0, 1000));
+    if (q.trips.length > 60) q.trips.shift();
+    q.raw = [...q.trips].sort((a, b) => a - b)[q.trips.length >> 1]; /* the middle one: a single late message changes nothing */
+  }
+  const i = newInput();
+  q.friend.push({ t: now, i });
+  if (q.friend.length > 120) q.friend.splice(0, 60);
+  return i;
+}
+function equalSent(g) { equalOf(g).sent[g.frame & 255] = [g.frame, performance.now()]; }
+function equalWire(g, ms) {
+  const q = equalOf(g);
+  q.ping.push(ms);
+  if (q.ping.length > 3) q.ping.shift();
+}
+
+/* host: note the host's own keys with the moment they changed */
+function holdInput(g) {
+  const q = equalOf(g), now = JSON.stringify(localInput);
+  if (now === q.told) return;
+  q.told = now;
+  q.own.push({ t: performance.now(), i: { ...localInput } });
+}
+
+/* Use every key change that is due, in order. A direction that changed in this step keeps it for the whole step, so a quick tap is never swallowed */
+function takeInputs(list, inp, due) {
+  const was = { ...inp };
+  while (list.length > 1 && list[1].t < due - 250) list.shift(); /* left over from a frozen page */
+  while (list.length && list[0].t <= due) {
+    const i = list[0].i;
+    if (EQ_SIDES.some(k => inp[k] !== was[k] && i[k] !== inp[k])) break;
+    Object.assign(inp, i);
+    list.shift();
+  }
+}
+
+/* a tie goes to the host in one step and to the friend in the next. Offline it stays with player 1 */
+const equalFirst = g => (g.mode === 'host' ? g.frame & 1 : 0);
+/* whoever moves second would have their D to break free seen one step later: look at the key itself */
+function equalBreak(opp) {
+  if (game.mode !== 'host' || game.phase !== PHASE.FIGHT) return false;
+  const n = game.inputs[opp.idx].gc;
+  if (n === opp.lgc) return false;
+  opp.lgc = n;
+  return true;
+}
+
+/* host, before every step */
+function equalTick(g) {
+  const q = equalOf(g), now = performance.now(), trip = q.ping.length ? Math.min(q.raw, Math.max(...q.ping) + EQ_SPARE) : q.raw;
+  /* the wait follows the connection slowly during a fight (about 10 ms a second) and quickly between rounds */
+  const by = g.phase === PHASE.FIGHT ? 0.2 : 2;
+  q.hold += clamp(Math.min(trip, EQ_CAP) - q.hold, -by, by);
+  q.over = clamp(q.over + (trip > EQ_CAP + 20 ? 1 : -1), 0, 144);
+  g.slowNet = q.over > (g.slowNet ? 0 : 143); /* three seconds too slow shows the note, three good ones clear it */
+  holdInput(g);
+  takeInputs(q.own, g.inputs[0], now - q.hold);
+  takeInputs(q.friend, g.inputs[1], now);
 }
 
 function onDisconnect(msg) {
@@ -7030,6 +7150,7 @@ function pressCounter(k) {
   else if (k === 's') localInput.sc++;
   else if (k === 'u') { localInput.uc++; localInput.uh = arrowBits(localInput); }
   else if (k === 'g') localInput.gc++;
+  inputMoved();
 }
 
 function refreshInput() {
@@ -7038,6 +7159,7 @@ function refreshInput() {
     if (held && !localInput[k]) pressCounter(k);
     localInput[k] = held;
   }
+  inputMoved();
   for (const el of padButtons) el.classList.toggle('on', padHeld[el.dataset.k] || mouseHeld[el.dataset.k]);
 }
 
@@ -14253,6 +14375,7 @@ function drawHUD(c) {
     c.restore();
   }
   if (g.link) hudText(c, g.link, W / 2, 105, `700 13px ${HEAD}`, null, true);
+  if (g.slowNet) hudText(c, g.me === 0 ? 'SLOW CONNECTION: YOU ACT SOONER' : 'SLOW CONNECTION: YOUR FRIEND ACTS SOONER', W / 2, 122, `700 13px ${HEAD}`, null, true);
 }
 
 function drawStoryHUD(c) {
@@ -15885,14 +16008,14 @@ function gameTick() {
       storyStep();
     } else if (g.mode === 'host' || g.mode === 'practice') {
       for (const p of g.players) { p.ox = p.x; p.oy = p.y; if (p.gho) p.gho.ox = p.gho.x; }
-      Object.assign(g.inputs[0], localInput);
+      if (g.mode === 'host') equalTick(g); else Object.assign(g.inputs[0], localInput);
       simStep();
       if (g.tut && g.tut.exit) { tutLeave(); return; }
       if (g.mode === 'host') broadcastState();
       else g.pending.length = 0;
       if (g.mode === 'host' && performance.now() - g.lastRecv > NET_TIMEOUT) onDisconnect('Connection lost.');
     } else {
-      netSend({ t: 'i', ...localInput });
+      sendInput(g, true);
       if (performance.now() - g.lastRecv > NET_TIMEOUT) onDisconnect('Connection lost.');
     }
   } catch (err) {
@@ -15907,6 +16030,7 @@ function frame(ts) {
   const k = dt / TICK_MS;
   pollGamepad();
   if (game) {
+    if (game.mode === 'client') equalDrawn(game);
     acc += dt;
     let steps = 0;
     while (acc >= SIM_MS && steps < 5 && game) { gameTick(); acc -= SIM_MS; steps++; }
