@@ -7144,7 +7144,7 @@ function onHostData(d) {
       break;
     }
     case 'god':
-      if (game) startGod(d.p ? 1 : 0, clamp(d.s | 0, 1, 12000));
+      if (game) startGod(d.p ? 1 : 0, clamp(d.s | 0, 1, 20000));
       break;
     case 'i':
       if (game && !game.god) {
@@ -7222,7 +7222,7 @@ function onClientData(d) {
       }
       break;
     case 'god':
-      if (game) startGod(d.p ? 1 : 0, clamp(d.s | 0, 1, 12000));
+      if (game) startGod(d.p ? 1 : 0, clamp(d.s | 0, 1, 20000));
       break;
     case 's':
       if (game && !game.god) applyState(d);
