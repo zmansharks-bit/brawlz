@@ -1569,7 +1569,7 @@ const HERO_TOOL = {
   } },
   /* whirls one axe over his head on the cord, throws it, and hauls in whatever the beard catches */
   zhangfei: { t: 30, dmg: 5, from: {
-    name: 'Mooring Line', total: 60, noWeak: true, cord: { spin: [6, 25], out: [26, 38], len: 98, back: 52 }, legBase: STANCE,
+    name: 'Mooring Line', total: 60, noWeak: true, cord: { spin: [6, 25], out: [26, 38], len: 160, back: 52 }, legBase: STANCE,
     legs: [[6, 22, 0, -22, 0], [24, 22, 0, -24, 0], [30, 34, 0, -34, 0], [40, 32, 0, -34, 0], [50, 36, 0, -24, 0]], dip: [[6, 6], [24, 8], [30, 12], [50, 16]], lean: [[6, -0.08], [24, -0.16], [30, 0.2], [39, 0.2], [48, -0.34], [54, -0.2]],
     main: [[6, 4, -42, -0.4], [24, 0, -42, -0.4], [26, -16, -34, -0.4], [30, 36, -24, 0], [39, 38, -26, 0], [47, -2, 12, 0], [53, 12, 14, 0]],
     off: [[6, -16, 18, -2.2], [30, -26, 10, -2.4], [39, 30, 8, -1.4], [47, 14, 12, -1.4], [53, -8, 16, -2]],
@@ -3449,8 +3449,8 @@ function damage(att, def, h, pt) {
         def.hit = Math.max(def.hit, Math.min(need, 80));
         if (def.sl) { def.sl = 2; def.hit = Math.min(def.hit, Math.max(12, need)); } /* one light for a parried heavy, then they can block again */
         if (need > 0) def.vx = dir * Math.min(h.kb, 2); /* and they are not knocked out of reach */
-        /* hauled in on the cord. They can move 4 steps before he can */
-        if (h.pull && def.hp > 0) { def.hit = amv.total - att.af - 4; if (Math.abs(def.x - att.x) > h.pull) { def.tow = 10; def.towX = att.x + dir * h.pull; } }
+        /* hauled in on the cord, and stunned for as long as it takes him to wind it in and land one light, with 10 steps to spare */
+        if (h.pull && def.hp > 0) { def.hit = amv.total - att.af + firstActive(CHAR[att.c].attack) + 10; if (Math.abs(def.x - att.x) > h.pull) { def.tow = 10; def.towX = att.x + dir * h.pull; } }
       }
       if (h.stun) def.hit = Math.max(def.hit, h.stun);
     }
@@ -5582,7 +5582,7 @@ function aiTool(me, o, dist, guarded, ai) {
     /* they are swinging. The Hard one stops holding it out once two of its last three capes were grabbed */
     case 'matador': return dist < 120 && o.af >= 0 && o.mv !== 's' && moveOf(o).hits.length > 0 && !(AI_LEVELS[ai.lvl].habit && (ai.cgl || []).reduce((n, v) => n + v, 0) >= 2);
     case 'lubu': return dist > 80 && dist < 260 && o.st !== ST.HIT && o.st !== ST.DOWN && (!o.g || run);
-    case 'zhangfei': return dist > 110 && dist < 180 && o.g && o.st !== ST.DOWN && o.st !== ST.HIT;
+    case 'zhangfei': return dist > 110 && dist < 235 && o.g && o.st !== ST.DOWN && o.st !== ST.HIT;
   }
   return false;
 }
@@ -5662,7 +5662,7 @@ const AIR_GRAB_STEP = { k: 'airg', t: 'Air grab', n: 1, d: 'When the dummy jumps
 const HERO_STEPS = {
   liubei: [{ k: 'chain', n: 1, d: 'Your chain has 4 hits and the third is LOW. Land them all with {A}' }, { k: 'away', n: 1, d: 'Hold away and press {S} to flip over them and cut from behind.' }],
   guanyu: [{ k: 'stand', n: 1, atk: 1, d: 'When it swings, hold away and press {S} to take the hit and hit back.' }],
-  zhangfei: [{ k: 'away', n: 1, d: 'Hold away and press {S} to hook them in. Then grab with {D}' }, AIR_GRAB_STEP],
+  zhangfei: [{ k: 'away', n: 1, d: 'Hold away and press {S} to hook them in. Then hit them with {A}' }, AIR_GRAB_STEP],
   drunkfei: [{ k: 'light', t: 'Drunk', n: 3, d: 'Fighting makes you drunker. Drunker hits harder. Press {A}' }, { k: 'away', n: 1, d: 'Hold away and press {S} to throw a wine jar.' }, AIR_GRAB_STEP],
   caocao: [{ k: 'away', n: 1, d: 'Hold away and press {S} and arrows drop where they stand.' }, { k: 'chain', n: 1, d: 'Your chain goes high, mid, low by itself. Land it all with {A}' }],
   zhaoyun: [{ k: 'tow', n: 1, d: 'Hold toward and press {S} to drag a blocker in close.' }, { k: 'away', n: 1, d: 'Hold away and press {S} to let a swing miss, then cut back.' }],
@@ -17295,7 +17295,7 @@ const GUIDE = {
     play: 'Hook them in, then grab.',
     sp: 'Red. Dazes anyone near who does not jump or dash',
     sig: 'Land 3 grabs',
-    tips: ['AWAY and {S} hooks them in. Then press {D}.', '{D} in the air catches a jumper.'],
+    tips: ['AWAY and {S} hooks them in from far off and stuns them. Then press {A}.', '{D} in the air catches a jumper.'],
   },
   drunkfei: {
     play: 'Drunk bar fighter. Stumble in, punch, throw.',

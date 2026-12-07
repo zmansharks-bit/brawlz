@@ -63,7 +63,7 @@ On phones and tablets a touch pad appears: a floating stick on the left and atta
   - Medjay: cannot be hit while the air ripples, then cuts back in. Wait and block.
   - Highlander: takes one hit and answers with a bigger one. Grab him, or block.
   - Halberdier: holds out the point, which hits harder if you jump or charge onto it. Stay back or block.
-  - Berserker: throws an axe on a cord and pulls you in. Duck, block or jump.
+  - Berserker: throws an axe on a cord, pulls you in and stuns you for one light. Duck, block or jump.
   - Matador: holds out a cape. Hit it and he cuts you, grab him and he cannot break free, or wait until it drops.
   - Enforcer, Reveler, Deadeye, Calavera and Centurion: a puck, an amphora, an arrow, a dart, and archers in the crowd.
 - **The Shinobi's smoke bomb:** his special hides him for 6 seconds. Two attacks that land do extra damage and end it. Or he can grab: two more shinobi stab you and leave their swords in, which costs a little more health for 6 seconds. Duck or jump the grab, because you cannot break free of it. Watch for the sand he kicks up: any hit ends the smoke at once.
