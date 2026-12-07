@@ -17,6 +17,10 @@ Play it: https://zmansharks-bit.github.io/stick_brawl/
 | **Training** | A practice dummy that gets its health back after your combo. Make it stand, block, attack or fight back, fill the special gauge, and practise executions. |
 | **Heroes** | The roster by faction, with each hero's playstyle, move list and tips. |
 
+There are 21 maps: the colosseum, the harbour, the forum, an Egyptian outpost and a northern fort at different hours, and one each for Japan, Scotland, Norway, Greece, Switzerland, England, Canada, Spain and Mexico. Pick one before a CPU match or when you create a room, or leave it on Random.
+
+Win a match with a throw close to the wall and the loser goes over it. After a loss, the win screen says what hurt you most.
+
 Every hero has a second colour. Win that hero's story to unlock it.
 
 On the first visit a short intro trailer plays after the loading screen. Skip it with the Skip button, Esc, Enter or Space. It can be replayed from Options with "Watch intro".
