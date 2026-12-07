@@ -1,7 +1,7 @@
 {
-  "name": "Brawlz · Arena of Nations",
+  "name": "Brawlz",
   "short_name": "Brawlz",
-  "description": "Real-time 1v1 stickman duels in the Arena of Nations: nine heroes, a story for each, and online matches with a friend.",
+  "description": "Real-time 1v1 stickman duels in the Arena of Nations: 9 heroes, a story for each, and online matches with a friend.",
   "lang": "en",
   "start_url": "./",
   "scope": "./",

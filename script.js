@@ -1741,8 +1741,9 @@ function damage(att, def, h, pt) {
   emit({ k: 'hit', x: r1(pt.x), y: r1(pt.y), d: dmg, t: def.idx, hv: dmg >= 18 ? 1 : 0, a: armored ? 1 : 0, w: h.weak ? 1 : 0, g: def.grunt ? 1 : 0, fin, c: att.c, m: h.mix || 0, pu: pun, la: def.lau && def.jg === 0 && h.launch && !armored ? 1 : 0 });
   if (duelHit && att.af >= 0 && att.sgA !== att.an) {
     const seqA = CHAR[att.c].chainSeq;
-    if (att.mv === 'n3' && h.hv) { att.sgA = att.an; sigGain(att, 'heavy'); }
-    else if (seqA && att.cs === seqA.length - 1) { att.sgA = att.an; sigGain(att, 'chain'); }
+    const ends = seqA && att.cs === seqA.length - 1;
+    if (att.mv === 'n3' && h.hv && !(ends && SIG[att.c].on === 'chain')) { att.sgA = att.an; sigGain(att, 'heavy'); }
+    else if (ends) { att.sgA = att.an; sigGain(att, 'chain'); }
   }
 
   if (def.hp <= 0 && g.mode === 'story') {
@@ -2527,21 +2528,22 @@ const AI_LEVELS = {
 
 /* ----------------------------- tutorial -----------------------------
  * A guided practice fight against a dummy. Each step waits until the player has done the thing n times.
- * {A} {S} {D} are the light, heavy and grab buttons (key names on a keyboard, button names on a phone). */
+ * Keep every line short enough for one row of the panel. {A} {S} {D} are the light, heavy and grab buttons (key names on a
+ * keyboard, button names on a phone), {<} {>} {^} {v} the arrow keys; anything else in braces is written on the cap as it is. */
 const TUT_STEPS = [
-  { k: 'move', t: 'Move', n: 1, d: 'Walk with ← and →. Walk up to the dummy.', dt: 'Push the stick left or right to walk. Walk up to the dummy.' },
-  { k: 'dash', t: 'Dash', n: 2, d: 'Tap → twice quickly (or ← twice) to dash. A dash slips through attacks. Dash 2 times.', dt: 'Press Dash to dash the way you are holding the stick. A dash slips through attacks. Dash 2 times.' },
-  { k: 'jump', t: 'Jump and crouch', n: 2, d: 'Press ↑ to jump, then hold ↓ to crouch. Crouching ducks under HIGH attacks.', dt: 'Press Jump to jump, then pull the stick down to crouch. Crouching ducks under HIGH attacks.' },
-  { k: 'light', t: 'Light chain', n: 4, d: 'Press {A} to attack. Press {A} again as each swing ends to chain into the next hit. Land 4 hits.' },
-  { k: 'heavy', t: 'Heavy', n: 2, d: 'Press {S} for a heavy attack: slow to start, but it hits hard. Land 2.' },
-  { k: 'launch', t: 'Launcher', n: 2, d: 'Hold ↓ and press {S} for a launcher: it pops them into the air. Keep pressing {A} to juggle them before they land. Launch 2 times.', dt: 'Pull the stick down and press {S} for a launcher: it pops them into the air. Keep pressing {A} to juggle them before they land. Launch 2 times.' },
-  { k: 'feint', t: 'Feint', n: 2, d: 'Start a heavy with {S}, then press {D} before it swings to cancel it. A feint tricks your opponent into blocking. Do 2.' },
-  { k: 'block', t: 'Block', n: 3, d: 'Hold the arrow that points AWAY from the dummy to block. Start holding it just before the hit for a perfect block. Block 3 attacks.', dt: 'Hold the stick AWAY from the dummy to block. Start holding it just before the hit for a perfect block. Block 3 attacks.' },
-  { k: 'over', t: 'Overhead', n: 2, d: 'Watch the marker in front of an attacker. OVERHEAD comes down from above: block it standing, not crouching. Block 2.' },
-  { k: 'low', t: 'Low', n: 2, d: 'LOW attacks slip under a standing block. Hold ↓ and the away arrow together to block low. Block 2.', dt: 'LOW attacks slip under a standing block. Pull the stick down and away from the dummy (a diagonal) to block low. Block 2.' },
-  { k: 'grab', t: 'Grab', n: 2, d: 'Blocking does not stop a grab. Get close and press {D}. Once you have them, press {D} again for your strike, or hold ← or → to throw them that way. Grab 2 times.', dt: 'Blocking does not stop a grab. Get close and press {D}. Once you have them, press {D} again for your strike, or push the stick left or right to throw them that way. Grab 2 times.' },
-  { k: 'tech', t: 'Break free', n: 2, d: 'A red ! means a grab is coming. When the dummy grabs you, press {D} straight away to break free. Break 2 grabs.' },
-  { k: 'exec', t: 'Execution', n: 1, d: 'The dummy is almost beaten. Land a heavy ({S}) as the last hit, then walk up and press {D} to execute.' },
+  { k: 'move', t: 'Move', n: 1, d: 'Walk to the dummy with {<} {>}', dt: 'Walk to the dummy with the stick.' },
+  { k: 'dash', t: 'Dash', n: 2, d: 'Tap {>} twice to dash through attacks.', dt: 'Press {DASH} to dash through attacks.' },
+  { k: 'jump', t: 'Jump and crouch', n: 2, d: 'Press {^} to jump. Hold {v} to duck HIGH attacks.', dt: 'Press {JUMP} to jump. Stick down ducks HIGH attacks.' },
+  { k: 'light', t: 'Light', n: 4, d: 'Press {A} again as each swing ends to chain.' },
+  { k: 'heavy', t: 'Heavy', n: 2, d: '{S} is slow, but it hits hard.' },
+  { k: 'launch', t: 'Launcher', n: 2, d: 'Hold {v} and press {S} then {A} to juggle.', dt: 'Pull the stick down, press {S} then {A} to juggle.' },
+  { k: 'feint', t: 'Feint', n: 2, d: 'Press {S} then {D} before it swings.' },
+  { k: 'block', t: 'Block', n: 3, d: 'Hold the arrow away from the dummy. Start late to parry.', dt: 'Hold the stick away from the dummy. Start late to parry.' },
+  { k: 'over', t: 'Overhead', n: 2, d: 'Watch the marker. Block OVERHEAD standing up.' },
+  { k: 'low', t: 'Low', n: 2, d: 'Block LOW crouching: hold {v} and away.', dt: 'Block LOW crouching: hold the stick down and away.' },
+  { k: 'grab', t: 'Grab a blocker', n: 2, d: 'Up close press {D} then {D} to strike or {<} {>} to throw.', dt: 'Up close press {D} then {D} to strike or the stick to throw.' },
+  { k: 'tech', t: 'Break free', n: 2, d: 'A red ! warns you. When grabbed, press {D} at once.' },
+  { k: 'exec', t: 'Execute', n: 1, d: 'Land {S} as the last hit. Then walk up and press {D}' },
 ];
 
 function startTutorial() {
@@ -2630,48 +2632,64 @@ function tutSkip() {
   if (T.i >= TUT_STEPS.length - 1) T.exit = 1; else { T.ok = 1; }
 }
 
-function wrapText(c, text, maxW) {
-  const lines = [];
-  let cur = '';
-  for (const w of text.split(' ')) {
-    const t = cur ? cur + ' ' + w : w;
-    if (cur && c.measureText(t).width > maxW) { lines.push(cur); cur = w; } else cur = t;
+/* one row of text with key caps in it, written as {X}. Shrinks to fit maxW */
+function drawKeyText(c, text, x, y, maxW) {
+  const parts = text.split(/\s*(\{[^}]+\})\s*/).filter(Boolean).map(t => (t[0] === '{' ? { cap: t.slice(1, -1) } : { t }));
+  const gap = 7;
+  c.save();
+  c.translate(x, y); c.textBaseline = 'middle';
+  let w = -gap;
+  for (const p of parts) {
+    c.font = p.cap ? `800 18px ${HEAD}` : `600 20px ${HEAD}`;
+    p.w = p.cap ? capWidth(c, p.cap) : c.measureText(p.t).width;
+    w += p.w + gap;
   }
-  if (cur) lines.push(cur);
-  return lines;
+  const k = Math.min(1, maxW / w);
+  c.scale(k, k);
+  let at = 0;
+  for (const p of parts) {
+    if (p.cap) { c.font = `800 18px ${HEAD}`; drawCap(c, at, 0, p.w, p.cap); }
+    else { c.font = `600 20px ${HEAD}`; c.textAlign = 'left'; c.fillStyle = '#f6ecd0'; c.fillText(p.t, at, 1); }
+    at += p.w + gap;
+  }
+  c.restore();
+  return w * k;
 }
 
 function drawTutorial(c) {
   const T = game.tut, N = TUT_STEPS.length, S = TUT_STEPS[Math.min(T.i, N - 1)];
-  const K = FINE_POINTER ? { A: 'A', S: 'S', D: 'D' } : { A: 'Light', S: 'Heavy', D: 'Grab' };
+  const K = FINE_POINTER ? { A: 'A', S: 'S', D: 'D' } : { A: 'LIGHT', S: 'HEAVY', D: 'GRAB' };
   const done = T.fin || game.phase === PHASE.KO;
-  const text = done ? (fx.exec > 0 ? 'Executed! That is everything. Try a fight against the CPU on Easy next.' : 'Knocked out! (Land a heavy as the last hit to set up an execution.) Try a fight against the CPU on Easy next.')
-    : (FINE_POINTER ? S.d : S.dt || S.d).replace(/\{([ASD])\}/g, (m, k) => K[k]);
-  const bw = 600, bx = (W - bw) / 2, by = 112;
+  if (fx.exec > 0) T.exd = 1; /* they got the execution, so there is nothing left to say */
+  if (game.phase === PHASE.KO && game.pt < 80) return; /* the K.O. banner has the screen */
+  const text = done ? (T.exd ? '' : 'Finish with a heavy to set up an execution.')
+    : (FINE_POINTER ? S.d : S.dt || S.d).replace(/\{([ASD])\}/g, (m, k) => `{${K[k]}}`);
+  const bw = 600, bx = (W - bw) / 2, by = 112, pad = 18, bh = text ? 82 : 52;
   c.save();
-  c.font = `600 15px ${SANS}`;
-  const lines = wrapText(c, text, bw - 36), bh = 40 + lines.length * 20 + 8;
-  c.fillStyle = 'rgba(243,234,210,0.94)'; c.strokeStyle = INK; c.lineWidth = 2.5;
-  c.beginPath(); c.roundRect(bx, by, bw, bh, 10); c.fill(); c.stroke();
+  c.fillStyle = 'rgba(23,17,14,0.9)'; c.fillRect(bx, by, bw, bh);
+  c.fillStyle = '#d9ae3c'; c.fillRect(bx, by + bh - 3, bw, 3);
   c.textBaseline = 'alphabetic'; c.textAlign = 'left';
-  c.font = `800 23px ${HEAD}`; c.fillStyle = RED;
-  c.fillText(done ? 'Tutorial complete' : `${T.i + 1} / ${N}  ·  ${S.t}`, bx + 18, by + 26);
+  c.font = `italic 900 30px ${HEAD}`; c.fillStyle = '#f6ecd0';
+  c.fillText((done ? 'Tutorial complete' : S.t).toUpperCase(), bx + pad, by + 35);
   if (!done) {
-    /* progress pips for this step */
-    for (let i = 0; i < S.n; i++) {
-      c.beginPath(); c.arc(bx + bw - 22 - (S.n - 1 - i) * 18, by + 20, 6, 0, TAU);
-      c.fillStyle = i < T.c ? '#2e7d4f' : 'rgba(31,26,23,0.15)'; c.fill();
-      c.strokeStyle = INK; c.lineWidth = 1.5; c.stroke();
-    }
+    c.textAlign = 'right'; c.font = `700 18px ${HEAD}`; c.fillStyle = '#d9ae3c';
+    c.fillText(`${T.i + 1}/${N}`, bx + bw - pad, by + 31);
+    /* progress on this step */
+    for (let i = 0; i < S.n; i++) slantBox(c, bx + bw - pad - 64 - (S.n - 1 - i) * 22, by + 20, 18, 10, i < T.c ? '#d9ae3c' : 'rgba(246,236,208,0.2)');
   }
-  c.font = `600 15px ${SANS}`; c.fillStyle = INK;
-  lines.forEach((ln, i) => c.fillText(ln, bx + 18, by + 50 + i * 20));
-  if (FINE_POINTER && !done) { c.font = `700 11px ${SANS}`; c.fillStyle = 'rgba(31,26,23,0.5)'; c.textAlign = 'right'; c.fillText('Enter: skip this step', bx + bw - 4, by + bh + 14); }
+  const skip = FINE_POINTER && !done;
+  if (text) drawKeyText(c, text, bx + pad, by + 59, bw - pad * 2 - (skip ? 106 : 0));
+  if (skip) {
+    c.textBaseline = 'middle'; c.textAlign = 'right'; c.font = `700 16px ${HEAD}`; c.fillStyle = '#d9ae3c';
+    c.fillText('SKIP', bx + bw - pad, by + 60);
+    const sw = c.measureText('SKIP').width;
+    c.font = `800 15px ${HEAD}`;
+    const cw = capWidth(c, 'ENTER');
+    drawCap(c, bx + bw - pad - sw - 7 - cw, by + 59, cw, 'ENTER');
+  }
   if (T.ok > 0) {
-    const a = clamp(T.ok / 20, 0, 1);
-    c.globalAlpha = a; c.textAlign = 'center';
-    c.font = `italic 900 50px ${HEAD}`; c.lineWidth = 6; c.strokeStyle = PAPER_LIGHT; c.strokeText('Nice!', W / 2, by + bh + 54);
-    c.fillStyle = '#2e7d4f'; c.fillText('Nice!', W / 2, by + bh + 54);
+    c.globalAlpha = clamp(T.ok / 20, 0, 1);
+    drawSlab(c, 'GOOD', W / 2, by + bh + 40, 56);
   }
   c.restore();
 }
@@ -3717,24 +3735,16 @@ function probeNat() {
   });
 }
 
-function natText(r, who = 'Your') {
-  if (!r || r.kind === 'unknown') return '';
-  const v6 = r.v6 ? ' · IPv6 supported' : '';
-  if (r.kind === 'open') return `${who} network: direct connection likely${v6}`;
-  if (r.kind === 'symmetric') return `${who} network: direct connection unlikely (outside port keeps changing)${v6}`;
-  return `${who} network: direct connection unlikely (UDP is blocked)${v6}`;
+function natText(r) {
+  return r && isBadNat(r.kind) ? 'This network may block online play.' : '';
 }
 
-function p2pFailMsg(mine, theirs) {
-  if (isBadNat(mine) && isBadNat(theirs)) return 'Both devices are on networks that make a direct connection difficult. Connect one device to the other\'s hotspot, or try the same Wi-Fi.';
-  if (isBadNat(mine)) return 'This device\'s network is blocking direct connections. Switch to Wi-Fi or connect to the other device\'s hotspot.';
-  if (isBadNat(theirs)) return 'The other device\'s network is blocking direct connections. Ask them to switch to Wi-Fi or connect to this device\'s hotspot.';
-  return 'The devices could not connect directly. Have one side switch to Wi-Fi, or connect one device to the other\'s hotspot.';
+function p2pFailMsg() {
+  return 'Could not connect. Try the same Wi-Fi or a phone hotspot.';
 }
 
 function startNatProbe() {
   net.nat = null;
-  netInfo('Checking your network...');
   const role = net.role, code = net.code;
   const pr = probeNat().then(r => {
     if (net.role === role && net.code === code) { net.nat = r; netInfo(natText(r)); }
@@ -3754,15 +3764,8 @@ async function updateLinkInfo() {
     stats.forEach(s => { if (s.type === 'transport' && s.selectedCandidatePairId) pair = byId[s.selectedCandidatePairId]; });
     if (!pair) stats.forEach(s => { if (!pair && s.type === 'candidate-pair' && s.state === 'succeeded' && (s.nominated || s.selected)) pair = s; });
     if (!pair || !game) return;
-    const l = byId[pair.localCandidateId] || {}, r = byId[pair.remoteCandidateId] || {};
-    const types = [l.candidateType, r.candidateType];
-    const v6 = String(l.address || l.ip || '').includes(':');
-    let path;
-    if (types.includes('relay')) path = 'relay server';
-    else if (types.every(t => t === 'host')) path = v6 ? 'IPv6 direct' : 'same-network direct';
-    else path = 'hole-punched direct' + (v6 ? ' · IPv6' : '');
     const rtt = pair.currentRoundTripTime;
-    game.link = `Link: ${path}${rtt != null ? ` · ${Math.round(rtt * 1000)}ms` : ''}`;
+    game.link = rtt != null ? `${Math.round(rtt * 1000)} MS` : '';
   } catch (e) { /* 통계 미지원 브라우저 */ }
 }
 
@@ -3795,7 +3798,7 @@ function netClose() {
 
 function peerAvailable() {
   if (typeof Peer === 'undefined') {
-    menuMsg('Could not load PeerJS. Check your internet connection. (Practice mode still works)');
+    menuMsg('Online play did not load. Check your internet.');
     return false;
   }
   return true;
@@ -3806,15 +3809,16 @@ function hostRoom(retry) {
   if (!retry) net.hostTries = 0;
   const code = genCode();
   net.role = 'host'; net.code = code;
-  showLobby('Create Room', code, 'Connecting to server...', false);
+  showLobby(code, 'Connecting.', false);
   startNatProbe();
   const peer = new Peer(PEER_PREFIX + code, { debug: 1, config: { iceServers: ICE_SERVERS } });
   net.peer = peer;
-  const waitingMsg = 'Share the room code with your friend. Waiting for opponent...';
+  const waitingMsg = 'Waiting for your friend.';
   peer.on('open', () => {
     if (net.peer !== peer) return;
     lobbyMsg(waitingMsg);
     $('copyBtn').classList.remove('hidden');
+    if (navCtx() === 'lobby') focusStart();
   });
   peer.on('connection', conn => {
     if (net.peer !== peer) return;
@@ -3825,8 +3829,7 @@ function hostRoom(retry) {
     if (net.conn) { try { net.conn.close(); } catch (e) { /* ignore */ } }
     net.conn = conn;
     const theirs = conn.metadata && conn.metadata.nat;
-    lobbyMsg('Opponent is joining... connecting the devices directly.');
-    if (theirs) netInfo([natText(net.nat), natText({ kind: theirs, v6: !!conn.metadata.v6 }, 'Opponent')].filter(Boolean).join('\n'));
+    lobbyMsg('Friend found. Connecting.');
     conn.on('data', onHostData);
     const lost = (msg, lobbyText) => {
       if (net.conn !== conn) return;
@@ -3835,11 +3838,11 @@ function hostRoom(retry) {
       try { conn.close(); } catch (e) { /* ignore */ }
       lobbyMsg(lobbyText);
     };
-    conn.on('close', () => lost('Opponent left.', 'Opponent disconnected. The room is still open, so they can rejoin.'));
-    conn.on('error', err => lost('A connection error occurred.',
+    conn.on('close', () => lost('Your friend left.', 'Your friend dropped out. The room is still open.'));
+    conn.on('error', err => lost('Connection lost.',
       err && err.type === 'negotiation-failed'
-        ? p2pFailMsg(net.nat && net.nat.kind, theirs) + ' The room is still open.'
-        : 'A connection error occurred. The room is still open, so they can rejoin.'));
+        ? p2pFailMsg(net.nat && net.nat.kind, theirs)
+        : 'Connection failed. The room is still open.'));
   });
   peer.on('error', err => {
     if (net.peer !== peer) return;
@@ -3851,7 +3854,7 @@ function hostRoom(retry) {
     if (game) return;
     netClose();
     showScreen('heroes');
-    menuMsg('Could not create the room: ' + (err.type || err.message));
+    menuMsg('Could not create the room. Try again.');
   });
 }
 
@@ -3880,8 +3883,8 @@ function onHostData(d) {
       if (game && game.phase === PHASE.WIN) game.again = 1;
       break;
     case 'bye':
-      if (game) onDisconnect('Opponent left.');
-      else { net.conn = null; lobbyMsg('Opponent cancelled. Still waiting...'); }
+      if (game) onDisconnect('Your friend left.');
+      else { net.conn = null; lobbyMsg('Your friend left. The room is still open.'); }
       break;
   }
 }
@@ -3889,9 +3892,9 @@ function onHostData(d) {
 function joinRoom() {
   if (!peerAvailable()) return;
   const code = $('codeInput').value.toUpperCase().replace(/[^A-Z0-9]/g, '');
-  if (code.length !== 4) { menuMsg('Enter the 4-character room code.'); return; }
+  if (code.length !== 4) { menuMsg('Enter all 4 characters.'); return; }
   net.role = 'client'; net.code = code;
-  showLobby('Join Room', code, 'Connecting to server...', false);
+  showLobby(code, 'Connecting.', false);
   const natReady = startNatProbe();
   const peer = new Peer({ debug: 1, config: { iceServers: ICE_SERVERS } });
   net.peer = peer;
@@ -3903,7 +3906,7 @@ function joinRoom() {
   };
   peer.on('open', async () => {
     if (net.peer !== peer) return;
-    lobbyMsg('Looking for the room...');
+    lobbyMsg('Finding the room.');
     const nat = await Promise.race([natReady, new Promise(r => setTimeout(() => r(null), 2500))]);
     if (net.peer !== peer) return;
     const conn = peer.connect(PEER_PREFIX + code, {
@@ -3912,19 +3915,19 @@ function joinRoom() {
     });
     net.conn = conn;
     conn.on('iceStateChanged', st => {
-      if (!game && net.conn === conn && st === 'checking') lobbyMsg('Room found! Connecting the devices directly...');
+      if (!game && net.conn === conn && st === 'checking') lobbyMsg('Friend found. Connecting.');
     });
     conn.on('open', () => {
-      lobbyMsg('Connected! Exchanging character info...');
+      lobbyMsg('Connected.');
       conn.send({ t: 'hello', c: selectedChar, v: 1 });
     });
     conn.on('data', onClientData);
-    conn.on('close', () => { if (net.conn === conn) { if (game) onDisconnect('Lost connection to the host.'); else fail('Connection lost. Press [Join] again.'); } });
-    conn.on('error', err => fail(err && err.type === 'negotiation-failed' ? p2pFailMsg(net.nat && net.nat.kind) : 'A connection error occurred. Press [Join] again.'));
+    conn.on('close', () => { if (net.conn === conn) { if (game) onDisconnect('Connection lost.'); else fail('Connection lost. Join again.'); } });
+    conn.on('error', err => fail(err && err.type === 'negotiation-failed' ? p2pFailMsg(net.nat && net.nat.kind) : 'Connection lost. Join again.'));
   });
   peer.on('error', err => {
     if (err.type === 'peer-unavailable') fail('Room not found. Check the code.');
-    else fail('Connection error: ' + (err.type || err.message));
+    else fail('Could not connect. Try again.');
   });
   net.joinTimer = setTimeout(() => fail(p2pFailMsg(net.nat && net.nat.kind)), 30000);
 }
@@ -3944,10 +3947,10 @@ function onClientData(d) {
       if (game) applyState(d);
       break;
     case 'full':
-      netClose(); showScreen('heroes'); menuMsg('That room is already in a match.');
+      netClose(); showScreen('heroes'); menuMsg('That room is full.');
       break;
     case 'bye':
-      onDisconnect('The host left.');
+      onDisconnect('Your friend left.');
       break;
   }
 }
@@ -4200,8 +4203,7 @@ const KEYMAP = {
 };
 
 window.addEventListener('keydown', e => {
-  if (e.target && e.target.tagName === 'INPUT') return;
-  if (e.code === 'KeyH') { showHitbox = !showHitbox; $('hitboxOpt').checked = showHitbox; return; }
+  if (e.isComposing || e.metaKey || e.ctrlKey || e.altKey) return;
   if (game && game.trailer) {
     /* intro trailer: Esc, Enter or Space skips it */
     if (['Escape', 'Enter', 'Space'].includes(e.code)) { e.preventDefault(); if (!e.repeat) endTrailer(); }
@@ -4212,12 +4214,10 @@ window.addEventListener('keydown', e => {
     if (['Enter', 'Space', 'KeyA', 'KeyZ'].includes(e.code)) { e.preventDefault(); if (!e.repeat) talkNext(); }
     return;
   }
+  if (menuNav(e)) return;
+  if (e.target && e.target.tagName === 'INPUT') return;
+  if (e.code === 'KeyH') { showHitbox = !showHitbox; $('hitboxOpt').checked = showHitbox; syncOpts(); return; }
   if (e.code === 'Enter' && !e.repeat && game && game.tut) { tutSkip(); return; }
-  if (winUiOn) {
-    /* win screen: Enter asks for a rematch, the fight keys do nothing */
-    if (e.code === 'Enter' && !e.repeat) { e.preventDefault(); $('winAgain').click(); }
-    return;
-  }
   const k = KEYMAP[e.code];
   if (!k || !game) return;
   e.preventDefault();
@@ -4234,6 +4234,8 @@ window.addEventListener('keydown', e => {
 });
 const lastSideTap = { k: '', t: 0 };
 window.addEventListener('keyup', e => {
+  /* a focused button would take Space as a press when the key comes up */
+  if (e.code === 'Space' && navEl()) e.preventDefault();
   const k = KEYMAP[e.code];
   if (!k) return;
   keyHeld[k] = false;
@@ -4247,43 +4249,57 @@ window.addEventListener('blur', () => {
 /* ----------------------------- 효과음 (Web Audio 합성) ----------------------------- */
 const Sound = {
   ctx: null, noiseBuf: null, enabled: true,
+  mix: null, at: 0, /* the buses (see makeMix), and a start delay that only offline tests use */
   init() {
     try {
       if (!this.ctx) {
         const AC = window.AudioContext || window.webkitAudioContext;
         if (!AC) return;
         this.ctx = new AC();
-        const len = this.ctx.sampleRate;
-        this.noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
-        const data = this.noiseBuf.getChannelData(0);
-        for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+        this.mix = makeMix(this.ctx);
+        this.noiseBuf = this.mix.noise;
+        this.ctx.onstatechange = () => {
+          const c = this.ctx;
+          if (!c) return;
+          /* the page was hidden or shown again while the last change was still under way */
+          if (document.hidden) { if (c.state === 'running') c.suspend().catch(() => {}); } else if (c.state === 'suspended') c.resume().catch(() => {});
+          Music.tick(); /* the music starts as soon as the browser lets it */
+        };
+        if (!Music.on) this.mix.music.gain.value = 0;
       }
-      if (this.ctx.state === 'suspended') this.ctx.resume();
-    } catch (e) { this.ctx = null; }
+      /* 'suspended' or, on iPhones after a call, 'interrupted' */
+      if (this.ctx.state !== 'running') Promise.resolve(this.ctx.resume()).catch(() => {});
+      Music.wake();
+    } catch (e) { this.ctx = this.mix = null; }
+  },
+  get musicOn() { return Music.on; },
+  setMusic(on) {
+    try { localStorage.setItem('sb_music', on ? '1' : '0'); } catch (e) { /* private mode */ }
+    Music.set(on);
   },
   ok() { return this.enabled && this.ctx && this.ctx.state === 'running'; },
   noise(dur, f0, f1, q, gain) {
     if (!this.ok()) return;
-    const c = this.ctx, t = c.currentTime;
+    const c = this.ctx, t = c.currentTime + this.at;
     const src = c.createBufferSource(); src.buffer = this.noiseBuf;
     const flt = c.createBiquadFilter(); flt.type = 'bandpass'; flt.Q.value = q;
     flt.frequency.setValueAtTime(f0, t); flt.frequency.exponentialRampToValueAtTime(f1, t + dur);
     const g = c.createGain(); g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    src.connect(flt).connect(g).connect(c.destination);
+    src.connect(flt).connect(g).connect(this.mix.fx);
     src.start(t, Math.random() * 0.5); src.stop(t + dur + 0.02);
   },
   tone(f0, f1, dur, type, gain) {
     if (!this.ok()) return;
-    const c = this.ctx, t = c.currentTime;
+    const c = this.ctx, t = c.currentTime + this.at;
     const o = c.createOscillator(); o.type = type;
     o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
     const g = c.createGain(); g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    o.connect(g).connect(c.destination);
+    o.connect(g).connect(this.mix.fx);
     o.start(t); o.stop(t + dur + 0.02);
   },
   swing(heavy) { this.noise(heavy ? 0.28 : 0.13, heavy ? 600 : 1200, heavy ? 2400 : 4200, 0.9, heavy ? 0.35 : 0.22); },
   hit(heavy) {
-    this.noise(heavy ? 0.22 : 0.12, heavy ? 900 : 1800, 300, 1.2, 0.6);
+    this.noise(heavy ? 0.22 : 0.12, heavy ? 900 : 1800, 300, 1.2, heavy ? 1.3 : 0.6); /* the crack is what small speakers play of a heavy hit */
     this.tone(heavy ? 120 : 190, 40, heavy ? 0.28 : 0.16, 'sine', 0.55);
   },
   dash() { this.noise(0.16, 500, 2000, 0.7, 0.18); },
@@ -4296,6 +4312,583 @@ const Sound = {
   counter() { this.tone(600, 1300, 0.15, 'square', 0.12); },
   grab() { this.noise(0.1, 400, 1200, 1, 0.35); this.tone(150, 80, 0.14, 'sine', 0.4); },
 };
+
+/* ----------------------------- music and crowd (Web Audio, all synthesized) -----------------------------
+ * Signal path: music, effects and crowd each have their own gain, then one master compressor used as a limiter.
+ * Nothing here touches the simulation: it only reads the game state and the events both players' browsers already get. */
+const NOISE_SECS = 3, MUSIC_LEVEL = 0.27, CROWD_LEVEL = 1.6, FX_LEVEL = 1.4;
+function makeNoise(c) {
+  const buf = c.createBuffer(1, c.sampleRate * NOISE_SECS, c.sampleRate), data = buf.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  return buf;
+}
+function gainNode(c, v, to) { const g = c.createGain(); g.gain.value = v; if (to) g.connect(to); return g; }
+function filterNode(c, type, f, q, to) { const n = c.createBiquadFilter(); n.type = type; n.frequency.value = f; n.Q.value = q; if (to) n.connect(to); return n; }
+
+/* builds the whole chain on a context: the live one, or an offline one when a test wants to measure the sound */
+function makeMix(c, noise) {
+  const lim = c.createDynamicsCompressor();
+  lim.threshold.value = -5; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.003; lim.release.value = 0.25;
+  /* browsers add make-up gain (about 1.39 with these settings); this brings quiet sound back to where it was */
+  const trim = gainNode(c, 0.72), safe = c.createWaveShaper(), curve = new Float32Array(2049);
+  /* last safety: straight through up to 0.7, then rounds off and never passes 0.84, however many sounds land at once */
+  for (let i = 0; i < 2049; i++) { const x = i / 1024 - 1, a = Math.abs(x); curve[i] = a <= 0.7 ? x : Math.sign(x) * (0.7 + 0.14 * Math.tanh((a - 0.7) / 0.14)); }
+  safe.curve = curve;
+  lim.connect(trim); trim.connect(safe); safe.connect(c.destination);
+  const m = { c, noise: noise || makeNoise(c), fx: gainNode(c, FX_LEVEL, lim), crowd: gainNode(c, CROWD_LEVEL, lim), music: gainNode(c, MUSIC_LEVEL), busy: [], top: 0 };
+  /* less of the deep lows that small speakers cannot play anyway */
+  const shelf = filterNode(c, 'lowshelf', 170, 0.7, filterNode(c, 'highpass', 42, 0.7, lim));
+  shelf.gain.value = -5; m.music.connect(shelf);
+  m.duck = gainNode(c, 1, m.music);     /* themes go through here and dip for dialogue, knockouts and stings */
+  m.sting = gainNode(c, 1.35, m.music); /* stings do not dip */
+  return m;
+}
+/* a channel of the mix with a dry path and a short echo off the arena wall; `echo` is in seconds and fits the tempo */
+function makeChannel(m, to, v, echo) {
+  const c = m.c, out = gainNode(c, v, to), wet = gainNode(c, 1), dl = c.createDelay(0.5), lp = filterNode(c, 'lowpass', 1900, 0.5), fb = gainNode(c, 0.36);
+  dl.delayTime.value = echo;
+  wet.connect(dl); dl.connect(lp); lp.connect(fb); fb.connect(dl); lp.connect(out);
+  return { out, wet, cut() { for (const n of [out, wet, dl, lp, fb]) n.disconnect(); } };
+}
+const glide = (param, v, t, tau) => param.setTargetAtTime(v, t, tau);
+
+/* One note: sources that start and stop together, through one envelope. Returns null when too many notes sound at once. */
+const MAX_NOTES = 26;
+function startNote(m, t, len, dest) {
+  m.busy = m.busy.filter(b => b[1] > t - 0.5);
+  let n = 1;
+  for (const b of m.busy) if (b[0] <= t && b[1] > t) n++;
+  if (n > MAX_NOTES) return null;
+  m.busy.push([t, t + len]); m.top = Math.max(m.top, n);
+  const c = m.c, env = gainNode(c, 0, dest), nodes = [env];
+  let first = true;
+  const run = s => {
+    if (first) { first = false; s.onended = () => { for (const k of nodes) k.disconnect(); }; }
+    nodes.push(s); s.stop(t + len);
+  };
+  const N = {
+    env, keep(k) { nodes.push(k); return k; },
+    /* f0 slides to f1 over `slide` seconds */
+    osc(type, f0, f1, slide, vol, to) {
+      const o = c.createOscillator(); o.type = type;
+      o.frequency.setValueAtTime(f0, t);
+      if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + slide);
+      o.connect(N.keep(gainNode(c, vol, to || env)));
+      o.start(t); run(o);
+      return o;
+    },
+    /* filtered noise with its own quick fade */
+    hiss(type, f, q, vol, dec) {
+      const s = c.createBufferSource(); s.buffer = m.noise;
+      const g = N.keep(gainNode(c, 0, env)), fl = N.keep(filterNode(c, type, f, q, g));
+      g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0005, t + dec);
+      s.connect(fl);
+      s.start(t, Math.random() * (NOISE_SECS - 1)); run(s);
+    },
+    /* rises in `att`, holds (sinking a little), then fades to nothing by the end of the note */
+    shape(v, att, hold) {
+      const g = env.gain;
+      g.setValueAtTime(0, t); g.linearRampToValueAtTime(v, t + att);
+      if (hold > att) g.linearRampToValueAtTime(v * 0.75, t + hold);
+      g.exponentialRampToValueAtTime(0.0004, t + len - 0.01);
+    },
+  };
+  return N;
+}
+
+/* the instruments: (mix, channel, start time, volume 0..1, pitch in Hz, length in seconds) */
+const VOICES = {
+  /* The drums settle on D and A, the notes of the drone. Big war drum: a sine that drops fast, an upper skin tone that small speakers can play, and the click of the beater */
+  big(m, ch, t, v) {
+    const n = startNote(m, t, 0.6, ch.out); if (!n) return;
+    n.osc('sine', 150, 73.4, 0.09, 0.8); n.osc('triangle', 330, 146.8, 0.07, 0.3);
+    n.hiss('bandpass', 1700, 0.8, 1.1, 0.04); n.shape(v, 0.002, 0);
+  },
+  mid(m, ch, t, v) {
+    const n = startNote(m, t, 0.3, ch.out); if (!n) return;
+    n.osc('sine', 330, 220, 0.05, 0.5); n.osc('triangle', 520, 293.7, 0.04, 0.16);
+    n.hiss('bandpass', 2100, 0.8, 1, 0.045); n.shape(v, 0.002, 0);
+  },
+  /* frame drum: the soft one of the menu theme */
+  frame(m, ch, t, v) {
+    const n = startNote(m, t, 0.5, ch.out); if (!n) return;
+    n.osc('sine', 165, 110, 0.08, 0.6); n.hiss('bandpass', 620, 0.7, 0.5, 0.07); n.shape(v, 0.005, 0);
+  },
+  rim(m, ch, t, v) {
+    const n = startNote(m, t, 0.08, ch.out); if (!n) return;
+    n.hiss('bandpass', 2400, 3, 3, 0.04); n.osc('triangle', 1150, 980, 0.03, 0.16); n.shape(v, 0.001, 0);
+  },
+  shake(m, ch, t, v) {
+    const n = startNote(m, t, 0.08, ch.out); if (!n) return;
+    n.hiss('bandpass', 6200, 0.8, 2.6, 0.05); n.shape(v, 0.008, 0);
+  },
+  /* low brass: a saw and its octave through a low-pass that opens with the note */
+  brass(m, ch, t, v, f, d) {
+    const n = startNote(m, t, d + 0.16, ch.out); if (!n) return;
+    const lp = n.keep(filterNode(m.c, 'lowpass', 180, 1.1, n.env)), q = lp.frequency, top = Math.min(2800, 1050 + f * 3.5) * (0.6 + 0.4 * v);
+    q.setValueAtTime(180, t); q.exponentialRampToValueAtTime(top, t + 0.07); q.exponentialRampToValueAtTime(Math.max(300, top * 0.45), t + d + 0.12);
+    n.osc('sawtooth', f * 0.998, f * 0.998, 0, 0.34, lp); n.osc('sawtooth', f * 2.004, f * 2.004, 0, 0.26, lp);
+    n.env.connect(n.keep(gainNode(m.c, 0.22, ch.wet)));
+    n.shape(v, 0.04, d);
+  },
+  /* held notes ring on, quick ones stay short */
+  lyre(m, ch, t, v, f, d) {
+    const len = (f > 400 ? 1.1 : 1.5) * (d > 0.3 ? 1.8 : 1), n = startNote(m, t, len, ch.out); if (!n) return;
+    n.osc('triangle', f, f, 0, 0.5); n.osc('sine', f * 2, f * 2, 0, 0.16);
+    n.hiss('bandpass', Math.min(5000, f * 5), 1.5, 0.45, 0.02);
+    n.env.connect(n.keep(gainNode(m.c, 0.4, ch.wet)));
+    n.shape(v, 0.004, 0);
+  },
+  /* breathy flute: a sine whose vibrato arrives after the note has settled. Little echo: on a long pure note it would make some pitches jump out */
+  flute(m, ch, t, v, f, d) {
+    const n = startNote(m, t, d + 0.22, ch.out); if (!n) return;
+    const a = n.osc('sine', f, f, 0, 0.5), vib = n.keep(gainNode(m.c, 0));
+    n.osc('triangle', f, f, 0, 0.12);
+    vib.connect(a.frequency); n.osc('sine', 4.8, 4.8, 0, 1, vib);
+    vib.gain.setValueAtTime(0, t); vib.gain.linearRampToValueAtTime(f * 0.005, t + 0.5);
+    n.hiss('bandpass', f * 2, 2, 0.12, 0.12);
+    n.env.connect(n.keep(gainNode(m.c, 0.2, ch.wet)));
+    n.shape(v, 0.07, d);
+  },
+};
+
+/* ---- the score ----
+ * A pattern is one bar. Drums: X loud, x normal, o soft, . rest. Melody: a note name, - holds it, . rest.
+ * A part names its instrument, volume and one pattern per bar (_ is an empty bar). Every note stays inside the theme's mode. */
+const MODES = { phrygianDominant: 'D Eb F# G A Bb C', dorian: 'D E F G A B C' };
+const FIGHT_BARS = {
+  b1: 'X.....x.X.....x.', b2: 'X.....x.X..x..x.', b3: 'X..x..x.X.x.X.X.', b4: 'X.......x.......', bw: 'x...........o...',
+  m1: '..ox..o...ox..oo', m2: '..oox.o.o.o.x.xo', m3: 'o.x.o.x.o.x.xxxx', m4: '....x.......x.o.',
+  h1: 'xooxooxoxooxooxo', h2: 'xooxooxoxoxoxxxx',
+  r1: '......x.......x.', r2: '...x..x....x..x.',
+  s1: 'x.o.x.o.x.o.x.o.', s2: 'xoooxoooxoooxooo',
+  /* low brass: groups of 3 + 3 + 2 */
+  o1: 'D2 - . D2 - . Eb2 - D2 - . . . . C2 -',
+  o2: 'D2 - . D2 - . F#2 - G2 - . F#2 - . Eb2 -',
+  o3: 'G2 - . G2 - . A2 - Bb2 - . A2 - . G2 -',
+  o4: 'G2 - . G2 - . Eb2 - C2 - . C2 - . D2 -',
+  o5: 'D2 - - . . . . . D2 - . . . . C2 -',
+  o6: 'A2 - . A2 - . G2 - F#2 - . G2 - . A2 -',
+  /* short answers on the lyre */
+  l1: '. . . . . . . . A4 . G4 . F#4 - - -',
+  l2: '. . . . . . . . C5 . Bb4 . A4 - - -',
+  l3: 'A4 . . G4 . . A4 . Bb4 . . A4 . . G4 .',
+  l4: '. . . . F#4 . G4 . A4 . F#4 . Eb4 . D4 -',
+  l5: 'D4 . A4 . D4 . G4 . D4 . F#4 . D4 . G4 .',
+  /* the long line on the flute */
+  f1: 'A4 - - - - - - - Bb4 - - - A4 - - -', f2: 'G4 - - - - - - - F#4 - - - - - - .',
+  f3: 'G4 - - - A4 - - - C5 - - - Bb4 - - -', f4: 'A4 - - - - - - - - - - - . . . .',
+  f5: 'D5 - - - - - - - C5 - - - Bb4 - - -', f6: 'A4 - - - - - G4 - F#4 - - - - - - .',
+  f7: 'G4 - - - - - F#4 - G4 - - - Eb4 - - -', f8: 'D4 - - - - - - - - - - - . . . .',
+  /* high brass pushes when the fight is close to its end */
+  p1: 'D3 . . D3 . . Eb3 . D3 . . . . . . .',
+};
+const MENU_BARS = {
+  d1: 'x.....o.', d2: 'x..o....', d3: 'x...o.o.',
+  a1: 'D4 . A4 . F4 . . .', a2: 'G4 . E4 . D4 . . .', a3: 'C4 . G4 . E4 . . .', a4: 'A3 . D4 . E4 . . .',
+  a5: 'F4 . A4 . C5 . B4 .', a6: 'A4 . . . G4 . E4 .', a7: 'F4 . E4 . C4 . . .', a8: 'D4 . . . A3 . . .',
+  c1: 'D4 . F4 . A4 . . .', c2: 'C4 . E4 . G4 . . .', c3: 'D4 . G4 . B4 . . .', c4: 'D4 . A4 . . . . .',
+  f1: 'A4 - - - - - - -', f2: 'G4 - - - E4 - - -', f3: 'D5 - - - B4 - - -', f4: 'A4 - - - - - . .',
+  f5: 'F4 - - - G4 - A4 -', f6: 'G4 - - - - - E4 -', f7: 'D4 - - - E4 - - -', f8: 'D4 - - - - - . .',
+};
+const TRACKS = {
+  menu: {
+    bpm: 70, echo: 15 / 70, level: 1.2, steps: 8, mode: 'dorian', bars: MENU_BARS, order: ['A', 'B'],
+    drone: { notes: ['D2', 'D2', 'A2'], cut: 430, vol: 0.07 },
+    sections: {
+      A: [['frame', 1.4, 'd1 d2 d1 d2 d1 d2 d1 d3'], ['lyre', 0.8, 'a1 a2 a3 a4 a5 a6 a7 a8']],
+      B: [['frame', 1.4, 'd1 d2 d1 d3 d1 d2 d1 d3'], ['lyre', 0.62, 'c1 c2 c3 c4 c1 c2 c3 c4'], ['flute', 0.22, 'f1 f2 f3 f4 f5 f6 f7 f8']],
+    },
+  },
+  fight: {
+    bpm: 110, echo: 30 / 110, level: 1, steps: 16, mode: 'phrygianDominant', bars: FIGHT_BARS, order: ['A', 'B', 'C'],
+    drone: { notes: ['D2', 'D2', 'A2'], cut: 380, vol: 0.065 },
+    sections: {
+      /* while the fighters walk in: drone and a slow heavy drum */
+      wait: [['big', 0.95, 'bw b4'], ['rim', 0.4, '_ r1']],
+      /* after a K.O.: only the drone, so nothing fights with the sting */
+      still: [['big', 0.6, '_']],
+      A: [['big', 0.72, 'b1 b1 b1 b2 b1 b1 b1 b3'], ['mid', 0.85, 'm1 m1 m1 m2 m1 m1 m1 m3'], ['rim', 0.9, 'r1 r1 r1 r1 r1 r1 r1 r2'], ['shake', 0.8, 's1 s1 s1 s1 s1 s1 s1 s1'],
+        ['brass', 0.64, 'o1 o1 o1 o2 o1 o1 o2 o4'], ['lyre', 0.46, '_ l1 _ l2 _ l1 _ l4']],
+      B: [['big', 0.75, 'b2 b1 b2 b1 b2 b1 b2 b3'], ['mid', 0.85, 'm2 m1 m2 m1 m2 m1 m2 m3'], ['rim', 0.9, 'r2 r2 r2 r2 r2 r2 r2 r2'], ['shake', 0.8, 's2 s2 s2 s2 s2 s2 s2 s2'],
+        ['brass', 0.64, 'o3 o2 o3 o4 o3 o2 o6 o4'], ['lyre', 0.42, '_ l5 _ l4 l3 l5 _ l4']],
+      C: [['big', 0.72, 'b4 b4 b4 b1 b1 b1 b1 b3'], ['mid', 0.8, 'm4 m4 m4 m1 m1 m1 m1 m3'], ['rim', 0.9, '_ r1 _ r1 r1 r1 r1 r2'], ['shake', 0.8, 's1 s1 s1 s1 s2 s2 s2 s2'],
+        ['brass', 0.6, 'o5 o5 o5 o5 o1 o1 o4 o1'], ['flute', 0.19, 'f1 f2 f3 f4 f5 f6 f7 f8']],
+    },
+    /* the extra layer: somebody is under 30 percent health, or this round decides the match */
+    hot: [['mid', 0.5, 'h1 h1 h1 h2 h1 h1 h1 h2'], ['brass', 0.26, 'p1 _ p1 _ p1 _ _ _']],
+  },
+};
+/* stings are played once, over or between the themes */
+const STINGS = {
+  round: { bpm: 110, steps: 16, mode: 'phrygianDominant', bars: { b: 'X...............', h: 'D3 - A3 - - - - - . . . . . . . .', l: 'D2 - - - - - - - . . . . . . . .' },
+    parts: [['big', 0.8, 'b'], ['brass', 0.5, 'h'], ['brass', 0.5, 'l']] },
+  ko: { bpm: 96, steps: 16, mode: 'phrygianDominant', bars: { b: 'X.....x...x.....', h: 'Eb3 - D3 - - - - - - - - - . . . .', l: 'D2 - - - - - - - - - - - . . . .' },
+    parts: [['big', 0.9, 'b'], ['brass', 0.5, 'h'], ['brass', 0.55, 'l']] },
+  victory: { bpm: 100, steps: 16, mode: 'phrygianDominant', bars: {
+    b1: 'X.....x.X.......', b2: 'X.....x.X..xxxxx', b3: 'X...............',
+    t1: 'D3 - . D3 F#3 - . . A3 - - - - - G3 -', t2: 'F#3 - . G3 A3 - . . C4 - - - A3 - - -', t3: 'D4 - - - - - - - - - . . . . . .',
+    u1: 'D3 - . D3 D3 - . . F#3 - - - - - D3 -', u2: 'D3 - . D3 F#3 - . . G3 - - - D3 - - -', u3: 'F#3 - - - - - - - - - . . . . . .',
+    l1: 'D2 - . D2 D2 - . . D2 - - - - - - -', l2: 'D2 - . D2 D2 - . . C3 - - - A2 - - -', l3: 'D2 - - - - - - - - - . . . . . .',
+    y3: 'D4 F#4 A4 D5 . . . . . . . . . . . .' },
+    parts: [['big', 0.75, 'b1 b2 b3'], ['brass', 0.5, 't1 t2 t3'], ['brass', 0.36, 'u1 u2 u3'], ['brass', 0.45, 'l1 l2 l3'], ['lyre', 0.35, '_ _ y3']] },
+  defeat: { bpm: 80, steps: 8, mode: 'dorian', bars: { b1: 'x...o...', b2: 'x.......', h1: 'A2 - G2 - F2 - E2 -', h2: 'D2 - - - - . . .', t1: 'D3 - - - C3 - - -', t2: 'A2 - - - - . . .' },
+    parts: [['big', 0.5, 'b1 b2'], ['brass', 0.6, 'h1 h2'], ['brass', 0.38, 't1 t2']] },
+};
+const SEMI = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+const noteHz = n => 440 * Math.pow(2, (SEMI[n[0]] + (n[1] === '#' ? 1 : n[1] === 'b' ? -1 : 0) + 12 * (+n.slice(-1) + 1) - 69) / 12);
+
+/* turns parts into a list of steps, each with the notes that start there: { v: voice, vol, note, hz, d: length in steps } */
+function readParts(T, parts) {
+  const bars = Math.max(...parts.map(p => p[2].split(' ').length)), out = Array.from({ length: bars * T.steps }, () => []);
+  for (const [v, vol, line] of parts) {
+    line.split(' ').forEach((name, b) => {
+      if (name === '_') return;
+      const pat = T.bars[name], tune = pat.includes(' '), tok = tune ? pat.split(' ') : pat.split('');
+      tok.forEach((k, i) => {
+        if (k === '.' || k === '-') return;
+        let d = 1;
+        while (tune && tok[i + d] === '-') d++;
+        out[b * T.steps + i].push({ v, vol: tune ? vol : vol * (k === 'X' ? 1 : k === 'x' ? 0.7 : 0.4), note: tune ? k : '', hz: tune ? noteHz(k) : 0, d });
+      });
+    });
+  }
+  return out;
+}
+
+const Music = {
+  on: true, timer: 0, decks: [], stings: [], hold: 0, quiet: 0, ducked: 1, last: {},
+  /* ---- playing: these work on any mix, live or offline ---- */
+  score(id) {
+    const T = TRACKS[id];
+    if (!T.read) {
+      T.read = {};
+      for (const s of Object.keys(T.sections)) T.read[s] = readParts(T, T.sections[s]);
+      if (T.hot) T.read.hot = readParts(T, T.hot);
+    }
+    return T.read;
+  },
+  stepLen: T => 240 / T.bpm / T.steps,
+  /* a deck plays one theme; two decks overlap while themes cross-fade */
+  newDeck(m, id, t, sec) {
+    const T = TRACKS[id], c = m.c, ch = makeChannel(m, m.duck, 0, T.echo), D = { id, ch, sec, step: 0, t: t + 0.05, hot: false, end: 0, drone: [] };
+    glide(ch.out.gain, T.level, t, 0.2); /* about 0.8 s to full level */
+    const g = gainNode(c, T.drone.vol, ch.out), lp = filterNode(c, 'lowpass', T.drone.cut, 0.7, g);
+    T.drone.notes.forEach((n, i) => {
+      const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = noteHz(n); o.detune.value = [-5, 5, 1][i];
+      o.connect(lp); o.start(t); D.drone.push(o);
+    });
+    /* the drone breathes slowly */
+    const l = c.createOscillator(), lg = gainNode(c, T.drone.vol * 0.25, g.gain);
+    l.frequency.value = 0.11; l.connect(lg); l.start(t); D.drone.push(l);
+    D.nodes = [g, lp, lg];
+    return D;
+  },
+  dropDeck(D) {
+    for (const o of D.drone) { try { o.stop(); } catch (e) { /* already stopped */ } o.disconnect(); }
+    for (const n of D.nodes) n.disconnect();
+    D.ch.cut();
+  },
+  play(m, ch, n, t, sl) { VOICES[n.v](m, ch, t, n.vol * (0.94 + Math.random() * 0.12), n.hz, n.d * sl * 0.94); },
+  /* schedules every step of a deck that starts before `until` */
+  fill(m, D, until) {
+    const T = TRACKS[D.id], S = this.score(D.id), sl = this.stepLen(T);
+    while (D.t < until) {
+      /* steps missed while the page was stuck are skipped, so the beat stays where it was */
+      if (D.t > m.c.currentTime) {
+        for (const n of S[D.sec][D.step]) this.play(m, D.ch, n, D.t, sl);
+        if (D.hot && S.hot && T.order.includes(D.sec)) for (const n of S.hot[D.step % S.hot.length]) this.play(m, D.ch, n, D.t, sl);
+      }
+      D.t += sl;
+      if (++D.step >= S[D.sec].length) { D.step = 0; const i = T.order.indexOf(D.sec); if (i >= 0) D.sec = T.order[(i + 1) % T.order.length]; }
+    }
+  },
+  playSting(m, id, t) {
+    const T = STINGS[id], sl = this.stepLen(T), steps = T.read || (T.read = readParts(T, T.parts));
+    return { id, ch: makeChannel(m, m.sting, 1, 30 / T.bpm), steps, sl, i: 0, t, end: t + steps.length * sl + 1.5 };
+  },
+  /* like a deck, a sting hands over its notes a little at a time */
+  fillSting(m, s, until) {
+    for (; s.i < s.steps.length && s.t < Math.min(until, s.end); s.i++, s.t += s.sl) if (s.t > m.c.currentTime - 0.02) for (const n of s.steps[s.i]) this.play(m, s.ch, n, Math.max(s.t, m.c.currentTime), s.sl);
+  },
+
+  /* ---- the live player ---- */
+  live() { const m = Sound.mix; return m && m.c.state === 'running' && !document.hidden ? m : null; },
+  /* called when the audio context exists, and again whenever the page comes back */
+  wake() {
+    if (!this.timer && Sound.mix && !document.hidden) this.timer = setInterval(() => this.tick(), 40);
+  },
+  sleep() { clearInterval(this.timer); this.timer = 0; },
+  set(on) {
+    this.on = !!on;
+    const m = Sound.mix;
+    if (!m) return;
+    glide(m.music.gain, on ? MUSIC_LEVEL : 0, m.c.currentTime, 0.03);
+    if (!on) { for (const D of this.decks) D.end = D.end || m.c.currentTime + 0.2; this.cutStings(0.03); this.hold = 0; this.quiet = 0; }
+    this.tick();
+  },
+  cutStings(tau) { const m = Sound.mix; for (const s of this.stings) { glide(s.ch.out.gain, 0, m.c.currentTime, tau); s.end = Math.min(s.end, m.c.currentTime + tau * 6); } },
+  /* plays a sting now; false when the music is off, so the caller can use a plain effect instead */
+  sting(id, at) {
+    const m = this.live();
+    if (!m || !this.on) return false;
+    try {
+      const now = m.c.currentTime, s = this.playSting(m, id, at || now + 0.03);
+      this.fillSting(m, s, now + 0.25);
+      this.stings.push(s);
+      if (id === 'victory' || id === 'defeat') this.quiet = s.end - 1;
+    } catch (e) { return false; }
+    return true;
+  },
+  /* looks at the game about 25 times a second and keeps the right music and crowd going */
+  tick() {
+    const m = this.live();
+    if (!m) return;
+    try {
+      const now = m.c.currentTime, g = game, L = this.last;
+      const over = !!g && !g.trailer && (g.phase === PHASE.WIN || !!(g.saga && g.saga.ended));
+      const card = !!g && !!g.trailer && TRAILER[g.trailer.i] && TRAILER[g.trailer.i].k !== 'fight';
+      const id = g && !over ? 'fight' : 'menu', talk = !!talkState;
+      if (g !== L.g && !(g && g.trailer && L.g)) { this.cutStings(0.12); Crowd.stop(m, 0.2); this.hold = 0; this.quiet = 0; }
+      if (id === 'fight') this.hold = 0;
+      const wait = id === 'fight' && (g.phase === PHASE.INTRO || (card && g.trailer.i === 0));
+      const starts = id === 'fight' && !g.trailer && g.phase === PHASE.FIGHT && g.pt <= FIGHT_BANNER && (L.g !== g || L.ph !== PHASE.FIGHT);
+      if (L.ph === PHASE.WIN && g && g.phase !== PHASE.WIN) { this.cutStings(0.12); Crowd.stop(m, 0.2); this.quiet = 0; }
+
+      if (this.on) {
+        let D = this.decks.find(d => !d.end);
+        if (D && D.id !== id) { glide(D.ch.out.gain, 0, now, 0.2); D.end = now + 1.1; D = null; }
+        if (!D && now >= this.hold) this.decks.push(D = this.newDeck(m, id, now, id === 'fight' ? (wait ? 'wait' : 'A') : 'A'));
+        if (D && id === 'fight') {
+          const order = TRACKS.fight.order, need = (g.winRounds || WIN_ROUNDS) - 1, last = !g.tut && !g.trailer && g.players.every(p => p.wins >= need);
+          const aside = wait ? 'wait' : !g.trailer && g.phase === PHASE.KO ? 'still' : '';
+          if (aside ? D.sec !== aside : !order.includes(D.sec)) { D.step = 0; D.sec = aside || (last ? 'B' : order[g.trailer ? 0 : (g.round - 1) % 3]); } /* the deciding round opens on the busiest section */
+          if (starts) this.sting('round', Math.max(D.t, now + 0.01));
+          D.hot = !g.trailer && g.phase === PHASE.FIGHT && (last || g.players.some(p => p.hp < p.maxHp * 0.3));
+        }
+        const duck = now < this.quiet ? 0.1 : talk || (id === 'fight' && g.phase === PHASE.KO) ? 0.5 : 1;
+        if (duck !== this.ducked) { glide(m.duck.gain, duck, now, duck < this.ducked ? 0.06 : 0.3); this.ducked = duck; }
+      }
+      for (const d of this.decks) if (d.end && now >= d.end) { this.dropDeck(d); d.gone = true; } else this.fill(m, d, Math.min(now + 0.2, d.end || Infinity));
+      this.decks = this.decks.filter(d => !d.gone);
+      this.stings = this.stings.filter(s => { if (now < s.end) { this.fillSting(m, s, now + 0.25); return true; } s.ch.cut(); return false; });
+
+      Crowd.tick(m, now, !!g && !card, talk || over);
+      if (starts) Crowd.cheer(0.4);
+      if (g && !g.trailer && g.phase === PHASE.FIGHT) {
+        /* the crowd holds its breath the first time a fighter is down to the last hit */
+        const low = g.players.some(p => p.hp > 0 && p.hp <= p.maxHp * 0.12);
+        if (low && !L.low) Crowd.gasp();
+        L.low = low;
+      } else L.low = false;
+      L.g = g; L.ph = g ? g.phase : -1;
+    } catch (e) { if (!this.warned) { this.warned = true; console.error('[Brawlz music]', e); } }
+  },
+  /* the end of a match, on the win screen or the story result */
+  result(won, plain, chant) {
+    if (!this.sting(won ? 'victory' : 'defeat')) { plain(); return; }
+    if (won && chant && Sound.enabled) this.quiet = Sound.ctx.currentTime + Crowd.WIN_SECS; /* the theme comes back after the chant */
+    this.hold = this.quiet;
+  },
+
+  /* ---- for tests ---- */
+  /* every note of a track or sting: [section, step, voice, note] */
+  notes(id) {
+    const S = TRACKS[id] ? this.score(id) : { sting: readParts(STINGS[id], STINGS[id].parts) }, out = [];
+    for (const s of Object.keys(S)) S[s].forEach((ns, i) => { for (const n of ns) out.push([s, i, n.v, n.note]); });
+    return out;
+  },
+  /* Renders into an offline context through the same mix as the game and resolves to the AudioBuffer.
+   * what: 'menu', 'fight', 'fight:hot', 'fight:B', a sting name, 'crowd', 'cheer', 'roar', 'gasp', 'win', 'hit', or a function (mix, seconds, sound). */
+  renderOffline(what, secs, rate = 44100) {
+    const OC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    if (!OC) return Promise.reject(new Error('no offline audio'));
+    const c = new OC(2, Math.ceil(secs * rate), rate), m = makeMix(c);
+    const snd = Object.assign(Object.create(Sound), { ctx: c, mix: m, noiseBuf: m.noise, at: 0.05, ok: () => true });
+    const [id, opt] = typeof what === 'string' ? what.split(':') : [];
+    if (typeof what === 'function') what(m, secs, snd);
+    else if (TRACKS[id]) { const D = this.newDeck(m, id, 0, TRACKS[id].sections[opt] ? opt : 'A'); D.hot = opt === 'hot'; this.fill(m, D, secs); }
+    else if (STINGS[id]) this.fillSting(m, this.playSting(m, id, 0.05), secs);
+    else if (id === 'crowd') { const b = Crowd.makeBed(m, 0); for (let t = 0; t < secs; t += 1.3) Crowd.swell(b, t, 1); }
+    else if (id === 'gasp') Crowd.playGasp(m, 0.05);
+    else if (id === 'win') Crowd.playWin(m, 0.05);
+    else if (id === 'cheer' || id === 'roar') Crowd.playCheer(m, 0.05, id === 'roar' ? 1 : 0.5);
+    else if (id === 'hit') snd.hit(true);
+    c.mixInfo = m;
+    return c.startRendering();
+  },
+};
+
+/* ---- the crowd ----
+ * Many voices are suggested by noise in two bands (the body of a voice and its edge) that flutters at a few beats a second.
+ * Bigger reactions add a handful of rough, sliding voices under the noise. There are never words. */
+const Crowd = {
+  bed: null, now: null, muted: false,
+  /* one reaction channel; everything in it is stopped and disconnected together */
+  group(m, t, len) {
+    const c = m.c, out = gainNode(c, 1, m.crowd), nodes = [out], srcs = [];
+    const keep = n => (nodes.push(n), n);
+    const G = {
+      out, t, end: t + len, keep,
+      src(s, at, off, stop) { if (off == null) s.start(at); else s.start(at, off); s.stop(stop || t + len); srcs.push(s); return keep(s); },
+      noise(rate, to) {
+        const s = c.createBufferSource(); s.buffer = m.noise; s.loop = true; s.playbackRate.value = rate; s.connect(to);
+        return G.src(s, t, Math.random() * (NOISE_SECS - 0.5));
+      },
+      osc(type, f, to) { const o = c.createOscillator(); o.type = type; o.frequency.value = f; o.connect(to); return G.src(o, t); },
+      halt(at) { for (const s of srcs) { try { s.stop(at); } catch (e) { /* already over */ } } },
+      cut() { for (const n of nodes) n.disconnect(); },
+    };
+    return G;
+  },
+  /* left and right noise, each in two fluttering bands; returns the gain that shapes the whole */
+  voicesOfNoise(m, G, f1, f2, deep) {
+    const c = m.c, env = G.keep(gainNode(c, 0, G.out)), mg = G.keep(c.createChannelMerger(2));
+    mg.connect(env);
+    for (const side of [0, 1]) {
+      const pre = G.keep(gainNode(c, 1));
+      G.noise(0.9 + side * 0.13, pre);
+      [[f1 * (1 + side * 0.12), 1.1, 1, 3.3 + side * 1.4], [f2 * (1 - side * 0.1), 1.4, 0.42, 5.7 - side * 1.6]].forEach(([f, q, v, rate]) => {
+        const g = G.keep(c.createGain()); g.gain.value = v; g.connect(mg, 0, side);
+        pre.connect(G.keep(filterNode(c, 'bandpass', f, q, g)));
+        G.osc('sine', rate, G.keep(gainNode(c, v * deep, g.gain)));
+      });
+    }
+    return env;
+  },
+  makeBed(m, t) {
+    const G = this.group(m, t, 36000), env = this.voicesOfNoise(m, G, 820, 2450, 0.28);
+    return { G, env, next: 0, level: 0 };
+  },
+  swell(b, t, level) { glide(b.env.gain, level * (0.02 + Math.random() * 0.018), t, 0.5); b.next = t + 1 + Math.random() * 1.2; b.level = level; },
+
+  /* size 0..1: a short cheer up to a full roar */
+  playCheer(m, t, size) {
+    const c = m.c, len = 0.9 + size * 2.1, G = this.group(m, t, len), att = 0.15 + size * 0.3, hold = len * 0.35, v = 0.04 + size * 0.2; /* people need a moment to react */
+    const shape = (g, k) => { g.setValueAtTime(0.0001, t); g.linearRampToValueAtTime(k, t + att); g.linearRampToValueAtTime(k * 0.75, t + hold); g.exponentialRampToValueAtTime(0.0004, t + len - 0.02); };
+    const env = this.voicesOfNoise(m, G, 880 + size * 120, 2300 + size * 300, 0.3);
+    shape(env.gain, v);
+    /* an open "ah" shape shared by a few voices that each rise and fall in their own time */
+    const vox = G.keep(gainNode(c, 0, G.out)), a = G.keep(filterNode(c, 'bandpass', 760, 2.5, vox)), b = G.keep(filterNode(c, 'bandpass', 1180, 3, vox));
+    shape(vox.gain, v * 0.5);
+    for (let i = 0, n = 3 + Math.round(size * 4); i < n; i++) {
+      const g = G.keep(gainNode(c, 0.5 / Math.sqrt(n))), f = 150 + i * 34 + Math.random() * 30, up = t + 0.12 + Math.random() * 0.3;
+      g.connect(a); g.connect(b);
+      const o = G.osc('sawtooth', f, g);
+      o.frequency.setValueAtTime(f, t); o.frequency.linearRampToValueAtTime(f * (1.12 + Math.random() * 0.25), up);
+      o.frequency.linearRampToValueAtTime(f * (0.8 + Math.random() * 0.15), t + len);
+      G.osc('sine', 5 + Math.random() * 4, G.keep(gainNode(c, f * 0.02, o.frequency)));
+    }
+    if (size >= 0.6) this.claps(m, G, t + 0.4, len - 0.5, 9, 0.16 * size);
+    return G;
+  },
+  /* many hands clapping: steady noise whose gain jumps up at random moments, so it costs a few nodes and not one per clap */
+  claps(m, G, t, len, rate, v) {
+    for (const f of [1150, 1600, 2200]) {
+      const g = G.keep(gainNode(m.c, 0, G.out));
+      G.noise(1, G.keep(filterNode(m.c, 'bandpass', f, 1.6, g)));
+      for (let at = t + Math.random() / rate; at < t + len; at += 0.03 + Math.random() * 1.6 / rate) this.clap(g.gain, at, v * Math.min(1, 2.5 * (t + len - at) / len) * (0.5 + Math.random() * 0.5));
+    }
+  },
+  clap(g, at, v) { g.setValueAtTime(Math.max(0.001, v), at); g.exponentialRampToValueAtTime(0.0004, at + 0.028); },
+  /* a sharp breath in, then a low murmur */
+  playGasp(m, t) {
+    const c = m.c, G = this.group(m, t, 1.3), air = G.keep(gainNode(c, 0, G.out)), bp = G.keep(filterNode(c, 'bandpass', 1100, 1.2, air));
+    G.noise(1.05, bp);
+    bp.frequency.setValueAtTime(1000, t); bp.frequency.exponentialRampToValueAtTime(2300, t + 0.26);
+    air.gain.setValueAtTime(0.0001, t); air.gain.linearRampToValueAtTime(0.17, t + 0.2); air.gain.exponentialRampToValueAtTime(0.0004, t + 0.4);
+    const env = this.voicesOfNoise(m, G, 480, 950, 0.3).gain;
+    env.setValueAtTime(0, t); env.setValueAtTime(0.0004, t + 0.34); env.linearRampToValueAtTime(0.08, t + 0.5); env.exponentialRampToValueAtTime(0.0004, t + 1.28);
+    return G;
+  },
+  /* the win screen: a roar, applause, then a wordless chant on the beat with claps on the fourth */
+  /* for the player who lost: quieter, shorter and without the chant, so the low phrase can be heard */
+  WIN_SECS: 12, LOST_SECS: 6,
+  playWin(m, t, lost) {
+    const c = m.c, secs = lost ? this.LOST_SECS : this.WIN_SECS, G = this.group(m, t, secs + 1), env = this.voicesOfNoise(m, G, 950, 2500, 0.3).gain, beat = 0.6, t0 = t + 8 * beat;
+    env.setValueAtTime(0.0001, t); env.linearRampToValueAtTime(0.2, t + 0.2); env.linearRampToValueAtTime(0.13, t + 1.6); env.linearRampToValueAtTime(0.05, t + 4.2);
+    env.linearRampToValueAtTime(0.035, t + secs - 1); env.linearRampToValueAtTime(0, t + secs + 0.9);
+    this.claps(m, G, t + 0.3, 4.6, 26, 0.1);
+    if (lost) { G.out.gain.value = 0.4; return G; }
+    const ho = G.keep(gainNode(c, 0, G.out)), a = G.keep(filterNode(c, 'bandpass', 480, 2, ho)), b = G.keep(filterNode(c, 'bandpass', 880, 2.5, ho)), hand = G.keep(gainNode(c, 0, G.out));
+    const breath = G.keep(gainNode(c, 1.3)); breath.connect(a); breath.connect(b); G.noise(0.95, breath);
+    const men = [108, 111.5, 146, 149, 220].map(f => {
+      const g = G.keep(gainNode(c, 0.13)), o = G.osc('sawtooth', f, g); g.connect(a); g.connect(b);
+      G.osc('sine', 5 + Math.random() * 2, G.keep(gainNode(c, 12, o.detune)));
+      return o.detune;
+    });
+    G.noise(1.1, G.keep(filterNode(c, 'bandpass', 1500, 1.1, hand)));
+    ho.gain.setValueAtTime(0.0004, t); hand.gain.setValueAtTime(0.0004, t);
+    for (let i = 0; i < 12; i++) {
+      const at = t0 + i * beat, v = 0.24 * (i < 8 ? 1 : 0.65);
+      if (i % 4 === 3) { this.clap(hand.gain, at, v); this.clap(hand.gain, at + beat / 2, v); continue; }
+      ho.gain.setValueAtTime(0.0004, at); ho.gain.linearRampToValueAtTime(v, at + 0.08); ho.gain.linearRampToValueAtTime(v * 0.7, at + 0.18); ho.gain.exponentialRampToValueAtTime(0.0004, at + 0.42);
+      /* each voice scoops up to its note a little late and falls away again */
+      for (const p of men) { const r = at + Math.random() * 0.04; p.setValueAtTime(-180, r); p.linearRampToValueAtTime(40, r + 0.09); p.linearRampToValueAtTime(-250, at + 0.42); }
+    }
+    return G;
+  },
+
+  /* ---- live ---- */
+  /* one reaction at a time: a clearly bigger moment takes over, anything else is skipped until `rest` seconds have passed. True when it starts. */
+  react(size, rest, make) {
+    const m = Music.live();
+    if (!m || !Sound.ok()) return false;
+    try {
+      const t = m.c.currentTime, N = this.now;
+      if (N && t < N.free && size < N.size + 0.149) return false;
+      this.stop(m, 0.1);
+      const G = make(m, t + 0.04);
+      this.now = { G, size, free: t + rest };
+      return true;
+    } catch (e) { return false; /* no crowd is better than no game */ }
+  },
+  old: [],
+  stop(m, tau) {
+    const N = this.now, t = m.c.currentTime;
+    this.now = null;
+    if (!N || !N.G) return;
+    if (t < N.G.end) { glide(N.G.out.gain, 0, t, tau); N.G.end = Math.min(N.G.end, t + tau * 6); N.G.halt(N.G.end); }
+    this.old.push(N.G);
+  },
+  cheer(size) { this.react(size, 2.4 + size * 1.6, (m, t) => this.playCheer(m, t, size)); },
+  gaspAt: -9,
+  gasp() {
+    const m = Music.live();
+    if (!m || m.c.currentTime < this.gaspAt + 3) return;
+    if (this.react(0.8, 0.9, (m, t) => this.playGasp(m, t))) this.gaspAt = m.c.currentTime;
+  },
+  tick(m, t, inArena, soft) {
+    if (this.muted === Sound.enabled) { this.muted = !Sound.enabled; glide(m.crowd.gain, this.muted ? 0 : CROWD_LEVEL, t, 0.03); if (this.muted) this.stop(m, 0.03); }
+    const want = inArena && Sound.enabled;
+    if (want && !this.bed) this.bed = this.makeBed(m, t);
+    const b = this.bed, level = soft ? 0.5 : 1;
+    if (b && want && (t >= b.next || b.level !== level)) this.swell(b, t, level);
+    if (b && !want) { glide(b.env.gain, 0, t, 0.15); b.G.end = t + 0.9; b.G.halt(b.G.end); this.old.push(b.G); this.bed = null; }
+    if (this.now && this.now.G && t > this.now.G.end) { this.old.push(this.now.G); this.now.G = null; } /* over, but its rest still counts */
+    this.old = this.old.filter(G => { if (t < G.end + 0.1) return true; G.cut(); return false; });
+  },
+  /* how much the stands care about each game event */
+  event(ev) {
+    switch (ev.k) {
+      case 'hit': if (!ev.g && !ev.a && (ev.la || ev.hv || ev.fin)) this.cheer(ev.la ? 0.55 : ev.pu ? 0.5 : ev.hv ? 0.4 : 0.3); break;
+      case 'parry': case 'counter': this.cheer(0.5); break;
+      case 'thud': this.cheer(0.3); break; /* a throw or a knockdown lands */
+      case 'wall': case 'gbreak': this.cheer(0.6); break;
+      case 'finish': this.gasp(); break;
+      case 'execd': case 'ko': this.cheer(1); break;
+      case 'win': { const lost = ev.w != null && !!game && ev.w !== game.me; this.react(2, lost ? this.LOST_SECS : this.WIN_SECS, (m, t) => this.playWin(m, t, lost)); break; }
+    }
+  },
+};
+/* A hidden page goes silent and the audio clock stops with it, so the music picks up on the same beat. */
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { Music.sleep(); if (Sound.ctx && Sound.ctx.state === 'running') Sound.ctx.suspend().catch(() => {}); } else if (Sound.ctx) Sound.init();
+});
+window.addEventListener('pagehide', () => Music.sleep());
+window.addEventListener('pageshow', () => Music.wake());
+/* some phones only let the sound come back on the next touch or key */
+for (const k of ['pointerup', 'touchend', 'keydown']) window.addEventListener(k, () => { if (Sound.ctx && Sound.ctx.state !== 'running' && !document.hidden) Sound.init(); }, { passive: true });
 
 /* ----------------------------- 이펙트 ----------------------------- */
 const fx = { parts: [], slashes: [], texts: [], rings: [], bursts: [], streaks: [], cutin: null, shake: 0, flash: 0, zoom: 0, zx: W / 2, zy: H / 2, stains: [], combo: null, slow: 0, koT: -1, cine: 0, bars: 0, exec: 0 };
@@ -4335,6 +4928,7 @@ function popText(x, y, txt, size, col, life = 50) {
 }
 
 function handleEvent(ev) {
+  Crowd.event(ev);
   switch (ev.k) {
     case 'sw':
       if (ev.kick) Sound.noise(0.1, 700, 1600, 0.8, 0.2);
@@ -4361,11 +4955,12 @@ function handleEvent(ev) {
       }
       fx.slashes.push({ x: ev.x, y: ev.y, a: -0.6 + Math.random() * 1.2, len: ev.hv || ev.fin ? 90 : 55, life: 16, max: 16 });
       impact(ev.x, ev.y, rgbOf((CHAR[ev.c] && CHAR[ev.c].fx) || '#a8322a'), !!ev.fin);
-      if (ev.w) popText(ev.x, ev.y - 20, `-${ev.d} shaft`, 18, '#6b625a');
+      if (ev.w) popText(ev.x, ev.y - 20, `-${ev.d}`, 18, INK);
       else popText(ev.x, ev.y - 20, (ev.a ? '' : '-') + ev.d, ev.fin ? 38 : ev.hv ? 34 : 24, RED);
-      if (ev.m) popText(ev.x, ev.y - 50, ev.m === 'l' ? 'Low!' : 'Overhead!', 20, '#6a2c8f', 46);
-      if (ev.pu) popText(ev.x, ev.y - 72, 'Punish!', 22, '#c98a12', 46);
-      if (ev.la) popText(ev.x, ev.y - 94, 'Launch!', 26, '#3d5a80', 50);
+      /* one word beside the number, the most important one */
+      if (ev.la) popText(ev.x, ev.y - 50, 'LAUNCH!', 26, '#c98a12', 50);
+      else if (ev.m) popText(ev.x, ev.y - 50, ev.m === 'l' ? 'LOW!' : 'OVERHEAD!', 20, RED, 46);
+      else if (ev.pu) popText(ev.x, ev.y - 50, 'PUNISH!', 22, '#c98a12', 46);
       fx.shake = Math.max(fx.shake, ev.fin ? 10 : ev.g ? 3 : ev.hv ? 12 : 5);
       if (ev.hv && !ev.g) fx.flash = 0.35;
       if (game && ev.t === game.me && navigator.vibrate) { try { navigator.vibrate(ev.hv ? 60 : 25); } catch (e) { /* ignore */ } }
@@ -4429,27 +5024,27 @@ function handleEvent(ev) {
     case 'deflect':
       Sound.block();
       sparks(ev.x, ev.y, 8, 'rgba(232,197,71,', 4);
-      popText(ev.x, ev.y - 18, 'Deflected!', 18, '#3d5a80', 34);
+      popText(ev.x, ev.y - 18, 'DEFLECTED', 18, '#c98a12', 34);
       break;
     case 'block':
       Sound.block();
       sparks(ev.x, ev.y, 10, 'rgba(225,230,238,', 4);
       sparks(ev.x, ev.y, 4, 'rgba(232,197,71,', 3);
-      popText(ev.x, ev.y - 22, ev.d ? `Block -${ev.d}` : 'Block', 18, '#3d5a80', 36);
+      if (ev.d) popText(ev.x, ev.y - 22, `-${ev.d}`, 18, INK, 36);
       fx.shake = Math.max(fx.shake, 2);
       break;
     case 'parry':
       Sound.parry();
       sparks(ev.x, ev.y, 18, 'rgba(240,200,60,', 6);
       fx.rings.push({ x: ev.x, y: ev.y, r: 8, grow: 4, life: 20, max: 20, col: '232,176,74', w: 4 });
-      popText(ev.x, ev.y - 28, 'Perfect Parry!', 32, '#c98a12', 70);
+      popText(ev.x, ev.y - 28, 'PARRY!', 32, '#c98a12', 70);
       fx.zoom = Math.max(fx.zoom, 0.08); fx.zx = ev.x; fx.zy = ev.y;
       fx.flash = Math.max(fx.flash, 0.25);
       fx.shake = Math.max(fx.shake, 6);
       break;
     case 'gbreak':
       Sound.gbreak();
-      popText(ev.x, ev.y, 'Guard Break!', 28, RED, 70);
+      popText(ev.x, ev.y, 'GUARD BREAK!', 28, RED, 70);
       sparks(ev.x, ev.y + 60, 20, 'rgba(225,230,238,', 7);
       fx.shake = Math.max(fx.shake, 10);
       break;
@@ -4461,7 +5056,7 @@ function handleEvent(ev) {
       break;
     case 'counter':
       Sound.counter();
-      popText(ev.x, ev.y, 'Counter!', 34, '#6a2c8f', 55);
+      popText(ev.x, ev.y, 'COUNTER!', 34, '#c98a12', 55);
       fx.flash = Math.max(fx.flash, 0.4);
       break;
     case 'sp': {
@@ -4473,7 +5068,7 @@ function handleEvent(ev) {
       break;
     }
     case 'ko': {
-      Sound.ko();
+      Sound.ko(); Music.sting('ko');
       fx.shake = 20; fx.flash = 0.6;
       fx.slow = Math.round((18 + KO_SLOW * 2) / GAME_SPEED); fx.koT = ev.t; fx.cine = 0;
       /* duels: the loser's body becomes a ragdoll */
@@ -4481,12 +5076,8 @@ function handleEvent(ev) {
       if (v) v.rag = makeRag(v, ev.vx ?? -v.f * 12, ev.vy ?? -12);
       break;
     }
-    case 'duck':
-      popText(ev.x, ev.y, 'Ducked', 18, '#3d5a80', 34);
-      break;
     case 'feint':
       Sound.noise(0.09, 500, 1100, 0.7, 0.14);
-      popText(ev.x, ev.y, 'Feint', 20, INK, 30);
       break;
     case 'toss':
       Sound.noise(0.16, 400, 1400, 0.8, 0.2);
@@ -4501,7 +5092,7 @@ function handleEvent(ev) {
       break;
     case 'winded':
       Sound.tone(260, 120, 0.3, 'triangle', 0.2);
-      popText(ev.x, ev.y, 'Winded!', 24, '#d3541c', 60);
+      popText(ev.x, ev.y, 'WINDED!', 24, RED, 60);
       break;
     case 'gtell':
       /* warning that a grab is coming: time to hit them, jump or back off */
@@ -4512,27 +5103,26 @@ function handleEvent(ev) {
       Sound.grab();
       sparks(ev.x, ev.y, 8, 'rgba(31,26,23,', 4);
       fx.shake = Math.max(fx.shake, 5);
-      if (ev.m === 2) { popText(ev.x, ev.y - 44, SCN[ev.c] && !ev.dn ? SCN[ev.c].x.name : 'Execution', 36, RED, 50); fx.cine = 130; Sound.special(); }
-      else if (ev.m === 1) { popText(ev.x, ev.y - 44, 'Punish!', 30, '#c98a12', 60); fx.cine = 70; }
-      else popText(ev.x, ev.y - 34, 'Grab!', 24, INK, 40);
+      if (ev.m === 2) { popText(ev.x, ev.y - 44, (SCN[ev.c] && !ev.dn ? SCN[ev.c].x.name : 'Execution').toUpperCase(), 36, RED, 50); fx.cine = 130; Sound.special(); }
+      else if (ev.m === 1) { popText(ev.x, ev.y - 44, 'PUNISH!', 30, '#c98a12', 60); fx.cine = 70; }
       break;
     case 'tech':
       Sound.parry();
       sparks(ev.x, ev.y, 16, 'rgba(240,200,60,', 6);
-      fx.rings.push({ x: ev.x, y: ev.y, r: 8, grow: 4, life: 18, max: 18, col: '61,90,128', w: 4 });
-      popText(ev.x, ev.y - 30, 'Break!', 30, '#3d5a80', 55);
+      fx.rings.push({ x: ev.x, y: ev.y, r: 8, grow: 4, life: 18, max: 18, col: '232,176,74', w: 4 });
+      popText(ev.x, ev.y - 30, 'BREAK!', 30, '#c98a12', 55);
       fx.shake = Math.max(fx.shake, 7);
       break;
     case 'wall':
       Sound.hit(true);
-      popText(ev.x + (ev.x < W / 2 ? 60 : -60), ev.y - 20, 'Wall Splat!', 28, RED, 70);
+      popText(ev.x + (ev.x < W / 2 ? 60 : -60), ev.y - 20, 'WALL SLAM!', 28, RED, 70);
       sparks(ev.x, ev.y, 18, 'rgba(120,100,80,', 6);
       fx.shake = Math.max(fx.shake, 13);
       break;
     case 'finish':
       Sound.gbreak();
       fx.flash = Math.max(fx.flash, 0.5); fx.shake = Math.max(fx.shake, 14);
-      popText(ev.x, ev.y - 30, 'Beaten!', 34, RED, 90);
+      popText(ev.x, ev.y - 30, 'BEATEN!', 34, RED, 90);
       break;
     case 'bam':
       Sound.hit(false);
@@ -4541,11 +5131,12 @@ function handleEvent(ev) {
       fx.shake = Math.max(fx.shake, 8);
       break;
     case 'win':
-      /* the win screen opens with a fanfare and the crowd */
-      Sound.tone(392, 392, 0.16, 'triangle', 0.24);
-      setTimeout(() => Sound.tone(523, 523, 0.16, 'triangle', 0.24), 150);
-      setTimeout(() => Sound.tone(784, 784, 0.5, 'triangle', 0.26), 300);
-      Sound.noise(1.6, 700, 1500, 0.4, 0.22);
+      /* the win screen opens with a fanfare (a low phrase for the loser) and the crowd; with the music off, three plain notes */
+      Music.result(!!game && ev.w === game.me, () => {
+        Sound.tone(392, 392, 0.16, 'triangle', 0.24);
+        setTimeout(() => Sound.tone(523, 523, 0.16, 'triangle', 0.24), 150);
+        setTimeout(() => Sound.tone(784, 784, 0.5, 'triangle', 0.26), 300);
+      }, true);
       fx.combo = null;
       break;
     case 'again':
@@ -4566,7 +5157,7 @@ function handleEvent(ev) {
     case 'xfx': {
       /* a blow inside a punish or execution scene */
       const col = rgbOf((CHAR[ev.c] && CHAR[ev.c].fx) || '#a8322a');
-      if (ev.kind === 'gulp') { Sound.tone(320, 190, 0.2, 'sine', 0.2); popText(ev.ax + ev.f * 6, ev.y - 84, '*glug*', 18, INK, 44); break; }
+      if (ev.kind === 'gulp') { Sound.tone(320, 190, 0.2, 'sine', 0.2); break; }
       if (ev.kind === 'roar') {
         Sound.roar(); fx.shake = Math.max(fx.shake, 12);
         for (let i = 0; i < 3; i++) fx.rings.push({ x: ev.ax, y: ev.y, r: 10 + i * 30, grow: 9, life: 34, max: 34, col: '168,40,32', w: 6 - i * 1.5 });
@@ -4589,17 +5180,17 @@ function handleEvent(ev) {
     }
     case 'strike': {
       const S = SCN[ev.c];
-      if (S) popText(ev.x, ev.y, S.p.name, 26, INK, 50);
+      if (S) popText(ev.x, ev.y, S.p.name.toUpperCase(), 26, INK, 50);
       break;
     }
     case 'sig':
       if (ev.full) {
-        Sound.special(); popText(ev.x, ev.y, 'SPECIAL READY!', 30, '#b07a0c', 80);
+        Sound.special(); /* the health bar says SPECIAL READY */
         fx.rings.push({ x: ev.x, y: ev.y + 80, r: 10, grow: 6, life: 26, max: 26, col: '232,176,74', w: 5 });
-      } else { Sound.tone(660, 990, 0.12, 'sine', 0.16); popText(ev.x, ev.y, `Signature ${ev.n}/3`, 18, '#b07a0c', 50); }
+      } else { Sound.tone(660, 990, 0.12, 'sine', 0.16); popText(ev.x, ev.y, `SIGNATURE ${ev.n}/3`, 18, '#c98a12', 50); }
       break;
     case 'dodge':
-      popText(ev.x, ev.y, 'Dodged!', 20, '#3d5a80', 36);
+      popText(ev.x, ev.y, 'DODGED', 20, INK, 36);
       break;
     case 'thud':
       Sound.hit(false);
@@ -5507,18 +6098,41 @@ function ragPose(p) {
 }
 
 const FINE_POINTER = !!(window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches);
+/* a small slanted block: round markers, tutorial progress */
+function slantBox(c, x, y, w, h, col) {
+  c.fillStyle = col;
+  c.beginPath(); c.moveTo(x + h * 0.35, y); c.lineTo(x + w, y); c.lineTo(x + w - h * 0.35, y + h); c.lineTo(x, y + h); c.closePath(); c.fill();
+}
+
+/* a key cap, 22 units high, centred on y. The arrow keys are '<' '>' '^' 'v'. The font has to be set already */
+const CAP_DIR = { '>': 0, v: 1, '<': 2, '^': 3 };
+function capWidth(c, key) { return key in CAP_DIR ? 22 : Math.max(22, c.measureText(key).width + 12); }
+function drawCap(c, x, y, w, key) {
+  c.save();
+  c.translate(x, y);
+  c.fillStyle = '#f6ecd0'; c.fillRect(0, -11, w, 22);
+  c.fillStyle = '#4f3a10'; c.fillRect(0, 8, w, 3);
+  c.fillStyle = INK; c.textAlign = 'center';
+  if (key in CAP_DIR) {
+    c.translate(w / 2, -1.5); c.rotate(CAP_DIR[key] * Math.PI / 2);
+    c.beginPath(); c.moveTo(5, 0); c.lineTo(-4, -5.5); c.lineTo(-4, 5.5); c.closePath(); c.fill();
+  } else c.fillText(key, w / 2, -0.5);
+  c.restore();
+}
+
+/* a key to press and what it does. `key` is the legend on the cap; 'arrows' draws a left and a right arrow cap */
 function drawPrompt(c, x, y, key, text, col, now, timer) {
   c.save();
-  const pulse = 1 + Math.sin(now * 0.014) * 0.06;
+  const pulse = 1 + Math.sin(now * 0.014) * 0.06, caps = key === 'arrows' ? ['<', '>'] : [key];
   c.translate(clamp(x, 90, W - 90), Math.max(60, y)); c.scale(pulse, pulse);
-  c.font = `900 15px ${SANS}`; c.textAlign = 'center'; c.textBaseline = 'middle';
-  const kw = c.measureText(key).width + 14, tw = c.measureText(text).width, w = kw + tw + 22;
-  c.fillStyle = 'rgba(243,234,210,0.94)'; c.strokeStyle = col; c.lineWidth = 2.5;
-  c.beginPath(); c.roundRect(-w / 2, -14, w, 28, 8); c.fill(); c.stroke();
-  c.fillStyle = col; c.beginPath(); c.roundRect(-w / 2 + 5, -10, kw, 20, 5); c.fill();
-  c.fillStyle = PAPER_LIGHT; c.fillText(key, -w / 2 + 5 + kw / 2, 1);
-  c.fillStyle = INK; c.fillText(text, -w / 2 + kw + 12 + tw / 2, 1);
-  if (timer != null) { c.fillStyle = col; c.fillRect(-w / 2 + 4, 17, (w - 8) * clamp(timer, 0, 1), 3); }
+  c.font = `800 18px ${HEAD}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+  const kw = caps.reduce((n, k) => n + capWidth(c, k) + 3, -3), tw = c.measureText(text).width, w = kw + tw + 30, x0 = -w / 2;
+  c.fillStyle = 'rgba(23,17,14,0.9)';
+  c.beginPath(); c.moveTo(x0, -15); c.lineTo(x0 + w, -15); c.lineTo(x0 + w - 8, 15); c.lineTo(x0, 15); c.closePath(); c.fill();
+  let cx = x0 + 5;
+  for (const k of caps) { const cw = capWidth(c, k); drawCap(c, cx, 0, cw, k); cx += cw + 3; }
+  c.fillStyle = '#f6ecd0'; c.fillText(text, x0 + 5 + kw + 8 + tw / 2, 0);
+  if (timer != null) { c.fillStyle = col; c.fillRect(x0, 15, (w - 8) * clamp(timer, 0, 1), 3); }
   c.restore();
 }
 
@@ -5843,7 +6457,7 @@ let renderFrame = 0;
 let spReady = false;
 let padScene = false; /* touch buttons are hidden while a story scene plays */
 
-/* Roman plaque: a crimson band with gold rules. Long text shrinks to fit the screen. */
+/* Roman plaque: a flat crimson band with a gold edge, near-black for a knockout. Long text shrinks to fit the screen. */
 function drawBanner(c, text, sub, size, col, popT) {
   const s = popT < 1 ? 1 + (1 - Math.max(0, popT)) * 0.6 : 1;
   c.save();
@@ -5856,34 +6470,30 @@ function drawBanner(c, text, sub, size, col, popT) {
   let tw = c.measureText(text).width;
   if (tw > W - 170) { size = Math.max(22, Math.floor(size * (W - 170) / tw)); c.font = `italic 900 ${size}px ${HEAD}`; tw = c.measureText(text).width; }
   const bw = Math.max(420, tw + 110), bh = size * 1.32, dark = col === '#e0463a';
-  const g = c.createLinearGradient(0, -bh / 2, 0, bh / 2);
-  if (dark) { g.addColorStop(0, 'rgba(30,22,18,0.95)'); g.addColorStop(1, 'rgba(14,10,8,0.95)'); }
-  else { g.addColorStop(0, 'rgba(96,20,18,0.95)'); g.addColorStop(0.5, 'rgba(132,30,26,0.95)'); g.addColorStop(1, 'rgba(72,14,14,0.95)'); }
-  c.fillStyle = g;
+  c.fillStyle = dark ? 'rgba(23,17,14,0.95)' : 'rgba(124,22,20,0.95)';
   c.beginPath();
   c.moveTo(-bw / 2 - 20, 0); c.lineTo(-bw / 2, -bh / 2); c.lineTo(bw / 2, -bh / 2); c.lineTo(bw / 2 + 20, 0); c.lineTo(bw / 2, bh / 2); c.lineTo(-bw / 2, bh / 2);
   c.closePath(); c.fill();
   c.strokeStyle = '#d9ae3c'; c.lineWidth = 2.5; c.lineJoin = 'miter'; c.stroke();
-  c.lineWidth = 1;
-  c.beginPath(); c.moveTo(-bw / 2 + 2, -bh / 2 + 6); c.lineTo(bw / 2 - 2, -bh / 2 + 6); c.moveTo(-bw / 2 + 2, bh / 2 - 6); c.lineTo(bw / 2 - 2, bh / 2 - 6); c.stroke();
   c.fillStyle = 'rgba(0,0,0,0.5)'; c.fillText(text, 2, 6);
   c.fillStyle = col === PAPER_LIGHT ? '#f8efd6' : col;
   c.fillText(text, 0, 3);
   if (sub) {
-    const fs = Math.round(Math.max(15, size * 0.34));
+    sub = String(sub).toUpperCase();
+    const fs = Math.round(Math.max(15, size * 0.48));
     c.font = `700 ${fs}px ${HEAD}`;
     const sw = c.measureText(sub).width + 40, sy = bh / 2 + fs * 1.05;
-    c.fillStyle = 'rgba(24,18,14,0.9)'; c.beginPath(); c.roundRect(-sw / 2, sy - fs * 0.85, sw, fs * 1.7, 4); c.fill();
+    c.fillStyle = 'rgba(23,17,14,0.9)'; c.fillRect(-sw / 2, sy - fs * 0.85, sw, fs * 1.7);
     c.fillStyle = '#f0dfae'; c.fillText(sub, 0, sy + 1);
   }
   c.restore();
 }
 
-/* HUD text with a pale outline, so it reads on every arena */
-function hudText(c, txt, x, y, font, col) {
+/* HUD text with an outline, so it reads on every arena: ink on pale, or cream on ink when `light` is set */
+function hudText(c, txt, x, y, font, col, light) {
   c.font = font; c.lineJoin = 'round';
-  c.lineWidth = 4; c.strokeStyle = 'rgba(243,234,210,0.92)'; c.strokeText(txt, x, y);
-  c.fillStyle = col || INK; c.fillText(txt, x, y);
+  c.lineWidth = light ? 5 : 4; c.strokeStyle = light ? INK : 'rgba(243,234,210,0.92)'; c.strokeText(txt, x, y);
+  c.fillStyle = col || (light ? '#f6ecd0' : INK); c.fillText(txt, x, y);
 }
 
 function drawHUD(c) {
@@ -5891,9 +6501,8 @@ function drawHUD(c) {
   if (g.mode === 'story') { drawStoryHUD(c); return; }
   for (let i = 0; i < 2; i++) drawPlayerBar(c, P[i], i === 0, i === g.me);
   c.textAlign = 'center'; c.textBaseline = 'alphabetic';
-  hudText(c, `ROUND ${g.round}`, W / 2, 80, `800 26px ${HEAD}`);
-  const sub = g.label || (g.code ? `Room ${g.code}` : g.tut ? 'Tutorial' : g.mode === 'practice' ? `Versus CPU · ${(AI_LEVELS[g.ai.lvl] || AI_LEVELS.normal).label}` : '');
-  if (sub) hudText(c, sub, W / 2, 98, `700 12px ${SANS}`, 'rgba(31,26,23,0.85)');
+  hudText(c, g.tut ? 'TUTORIAL' : `ROUND ${g.round}`, W / 2, 88, `italic 800 28px ${HEAD}`, null, true);
+  if (g.label) hudText(c, g.label.toUpperCase(), W / 2, 108, `700 16px ${HEAD}`, null, true);
   if (fx.combo && fx.combo.n >= 2) {
     const cb = fx.combo, left = cb.t === 1; /* shown on the attacker's side */
     c.save();
@@ -5901,10 +6510,10 @@ function drawHUD(c) {
     const sc = 1 + cb.pop * 0.5; c.scale(sc, sc);
     c.textAlign = 'center'; c.globalAlpha = clamp(cb.gap / 15, 0, 1);
     hudText(c, String(cb.n), 0, 0, `italic 900 56px ${HEAD}`, RED);
-    hudText(c, 'HITS', 0, 18, `900 14px ${SANS}`, INK);
+    hudText(c, 'HITS', 0, 20, `italic 800 20px ${HEAD}`, INK);
     c.restore();
   }
-  if (g.link) hudText(c, g.link, W / 2, 114, `700 11px ${SANS}`, 'rgba(31,26,23,0.85)');
+  if (g.link) hudText(c, g.link, W / 2, 105, `700 13px ${HEAD}`, null, true);
 }
 
 function drawStoryHUD(c) {
@@ -5959,22 +6568,28 @@ function drawStoryHUD(c) {
 }
 
 function drawPlayerBar(c, p, left, isMe) {
-  const bw = 340, bh = 16, by = 36;
+  const bw = 340, bh = 20, by = 36;
   const bx = left ? 26 : W - 26 - bw, ax = left ? bx : bx + bw, dir = left ? 1 : -1;
   const ch = CHAR[p.c] || {}, revel = !!ch.drunk, duel = !!game && game.mode !== 'story';
   const edge = (x, w) => (left ? x : x - w); /* left edge of something w wide that starts at x and runs towards the middle */
 
-  /* pale stone plaque behind the bars, so the HUD reads on every arena */
-  const ph = 70 + (revel ? 18 : 0) + (p.mount ? 18 : p.lootWep ? 16 : 0);
-  c.fillStyle = 'rgba(243,234,210,0.88)';
-  c.beginPath(); c.roundRect(bx - 11, 8, bw + 22, ph, 7); c.fill();
-  c.strokeStyle = 'rgba(138,104,32,0.9)'; c.lineWidth = 2; c.stroke();
+  /* night plate behind the bars, from the screen edge to a slanted inner end */
+  const top = 1, ph = 83 + (revel ? 22 : 0) + (p.mount ? 18 : p.lootWep ? 16 : 0), in0 = ax + dir * (bw + 14), out0 = left ? -600 : W + 600;
+  c.fillStyle = 'rgba(23,17,14,0.86)';
+  c.beginPath(); c.moveTo(out0, top); c.lineTo(in0, top); c.lineTo(in0 - dir * 16, top + ph); c.lineTo(out0, top + ph); c.closePath(); c.fill();
+  c.fillStyle = '#d9ae3c'; c.fillRect(Math.min(out0, in0 - dir * 16), top + ph - 2, Math.abs(in0 - dir * 16 - out0), 2);
+  /* traces a bar that starts at the outer end and has a slanted inner one; f is how much of it is filled */
+  const strip = (y, h, f, sl) => {
+    const w = bw * f;
+    c.beginPath(); c.moveTo(ax, y); c.lineTo(ax + dir * w, y); c.lineTo(ax + dir * Math.max(0, w - sl), y + h); c.lineTo(ax, y + h); c.closePath();
+  };
+  const empty = 'rgba(246,236,208,0.14)';
 
   c.textBaseline = 'alphabetic';
   let tx = ax;
   if (ch.flag) { drawFlag(c, ch.flag, edge(tx, 23), 13, 23, 15); tx += dir * 29; }
   c.textAlign = left ? 'left' : 'right';
-  c.font = `800 22px ${HEAD}`; c.fillStyle = INK;
+  c.font = `italic 800 24px ${HEAD}`; c.fillStyle = isMe ? '#f6d568' : '#f6ecd0';
   const name = fighterName(p).name.toUpperCase();
   c.fillText(name, tx, by - 8);
   tx += dir * (c.measureText(name).width + 8);
@@ -5986,39 +6601,28 @@ function drawPlayerBar(c, p, left, isMe) {
     c.textAlign = left ? 'left' : 'right';
     tx += dir * (tw + 4);
   };
-  if (isMe) tag('YOU', RED);
   if (p.isBoss) tag('BOSS', '#6a2c8f');
 
-  if (duel) {
-    /* round markers, on the inner end of the name row */
+  if (duel && !game.tut) {
+    /* round markers, on the inner end of the name row (the tutorial has no rounds) */
     const need = game.winRounds || WIN_ROUNDS;
     for (let wv = 0; wv < need; wv++) {
-      const sx = left ? bx + bw - 7 - wv * 17 : bx + 7 + wv * 17;
-      c.beginPath(); c.arc(sx, by - 14, 6, 0, TAU);
-      c.fillStyle = wv < p.wins ? RED : 'rgba(31,26,23,0.12)'; c.fill();
-      c.strokeStyle = INK; c.lineWidth = 1.5; c.stroke();
+      slantBox(c, left ? bx + bw - 26 - wv * 30 : bx + wv * 30, by - 21, 26, 12, wv < p.wins ? '#d9ae3c' : 'rgba(246,236,208,0.2)');
     }
   }
 
   const frac = clamp(p.hp / p.maxHp, 0, 1), lag = clamp(p.hpLag / p.maxHp, 0, 1);
-  c.fillStyle = 'rgba(31,26,23,0.15)'; c.fillRect(bx, by, bw, bh);
-  const bar = (f, col) => { c.fillStyle = col; c.fillRect(left ? bx : bx + bw * (1 - f), by, bw * f, bh); };
-  bar(lag, '#f0d98a');
-  bar(frac, frac > 0.3 ? RED : '#d3541c');
-  c.strokeStyle = INK; c.lineWidth = 2.5; c.strokeRect(bx, by, bw, bh);
-  c.font = `700 11px ${SANS}`; c.fillStyle = PAPER_LIGHT; c.textAlign = left ? 'left' : 'right';
-  c.fillText(`${Math.min(p.maxHp, Math.ceil(p.hp))} / ${p.maxHp}`, left ? bx + 6 : bx + bw - 6, by + 12);
+  for (const [f, col] of [[1, empty], [lag, '#f0d98a'], [frac, frac > 0.3 ? '#bd2b23' : '#d3541c']]) { strip(by, bh, f, 8); c.fillStyle = col; c.fill(); }
+  strip(by, bh, 1, 8); c.strokeStyle = '#f6ecd0'; c.lineWidth = 2; c.lineJoin = 'miter'; c.stroke();
 
   /* special gauge */
   const my = by + bh + 3, mh = 7;
   const mfrac = clamp(p.mp / METER_MAX, 0, 1), full = mfrac >= 1;
-  c.fillStyle = 'rgba(31,26,23,0.12)'; c.fillRect(bx, my, bw, mh);
-  c.fillStyle = full ? `rgba(232,176,74,${0.75 + Math.sin(renderFrame * 0.25) * 0.25})` : '#c9a227';
-  c.fillRect(left ? bx : bx + bw * (1 - mfrac), my, bw * mfrac, mh);
-  c.strokeStyle = INK; c.lineWidth = 1.2; c.strokeRect(bx, my, bw, mh);
+  strip(my, mh, 1, 3); c.fillStyle = empty; c.fill();
+  strip(my, mh, mfrac, 3); c.fillStyle = full ? `rgba(246,213,104,${0.75 + Math.sin(renderFrame * 0.25) * 0.25})` : '#d9ae3c'; c.fill();
   if (full) {
-    c.font = `900 12px ${SANS}`; c.fillStyle = '#9a6a08'; c.textAlign = left ? 'right' : 'left';
-    c.fillText('SPECIAL READY', left ? bx + bw : bx, my + mh + 13);
+    c.font = `italic 800 15px ${HEAD}`; c.fillStyle = '#f6d568'; c.textAlign = left ? 'right' : 'left';
+    c.fillText('SPECIAL READY', left ? bx + bw - 4 : bx + 4, my + mh + 14);
   }
   if (duel && SIG[p.c]) {
     /* signature pips: three of these fill the special gauge at once */
@@ -6026,22 +6630,18 @@ function drawPlayerBar(c, p, left, isMe) {
     for (let i = 0; i < 3; i++) {
       const px = left ? bx + 7 + i * 14 : bx + bw - 7 - i * 14;
       c.beginPath(); c.moveTo(px, sy0); c.lineTo(px + 5, sy0 + 5); c.lineTo(px, sy0 + 10); c.lineTo(px - 5, sy0 + 5); c.closePath();
-      c.fillStyle = i < (p.sig | 0) ? '#e8b04a' : 'rgba(31,26,23,0.12)'; c.fill();
-      c.strokeStyle = INK; c.lineWidth = 1.2; c.stroke();
+      if (i < (p.sig | 0)) { c.fillStyle = '#d9ae3c'; c.fill(); } else { c.strokeStyle = 'rgba(246,236,208,0.7)'; c.lineWidth = 1.2; c.stroke(); }
     }
   }
   let extraY = my + mh + 17;
   if (revel) {
     /* the Reveler's own meter: the fuller it is, the harder the hits */
     const df = clamp((p.drunk || 0) / DRUNK_MAX, 0, 1), dy = extraY;
-    c.fillStyle = 'rgba(31,26,23,0.12)'; c.fillRect(bx, dy, bw, 5);
-    const hot = p.drunkRage > 0 || df > 0.7;
-    c.fillStyle = hot ? `rgba(142,68,173,${0.7 + Math.sin(renderFrame * 0.22) * 0.25})` : '#7d3c98';
-    c.fillRect(left ? bx : bx + bw * (1 - df), dy, bw * df, 5);
-    c.strokeStyle = INK; c.lineWidth = 1; c.strokeRect(bx, dy, bw, 5);
-    c.font = `700 10px ${SANS}`; c.fillStyle = '#5b2c6f';
+    strip(dy, 5, 1, 2); c.fillStyle = empty; c.fill();
+    strip(dy, 5, df, 2); c.fillStyle = p.drunkRage > 0 || df > 0.7 ? '#b3261e' : '#ecdcae'; c.fill();
+    c.font = `700 13px ${HEAD}`; c.fillStyle = '#f6ecd0';
     c.textAlign = left ? 'left' : 'right';
-    c.fillText(df >= 1 ? 'Frenzy!' : 'Revelry', left ? bx : bx + bw, dy + 14);
+    c.fillText(df >= 1 ? 'FRENZY' : 'REVELRY', left ? bx : bx + bw, dy + 16);
     extraY += 18;
   }
   if (p.mount) {
@@ -6080,21 +6680,21 @@ function drawPhaseBanner(c) {
       drawBanner(c, `${a.name}  VS  ${b.name}`, null, 44, PAPER_LIGHT, (g.pt - IN_B) / 12);
     } else {
       const t = g.round === 1 ? g.pt - IN_VS : g.pt;
-      drawBanner(c, `Round ${g.round}`, 'Ready', 64, PAPER_LIGHT, t / 12);
+      drawBanner(c, `Round ${g.round}`, null, 64, PAPER_LIGHT, t / 12);
     }
   } else if (g.phase === PHASE.FIGHT && g.pt < FIGHT_BANNER) {
     drawBanner(c, 'Fight!', null, 70, '#e8b04a', g.pt / 8);
   } else if (g.phase === PHASE.KO) {
     const mw = matchWinner(g);
     if (g.pt < 80) drawBanner(c, fx.exec > 0 ? 'EXECUTED' : 'K.O.', null, fx.exec > 0 ? 66 : 86, '#e0463a', g.pt / 10);
+    else if (g.tut) { /* the tutorial's own panel has the last word */ }
     else if (mw !== -2 && !g.onMatchEnd) { /* the match is over: the win screen is about to say so */ }
     else if (mw !== -2 && g.pt >= 150) {
-      const txt = mw < 0 ? 'Draw!' : `${CHAR[P[mw].c].name} wins the match!`;
-      const sub = `${P[0].wins} – ${P[1].wins}` + (mw < 0 ? '' : mw === g.me ? '  ·  Victory!' : '  ·  Defeat');
+      const txt = mw < 0 ? 'Draw' : `${CHAR[P[mw].c].name} wins`, sub = `${P[0].wins} – ${P[1].wins}`;
       drawBanner(c, txt, sub, 50, '#e8b04a', (g.pt - 150) / 10);
     } else {
       const txt = g.winner < 0 ? 'Draw' : `${CHAR[P[g.winner].c].name} takes the round`;
-      const sub = `${P[0].wins} – ${P[1].wins}  ·  first to ${g.winRounds || WIN_ROUNDS}`;
+      const sub = `${P[0].wins} – ${P[1].wins}`;
       drawBanner(c, txt, sub, 50, '#e8b04a', (g.pt - 80) / 10);
     }
   }
@@ -6104,17 +6704,20 @@ function drawIntroCard(c, p, left, t, dur) {
   const ch = CHAR[p.c];
   const a = clamp(Math.min((t - 10) / 12, (dur - 4 - t) / 10), 0, 1), e = a * a * (3 - 2 * a);
   if (e <= 0) return;
-  const x = left ? W * 0.45 + (1 - e) * 160 : W * 0.55 - (1 - e) * 160, y = H - 110; /* beside the fighter, never on top of them */
-  const who = p.idx === game.me ? 'YOU' : game.mode === 'practice' ? 'CPU' : 'OPPONENT';
+  const x = left ? W * 0.45 + (1 - e) * 160 : W * 0.55 - (1 - e) * 160, y = 140, dir = left ? 1 : -1; /* above both fighters' heads, never on top of them */
+  const name = ch.name.toUpperCase(), far = left ? W + 800 : -800, edge = x - dir * 24, lean = left ? -24 : 24;
   c.save();
-  c.globalAlpha = e; c.textAlign = left ? 'left' : 'right'; c.textBaseline = 'alphabetic';
-  c.fillStyle = ch.fx || RED; c.fillRect(left ? x - 16 : x + 10, y - 44, 6, 70);
-  c.font = `italic 900 66px ${HEAD}`; c.lineWidth = 7; c.strokeStyle = PAPER_LIGHT; c.strokeText(ch.name.toUpperCase(), x, y);
-  c.fillStyle = INK; c.fillText(ch.name.toUpperCase(), x, y);
-  const line = `${ch.country ? ch.country + '  ·  ' : ''}${ch.weaponName}  ·  ${who}`;
-  c.font = `800 15px ${SANS}`; c.lineWidth = 4; c.strokeText(line, x, y + 22);
-  c.fillStyle = RED; c.fillText(line, x, y + 22);
-  if (ch.flag) drawFlag(c, ch.flag, left ? x : x - 48, y - 86, 48, 32);
+  c.globalAlpha = e;
+  /* a night plate from the name to the screen edge; its inner end leans like the lettering */
+  c.fillStyle = 'rgba(23,17,14,0.88)';
+  c.beginPath(); c.moveTo(edge + (left ? 0 : 24), y); c.lineTo(far, y); c.lineTo(far, y + 92); c.lineTo(edge + (left ? lean : 0), y + 92); c.closePath(); c.fill();
+  c.fillStyle = '#d9ae3c'; c.fillRect(Math.min(edge + (left ? 0 : 24), far), y, Math.abs(far - edge - (left ? 0 : 24)), 3);
+  if (ch.flag) drawFlag(c, ch.flag, left ? x : x - 48, y + 22, 48, 32);
+  const size = fitFont(c, name, 'italic 900', 64, 400), nx = x + dir * 66;
+  drawSlab(c, name, nx + dir * c.measureText(name).width / 2, y + 38, size);
+  c.textAlign = left ? 'left' : 'right'; c.textBaseline = 'alphabetic';
+  c.font = `700 24px ${HEAD}`; c.fillStyle = '#d9ae3c';
+  c.fillText((ch.country || '').toUpperCase(), nx, y + 82);
   c.restore();
 }
 
@@ -6159,17 +6762,21 @@ function drawCutin(c) {
     const lx = (((i * 211 + renderFrame * (left ? 46 : -46)) % (W + 300)) + W + 300) % (W + 300) - 150;
     c.beginPath(); c.moveTo(lx, ly); c.lineTo(lx + 170, ly - 8); c.stroke();
   }
-  if (P && P.st !== ST.KO) {
-    c.save(); c.translate(left ? W * 0.24 : W * 0.76, y0 + hgt + sk + 84); c.scale(2.7, 2.7);
-    drawFighter(c, P, performance.now(), 0, 0, 1);
-    c.restore();
-  }
   c.restore();
   c.strokeStyle = PAPER_LIGHT; c.lineWidth = 5;
   c.beginPath(); c.moveTo(-80, y0 + sk); c.lineTo(W + 80, y0); c.stroke();
-  c.beginPath(); c.moveTo(-80, y0 + hgt + sk); c.lineTo(W + 80, y0 + hgt); c.stroke();
+  if (P && P.st !== ST.KO) {
+    /* cut off by the band's lower edge only: the head stands out over the top one */
+    c.save();
+    c.beginPath(); c.moveTo(-80, -600); c.lineTo(W + 80, -600); c.lineTo(W + 80, y0 + hgt); c.lineTo(-80, y0 + hgt + sk); c.closePath(); c.clip();
+    c.translate(left ? W * 0.24 : W * 0.76, y0 + hgt + (left ? 188 : 168)); c.scale(2.7, 2.7);
+    drawFighter(c, P, performance.now(), 0, 0, 1);
+    c.restore();
+  }
+  c.beginPath(); c.moveTo(-80, y0 + hgt + sk); c.lineTo(W + 80, y0 + hgt);
+  c.strokeStyle = PAPER_LIGHT; c.lineWidth = 5; c.stroke();
   c.textAlign = left ? 'right' : 'left'; c.textBaseline = 'middle';
-  const tx = left ? W - 60 : 60, ty = y0 + hgt / 2 + 30;
+  const tx = left ? W - 60 : 60, ty = y0 + hgt / 2 + (left ? 8 : 42); /* the middle of the slanted band on that side */
   let size = 74;
   const nm = String(ci.name).toUpperCase();
   c.font = `italic 900 ${size}px ${HEAD}`;
@@ -6177,8 +6784,6 @@ function drawCutin(c) {
   if (tw > W * 0.56) { size = Math.floor(size * W * 0.56 / tw); c.font = `italic 900 ${size}px ${HEAD}`; }
   c.lineWidth = 8; c.strokeStyle = INK; c.lineJoin = 'round'; c.strokeText(nm, tx, ty);
   c.fillStyle = PAPER_LIGHT; c.fillText(nm, tx, ty);
-  c.font = `800 19px ${SANS}`; c.fillStyle = 'rgba(255,248,230,0.92)';
-  c.fillText(`${(ch.name || '').toUpperCase()}  ·  SPECIAL`, tx, ty - 48);
   c.restore();
 }
 
@@ -6481,7 +7086,7 @@ function drawTell(c, p) {
   const hit = mv.hits[0], lv = hit ? hit.lv || 'm' : 'm', heavy = hit ? !!hit.hv : true;
   const label = hit ? TELL[lv][0] : mv.puck ? 'LOW' : 'RANGED', dy = hit ? TELL[lv][1] : mv.puck ? -20 : -100;
   const k = clamp(p.af / first, 0, 1), s = (heavy ? 12 : 9) * (0.75 + 0.45 * k);
-  const col = heavy ? '#c8281e' : '#3d5a80';
+  const col = heavy ? '#c8281e' : INK;
   c.save();
   c.translate(p.rx + p.f * (lv === 'o' && hit ? 30 : 52), p.ry + dy);
   c.globalAlpha = 0.5 + 0.5 * k;
@@ -6490,7 +7095,7 @@ function drawTell(c, p) {
   c.beginPath(); c.moveTo(s, 0); c.lineTo(-s * 0.7, -s * 0.9); c.lineTo(-s * 0.2, 0); c.lineTo(-s * 0.7, s * 0.9); c.closePath();
   c.fillStyle = col; c.fill(); c.lineWidth = 2; c.strokeStyle = PAPER_LIGHT; c.stroke();
   c.restore();
-  c.font = `900 11px ${SANS}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.font = `800 14px ${HEAD}`; c.textAlign = 'center'; c.textBaseline = 'middle';
   c.lineWidth = 3; c.strokeStyle = PAPER_LIGHT; c.strokeText(label, 0, -s - 9);
   c.fillStyle = col; c.fillText(label, 0, -s - 9);
   c.restore();
@@ -6668,13 +7273,13 @@ function render(now, k) {
   if (g.mode !== 'story' && g.players.length === 2 && g.players[g.me] && !g.trailer) {
     /* duel prompts: break a grab, punish a dazed opponent, execute a beaten one */
     const mine = g.players[g.me], foe = g.players[1 - g.me], key = FINE_POINTER ? 'D' : 'GRAB';
-    if (mine.st === ST.HELD && foe.gp === GP.HOLD && foe.gt <= techWin(foe)) drawPrompt(ctx, mine.rx, GROUND - 178, key, 'Break free!', '#3d5a80', now, 1 - foe.gt / techWin(foe));
-    else if (foe.fin && foe.st === ST.HIT) drawPrompt(ctx, foe.rx, foe.ry - 160, key, 'EXECUTE', RED, now, foe.dz / FINISH_FRAMES);
-    else if (foe.dz > 0 && foe.st === ST.HIT && foe.g && g.phase === PHASE.FIGHT) drawPrompt(ctx, foe.rx, foe.ry - 160, key, 'Punish', '#c98a12', now);
+    if (mine.st === ST.HELD && foe.gp === GP.HOLD && foe.gt <= techWin(foe)) drawPrompt(ctx, mine.rx, GROUND - 178, key, 'BREAK FREE', '#d9ae3c', now, 1 - foe.gt / techWin(foe));
+    else if (foe.fin && foe.st === ST.HIT) drawPrompt(ctx, foe.rx, foe.ry - 160, key, 'EXECUTE', '#b3261e', now, foe.dz / FINISH_FRAMES);
+    else if (foe.dz > 0 && foe.st === ST.HIT && foe.g && g.phase === PHASE.FIGHT) drawPrompt(ctx, foe.rx, foe.ry - 160, key, 'PUNISH', '#d9ae3c', now);
     if (mine.st === ST.GRAB && mine.gp === GP.HOLD) {
       /* holding them: choose a strike or a throw */
-      drawPrompt(ctx, mine.rx, GROUND - 204, key, 'Strike', RED, now, 1 - mine.gt / HOLD_FRAMES);
-      drawPrompt(ctx, mine.rx, GROUND - 168, FINE_POINTER ? '← →' : 'STICK', 'Throw', '#3d5a80', now);
+      drawPrompt(ctx, mine.rx, GROUND - 204, key, 'STRIKE', '#b3261e', now, 1 - mine.gt / HOLD_FRAMES);
+      drawPrompt(ctx, mine.rx, GROUND - 168, FINE_POINTER ? 'arrows' : 'STICK', 'THROW', '#d9ae3c', now);
     }
   }
 
@@ -6731,8 +7336,8 @@ function render(now, k) {
   ctx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * ox, dpr * oy);
   /* a scene: the intro trailer, or a story dialogue before or after the fight (wide black bars, no HUD) */
   const scene = !!game.trailer || !!(game.saga && game.saga.hold) || game.phase === PHASE.WIN;
-  /* no touch buttons or key hints over a story scene */
-  if (scene !== padScene) { padScene = scene; $('pad').classList.toggle('off', scene); $('keyHelp').classList.toggle('off', scene); }
+  /* no touch buttons and no EXIT over a story scene or the win screen */
+  if (scene !== padScene) { padScene = scene; $('pad').classList.toggle('off', scene); $('exitBtn').classList.toggle('off', scene); }
   fx.bars += ((scene ? 42 : fx.slow > 8 || fx.cine > 8 || (inIntro1() && game.pt < IN_B) ? 30 : 0) - fx.bars) * Math.min(1, 0.22 * k);
   if (fx.bars > 0.5) {
     /* the trailer's fight shots keep a taller lower bar: the caption is written on it */
@@ -6747,14 +7352,17 @@ function render(now, k) {
   if (game.trailer ? game.phase === PHASE.KO && game.pt < 80 : !(game.saga && game.saga.ended)) drawPhaseBanner(ctx);
   if (game.trailer) drawTrailer(ctx, now);
   if (game.phase === PHASE.WIN) drawWinScreen(ctx, game);
+  if (g.saga && g.saga.champ) drawChampion(g, now);
   if (me) {
     const ready = me.mp >= METER_MAX;
     if (ready !== spReady) { spReady = ready; $('spBtn').classList.toggle('ready', ready); }
   }
 
   if (g.mode === 'client' && performance.now() - g.lastRecv > 1500) {
-    ctx.textAlign = 'center'; ctx.font = `700 16px ${SANS}`; ctx.fillStyle = RED;
-    ctx.fillText('Connection unstable...', W / 2, 120);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `800 18px ${HEAD}`;
+    const ww = ctx.measureText('WEAK CONNECTION').width + 28;
+    ctx.fillStyle = '#8e1b1b'; ctx.fillRect(W / 2 - ww / 2, 114, ww, 28);
+    ctx.fillStyle = '#f6ecd0'; ctx.fillText('WEAK CONNECTION', W / 2, 129);
   }
 
   if (fx.flash > 0) {
@@ -6796,7 +7404,7 @@ const VSND = {
   swing: () => Sound.swing(false), heavy: () => Sound.swing(true), whirl: () => Sound.noise(0.14, 900, 2600, 0.9, 0.16),
   thud: () => { Sound.noise(0.16, 300, 90, 0.8, 0.5); Sound.tone(90, 50, 0.16, 'sine', 0.4); },
   thump: () => Sound.tone(130, 60, 0.12, 'sine', 0.5), roar: () => Sound.roar(),
-  gulp: () => Sound.tone(260, 170, 0.1, 'sine', 0.22), cheer: () => Sound.noise(1.2, 800, 1700, 0.4, 0.22),
+  gulp: () => Sound.tone(260, 170, 0.1, 'sine', 0.22), cheer: () => Crowd.cheer(0.5),
   ring: () => { Sound.tone(1500, 1900, 0.3, 'triangle', 0.16); Sound.tone(2250, 2250, 0.4, 'sine', 0.07); },
   twang: () => Sound.tone(520, 170, 0.22, 'triangle', 0.3), click: () => Sound.tone(900, 700, 0.05, 'square', 0.08),
 };
@@ -6837,45 +7445,56 @@ function drawWineskin(c, x, y, tilt, ink) {
   c.restore();
 }
 
+/* where the win screen's words and buttons start: one left line for all of them */
+const winLeft = side => (side < 0 ? W * 0.68 - 205 : side > 0 ? W * 0.32 - 205 : W * 0.2);
+const DRAW_BAND = [96, 296]; /* a draw is told on a band across the screen, above both fighters' heads */
+
 /* the words of the win screen: victory or defeat, the winner's name, the score and the winner's line */
 function drawWinScreen(c, g) {
   const mw = matchWinner(g), t = g.pt + clamp(acc / SIM_MS, 0, 1), a = clamp((t - 16) / 14, 0, 1);
   if (a <= 0 || mw === -2) return;
-  const side = winSide(g), cx = side < 0 ? W * 0.68 : side > 0 ? W * 0.32 : W / 2, P = g.players;
-  const x = cx - (1 - ease01(a)) * 46 * side;
+  const side = winSide(g), P = g.players, px = -(1 - ease01(a)) * 46 * side, x = winLeft(side) + px;
+  const slab = (txt, y, size) => { c.font = `italic 900 ${size}px ${HEAD}`; drawSlab(c, txt, x + c.measureText(txt).width / 2, y, size); };
   c.save();
-  c.globalAlpha = a; c.textAlign = 'center'; c.textBaseline = 'middle';
-  /* a soft dark band keeps the words readable over the crowd */
-  const gr = c.createLinearGradient(cx - 280, 0, cx + 280, 0);
-  gr.addColorStop(0, 'rgba(14,10,8,0)'); gr.addColorStop(0.24, 'rgba(14,10,8,0.6)'); gr.addColorStop(0.76, 'rgba(14,10,8,0.6)'); gr.addColorStop(1, 'rgba(14,10,8,0)');
-  c.fillStyle = gr; c.fillRect(cx - 280, 0, 560, H);
+  c.globalAlpha = a; c.textAlign = 'left'; c.textBaseline = 'middle';
+  c.fillStyle = '#17110e'; c.strokeStyle = '#d9ae3c'; c.lineWidth = 3;
   if (mw < 0) {
-    drawSlab(c, 'DRAW', x, 150, 112);
-    c.font = `700 23px ${HEAD}`; c.fillStyle = '#f6ecd0';
-    spacedText(c, `NOBODY IS LEFT STANDING   ${P[0].wins} – ${P[1].wins}`, x, 212, 2);
+    const [y0, y1] = DRAW_BAND;
+    c.fillRect(-900, y0, W + 1800, y1 - y0);
+    c.beginPath(); for (const y of [y0, y1]) { c.moveTo(-900, y); c.lineTo(W + 900, y); } c.stroke();
+    slab('DRAW', 176, 112);
+    c.font = `800 40px ${HEAD}`; c.fillStyle = '#f6ecd0';
+    c.fillText(`${P[0].wins} – ${P[1].wins}`, x, 254);
   } else {
+    /* a solid night panel slides in with the words: slanted towards the winner, open to the screen edge.
+     * Its inner edge is 45 units from the words at the top and 85 at the bottom, and runs on past the picture */
+    const mid = W * (side < 0 ? 0.68 : 0.32) + px, ex = y => mid + side * (250 + 40 * y / H), far = side < 0 ? W + 900 : -900;
+    c.beginPath(); c.moveTo(ex(-600), -600); c.lineTo(far, -600); c.lineTo(far, H + 600); c.lineTo(ex(H + 600), H + 600); c.closePath(); c.fill();
+    c.beginPath(); c.moveTo(ex(-600), -600); c.lineTo(ex(H + 600), H + 600); c.stroke();
     const ch = CHAR[P[mw].c], mine = mw === g.me, V = VICTORY[ch.id];
     c.font = `800 22px ${HEAD}`; c.fillStyle = mine ? '#e9c04c' : '#e0463a';
-    spacedText(c, mine ? 'VICTORY' : 'DEFEAT', x, 92, 8);
+    spacedText(c, mine ? 'VICTORY' : 'DEFEAT', x - 4, 92, 8); /* it adds half the spacing, which suits centred text */
     const name = ch.name.toUpperCase();
-    drawSlab(c, name, x, 150, fitFont(c, name, 'italic 900', 100, 400));
-    c.font = `700 23px ${HEAD}`; c.fillStyle = '#f6ecd0';
-    spacedText(c, `WINS THE MATCH   ${P[mw].wins} – ${P[1 - mw].wins}`, x, 210, 2);
-    if (V && V.quote) { c.font = `italic 600 17px ${SANS}`; c.fillStyle = 'rgba(246,236,208,0.88)'; c.fillText(`“${V.quote}”`, x, 246); }
+    slab(name, 150, fitFont(c, name, 'italic 900', 100, 400));
+    c.font = `800 40px ${HEAD}`; c.fillStyle = '#f6ecd0';
+    c.fillText(`${P[mw].wins} – ${P[1 - mw].wins}`, x, 214);
+    if (V && V.quote) { fitFont(c, `“${V.quote}”`, 'italic 700', 22, 430); c.fillText(`“${V.quote}”`, x, 254); }
   }
   c.restore();
 }
 
-/* the win screen's buttons are page buttons laid over the canvas, under the winner's name */
+/* the win screen's buttons are page buttons laid over the canvas: under the winner's name, or at the right of the draw band */
 let winUiOn = false;
 function placeWinUi() {
   const g = game, el = $('winUi');
   if (!g) return;
-  const side = winSide(g), cx = side < 0 ? W * 0.68 : side > 0 ? W * 0.32 : W / 2;
-  el.style.left = (view.ox + cx * view.scale).toFixed(1) + 'px';
-  el.style.top = (view.oy + 284 * view.scale).toFixed(1) + 'px';
+  const side = winSide(g), x = side ? winLeft(side) : W * 0.54, y = side ? 284 : (DRAW_BAND[0] + DRAW_BAND[1]) / 2;
+  el.style.left = (view.ox + x * view.scale).toFixed(1) + 'px';
+  el.style.top = (view.oy + y * view.scale).toFixed(1) + 'px';
+  el.style.transform = side ? 'none' : 'translateY(-50%)';
   el.style.width = (350 * view.scale).toFixed(1) + 'px';
-  el.style.fontSize = Math.max(11, 19 * view.scale).toFixed(1) + 'px';
+  el.style.setProperty('--row', Math.max(40, 46 * view.scale).toFixed(1) + 'px');
+  el.style.fontSize = Math.max(18, 30 * view.scale).toFixed(1) + 'px';
 }
 function syncWinUi() {
   const g = game;
@@ -6884,12 +7503,12 @@ function syncWinUi() {
   winUiOn = on;
   const el = $('winUi');
   el.classList.toggle('hidden', !on);
-  if (!on) return;
+  if (!on) { if (el.contains(document.activeElement)) document.activeElement.blur(); return; }
   const online = g.mode === 'host' || g.mode === 'client';
   $('winHero').classList.toggle('hidden', online);
-  el.classList.toggle('solo', online);
   $('winMenu').textContent = online ? 'Leave match' : 'Main menu';
   placeWinUi();
+  focusStart();
 }
 
 /* ----------------------------- 메인 루프 ----------------------------- */
@@ -6909,13 +7528,13 @@ function gameTick() {
       for (const p of g.players) { p.ox = p.x; p.oy = p.y; }
       Object.assign(g.inputs[0], localInput);
       simStep();
-      if (g.tut && g.tut.exit) { leaveGame('home'); menuMsg('Tutorial finished. Try Versus CPU on Easy next, or start a Story.'); return; }
+      if (g.tut && g.tut.exit) { leaveGame('home'); return; }
       if (g.mode === 'host') broadcastState();
       else g.pending.length = 0;
-      if (g.mode === 'host' && performance.now() - g.lastRecv > NET_TIMEOUT) onDisconnect('No response from opponent. Connection closed.');
+      if (g.mode === 'host' && performance.now() - g.lastRecv > NET_TIMEOUT) onDisconnect('Connection lost.');
     } else {
       netSend({ t: 'i', ...localInput });
-      if (performance.now() - g.lastRecv > NET_TIMEOUT) onDisconnect('No response from host. Connection closed.');
+      if (performance.now() - g.lastRecv > NET_TIMEOUT) onDisconnect('Connection lost.');
     }
   } catch (err) {
     console.error('[Brawlz]', err);
@@ -6955,23 +7574,219 @@ function showScreen(name) {
   curScreen = name;
   for (const s of SCREENS) $(s).classList.toggle('hidden', s !== name);
   $('intro').classList.toggle('hidden', name !== 'intro');
+  if (name === 'home') setOptions(false);
   if (name !== 'game') { talkState = null; $('talk').classList.add('hidden'); $('storyResult').classList.add('hidden'); $('winUi').classList.add('hidden'); winUiOn = false; }
   const inGame = name === 'game';
   $('pad').classList.toggle('hidden', !inGame);
   $('exitBtn').classList.toggle('hidden', !inGame);
-  $('keyHelp').classList.toggle('hidden', !inGame);
+  resetExit();
   if (inGame) requestAnimationFrame(cachePadRects);
   if (name === 'heroes') refreshHeroScreen();
   if (name === 'saga') buildSaga();
   if (name === 'heroes' || name === 'saga') requestAnimationFrame(sizePreviews);
+  /* a fight or the intro needs the keyboard to itself; every menu starts with its cursor in place */
+  if (inGame || name === 'intro') { if (document.activeElement) document.activeElement.blur(); } else focusStart();
+}
+
+/* ----------------------------- menu cursor: keyboard and mouse -----------------------------
+ * The focused [data-nav] element is the cursor. It also carries the class `cur`, which is only drawn while
+ * body has the class `nav` (computers, or a tablet once an arrow key is pressed).
+ * navCtx says which menu is on top, navStops lists what the arrows visit there, navStart is where it begins. */
+const SHEETS = { installGuide: 'guideClose', charGuide: 'charGuideClose', controlsGuide: 'controlsClose' }; /* full-screen pages and their BACK buttons, lowest first */
+let homeLast = 'mFriend';  /* the mode picked last: the home cursor returns to it */
+let sheetFrom = null;      /* what had the cursor before a sheet opened */
+let resultKeys = false;    /* the story result takes keys only after a short wait, so mashing through dialogue cannot press a button */
+
+const shown = el => !!el && el.getClientRects().length > 0;
+const navEl = () => document.activeElement && document.activeElement.closest('[data-nav]');
+const topSheet = () => Object.keys(SHEETS).reverse().find(id => !$(id).classList.contains('hidden'));
+
+function navCtx() {
+  if (curScreen === 'loading') return 'loading';
+  if (curScreen === 'intro') return '';
+  if (topSheet()) return 'sheet';
+  if (curScreen === 'game') return winUiOn ? 'win' : $('storyResult').classList.contains('hidden') ? 'game' : 'result';
+  if (curScreen === 'home' && $('home').dataset.sub === 'options') return 'options';
+  return curScreen;
+}
+
+const heroCard = id => previews.find(pv => pv.p.c === id).card;
+const mainAction = () => [...$('heroAction').querySelectorAll('.primary')].find(shown);
+
+function navStops(ctx) {
+  const all = sel => [...document.querySelectorAll(sel)];
+  const list = ctx === 'loading' ? [$('enterBtn')]
+    : ctx === 'home' ? all('#homeMenu button')
+    : ctx === 'options' ? all('#options button')
+    : ctx === 'heroes' ? [heroCard(selectedChar), $('movesBtn'), ...all('#heroAction [data-nav]')]
+    : ctx === 'saga' ? [...all('#sagaLadder li[data-nav]'), $('sagaFight'), $('sagaReset')]
+    : ctx === 'lobby' ? [$('copyBtn'), $('cancelBtn')]
+    : ctx === 'sheet' ? [$(SHEETS[topSheet()])]
+    : ctx === 'win' ? all('#winUi button')
+    : ctx === 'result' ? all('#storyResult button') : [];
+  return list.filter(el => shown(el) && !el.disabled);
+}
+
+function navStart(ctx) {
+  const stops = navStops(ctx);
+  if (ctx === 'home') return stops.find(el => el.id === homeLast) || stops[0];
+  if (ctx === 'saga') return stops.filter(el => el.tagName === 'LI').pop() || stops[0];
+  return stops[0];
+}
+
+function setCur(el) {
+  for (const old of document.querySelectorAll('.cur')) if (old !== el) old.classList.remove('cur');
+  if (el) el.classList.add('cur');
+}
+function focusStop(el) {
+  if (!el) return;
+  el.focus({ preventScroll: true });
+  setCur(el);
+}
+function focusStart() { focusStop(navStart(navCtx())); }
+
+function openSheet(id) {
+  if (!topSheet()) sheetFrom = navEl();
+  $(id).classList.remove('hidden');
+  document.body.classList.add('paged'); /* the menu underneath steps aside, only the arena shows through */
+  $(id).querySelector('.sheet-body').scrollTop = 0;
+  if (navCtx() === 'sheet') focusStart();
+}
+function closeSheet(id) {
+  $(id).classList.add('hidden');
+  document.body.classList.toggle('paged', !!topSheet());
+  if (!topSheet() && shown(sheetFrom)) focusStop(sheetFrom); else focusStart();
+}
+
+function setOptions(open) {
+  $('home').dataset.sub = open ? 'options' : '';
+  $('homeSub').textContent = open ? 'Options' : 'Arena of Nations';
+}
+/* writes On or Off on the switch rows */
+function syncOpts() {
+  for (const b of $('options').querySelectorAll('[data-opt]')) {
+    const on = $(b.dataset.opt).checked;
+    b.setAttribute('aria-checked', on);
+    b.lastElementChild.textContent = on ? 'On' : 'Off';
+  }
+}
+
+function stepLevel(d) {
+  const list = [...$('cpuLevel').children], b = list[list.findIndex(x => x.dataset.lv === cpuLevel) + d];
+  if (b) b.click();
+}
+function stepFoe(d) {
+  const sel = $('cpuFoe'), n = sel.options.length;
+  sel.selectedIndex = (sel.selectedIndex + d + n) % n;
+  $('foeName').textContent = sel.options[sel.selectedIndex].textContent;
+}
+/* with a full room code typed in, JOIN becomes the main action */
+function syncCode() {
+  const full = $('codeInput').value.length === 4;
+  $('joinBtn').classList.toggle('primary', full);
+  $('hostBtn').classList.toggle('primary', !full);
+}
+
+/* leaving a fight takes two presses of EXIT (or Esc), so one slip does not end it */
+let exitTimer = 0;
+function resetExit() {
+  clearTimeout(exitTimer);
+  $('exitBtn').classList.remove('sure');
+  $('exitBtn').textContent = 'Exit';
+}
+function pressExit() {
+  const b = $('exitBtn');
+  b.blur(); /* the fight needs the keyboard back */
+  if (b.classList.contains('sure')) { leaveGame(); return; }
+  b.classList.add('sure');
+  b.textContent = 'Leave';
+  exitTimer = setTimeout(resetExit, 3000);
+}
+
+/* every menu key goes through here; returns true when the key has been dealt with */
+function menuNav(e) {
+  const ctx = navCtx(), code = e.code;
+  if (ctx === 'game' && code === 'Escape' && !$('exitBtn').classList.contains('off')) {
+    e.preventDefault();
+    if (!e.repeat) pressExit();
+    return true;
+  }
+  if (!ctx || ctx === 'game') return false;
+  const enter = e.key === 'Enter', space = code === 'Space', esc = code === 'Escape';
+  const dx = code === 'ArrowRight' ? 1 : code === 'ArrowLeft' ? -1 : 0, dy = code === 'ArrowDown' ? 1 : code === 'ArrowUp' ? -1 : 0;
+  if (e.target === $('codeInput') && !dy && !esc) return false; /* typing a room code */
+  if (!(enter || space || esc || dx || dy)) {
+    if (code === 'Tab' && (ctx === 'sheet' || ctx === 'loading')) e.preventDefault(); /* nothing behind these may take the cursor */
+    return ctx === 'loading' || ((ctx === 'win' || ctx === 'result') && code !== 'KeyH');
+  }
+  e.preventDefault();
+  const ending = ctx === 'win' || ctx === 'result';
+  if (e.repeat && (ending || !(dx || dy))) return true;
+  if (ctx === 'result' && !resultKeys) return true;
+  if (space) { if (ctx === 'loading') enterArena(); return true; }
+
+  if (esc) {
+    if (ctx === 'sheet') closeSheet(topSheet());
+    else if (ctx === 'options') $('optBack').click();
+    else if (ctx === 'heroes') $('heroesBack').click();
+    else if (ctx === 'saga') $('sagaBack').click();
+    else if (ctx === 'lobby') $('cancelBtn').click();
+    else if (ctx === 'win') focusStop($('winMenu'));
+    else if (ctx === 'result') $('resultMenu').click();
+    return true;
+  }
+
+  /* a click on empty space drops the focus, but the cursor is still drawn where it was */
+  let el = navEl() || document.querySelector('.cur');
+  if (!shown(el)) el = null;
+  if (dx || dy) document.body.classList.add('nav');
+  if (!el) { focusStart(); return true; }
+  const card = el.classList.contains('card'), setting = el.id === 'cpuLevel' || el.id === 'foeStep';
+
+  if (enter) {
+    if (card) selectChar(el.dataset.id);
+    if (card || setting) focusStop(mainAction()); else el.click();
+    return true;
+  }
+  if (ctx === 'sheet') { $(topSheet()).querySelector('.sheet-body').scrollTop += 60 * dy; return true; }
+  if (dx && card) {
+    const n = previews.length, i = previews.findIndex(pv => pv.card === el);
+    selectChar(previews[(i + dx + n) % n].p.c);
+    focusStop(heroCard(selectedChar));
+  } else if (dx && el.id === 'cpuLevel') stepLevel(dx);
+  else if (dx && el.id === 'foeStep') stepFoe(dx);
+  else if (dx && el.dataset.opt) { if (!e.repeat) el.click(); }
+  else {
+    const stops = navStops(ctx), n = stops.length, i = card ? 0 : stops.indexOf(el);
+    if (i < 0) { focusStart(); return true; } /* on BACK, reached with Tab */
+    const to = i + (dx || dy);
+    focusStop(stops[ctx === 'home' || ctx === 'options' || ctx === 'win' ? (to + n) % n : clamp(to, 0, n - 1)]);
+  }
+  return true;
+}
+
+function setupNav() {
+  document.body.classList.add(FINE_POINTER ? 'keys' : 'touch');
+  if (FINE_POINTER) document.body.classList.add('nav');
+  document.addEventListener('focusin', e => setCur(e.target.closest('[data-nav]')));
+  document.addEventListener('touchstart', () => {}, { passive: true }); /* lets iOS show the pressed state of a button */
+  if (!FINE_POINTER) return;
+  /* the mouse moves the same cursor. A room code being typed keeps it, until something else is pressed */
+  let mx = null, my = null;
+  const take = e => { const el = e.target.closest && e.target.closest('[data-nav]'); if (el && el !== navEl() && el.id !== 'codeInput') focusStop(el); };
+  document.addEventListener('pointermove', e => {
+    if (e.screenX === mx && e.screenY === my) return;
+    mx = e.screenX; my = e.screenY;
+    if (document.activeElement !== $('codeInput')) take(e);
+  });
+  document.addEventListener('pointerdown', take);
 }
 
 function menuMsg(t) { $('menuMsg').textContent = t || ''; $('heroMsg').textContent = t || ''; }
 function lobbyMsg(t) { $('lobbyMsg').textContent = t; }
 function netInfo(t) { $('netInfo').textContent = t || ''; }
 
-function showLobby(title, code, msg, copy) {
-  $('lobbyTitle').textContent = title;
+function showLobby(code, msg, copy) {
   $('roomCode').textContent = code;
   lobbyMsg(msg);
   netInfo('');
@@ -7047,7 +7862,7 @@ function resetPv(pv, id) {
   if (CHAR[id].drunk) pv.p.drunk = 60;
   pv.t = 0; pv.step = 0;
 }
-const stagePv = { cv: $('heroStage') }, sagaPv = { cv: $('sagaCanvas') }, homeA = {}, homeB = {};
+const stagePv = { cv: $('heroStage') }, sagaPv = { cv: $('sagaCanvas') }, guidePv = { cv: $('guideCanvas') }, champPv = { cv: $('champCanvas') }, homeA = {}, homeB = {};
 
 /* the roster: one card per hero, grouped by faction */
 function buildRoster() {
@@ -7057,27 +7872,23 @@ function buildRoster() {
     const grp = document.createElement('div');
     grp.className = 'fac-group n' + heroes.length;
     const head = document.createElement('div');
-    head.className = 'fac-name'; head.textContent = FACS[fac].name; head.title = FACS[fac].perk;
+    head.className = 'fac-name'; head.textContent = FACS[fac].name;
     const row = document.createElement('div');
     row.className = 'fac-cards';
     for (const ch of heroes) {
       const card = document.createElement('div');
-      card.className = 'card'; card.dataset.id = ch.id; card.tabIndex = 0;
+      card.className = 'card'; card.dataset.id = ch.id; card.dataset.nav = ''; card.tabIndex = -1;
       card.setAttribute('role', 'button'); card.setAttribute('aria-label', `${ch.name} of ${ch.country}`);
       const cv = document.createElement('canvas');
       const flag = document.createElement('img');
       flag.className = 'flag'; flag.alt = ''; flag.src = flagURL(ch.flag);
       const badge = document.createElement('div');
-      badge.className = 'badge hidden';
+      badge.className = 'badge hidden'; badge.setAttribute('role', 'img');
+      badge.innerHTML = '<i></i>'.repeat(SAGA_LEN);
       const label = document.createElement('div');
       label.className = 'label'; label.textContent = ch.name;
-      const info = document.createElement('button');
-      info.type = 'button'; info.className = 'info-btn'; info.textContent = 'i';
-      info.title = `${ch.name}: playstyle, moves and tips`; info.setAttribute('aria-label', info.title);
-      info.addEventListener('click', e => { e.stopPropagation(); selectChar(ch.id); showCharGuide(ch.id); });
-      card.append(cv, flag, badge, label, info);
+      card.append(cv, flag, badge, label);
       card.addEventListener('click', () => selectChar(ch.id));
-      card.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectChar(ch.id); } });
       row.appendChild(card);
       const pv = { card, cv, badge };
       resetPv(pv, ch.id);
@@ -7098,13 +7909,15 @@ function openHeroes(mode) {
 
 function refreshHeroScreen() {
   $('heroes').dataset.mode = menuMode;
-  $('heroesMode').textContent = MODE_NAME[menuMode];
-  $('heroesTitle').textContent = menuMode === 'browse' ? 'The Heroes' : 'Choose your hero';
+  $('heroesTitle').textContent = MODE_NAME[menuMode];
   const prog = sagaProgress();
   for (const pv of previews) {
     const n = prog[pv.p.c] | 0;
-    pv.badge.textContent = n >= SAGA_LEN ? '★ Champion' : `Story ${n}/${SAGA_LEN}`;
-    pv.badge.classList.toggle('hidden', !n);
+    /* story mode: one tick per chapter, gold once won */
+    [...pv.badge.children].forEach((t, i) => t.classList.toggle('on', i < n));
+    pv.badge.setAttribute('aria-label', `${Math.min(n, SAGA_LEN)} of ${SAGA_LEN} chapters won`);
+    pv.badge.classList.toggle('none', !n);
+    pv.badge.classList.toggle('hidden', menuMode !== 'story');
   }
   selectChar(selectedChar);
 }
@@ -7128,38 +7941,52 @@ function buildMenu() {
   const go = (id, fn) => $(id).addEventListener('click', () => { Sound.init(); fn(); });
 
   /* main menu */
+  for (const id of ['mFriend', 'mCpu', 'mStory', 'mTutorial', 'mHeroes']) $(id).addEventListener('click', () => { homeLast = id; });
   go('mFriend', () => { openHeroes('friend'); firstGameCard(); });
   go('mCpu', () => { openHeroes('cpu'); firstGameCard(); });
   go('mStory', () => { openHeroes('story'); firstGameCard(); });
   go('mTutorial', () => openHeroes('tutorial'));
   go('mHeroes', () => openHeroes('browse'));
-  go('mHow', () => $('controlsGuide').classList.remove('hidden'));
+  go('mHow', () => openSheet('controlsGuide'));
+  go('mOptions', () => { menuMsg(''); setOptions(true); focusStart(); });
+  go('optControls', () => openSheet('controlsGuide'));
+  go('optBack', () => { setOptions(false); focusStop($('mOptions')); });
+  for (const b of $('options').querySelectorAll('[data-opt]')) b.addEventListener('click', () => { Sound.init(); $(b.dataset.opt).click(); syncOpts(); });
   go('introBtn', () => startTrailer());
   go('heroesBack', () => { menuMsg(''); showScreen('home'); });
 
   /* play a friend */
   go('hostBtn', () => { goFullscreen(); menuMsg(''); hostRoom(false); });
   go('joinBtn', () => { goFullscreen(); menuMsg(''); joinRoom(); });
-  $('codeInput').addEventListener('keydown', e => { if (e.key === 'Enter') $('joinBtn').click(); });
-  $('codeInput').addEventListener('input', e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4); });
+  /* preventDefault: the lobby takes the cursor at once, and the same Enter must not press its Cancel button */
+  $('codeInput').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); if (!e.repeat) $('joinBtn').click(); } });
+  $('codeInput').addEventListener('input', e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4); syncCode(); });
   $('cancelBtn').addEventListener('click', () => { netClose(); showScreen('heroes'); });
+  let copied = 0;
   $('copyBtn').addEventListener('click', async () => {
     const url = `${location.origin}${location.pathname}?room=${net.code}`;
-    try { await navigator.clipboard.writeText(url); lobbyMsg('Invite link copied! Waiting for opponent...'); }
-    catch (e) { lobbyMsg(url); }
+    try {
+      await navigator.clipboard.writeText(url);
+      $('copyBtn').textContent = 'Link copied';
+      clearTimeout(copied);
+      copied = setTimeout(() => { $('copyBtn').textContent = 'Copy link'; }, 1600);
+    } catch (e) { lobbyMsg('Send your friend the code.'); }
   });
 
   /* versus CPU */
   for (const ch of CHARACTERS) {
     const o = document.createElement('option');
-    o.value = ch.id; o.textContent = `${ch.name} (${ch.country})`;
+    o.value = ch.id; o.textContent = ch.name;
     $('cpuFoe').appendChild(o);
   }
+  stepFoe(0);
+  $('foePrev').addEventListener('click', () => stepFoe(-1));
+  for (const id of ['foeName', 'foeNext']) $(id).addEventListener('click', () => stepFoe(1));
   go('practiceBtn', () => { goFullscreen(); startCpuMatch(); });
   const setCpu = lv => {
     cpuLevel = AI_LEVELS[lv] ? lv : 'normal';
     localStorage.setItem('sb_cpu', cpuLevel);
-    for (const b of $('cpuLevel').querySelectorAll('button')) b.classList.toggle('on', b.dataset.lv === cpuLevel);
+    for (const b of $('cpuLevel').querySelectorAll('button')) { b.classList.toggle('on', b.dataset.lv === cpuLevel); b.setAttribute('aria-pressed', b.dataset.lv === cpuLevel); }
   };
   for (const b of $('cpuLevel').querySelectorAll('button')) b.addEventListener('click', () => setCpu(b.dataset.lv));
   setCpu(cpuLevel);
@@ -7170,9 +7997,9 @@ function buildMenu() {
   go('sagaFight', () => { goFullscreen(); startSaga(selectedChar, sagaNext(selectedChar)); });
   $('sagaReset').addEventListener('click', e => {
     const b = e.currentTarget;
-    if (b.dataset.sure) { delete b.dataset.sure; sagaSave(selectedChar, 0, true); buildSaga(); return; }
-    b.dataset.sure = '1'; b.textContent = 'Erase this story\'s progress? Click again';
-    setTimeout(() => { if (b.dataset.sure) { delete b.dataset.sure; b.textContent = 'Start over'; } }, 3500);
+    if (b.classList.contains('sure')) { sagaSave(selectedChar, 0, true); buildSaga(); focusStart(); return; }
+    b.classList.add('sure'); b.textContent = 'Press again to erase';
+    sagaSure = setTimeout(resetSure, 3500);
   });
   $('talk').addEventListener('click', () => talkNext());
   $('resultNext').addEventListener('click', () => { const S = game.saga; leaveGame('saga'); startSaga(S.hero, S.i + 1); });
@@ -7192,21 +8019,27 @@ function buildMenu() {
   go('tutorialBtn', () => { goFullscreen(); menuMsg(''); startTutorial(); });
 
   /* heroes list */
-  go('browseMoves', () => showCharGuide(selectedChar));
+  for (const id of ['movesBtn', 'browseMoves']) go(id, () => showCharGuide(selectedChar));
   go('browseStory', () => { menuMode = 'story'; showScreen('saga'); });
-  go('browseCpu', () => { menuMode = 'cpu'; refreshHeroScreen(); });
+  go('browseCpu', () => { menuMode = 'cpu'; showScreen('heroes'); });
 
-  /* hero info card, exit, options */
-  const chg = $('charGuide');
-  $('charGuideClose').addEventListener('click', () => chg.classList.add('hidden'));
-  chg.addEventListener('click', e => { if (e.target === chg) chg.classList.add('hidden'); });
-  $('exitBtn').addEventListener('click', () => leaveGame());
+  /* full-screen pages, exit, options */
+  for (const id in SHEETS) $(SHEETS[id]).addEventListener('click', () => closeSheet(id));
+  $('exitBtn').addEventListener('click', pressExit);
   $('soundOpt').addEventListener('change', e => { Sound.enabled = e.target.checked; localStorage.setItem('sb_sound', e.target.checked ? '1' : '0'); });
   $('hitboxOpt').addEventListener('change', e => { showHitbox = e.target.checked; });
   Sound.enabled = localStorage.getItem('sb_sound') !== '0';
   $('soundOpt').checked = Sound.enabled;
+  /* music has its own switch. Until it is used: on, unless this player has turned the sound off */
+  let mus = Sound.enabled ? '1' : '0';
+  try { mus = localStorage.getItem('sb_music') || mus; } catch (e) { /* private mode */ }
+  Music.on = mus !== '0';
+  $('musicOpt').checked = Sound.musicOn;
+  $('musicOpt').addEventListener('change', e => Sound.setMusic(e.target.checked));
+  syncOpts();
 
   /* loading screen and trailer */
+  $('enterLabel').textContent = FINE_POINTER ? 'Press Enter' : 'Tap to start';
   $('enterBtn').addEventListener('click', enterArena);
   $('introSkip').addEventListener('click', () => endTrailer());
 
@@ -7218,144 +8051,138 @@ function setupInstallGuide() {
   const ua = navigator.userAgent;
   const isIOS = /iPhone|iPad|iPod/.test(ua) || (ua.includes('Macintosh') && navigator.maxTouchPoints > 1);
   const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
-  $('guideClose').addEventListener('click', () => $('installGuide').classList.add('hidden'));
   if (!isIOS || standalone) return;
-  const guide = $('installGuide');
   $('installBtn').classList.remove('hidden');
-  $('installBtn').addEventListener('click', () => guide.classList.remove('hidden'));
+  $('installBtn').addEventListener('click', () => openSheet('installGuide'));
   if (!localStorage.getItem('sb_install_seen')) {
     localStorage.setItem('sb_install_seen', '1');
-    guide.classList.remove('hidden');
+    openSheet('installGuide');
   }
 }
 
-/* Menu info panel for each fighter: how they play, their trait, names for their moves, and tips. */
+/* Menu text for each hero: how they play, what the special does (sp), what fills its gauge (sig), names for their moves, two tips.
+ * The Shinobi's sig is empty on purpose: the fight code cannot award that signature yet. */
 const GUIDE = {
   liubei: {
-    play: 'Stay in their face. Your attacks are the quickest in the arena, so you can start swinging before anyone else and keep the pressure on.',
-    trait: 'Skirmisher: the fastest attacks, and dashes that recharge quickly.',
+    play: 'Fast hands, short reach. Stay close.',
+    sp: 'Five fast cuts, moving forward',
+    sig: 'Land the last chain hit 3 times',
     nm: { n: 'Double Cut' },
-    tips: ['Your third chain hit is LOW: an opponent blocking standing up gets hit.', 'Short reach. Dash in to get close instead of swinging from far away.', 'Each hit is small, so grab when they start blocking everything.'],
+    tips: ['Dash in before you swing.', 'When they keep blocking, grab.'],
   },
   guanyu: {
-    play: 'Slow but frightening. Once a swing has started it cannot be interrupted, so you win when both of you hit at once.',
-    trait: 'Heavy Hitter: getting hit during a swing does not stop the swing, and your throws slam them into the arena wall.',
+    play: 'Slow, armoured swings. Trade hits and win.',
+    sp: 'Armoured spin, then a chop',
+    sig: 'Take 3 hits during armoured swings',
     nm: { n: 'Axe Slash' },
-    tips: ['Your wind-ups are the longest in the game. Feint the heavy to make them block or flinch, then grab.', 'The chain ends in an OVERHEAD leap: an opponent blocking in a crouch gets hit.', 'You are the easiest fighter to block at the last moment. Do not swing first every time.'],
+    tips: ['Feint the heavy, then grab.', 'Do not swing first every time.'],
   },
   zhangfei: {
-    play: 'Keep them at the end of your spear. Nobody has more reach than you.',
-    trait: 'Longest reach, but a hit with the shaft (when they are too close) does half damage. Grappler: faster, stronger grabs.',
+    play: 'Longest reach. Weak up close.',
+    sp: 'Dazes anyone near. Cannot be blocked',
+    sig: 'Land 3 grabs',
     nm: { n: 'Long Thrust' },
-    tips: ['Poke from as far away as you can, then step back.', 'The second chain hit is LOW.', 'War Cry cannot be blocked. It stuns anyone nearby, so grab them right after for a free punish.', 'If they get inside your reach, grab them or dash away.'],
+    tips: ['Poke from far away, then step back.', 'After War Cry, grab for a free punish.'],
   },
   drunkfei: {
-    play: 'Slow and unsteady at first, but stronger the longer the party goes on.',
-    trait: 'Hits harder as the REVELRY meter fills. It fills over time and whenever a hit lands or is taken.',
+    play: 'Hits harder as the Revelry meter fills.',
+    sp: 'Spinning frenzy, then a dazing roar',
+    sig: 'Knock them down 3 times',
     nm: { n: 'Wild Swing', sw: 'Stumble Trip' },
-    proj: 'lobbed amphora · drops from above, so block it standing',
-    tips: ['The chain ends in a trip that knocks them flat.', 'Lob the amphora at opponents who are far away. It flies over anyone close, so do not throw it up close.', 'A crouching block does not stop the amphora.'],
+    tips: ['Throw the amphora only from far away.', 'A crouching block does not stop it.'],
   },
   caocao: {
-    play: 'A tactician. Mix high, mid and low hits, hurl the pilum from range, and turn their attacks against them with the counter.',
-    trait: 'The special is a counter stance: use it just as they swing.',
+    play: 'High, mid, low. Pilum from range.',
+    sp: 'Counter stance. Punishes a melee hit',
+    sig: 'Parry 3 attacks',
     nm: { n: 'Slash' },
-    proj: 'thrown pilum · mid · you are stuck for a moment after throwing it',
-    tips: ['The chain goes high, mid, LOW: the last hit catches anyone blocking standing up.', 'Throw the pilum from range. Up close they can jump or dash through it and hit you while you recover.', 'Riposte only works if they hit you during the stance. Use it against slow, obvious heavies.'],
+    tips: ['Throw the pilum only from far away.', 'Use Riposte against slow heavies.'],
   },
   zhaoyun: {
-    play: 'Hit and run. The fastest walker and the highest jumper, but the lowest health.',
-    trait: 'Skirmisher: dashes recharge faster than anyone else\'s.',
+    play: 'Fastest on foot, least health. Hit and run.',
+    sp: 'Rushes through attacks, then three stabs',
+    sig: 'Dash through 3 attacks',
     nm: { n: 'Quick Thrust' },
-    tips: ['Dash in, poke, dash out. Do not stand still and trade hits.', 'Every chain hit is mid: it cannot be ducked, but any block stops it. Use the low poke, the sweep and grabs to open up a blocker.', 'Hold ↓ and press the heavy key to launch them, then keep hitting before they land.'],
+    tips: ['Dash in, poke, dash out.', 'Every chain hit is mid, so grab blockers.'],
   },
   lubu: {
-    play: 'Make them afraid to block. Your hits hurt even through a guard.',
-    trait: 'Blocked hits still deal some damage. Heavy Hitter: throws slam them into the arena wall.',
+    play: 'Hits hurt even through a block.',
+    sp: 'Armoured spinning charge',
+    sig: 'Land 3 heavies',
     nm: { n: 'Halberd Thrust' },
-    tips: ['Keep hitting a blocker: the chip damage adds up, and the kick that ends the chain shoves them away.', 'Long reach: fight at halberd range, not nose to nose.', 'The heavy is an OVERHEAD that cannot be interrupted.'],
+    tips: ['Keep hitting a blocker. The damage adds up.', 'Fight at the end of the halberd.'],
   },
   huangzhong: {
-    play: 'Stay far away and shoot. Up close, knock them back and make space again.',
-    trait: 'Arrows fly at head height. They can be ducked, blocked, or cut out of the air with an attack.',
+    play: 'Shoot from range. Up close, kick them away.',
+    sp: 'Three arrows in a row',
+    sig: 'Land 3 aimed shots',
     nm: { n: 'Bow Smack' },
-    proj: 'arrow · high · you are stuck for a moment after shooting',
-    tips: ['Only take the aimed shot from far away: it leaves you open.', 'If they get close, bow smack then kick pushes them back out.', 'Triple Shot is safer than the aimed shot: you cannot be staggered while firing.'],
+    tips: ['Take the aimed shot only from far away.', 'Bow Smack, then Boot, makes space.'],
   },
   enforcer: {
-    play: 'A bully up close. Shove them around with the stick, trip them, and make them pay for every mistake.',
-    trait: 'Heavy Hitter: throws slam them into the arena wall and leave them dazed. The Slapshot slides along the ground and hits LOW.',
+    play: 'Shove them, trip them, slam them into walls.',
+    sp: 'Armoured charge, one big hit',
+    sig: 'Punish 3 mistakes',
     nm: { n: 'High Stick', sw: 'Slew Foot' },
-    proj: 'puck · LOW · block it crouching or jump over it',
-    tips: ['The chain goes high, mid, LOW: Slew Foot trips anyone blocking standing up.', 'Slapshot the puck from range. A standing block does not stop it.', 'Body Check charges straight through attacks. Use it when they swing at you.', 'Hit them while they recover from a missed attack: three punishes fill your special.'],
+    tips: ['A standing block does not stop the puck.', 'Body Check goes straight through attacks.'],
   },
 };
 const MOVE_NAME = { lp: 'Low Poke', sw: 'Leg Sweep', k: 'Boot' };
+const LV_NAME = { h: 'High', l: 'Low', o: 'Overhead' };                      /* mid is the normal case and is left blank */
+const SHOT_LV = { huangzhong: 'h', drunkfei: 'o', enforcer: 'l' };           /* how each projectile has to be blocked */
 
+/* the hero's own moves. The moves everyone shares are on the controls sheet */
 function showCharGuide(id) {
-  const ch = CHAR[id], G = GUIDE[id] || { play: ch.desc, trait: '', tips: [], nm: {} };
-  const K = FINE_POINTER ? { a: 'A', s: 'S', d: 'D', f: 'F' } : { a: 'Light', s: 'Heavy', d: 'Grab', f: 'Special' };
+  const ch = CHAR[id], G = GUIDE[id];
+  const K = FINE_POINTER ? { a: 'A', s: 'S', f: 'F' } : { a: 'Light', s: 'Heavy', f: 'Special' };
   const kbd = t => `<kbd>${t}</kbd>`;
-  const chip = mv => {
-    if (!mv || !mv.hits.length) return '';
-    const lv = mv.hits[0].lv || 'm';
-    return ` <span class="lv ${lv}">${LV_NAME[lv]}</span>` + (mv.hits.length > 1 ? ` <small>${mv.hits.length} hits</small>` : '');
-  };
-  const row = (keys, name, mv, note) => `<tr><td>${keys}</td><td><b>${name}</b>${chip(mv)}${note ? ` <small>· ${note}</small>` : ''}</td></tr>`;
-  const nameOf = code => (G.nm && G.nm[code]) || MOVE_NAME[code] || ch[MOVES[code]].name || 'Strike';
+  const lvOf = mv => (mv.hits.length ? mv.hits[0].lv : '');
+  const row = (keys, name, lv, note) => `<li><span class="keys">${keys}</span><b>${name}${note ? `<small>${note}</small>` : ''}</b><span class="lv ${lv || ''}">${LV_NAME[lv] || ''}</span></li>`;
+  const nameOf = code => G.nm[code] || MOVE_NAME[code] || ch[MOVES[code]].name || 'Strike';
   let rows = '';
-  ch.chainSeq.forEach((code, i) => {
-    rows += row(Array(i + 1).fill(kbd(K.a)).join(' '), nameOf(code), ch[MOVES[code]], code === 'n3' ? 'the heavy' : code === 'sw' ? 'knocks down' : '');
-  });
-  rows += row(kbd(K.s), nameOf('n3'), ch.attack3, `heavy · press ${K.d} early to feint`);
-  if (ch.backHeavy) rows += row('back+' + kbd(K.s), ch.backHeavy.name, null, G.proj || 'projectile');
-  rows += row(kbd('↓') + '+' + kbd(K.a), 'Low Poke', ch.lowPoke, '');
-  rows += row(kbd('↓') + '+' + kbd(K.s), 'Launcher', ch.launcher, `pops them into the air · keep pressing ${K.a} to juggle`);
-  rows += row(kbd('↑') + ' then ' + kbd(K.a), 'Flying Kick', ch.airKick, '');
-  rows += row(kbd(K.d), 'Grab', null, `then ${K.d} to strike, or hold ← / → to throw`);
-  rows += row(kbd(K.f), ch.special.name, null, 'special · ' + ch.special.desc);
-  const fac = FACS[ch.fac];
-  $('charGuideBody').innerHTML = `<h3><img class="flag" alt="" src="${flagURL(ch.flag)}">${ch.name} <small>· ${ch.country} · ${ch.style} · ${ch.weaponName}</small></h3>`
-    + `<p class="guide-play">${G.play}</p>`
-    + (fac ? `<p class="guide-sub"><b>${fac.name}:</b> ${fac.perk}</p>` : '')
-    + (G.trait ? `<p class="guide-sub"><b>Trait:</b> ${G.trait}</p>` : '')
-    + (SIG[id] ? `<p class="guide-sub"><b>Signature:</b> ${SIG[id].text}. The third time fills your special gauge at once.</p>` : '')
-    + `<table class="keys-table moves">${rows}</table>`
-    + `<p class="guide-tips-h">Tips</p><ul>${G.tips.map(t => `<li>${t}</li>`).join('')}</ul>`;
-  $('charGuide').classList.remove('hidden');
+  ch.chainSeq.forEach((code, i) => { rows += row(kbd(K.a) + (i ? `<i>×${i + 1}</i>` : ''), nameOf(code), lvOf(ch[MOVES[code]])); });
+  rows += row(kbd(K.s), nameOf('n3'), lvOf(ch.attack3));
+  if (ch.backHeavy) rows += row(kbd('Away') + '+' + kbd(K.s), ch.backHeavy.name, SHOT_LV[id]);
+  rows += row(kbd(K.f), ch.special.name, '', G.sp);
+  $('charGuideTitle').textContent = ch.name;
+  $('charGuideFlag').src = flagURL(ch.flag);
+  $('charGuideLand').textContent = ch.country;
+  $('charGuideText').innerHTML = `<p class="mv-play">${G.play}</p>` + G.tips.map(t => `<p>${t}</p>`).join('')
+    + (G.sig ? `<p><b>Signature</b>${G.sig} to fill the special gauge.</p>` : '');
+  $('charGuideMoves').innerHTML = rows;
+  resetPv(guidePv, id);
+  openSheet('charGuide');
+  sizeCanvas(guidePv.cv);
 }
 
-/* one-line summary of a hero's moves for the menu: the heights of the light chain, the heavy and the projectile */
-const LV_NAME = { h: 'high', m: 'mid', l: 'low', o: 'overhead' };
-function kitLine(ch) {
-  const lvOf = code => { const mv = ch[MOVES[code]]; return mv && mv.hits.length ? LV_NAME[mv.hits[0].lv] || 'mid' : 'mid'; };
-  return `Chain: ${(ch.chainSeq || ch.combo).map(lvOf).join(' → ')} · Heavy: ${lvOf('n3')}` + (ch.backHeavy ? ` · Back+heavy: ${ch.backHeavy.name}` : '');
-}
+const STAT_NAME = { HP: 'Health', 'Atk Spd': 'Attack speed' };
 
 function selectChar(id) {
   selectedChar = id;
   localStorage.setItem('sb_char', id);
   const ch = CHAR[id];
-  for (const pv of previews) pv.card.classList.toggle('selected', pv.p.c === id);
+  for (const pv of previews) {
+    const on = pv.p.c === id;
+    pv.card.classList.toggle('selected', on);
+    pv.card.setAttribute('aria-pressed', on);
+    pv.card.tabIndex = on ? 0 : -1;
+  }
   if (!stagePv.p || stagePv.p.c !== id) resetPv(stagePv, id);
   $('infoFlag').src = flagURL(ch.flag);
   $('infoName').textContent = ch.name;
-  $('infoCountry').textContent = `${ch.country} · ${FACS[ch.fac] ? FACS[ch.fac].name : ''}`;
-  $('infoWeapon').textContent = `${ch.style ? ch.style + ' · ' : ''}${ch.weaponName}`;
-  $('infoDesc').textContent = ch.desc;
-  $('infoSpecial').textContent = `${kitLine(ch)} · Special: ${ch.special.name}`;
-  $('infoSig').textContent = SIG[id] ? `Signature: ${SIG[id].text} → special ready` : '';
+  $('infoCountry').textContent = ch.country;
+  $('infoDesc').textContent = GUIDE[id].play;
   const stats = $('infoStats');
   stats.innerHTML = '';
   for (const [label, v] of Object.entries(ch.stats)) {
-    const l = document.createElement('span'); l.textContent = label;
+    const l = document.createElement('span'); l.textContent = STAT_NAME[label] || label;
     const pips = document.createElement('span'); pips.className = 'pips';
     for (let i = 0; i < 5; i++) { const d = document.createElement('i'); d.className = 'pip' + (i < v ? ' on' : ''); pips.appendChild(d); }
     stats.append(l, pips);
   }
   const n = sagaProgress()[id] | 0, S = SAGA[id];
-  $('storyGo').textContent = n >= SAGA_LEN ? 'Open story' : n ? 'Continue story' : 'Begin story';
-  $('storyProg').textContent = `“${S.title}” · ` + (n >= SAGA_LEN ? 'complete ★' : n ? `chapter ${n + 1} of ${SAGA_LEN} is next` : `${SAGA_LEN} chapters`);
+  $('storyGo').textContent = n >= SAGA_LEN ? 'Chapters' : n ? 'Continue' : 'Begin';
+  $('storyProg').textContent = S.title;
 }
 
 function sizeCanvas(cv) {
@@ -7369,6 +8196,7 @@ function sizePreviews() {
   for (const pv of previews) sizeCanvas(pv.cv);
   sizeCanvas(stagePv.cv);
   sizeCanvas(sagaPv.cv);
+  sizeCanvas(guidePv.cv);
 }
 
 /* walks a menu hero through their moves: light chain, heavy, launcher, projectile, special. Returns how high they are off the ground. */
@@ -7394,6 +8222,9 @@ function stepPreview(pv, k) {
   return 0;
 }
 
+/* how far each hero's moves reach behind and in front of them on the hero plate. A long weapon may swing out at the back */
+const STAGE_ROOM = { liubei: [70, 98], guanyu: [60, 150], zhangfei: [60, 166], drunkfei: [60, 156], caocao: [78, 108], zhaoyun: [60, 170], lubu: [60, 158], huangzhong: [52, 100], enforcer: [70, 136] };
+
 /* draws one menu hero on its own canvas: `stage` is the big animated one, cards just stand ready */
 function drawHeroPreview(pv, now, k, stage) {
   const cv = pv.cv, p = pv.p;
@@ -7406,9 +8237,17 @@ function drawHeroPreview(pv, now, k, stage) {
   if (stage) oy = stepPreview(pv, k);
   else { p.af = -1; p.mv = 'n'; p.st = ST.IDLE; p.g = true; }
   const tall = pv === sagaPv;
-  if (tall) drawStandard(c, CHAR[p.c].flag, cw, chh);
-  const s = stage ? Math.min((tall ? chh * 0.7 : chh) / 182, cw / (tall ? 132 : 160)) : Math.min(chh / 150, cw / 96);
-  c.setTransform(s, 0, 0, s, cw * (stage ? (tall ? 0.3 : 0.32) : 0.42), chh - (stage ? 14 : 8) * s);
+  let s = Math.min(chh / 150, cw / 96), x = cw * 0.42;
+  if (tall) {
+    drawStandard(c, CHAR[p.c].flag, cw, chh);
+    s = Math.min(chh * 0.7 / 182, cw / 132); x = cw * 0.3;
+  } else if (stage) {
+    /* as large as this hero's longest thrust allows, because the plate's right edge must not cut a weapon */
+    const [back, front] = STAGE_ROOM[p.c] || [60, 166], room = cw * 0.94;
+    drawStandard(c, CHAR[p.c].flag, cw, chh, 0.7, 0.32);
+    s = Math.min(chh / 165, room / (back + front)); x = back * s + (room - (back + front) * s) * 0.4;
+  }
+  c.setTransform(s, 0, 0, s, x, chh - (stage ? 14 : 8) * s);
   c.fillStyle = 'rgba(31,26,23,0.16)';
   c.beginPath(); c.ellipse(0, 2, 28, 4.5, 0, 0, TAU); c.fill();
   p.rx = 0; p.ry = oy;
@@ -7416,14 +8255,14 @@ function drawHeroPreview(pv, now, k, stage) {
   drawFighter(c, p, now, 0, oy, 1);
 }
 
-/* a cloth standard with the hero's flag, hung from a crossbar at the top of the story panel */
-function drawStandard(c, code, cw, chh) {
-  const u = cw / 190, w = cw * 0.54, h = w * 2 / 3, x = (cw - w) / 2, y = Math.max(16 * u, chh * 0.06);
+/* a cloth standard with the hero's flag, hung from a crossbar at the top of a hero plate. `at` and `size` are parts of the plate's width */
+function drawStandard(c, code, cw, chh, at = 0.5, size = 0.54) {
+  const w = cw * size, u = w / 103, h = w * 2 / 3, mid = cw * at, x = mid - w / 2, y = Math.max(16 * u, chh * 0.06);
   c.save();
   c.fillStyle = '#7c1614';
   c.beginPath();
   c.moveTo(x - 7 * u, y - 3 * u); c.lineTo(x + w + 7 * u, y - 3 * u); c.lineTo(x + w + 7 * u, y + h + 32 * u);
-  c.lineTo(cw / 2, y + h + 17 * u); c.lineTo(x - 7 * u, y + h + 32 * u);
+  c.lineTo(mid, y + h + 17 * u); c.lineTo(x - 7 * u, y + h + 32 * u);
   c.closePath(); c.fill();
   c.strokeStyle = '#d9ae3c'; c.lineWidth = 2 * u; c.lineJoin = 'round'; c.stroke();
   drawFlag(c, code, x, y + 6 * u, w, h);
@@ -7435,9 +8274,27 @@ function drawStandard(c, code, cw, chh) {
   c.restore();
 }
 
+/* the story's last result: the hero on a plate in the band, doing their victory move under their flag.
+ * That move belongs to the win screen, so the game is told it is there while the hero is drawn */
+function drawChampion(g, now) {
+  const pv = champPv, cv = pv.cv;
+  sizeCanvas(cv);
+  if (!pv.p || pv.p.c !== g.saga.hero) resetPv(pv, g.saga.hero);
+  const c = cv.getContext('2d'), cw = cv.width, chh = cv.height, s = chh / 190, was = [g.phase, g.pt];
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.clearRect(0, 0, cw, chh);
+  drawStandard(c, CHAR[pv.p.c].flag, cw, chh, 0.68, 0.38);
+  c.setTransform(s, 0, 0, s, cw * 0.32, chh - 14 * s);
+  c.fillStyle = 'rgba(31,26,23,0.16)';
+  c.beginPath(); c.ellipse(0, 2, 28, 4.5, 0, 0, TAU); c.fill();
+  g.phase = PHASE.WIN; g.pt = Math.max(0, performance.now() - g.saga.champ) / SIM_MS;
+  try { drawFighter(c, pv.p, now, 0, 0, 1); } finally { [g.phase, g.pt] = was; }
+}
+
 /* called every frame while no match is running */
 function menuFrame(now, k) {
-  if (curScreen === 'heroes') {
+  if (topSheet() === 'charGuide') drawHeroPreview(guidePv, now, k, true);
+  else if (curScreen === 'heroes') {
     for (const pv of previews) drawHeroPreview(pv, now, k, false);
     drawHeroPreview(stagePv, now, k, true);
   } else if (curScreen === 'saga') drawHeroPreview(sagaPv, now, k, true);
@@ -7445,7 +8302,7 @@ function menuFrame(now, k) {
 
 /* main menu: your hero warms up in the arena while their rival looks on */
 function drawMenuScene(now, k) {
-  if (curScreen !== 'home') return;
+  if (curScreen !== 'home' || topSheet()) return;
   if (!homeA.p || homeA.p.c !== selectedChar) {
     resetPv(homeA, selectedChar);
     resetPv(homeB, SAGA[selectedChar].fights[SAGA_LEN - 2].foe);
@@ -7466,10 +8323,9 @@ function drawMenuScene(now, k) {
 
 /* ----------------------------- loading screen ----------------------------- */
 function runLoading() {
-  const t0 = performance.now();
   const fill = n => { $('loadFill').style.width = Math.round(n * 100) + '%'; };
   const wait = ms => new Promise(r => setTimeout(r, ms));
-  const faces = ['italic 900', 'italic 800', '800', '700', '600'].map(f => `${f} 20px "Barlow Condensed"`);
+  const faces = ['italic 900', 'italic 800', 'italic 700', '800', '700', '600'].map(f => `${f} 20px "Barlow Condensed"`);
   const fonts = document.fonts && document.fonts.load
     ? Promise.race([Promise.all(faces.map(f => document.fonts.load(f))), wait(2500)]).catch(() => {})
     : Promise.resolve();
@@ -7486,22 +8342,21 @@ function runLoading() {
     bgThemeId = MENU_ARENA;
     buildBackground();
     try { makeAppleIcon(); } catch (e) { /* ignore */ }
-    const left = 900 - (performance.now() - t0);
-    if (left > 0) await wait(left);
     fill(1);
-    /* loaded: the bar and the "Loading" line make way for the button */
-    $('loadBar').classList.add('hidden'); $('loadMsg').classList.add('hidden');
+    /* loaded: the bar goes, the arena shows behind the logo, and the whole screen is the start button */
+    $('loading').classList.add('ready');
+    $('loadBar').classList.add('hidden');
     $('enterBtn').classList.remove('hidden');
-    $('enterBtn').focus();
+    if (curScreen === 'loading') focusStart();
   })();
 }
 
-/* How to Play opens by itself once, when a player on a computer heads into their first game.
- * After that it lives behind the small ? button in the corner of the menu. */
+/* The controls open by themselves once, when a player on a computer heads into their first game.
+ * After that they are a row on the main menu. */
 function firstGameCard() {
   let seen = true;
   try { seen = !!localStorage.getItem('sb_controls_v5'); if (!seen) localStorage.setItem('sb_controls_v5', '1'); } catch (e) { /* private mode */ }
-  if (FINE_POINTER && !seen) $('controlsGuide').classList.remove('hidden');
+  if (FINE_POINTER && !seen) openSheet('controlsGuide');
 }
 
 /* the button on the loading screen: this click also lets the browser play sound */
@@ -7513,7 +8368,8 @@ function enterArena() {
     menuMode = 'friend';
     showScreen('heroes');
     $('codeInput').value = room;
-    menuMsg('Invite code filled in. Pick a hero and press Join.');
+    syncCode();
+    menuMsg('Pick a hero and join.');
     firstGameCard();
   } else if (!localStorage.getItem('bz_intro_seen')) startTrailer();
   else showScreen('home');
@@ -7920,15 +8776,15 @@ const SAGA = {
 
 /* what to try after losing to each hero */
 const LOSS_TIPS = {
-  liubei: 'The Shinobi\'s third chain hit is LOW: block it crouching, then hit back.',
-  guanyu: 'The Highlander swings slowly. Start blocking at the last moment for a perfect parry, then press D to punish.',
-  zhangfei: 'Get inside the Berserker\'s spear: up close the shaft does half damage. Break the grabs with D.',
-  drunkfei: 'Finish it early: the Reveler hits harder the longer the fight lasts. Block the amphora standing up.',
-  caocao: 'Jump the pilum, and do not swing into the Centurion\'s counter stance: wait it out, then strike.',
-  zhaoyun: 'The Medjay has the least health, and every chain hit is mid: hold block, then hit back hard.',
-  lubu: 'Blocking the Halberdier still hurts. Dash through the swings, or parry them at the last moment.',
-  huangzhong: 'Hold ↓ to duck the arrows and close the distance. Up close the Deadeye has little to offer.',
-  enforcer: 'Block the puck crouching or jump over it, and stay away from the walls: the Enforcer\'s throws slam you into them.',
+  liubei: 'The third chain hit is low. Crouch and block it.',
+  guanyu: 'The swings are slow. Block late to parry.',
+  zhangfei: 'Get inside the spear. The shaft does half damage.',
+  drunkfei: 'Finish early. The Reveler hits harder as the fight goes on.',
+  caocao: 'Jump the pilum. Wait out the counter stance.',
+  zhaoyun: 'Every chain hit is mid. Block, then hit back.',
+  lubu: 'Blocking still hurts. Dash through or parry.',
+  huangzhong: 'Duck the arrows and get close.',
+  enforcer: 'Stay off the walls. Jump the puck.',
 };
 
 function sagaProgress() {
@@ -7941,40 +8797,36 @@ function sagaSave(id, n, force) {
 }
 const sagaNext = id => Math.min(SAGA_LEN - 1, sagaProgress()[id] | 0);
 
+/* START OVER asks for a second press */
+let sagaSure = 0;
+function resetSure() {
+  clearTimeout(sagaSure);
+  $('sagaReset').classList.remove('sure');
+  $('sagaReset').textContent = 'Start over';
+}
+
 /* the story screen for the selected hero */
 function buildSaga() {
-  const id = selectedChar, ch = CHAR[id], S = SAGA[id], n = Math.min(SAGA_LEN, sagaProgress()[id] | 0);
+  const id = selectedChar, S = SAGA[id], n = Math.min(SAGA_LEN, sagaProgress()[id] | 0);
   if (!sagaPv.p || sagaPv.p.c !== id) resetPv(sagaPv, id);
-  $('sagaTitle').textContent = `${ch.name}: ${S.title}`;
-  $('sagaProg').textContent = n >= SAGA_LEN ? 'Complete ★' : `${n} / ${SAGA_LEN}`;
-  $('sagaWho').innerHTML = `<img class="flag" alt="" src="${flagURL(ch.flag)}">${ch.name} of ${ch.country}`;
-  $('sagaPrologue').textContent = (n >= SAGA_LEN ? S.end : S.intro).join(' ');
+  $('sagaTitle').textContent = S.title;
   const list = $('sagaLadder');
   list.innerHTML = '';
   S.fights.forEach((f, i) => {
     const foe = CHAR[f.foe], li = document.createElement('li');
-    const state = i < n ? 'done' : i === n ? 'next' : 'locked';
-    li.className = state;
+    li.className = i < n ? 'done' : i === n ? 'next' : 'locked';
+    const state = i < n ? 'Won' : i === n ? AI_LEVELS[SAGA_LEVELS[i]].label : i === SAGA_LEN - 2 ? 'Rival' : i === SAGA_LEN - 1 ? 'Final' : '';
     li.innerHTML = `<span class="no">${ROMAN[i]}</span><img class="flag" alt="" src="${flagURL(foe.flag)}"><span class="nm">${foe.name}</span>`
-      + `<span class="ti">${f.name}${i === SAGA_LEN - 2 ? ' · the rival' : i === SAGA_LEN - 1 ? ' · the final' : ''}</span>`
-      + `<span class="state">${state === 'done' ? 'Won ✓' : state === 'next' ? 'Next ▸' : 'Locked'}</span>`;
-    if (state !== 'locked') {
-      li.tabIndex = 0; li.style.cursor = 'pointer';
-      li.title = state === 'done' ? 'Fight this chapter again' : 'Fight this chapter';
-      const go = () => { Sound.init(); goFullscreen(); startSaga(id, i); };
-      li.addEventListener('click', go);
-      li.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+      + `<span class="ti">${f.name}</span><span class="state">${state}</span>`;
+    if (i <= n) {
+      li.tabIndex = 0; li.dataset.nav = '';
+      li.addEventListener('click', () => { Sound.init(); goFullscreen(); startSaga(id, i); });
     }
     list.appendChild(li);
   });
-  const next = Math.min(n, SAGA_LEN - 1);
-  $('sagaFight').textContent = n >= SAGA_LEN ? 'Replay the final' : n ? `Continue: Chapter ${ROMAN[next]}` : 'Begin: Chapter I';
-  $('sagaNote').textContent = n >= SAGA_LEN
-    ? 'Champion of the Arena. Click any chapter to fight it again.'
-    : `Next: ${CHAR[S.fights[next].foe].name} of ${CHAR[S.fights[next].foe].country} · CPU ${AI_LEVELS[SAGA_LEVELS[next]].label} · first to ${next === SAGA_LEN - 1 ? 3 : 2} rounds`;
-  const rs = $('sagaReset');
-  delete rs.dataset.sure; rs.textContent = 'Start over';
-  rs.classList.toggle('hidden', !n);
+  $('sagaFight').textContent = n >= SAGA_LEN ? 'Replay final' : 'Fight';
+  resetSure();
+  $('sagaReset').classList.toggle('hidden', !n);
 }
 
 /* dialogue box: story scenes before and after a fight */
@@ -7993,19 +8845,15 @@ function talkLine() {
     if (T.done) T.done();
     return;
   }
-  const ch = CHAR[line[0]], g = game, box = $('talkBox');
+  const ch = CHAR[line[0]], box = $('talkBox');
   box.classList.toggle('narr', !ch);
-  $('talkName').textContent = ch ? `${ch.name} of ${ch.country}` : 'The Arena';
+  /* the name tag hangs on the side the speaker stands on; the narrator has none */
+  box.classList.toggle('right', !!ch && !!game && game.players[0].c !== ch.id);
+  $('talkName').textContent = ch ? ch.name : '';
   const fl = $('talkFlag');
   if (ch) fl.src = flagURL(ch.flag); else fl.removeAttribute('src');
-  fl.classList.toggle('hidden', !ch);
   $('talkText').textContent = line[1];
-  $('talkNext').textContent = FINE_POINTER ? 'Click or press Enter ▸' : 'Tap to continue ▸';
   $('talk').classList.remove('hidden');
-  /* the box leans towards whoever is speaking, but always keeps a margin to the screen edge */
-  const side = !ch || !g ? 0 : g.players[0].c === ch.id ? -1 : 1;
-  const vw = window.innerWidth, room = (vw - box.offsetWidth) / 2 - Math.max(18, vw * 0.07);
-  box.style.transform = side ? `translateX(${(side * Math.max(0, Math.min(vw * 0.07, room))).toFixed(1)}px)` : '';
 }
 function talkNext() {
   if (!talkState) return;
@@ -8019,7 +8867,7 @@ function startSaga(hero, i, lvl) {
   if (game) leaveGame('saga');
   createGame({
     mode: 'practice', me: 0, chars: [hero, f.foe], cpu: lvl || SAGA_LEVELS[i], winRounds: last ? 3 : 2, arena: SAGA_ARENAS[i],
-    label: `Story · Chapter ${ROMAN[i]} of ${ROMAN[SAGA_LEN - 1]} · ${f.name}`,
+    label: `Chapter ${ROMAN[i]}`,
   });
   const g = game;
   g.saga = { hero, i, hold: true, ended: false };
@@ -8045,23 +8893,29 @@ function sagaMatchEnd(g, mw) {
 function showSagaResult(g, won, mw) {
   if (game !== g) return;
   const S = g.saga, D = SAGA[S.hero], f = D.fights[S.i], last = S.i === SAGA_LEN - 1;
-  const hero = CHAR[S.hero], foe = CHAR[f.foe], me = g.players[0], cpu = g.players[1];
+  const hero = CHAR[S.hero], me = g.players[0], cpu = g.players[1];
   let title, sub;
   if (won && last) {
     title = 'Champion of the Arena';
-    sub = `${hero.name} of ${hero.country} holds the Golden Laurel. “${D.title}” is complete.`;
-    Sound.tone(392, 392, 0.18, 'triangle', 0.25);
-    setTimeout(() => Sound.tone(523, 523, 0.18, 'triangle', 0.25), 180);
-    setTimeout(() => Sound.tone(784, 784, 0.6, 'triangle', 0.28), 360);
+    sub = `${hero.name} of ${hero.country}`;
+    Music.result(true, () => {
+      Sound.tone(392, 392, 0.18, 'triangle', 0.25);
+      setTimeout(() => Sound.tone(523, 523, 0.18, 'triangle', 0.25), 180);
+      setTimeout(() => Sound.tone(784, 784, 0.6, 'triangle', 0.28), 360);
+    }, true);
+    Crowd.event({ k: 'win' });
   } else if (won) {
-    const nf = D.fights[S.i + 1], nfoe = CHAR[nf.foe];
     title = `Chapter ${ROMAN[S.i]} won`;
-    sub = `${me.wins} – ${cpu.wins} against the ${foe.name}. Next, chapter ${ROMAN[S.i + 1]}: the ${nfoe.name} of ${nfoe.country}, “${nf.name}”.`;
-    Sound.tone(523, 523, 0.14, 'triangle', 0.22);
-    setTimeout(() => Sound.tone(784, 784, 0.4, 'triangle', 0.24), 150);
+    sub = `${me.wins} – ${cpu.wins}   Next: ${CHAR[D.fights[S.i + 1].foe].name}`;
+    Music.result(true, () => {
+      Sound.tone(523, 523, 0.14, 'triangle', 0.22);
+      setTimeout(() => Sound.tone(784, 784, 0.4, 'triangle', 0.24), 150);
+    });
+    Crowd.cheer(0.9);
   } else {
-    title = mw < 0 ? 'A draw' : 'Defeated';
-    sub = `${mw < 0 ? 'Neither fighter is left standing' : `The ${foe.name} wins ${cpu.wins} – ${me.wins}`}. ${LOSS_TIPS[f.foe] || ''}`;
+    title = mw < 0 ? 'Draw' : 'Defeated';
+    sub = LOSS_TIPS[f.foe] || '';
+    Music.result(false, () => {});
   }
   $('resultTitle').textContent = title;
   $('resultSub').textContent = sub;
@@ -8069,10 +8923,11 @@ function showSagaResult(g, won, mw) {
   $('resultNext').classList.toggle('hidden', !won || last);
   $('resultRetry').classList.toggle('hidden', won);
   $('resultEasy').classList.toggle('hidden', won || g.ai.lvl === 'easy');
-  $('resultMenu').textContent = won && last ? 'Back to the story' : 'Story';
+  $('storyResult').classList.toggle('champion', won && last);
+  S.champ = won && last ? performance.now() : 0;
   $('storyResult').classList.remove('hidden');
-  const btn = $('resultNext').classList.contains('hidden') ? (won ? $('resultMenu') : $('resultRetry')) : $('resultNext');
-  setTimeout(() => { if (game === g) btn.focus(); }, 450);
+  resultKeys = false;
+  setTimeout(() => { if (game === g) { resultKeys = true; focusStart(); } }, 450);
 }
 
 /* ----------------------------- intro trailer -----------------------------
@@ -8082,13 +8937,12 @@ function showSagaResult(g, won, mw) {
 const COVER_HIT = 92;
 const TRAILER = [
   { k: 'title', len: 112 },
-  { k: 'fight', len: 150, cap: 'READ.  BLOCK.  PUNISH.', a: 'caocao', b: 'guanyu', arena: 'gate', x: [400, 560], run: shotParry },
-  { k: 'fight', len: 126, cap: 'LAUNCH.  JUGGLE.', a: 'zhaoyun', b: 'zhangfei', arena: 'dusk', x: [430, 512], run: shotLaunch },
-  { k: 'fight', len: 138, cap: 'UNLEASH YOUR SPECIAL.', a: 'lubu', b: 'huangzhong', arena: 'market', x: [372, 548], run: shotSpecial },
-  { k: 'fight', len: 150, cap: 'EARN THE EXECUTION.', a: 'enforcer', b: 'liubei', arena: 'night', x: [450, 506], run: shotExec },
+  { k: 'fight', len: 150, cap: 'PARRY', a: 'caocao', b: 'guanyu', arena: 'gate', x: [400, 560], run: shotParry },
+  { k: 'fight', len: 126, cap: 'LAUNCH', a: 'zhaoyun', b: 'zhangfei', arena: 'dusk', x: [430, 512], run: shotLaunch },
+  { k: 'fight', len: 138, cap: 'SPECIAL', a: 'lubu', b: 'huangzhong', arena: 'market', x: [372, 548], run: shotSpecial },
+  { k: 'fight', len: 150, cap: 'EXECUTION', a: 'enforcer', b: 'liubei', arena: 'night', x: [450, 506], run: shotExec },
   { k: 'cover', len: 270 },
 ];
-const NUM_WORD = ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'];
 
 /* Where everyone stands on the cover. Heroes alternate between the left group and the right group; each group
  * is two staggered rows (the front row is drawn larger and lower), and the middle of the sand stays open.
@@ -8159,7 +9013,7 @@ function trailerTick(g) {
     if (T.t === COVER_HIT) {
       fx.shake = 24; fx.flash = 0.8;
       Sound.tone(110, 34, 1.2, 'sine', 0.6); Sound.noise(0.7, 520, 90, 0.7, 0.5);
-      Sound.tone(220, 220, 1.3, 'triangle', 0.12); Sound.tone(330, 330, 1.3, 'triangle', 0.09);
+      Sound.tone(220, 220, 1.3, 'triangle', 0.12); Sound.tone(294, 294, 1.3, 'triangle', 0.09); /* A and D, in tune with the music */
     }
   }
 }
@@ -8261,7 +9115,7 @@ function drawTrailer(c, now) {
     c.fillStyle = '#f6ecd0'; c.fillText('THE ARENA OF NATIONS', W / 2, H * 0.44);
     c.globalAlpha = clamp((t - 44) / 16, 0, 1) * out;
     c.font = `italic 700 32px ${HEAD}`; c.fillStyle = '#e9c04c';
-    spacedText(c, `${(NUM_WORD[T.cast.length] || T.cast.length)} champions. One arena.`.toUpperCase(), W / 2, H * 0.6, 3);
+    spacedText(c, 'EVERY LAND SENDS ONE CHAMPION', W / 2, H * 0.6, 3);
     c.globalAlpha = 1;
     cover('#0c0806', 1 - (len - t) / 8);
   } else if (sc.k === 'fight') {
@@ -8313,9 +9167,6 @@ function drawTrailer(c, now) {
       c.globalAlpha = clamp((t - COVER_HIT - 8) / 14, 0, 1);
       c.font = `italic 700 28px ${HEAD}`; c.fillStyle = '#e9c04c';
       spacedText(c, 'ARENA OF NATIONS', W / 2, 132 + size * 0.57, 5);
-      c.globalAlpha = clamp((t - COVER_HIT - 34) / 16, 0, 1);
-      c.font = `700 21px ${HEAD}`; c.fillStyle = 'rgba(246,236,208,0.92)';
-      spacedText(c, `${T.cast.length} HEROES  ·  A STORY FOR EACH  ·  PLAY A FRIEND ONLINE`, W / 2, H - 20, 1.5);
       c.globalAlpha = 1;
     }
     cover('#0c0806', Math.max(1 - t / 8, 1 - (len - t) / 14));
@@ -8343,18 +9194,8 @@ function makeAppleIcon() {
 /* ----------------------------- start ----------------------------- */
 function boot() {
   setupPad();
+  setupNav();
   buildMenu();
-  const cg = $('controlsGuide');
-  $('controlsClose').addEventListener('click', () => cg.classList.add('hidden'));
-  cg.addEventListener('click', e => { if (e.target === cg) cg.classList.add('hidden'); });
-  window.addEventListener('keydown', e => {
-    if (e.code !== 'Escape') return;
-    const open = ['controlsGuide', 'charGuide', 'installGuide'].filter(id => !$(id).classList.contains('hidden'));
-    if (open.length) { for (const id of open) $(id).classList.add('hidden'); return; }
-    if (game) return;
-    if (curScreen === 'heroes') { menuMsg(''); showScreen('home'); }
-    else if (curScreen === 'saga') { menuMode = 'story'; showScreen('heroes'); }
-  });
   bgThemeId = MENU_ARENA;
   resize();
   window.addEventListener('resize', resize);

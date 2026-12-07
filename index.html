@@ -4,8 +4,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>Brawlz · Arena of Nations</title>
-  <meta name="description" content="Brawlz: real-time 1v1 stickman duels in the Arena of Nations. Nine heroes, a story for each, and online matches with a friend.">
+  <title>Brawlz</title>
+  <meta name="description" content="Brawlz: real-time 1v1 stickman duels in the Arena of Nations. 9 heroes, a story for each, and online matches with a friend.">
 
   <!-- PWA -->
   <link rel="manifest" href="manifest.json">
@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,600;0,700;0,800;1,700;1,800;1,900&display=swap">
 
-  <link rel="stylesheet" href="style.css?v=80">
+  <link rel="stylesheet" href="style.css?v=81">
   <script src="https://unpkg.com/peerjs@1.5.1/dist/peerjs.min.js"></script>
 </head>
 <body>
@@ -39,15 +39,14 @@
         <div class="stick-knob" id="stickKnob"></div>
       </div>
       <div class="cluster right">
-        <div class="btn sp" id="spBtn" data-k="s" data-key="F">Special</div>
-        <div class="btn dash" data-k="d" data-key="←←">Dash</div>
-        <div class="btn jump" data-k="j" data-key="↑">Jump</div>
-        <div class="btn grab" data-k="g" data-key="D">Grab / Feint</div>
-        <div class="btn body" data-k="u" data-key="S">Heavy</div>
-        <div class="btn atk" data-k="a" data-key="A">Light</div>
+        <div class="btn sp" id="spBtn" data-k="s">Special</div>
+        <div class="btn dash" data-k="d">Dash</div>
+        <div class="btn jump" data-k="j">Jump</div>
+        <div class="btn grab" data-k="g">Grab</div>
+        <div class="btn body" data-k="u">Heavy</div>
+        <div class="btn atk" data-k="a">Light</div>
       </div>
     </div>
-    <div id="keyHelp" class="hidden" aria-hidden="true"><kbd>←</kbd><kbd>→</kbd> move · tap twice to dash · <kbd>↑</kbd> jump · <kbd>↓</kbd> crouch · <kbd>A</kbd> light · <kbd>S</kbd> heavy · <kbd>D</kbd> grab / feint · <kbd>F</kbd> special</div>
     <button id="exitBtn" class="hidden" type="button">Exit</button>
 
     <!-- loading screen -->
@@ -55,46 +54,53 @@
       <div class="load-inner">
         <h1 class="logo">Brawlz</h1>
         <p class="logo-sub">Arena of Nations</p>
-        <div class="load-bar" id="loadBar"><div id="loadFill"></div></div>
-        <p id="loadMsg">Loading…</p>
-        <button id="enterBtn" class="primary hidden" type="button">Enter the Arena</button>
       </div>
+      <div class="load-bar" id="loadBar"><div id="loadFill"></div></div>
+      <button id="enterBtn" class="hidden" type="button" data-nav><span id="enterLabel">Press Enter</span></button>
     </section>
 
     <!-- intro trailer: drawn on the game canvas, this layer only holds the skip button -->
     <div id="intro" class="hidden">
-      <button id="introSkip" type="button">Skip ▸▸</button>
+      <button id="introSkip" type="button">Skip</button>
     </div>
 
     <!-- main menu -->
     <section id="home" class="screen hidden">
-      <button id="mHow" class="corner-help" type="button" aria-label="How to play" title="How to play">?</button>
       <div class="home-col">
         <h1 class="logo">Brawlz</h1>
-        <p class="logo-sub">Arena of Nations</p>
-        <nav class="home-menu">
-          <button id="mFriend" class="primary" type="button">Play a Friend <small>online · room code</small></button>
-          <button id="mCpu" type="button">Versus CPU <small>easy · normal · hard</small></button>
-          <button id="mStory" type="button">Story <small>a saga for every hero</small></button>
-          <button id="mTutorial" type="button">Tutorial <small>learn to fight</small></button>
-          <button id="mHeroes" type="button">Heroes <small>factions · moves · tips</small></button>
+        <p class="logo-sub" id="homeSub">Arena of Nations</p>
+        <nav class="rows home-menu" id="homeMenu">
+          <button id="mFriend" type="button" data-nav>Play a Friend</button>
+          <button id="mCpu" type="button" data-nav>Versus CPU</button>
+          <button id="mStory" type="button" data-nav>Story</button>
+          <button id="mTutorial" type="button" data-nav>Tutorial</button>
+          <button id="mHeroes" type="button" data-nav>Heroes</button>
+          <button id="mHow" class="quiet" type="button" data-nav>Controls</button>
+          <button id="mOptions" class="quiet" type="button" data-nav>Options</button>
         </nav>
-        <p id="menuMsg"></p>
+        <!-- the switch rows press the hidden checkboxes, which hold the real settings -->
+        <div class="rows" id="options">
+          <button type="button" role="switch" data-opt="soundOpt" data-nav>Sound effects <b></b></button>
+          <button type="button" role="switch" data-opt="musicOpt" data-nav>Music <b></b></button>
+          <button type="button" role="switch" data-opt="hitboxOpt" data-nav>Show hitboxes <b></b></button>
+          <button id="introBtn" type="button" data-nav>Watch intro</button>
+          <button id="optControls" type="button" data-nav>Controls</button>
+          <button id="installBtn" class="hidden" type="button" data-nav>Full screen</button>
+          <button id="optBack" type="button" data-nav>Back</button>
+          <input type="checkbox" id="soundOpt" checked hidden>
+          <input type="checkbox" id="musicOpt" checked hidden>
+          <input type="checkbox" id="hitboxOpt" hidden>
+        </div>
       </div>
-      <footer class="home-foot">
-        <label><input type="checkbox" id="soundOpt" checked> Sound</label>
-        <label><input type="checkbox" id="hitboxOpt"> Show hitboxes</label>
-        <button id="introBtn" class="pill" type="button">Watch intro</button>
-        <button id="installBtn" class="pill hidden" type="button">Play fullscreen?</button>
-      </footer>
+      <p id="menuMsg" role="status"></p>
     </section>
 
     <!-- hero roster: used to pick a hero for every mode, and as the heroes list -->
     <section id="heroes" class="screen hidden" data-mode="browse">
       <header class="h-head">
-        <button id="heroesBack" class="back" type="button">◂ Menu</button>
-        <h2 id="heroesTitle">Choose your hero</h2>
-        <span id="heroesMode" class="mode-chip"></span>
+        <button id="heroesBack" class="back" type="button" data-nav>Back</button>
+        <h2 id="heroesTitle"></h2>
+        <p id="heroMsg" role="status"></p>
       </header>
 
       <div id="roster"></div>
@@ -102,82 +108,78 @@
       <div id="charInfo">
         <div class="stage"><canvas id="heroStage"></canvas></div>
         <div class="info-main">
-          <div class="info-top"><img id="infoFlag" class="flag" alt=""><span id="infoName"></span><span id="infoCountry"></span></div>
-          <div id="infoWeapon"></div>
+          <div id="infoName"></div>
+          <div class="info-land"><img id="infoFlag" class="flag" alt=""><span id="infoCountry"></span></div>
           <div id="infoDesc"></div>
-          <div id="infoSpecial"></div>
-          <div id="infoSig"></div>
         </div>
-        <div id="infoStats"></div>
+        <div class="info-side">
+          <div id="infoStats"></div>
+          <button id="movesBtn" type="button" data-nav>Moves</button>
+        </div>
       </div>
 
-      <div id="heroAction">
+      <!-- one group per mode; in each, .go is the main action -->
+      <div id="heroAction" class="bar">
         <div class="act act-friend">
-          <button id="hostBtn" class="primary" type="button">Create Room</button>
-          <span class="or">or join with a code</span>
-          <div class="join">
-            <input id="codeInput" type="text" maxlength="4" placeholder="CODE" autocomplete="off" autocapitalize="characters" spellcheck="false">
-            <button id="joinBtn" type="button">Join</button>
-          </div>
+          <label class="bar-label" for="codeInput">Room code</label>
+          <input id="codeInput" type="text" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Room code" data-nav>
+          <button id="joinBtn" type="button" data-nav>Join</button>
+          <button id="hostBtn" class="go primary" type="button" data-nav>Create room</button>
         </div>
         <div class="act act-cpu">
-          <div class="cpu-level" id="cpuLevel" role="group" aria-label="CPU difficulty">
-            <button type="button" data-lv="easy">Easy</button><button type="button" data-lv="normal">Normal</button><button type="button" data-lv="hard">Hard</button>
+          <div class="cpu-level" id="cpuLevel" role="group" aria-label="CPU difficulty" tabindex="0" data-nav>
+            <button type="button" tabindex="-1" data-lv="easy">Easy</button><button type="button" tabindex="-1" data-lv="normal">Normal</button><button type="button" tabindex="-1" data-lv="hard">Hard</button>
           </div>
-          <label class="foe-pick">Opponent <select id="cpuFoe"><option value="">Random</option></select></label>
-          <button id="practiceBtn" class="primary" type="button">Fight!</button>
+          <select id="cpuFoe" hidden><option value="">Random</option></select>
+          <div class="stepper" id="foeStep" role="group" aria-label="Opponent" tabindex="0" data-nav>
+            <span class="bar-label">Opponent</span>
+            <button id="foePrev" class="tri l" type="button" tabindex="-1" aria-label="Previous opponent"></button>
+            <button id="foeName" type="button" tabindex="-1" aria-live="polite">Random</button>
+            <button id="foeNext" class="tri r" type="button" tabindex="-1" aria-label="Next opponent"></button>
+          </div>
+          <button id="practiceBtn" class="go primary" type="button" data-nav>Fight</button>
         </div>
         <div class="act act-story">
-          <button id="storyGo" class="primary" type="button">Open story</button>
           <span id="storyProg"></span>
+          <button id="storyGo" class="go primary" type="button" data-nav>Begin</button>
         </div>
         <div class="act act-tutorial">
-          <button id="tutorialBtn" class="primary" type="button">Start tutorial</button>
-          <span>A guided practice fight: about five minutes.</span>
+          <button id="tutorialBtn" class="go primary" type="button" data-nav>Start</button>
         </div>
         <div class="act act-browse">
-          <button id="browseMoves" class="primary" type="button">Moves &amp; tips</button>
-          <button id="browseStory" type="button">Story</button>
-          <button id="browseCpu" type="button">Fight the CPU</button>
+          <button id="browseStory" type="button" data-nav>Story</button>
+          <button id="browseCpu" type="button" data-nav>Versus CPU</button>
+          <button id="browseMoves" class="go primary" type="button" data-nav>Moves</button>
         </div>
       </div>
-      <p id="heroMsg"></p>
     </section>
 
     <!-- story hub for one hero -->
     <section id="saga" class="screen hidden">
       <header class="h-head">
-        <button id="sagaBack" class="back" type="button">◂ Heroes</button>
+        <button id="sagaBack" class="back" type="button" data-nav>Back</button>
         <h2 id="sagaTitle"></h2>
-        <span id="sagaProg" class="mode-chip"></span>
       </header>
       <div class="saga-body">
-        <div class="saga-hero">
-          <div class="stage"><canvas id="sagaCanvas"></canvas></div>
-          <div id="sagaWho"></div>
-        </div>
-        <div class="saga-main">
-          <p id="sagaPrologue"></p>
-          <ol id="sagaLadder"></ol>
-        </div>
+        <div class="stage saga-hero"><canvas id="sagaCanvas"></canvas></div>
+        <ol id="sagaLadder"></ol>
       </div>
-      <div class="saga-actions">
-        <button id="sagaFight" class="primary" type="button">Begin</button>
-        <span id="sagaNote"></span>
-        <button id="sagaReset" class="pill" type="button">Start over</button>
+      <div class="bar">
+        <button id="sagaReset" class="bare" type="button" data-nav>Start over</button>
+        <button id="sagaFight" class="go primary" type="button" data-nav>Fight</button>
       </div>
     </section>
 
     <!-- online lobby -->
     <section id="lobby" class="screen hidden">
-      <div class="lobby-card">
-        <h2 id="lobbyTitle">Create Room</h2>
+      <div class="band">
+        <h2 id="lobbyTitle">Room code</h2>
         <div id="roomCode">----</div>
-        <p id="lobbyMsg">Connecting to server...</p>
+        <p id="lobbyMsg" role="status"></p>
         <p id="netInfo"></p>
         <div class="lobby-actions">
-          <button id="copyBtn" type="button" class="hidden">Copy invite link</button>
-          <button id="cancelBtn" type="button">Cancel</button>
+          <button id="copyBtn" type="button" class="primary hidden" data-nav>Copy link</button>
+          <button id="cancelBtn" type="button" data-nav>Cancel</button>
         </div>
       </div>
     </section>
@@ -185,89 +187,117 @@
     <!-- story dialogue -->
     <div id="talk" class="hidden">
       <div class="talk-box" id="talkBox">
-        <div class="talk-head"><img id="talkFlag" class="flag" alt=""><span id="talkName"></span></div>
         <div id="talkText"></div>
-        <div class="talk-next" id="talkNext">Click or press Enter ▸</div>
+        <div class="talk-head"><img id="talkFlag" class="flag" alt=""><span id="talkName"></span></div>
+        <div class="talk-next"><kbd>Enter</kbd><i class="tri"></i></div>
       </div>
     </div>
 
-    <!-- story result card -->
+    <!-- story result -->
     <div id="storyResult" class="hidden">
-      <div class="result-card">
+      <div class="band">
         <h2 id="resultTitle"></h2>
         <p id="resultSub"></p>
         <div id="resultStats"></div>
         <div class="result-actions">
-          <button id="resultNext" class="primary" type="button">Next chapter</button>
-          <button id="resultRetry" type="button">Retry</button>
-          <button id="resultEasy" type="button">Retry on Easy</button>
-          <button id="resultMenu" type="button">Story</button>
+          <button id="resultNext" class="primary" type="button" data-nav>Next chapter</button>
+          <button id="resultRetry" class="primary" type="button" data-nav>Retry</button>
+          <button id="resultEasy" type="button" data-nav>Retry on Easy</button>
+          <button id="resultMenu" type="button" data-nav>Chapters</button>
         </div>
+        <div class="stage" id="champStage"><canvas id="champCanvas"></canvas></div>
       </div>
     </div>
 
     <!-- win screen buttons: laid over the winner's victory move when a match ends -->
-    <div id="winUi" class="hidden">
-      <button id="winAgain" class="primary" type="button">Rematch</button>
-      <button id="winHero" type="button">Change hero</button>
-      <button id="winMenu" type="button">Main menu</button>
+    <div id="winUi" class="rows hidden">
+      <button id="winAgain" type="button" data-nav>Rematch</button>
+      <button id="winHero" type="button" data-nav>Change hero</button>
+      <button id="winMenu" type="button" data-nav>Main menu</button>
     </div>
 
     <!-- iOS: add to the Home Screen for fullscreen -->
-    <div id="installGuide" class="hidden">
-      <div class="guide-card">
-        <h3>Add to Home Screen for fullscreen!</h3>
-        <p class="guide-sub">In Safari, the address bar and tabs cover the bottom of the screen.</p>
+    <div id="installGuide" class="sheet hidden">
+      <header class="h-head">
+        <button id="guideClose" class="back" type="button" data-nav>Back</button>
+        <h2>Full screen</h2>
+      </header>
+      <div class="sheet-body">
         <ol>
           <li>
-            Tap the <b>Share</b> button
-            <svg class="share-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 10H6a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-            <small>(if you can't see it, look in the <b>···</b> menu in the address bar)</small>
+            <p>Tap Share
+              <svg class="share-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 10H6a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+              in the toolbar or the address bar menu
+            </p>
           </li>
-          <li>Tap <b>Add to Home Screen</b></li>
-          <li>Open the game from the <b>Brawlz</b> icon on your Home Screen and it fills the screen, with no address bar or tabs</li>
+          <li><p>Tap Add to Home Screen</p></li>
+          <li><p>Open Brawlz from your Home Screen</p></li>
         </ol>
-        <button id="guideClose" class="primary" type="button">Got it</button>
       </div>
     </div>
 
-    <!-- Hero info: playstyle, move list, tips -->
-    <div id="charGuide" class="hidden">
-      <div class="guide-card">
-        <div id="charGuideBody"></div>
-        <button id="charGuideClose" class="primary" type="button">Got it</button>
+    <!-- one hero: how they play, tips, move list -->
+    <div id="charGuide" class="sheet hidden">
+      <header class="h-head">
+        <button id="charGuideClose" class="back" type="button" data-nav>Back</button>
+        <h2 id="charGuideTitle"></h2>
+        <img id="charGuideFlag" class="flag" alt="">
+        <span id="charGuideLand" class="bar-label"></span>
+      </header>
+      <div class="sheet-body" id="charGuideBody">
+        <div class="mv-side">
+          <div class="stage"><canvas id="guideCanvas"></canvas></div>
+          <div id="charGuideText"></div>
+        </div>
+        <ul class="mv-list" id="charGuideMoves"></ul>
       </div>
     </div>
 
     <!-- Keyboard controls -->
-    <div id="controlsGuide" class="hidden">
-      <div class="guide-card">
-        <h3>How to play</h3>
-        <p class="guide-sub">Right hand moves on the arrow keys. Left hand rests on <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd> to fight.</p>
-        <table class="keys-table">
-          <tr><td><kbd>←</kbd><kbd>→</kbd></td><td>Walk · hold <b>away</b> from your opponent to block · <b>tap twice</b> to dash</td></tr>
-          <tr><td><kbd>↑</kbd> · <kbd>↓</kbd></td><td>Jump · Crouch <small>(ducks high attacks)</small></td></tr>
-          <tr><td><kbd>A</kbd></td><td>Light attack · press again to chain <small>(every hero's chain is different)</small></td></tr>
-          <tr><td><kbd>S</kbd></td><td>Heavy <small>(slow and strong · press <kbd>D</kbd> during the wind-up to <b>feint</b>)</small></td></tr>
-          <tr><td><kbd>↓</kbd>+<kbd>A</kbd> / <kbd>S</kbd></td><td>Low poke / Launcher <small>(pops them into the air: keep pressing <kbd>A</kbd> to juggle)</small></td></tr>
-          <tr><td>back+<kbd>S</kbd></td><td>Projectile <small>(Centurion, Deadeye, Reveler, Enforcer · slow to recover)</small></td></tr>
-          <tr><td><kbd>D</kbd></td><td>Grab <small>(beats any block)</small> · then <kbd>D</kbd> again to strike, or hold <kbd>←</kbd> / <kbd>→</kbd> to throw them that way <small>(press D when grabbed to break free)</small></td></tr>
-          <tr><td><kbd>F</kbd></td><td>Special <small>(when your gauge is full · your hero's signature feat, done three times, fills it at once)</small></td></tr>
-        </table>
-        <p class="guide-sub">Every attack shows a marker while it winds up: <b>OVERHEAD</b> block standing · <b>LOW</b> block crouching · <b>HIGH</b> duck or block.</p>
-        <p class="guide-sub">Start blocking at the last moment for a <b>perfect parry</b>: the attacker is dazed, and <kbd>D</kbd> punishes them. Win a round with a <b>heavy</b> and <kbd>D</kbd> executes them (<kbd>↓</kbd>+<kbd>D</kbd> for a second execution).</p>
-        <button id="controlsClose" class="primary" type="button">Got it</button>
+    <div id="controlsGuide" class="sheet hidden">
+      <header class="h-head">
+        <button id="controlsClose" class="back" type="button" data-nav>Back</button>
+        <h2>Controls</h2>
+      </header>
+      <div class="sheet-body">
+        <div class="ctl-top">
+          <div class="ctl-acts">
+            <div><kbd>A</kbd>Light</div><div><kbd>S</kbd>Heavy</div><div><kbd>D</kbd>Grab</div><div><kbd>F</kbd>Special</div>
+          </div>
+          <div class="ctl-move">
+            <span class="up">Jump</span><kbd class="ar u" aria-label="Up"></kbd><span>Move</span><kbd class="ar l" aria-label="Left"></kbd><kbd class="ar d" aria-label="Down"></kbd><kbd class="ar r" aria-label="Right"></kbd><span>Move</span><span class="down">Crouch</span>
+          </div>
+        </div>
+        <div class="ctl-cols">
+          <ul>
+            <li><b>Chain</b><span class="k-keys"><kbd>A</kbd> then <kbd>A</kbd> then <kbd>A</kbd></span><span class="k-pad"><kbd>Light</kbd> then <kbd>Light</kbd> then <kbd>Light</kbd></span></li>
+            <li><b>Dash</b><span class="k-keys"><kbd class="ar l" aria-label="Left"></kbd> or <kbd class="ar r" aria-label="Right"></kbd> twice</span><span class="k-pad"><kbd>Dash</kbd></span></li>
+            <li><b>Low poke</b><span class="k-keys"><kbd class="ar d" aria-label="Down"></kbd> + <kbd>A</kbd></span><span class="k-pad"><kbd>Down</kbd> + <kbd>Light</kbd></span></li>
+            <li><b>Launcher</b><span class="k-keys"><kbd class="ar d" aria-label="Down"></kbd> + <kbd>S</kbd> then <kbd>A</kbd></span><span class="k-pad"><kbd>Down</kbd> + <kbd>Heavy</kbd> then <kbd>Light</kbd></span></li>
+            <li><b>Flying kick</b><span class="k-keys"><kbd class="ar u" aria-label="Up"></kbd> then <kbd>A</kbd></span><span class="k-pad"><kbd>Jump</kbd> then <kbd>Light</kbd></span></li>
+            <li><b>Feint</b><span class="k-keys"><kbd>S</kbd> then <kbd>D</kbd></span><span class="k-pad"><kbd>Heavy</kbd> then <kbd>Grab</kbd></span></li>
+          </ul>
+          <ul>
+            <li><b>Block</b><span>hold <kbd>Away</kbd></span></li>
+            <li><b>Parry</b><span><kbd>Away</kbd> at the last moment</span></li>
+            <li><b>Throw</b><span class="k-keys"><kbd>D</kbd> then <kbd class="ar l" aria-label="Left"></kbd> or <kbd class="ar r" aria-label="Right"></kbd></span><span class="k-pad"><kbd>Grab</kbd> then stick</span></li>
+            <li><b>Grab strike</b><span class="k-keys"><kbd>D</kbd> then <kbd>D</kbd></span><span class="k-pad"><kbd>Grab</kbd> then <kbd>Grab</kbd></span></li>
+            <li><b>Break free</b><span class="k-keys"><kbd>D</kbd> when grabbed</span><span class="k-pad"><kbd>Grab</kbd> when grabbed</span></li>
+            <li><b>Execute</b><span class="k-keys"><kbd>D</kbd> or <kbd class="ar d" aria-label="Down"></kbd> + <kbd>D</kbd> after a heavy finish</span><span class="k-pad"><kbd>Grab</kbd> or <kbd>Down</kbd> + <kbd>Grab</kbd> after a heavy finish</span></li>
+          </ul>
+        </div>
+        <p class="ctl-marks"><span><b>High</b> duck or block</span><span><b>Low</b> block crouching</span><span><b>Overhead</b> block standing</span></p>
       </div>
     </div>
 
     <div id="rotate">
       <div>
-        <div class="rotate-icon">⟳</div>
-        Please rotate your screen to landscape
+        <div class="rotate-phone"></div>
+        Turn your phone sideways
       </div>
     </div>
   </div>
 
-  <script src="script.js?v=80"></script>
+  <script src="script.js?v=81"></script>
 </body>
 </html>
