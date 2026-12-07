@@ -87,8 +87,8 @@ const WEAPONS = {
   stick:     { from: -18, to: 76,  r: 9,  off: -3, grip2: -20, tip: 0, back: -34, rest: 70 },
   saber:     { from: 4,  to: 48,  r: 9,  off: 1, grip2: null, tip: 0 },
   bow:       { from: 0,  to: 0,   r: 0,  off: 0, grip2: null, tip: 0 },
-  /* 황충 장궁: 시위 사격 + 활대로 내려치는 근접 판정 */
-  longbow:   { from: -10, to: 42, r: 11, off: 0, grip2: null, tip: 0 },
+  /* David: the staff in his main hand is what hits up close. The sling is in the other one */
+  sling:     { from: -10, to: 42, r: 11, off: 0, grip2: null, tip: 0 },
   /* the Matador's sword and the Calavera's club. What the other hand carries (cape, dart-thrower) is drawn by drawOffGear */
   estoque:   { from: 4,  to: 48,  r: 7,  off: 0, grip2: null, tip: 0 },
   macana:    { from: 4,  to: 34,  r: 9,  off: 0, grip2: null, tip: 0 },
@@ -287,15 +287,15 @@ const CHARACTERS = [
     },
   },
   {
-    id: 'huangzhong', name: 'Deadeye', weapon: 'longbow', weaponName: 'Longbow',
-    desc: 'Shoots arrows from range (duck or block them) · kicks you away up close',
-    hp: 1.01, speed: 0.98, jump: 0.94, body: '#3f6b3a', accent: '#c9a227', fx: '#4f9a3f',
+    id: 'huangzhong', name: 'David', weapon: 'sling', weaponName: 'Sling',
+    desc: 'Slings stones from range (duck or block them) · kicks you away up close',
+    hp: 1.01, speed: 0.98, jump: 0.94, body: '#ead7a9', accent: '#2f5fb8', fx: '#3f72c8',
     stats: { HP: 3, Speed: 3, Power: 3, 'Atk Spd': 4, Reach: 5 },
-    idle: { main: [22, 4, -0.2], off: [8, 14, 0], lean: 0 },
-    guard: { main: [16, -4, -0.55], off: [6, 8, 0], lean: -0.1 },
-    /* the tip of the bow in the face */
+    idle: { main: [20, 8, -1.1], off: [8, 14, 0], lean: 0 },
+    guard: { main: [18, 2, -1.45], off: [8, 10, 0], lean: -0.1 },
+    /* the crook of the staff in the face */
     attack: {
-      name: 'Nock', total: 34, limb: true, noWeak: true, lunge: [12, 3], legBase: STANCE,
+      name: 'Shepherd\'s Crook', total: 34, noWeak: true, lunge: [12, 3], legBase: STANCE,
       legs: [[6, 12, 0, -14, 0], [13, 12, -6, -18, 0], [17, 28, 0, -24, 0], [26, 26, 0, -22, 0]], dip: [[6, 2], [17, 8], [26, 6]],
       main: [[6, 8, -8, -0.1], [13, -6, -10, -0.1], [17, 41, -12, -0.06], [21, 39, -10, -0.04], [27, 24, 0, -0.2]], off: [[6, 14, 8, 0], [17, -18, 8, 0], [27, -4, 12, 0]],
       lean: [[6, -0.06], [13, -0.14], [17, 0.28], [26, 0.2]],
@@ -563,7 +563,7 @@ const COMBOS = {
   huangzhong: [
     {
       /* a flat boot in the belly. It sends them off even in the middle of a chain */
-      name: 'Knock', total: 40, noWeak: true, chase: true, drive: [7, 14, 6], legBase: STANCE,
+      name: 'Off My Flock', total: 40, noWeak: true, chase: true, drive: [7, 14, 6], legBase: STANCE,
       legs: [[5, 20, 0, -16, 0], [9, 8, -14, -10, 0], [13, 14, -42, -8, 0], [17, 52, -52, -10, 0], [22, 50, -50, -10, 0], [28, 18, 0, -12, 0]], dip: [[5, 4], [13, 0], [17, 0], [28, 4]],
       main: [[5, 18, 2, -0.3], [17, 8, -10, -0.5], [28, 18, 2, -0.3]], off: [[5, 8, 12, 0], [17, -26, -4, 0], [28, 0, 14, 0]],
       lean: [[5, 0.1], [13, -0.1], [17, -0.38], [22, -0.34], [28, 0]],
@@ -774,7 +774,7 @@ const FACTION_OF = { liubei: 'skirmisher', zhaoyun: 'skirmisher', guanyu: 'heavy
 /* Every hero fights for a country: [flag code, country]. */
 const NATION = {
   liubei: ['jp', 'Japan'], guanyu: ['sct', 'Scotland'], zhangfei: ['no', 'Norway'], drunkfei: ['gr', 'Greece'], caocao: ['it', 'Italy'],
-  zhaoyun: ['eg', 'Egypt'], lubu: ['ch', 'Switzerland'], huangzhong: ['en', 'England'], enforcer: ['ca', 'Canada'],
+  zhaoyun: ['eg', 'Egypt'], lubu: ['ch', 'Switzerland'], huangzhong: ['jd', 'Judea'], enforcer: ['ca', 'Canada'],
   matador: ['es', 'Spain'], calavera: ['mx', 'Mexico'],
 };
 /* Signature: doing a fighter's own thing three times fills the special gauge at once. */
@@ -786,7 +786,7 @@ const SIG = {
   caocao: { on: 'shot', text: 'Hit them with the crowd 3 times' },
   zhaoyun: { on: 'dodge', text: 'Dash through 3 attacks' },
   lubu: { on: 'heavy', text: 'Land 3 heavies' },
-  huangzhong: { on: 'shot', text: 'Land 3 aimed shots' },
+  huangzhong: { on: 'shot', text: 'Land 3 aimed stones' },
   enforcer: { on: 'punish', text: 'Punish 3 mistakes: hit them while they recover or are dazed' },
   matador: { on: 'back', text: 'Hit back after a block, or cut them with the cape, 3 times' },
   calavera: { on: 'shot', text: 'Land 3 darts' },
@@ -799,7 +799,7 @@ const KITS = {
   caocao:     { style: 'Tactician', chain: ['n', 'n2', 'c3'] },
   zhaoyun:    { style: 'Hit and run', chain: ['n', 'n2', 'c3'], freeDash: true },
   lubu:       { style: 'Guard breaker', chain: ['n', 'n2', 'c3'], crush: 1.3 },
-  huangzhong: { style: 'Sharpshooter', chain: ['n', 'n2', 'c3'] },
+  huangzhong: { style: 'Slinger', chain: ['n', 'n2', 'c3'] },
   enforcer:   { style: 'Rough and tough', chain: ['n', 'n2', 'c3'] },
 };
 /* Speed and damage of every duel move.
@@ -1357,86 +1357,86 @@ const MOVESET = {
       hits: [{ from: 51, to: 55, arm: 'main', dmg: 26, kb: 11, up: 4 }],
     } },
   },
-  /* limb: the bow is held so that one end of it points where he swings. stab: an arrow in his fist */
+  /* lash: a stone in the sling, snapped at them like a whip. The shots are whirled up by slingState */
   huangzhong: {
     n: { t: 17, dmg: 7 }, n2: { t: 17, dmg: 7, adv: -10 },
-    /* snaps an arrow off after them. They are free by then: it can be ducked or blocked */
+    /* one turn of the sling and a stone goes after them. They are free by then: it can be ducked or blocked */
     c3: { t: 24, from: {
-      name: 'Quick Loose', total: 46, shotLv: 'h', fire: 24, arrow: { dmg: 7, speed: 13, life: 60, vy: -0.15 }, legBase: STANCE,
+      name: 'Quick Stone', total: 46, shotLv: 'h', fire: 24, arrow: { dmg: 7, speed: 13, life: 60, vy: -0.15 }, legBase: STANCE,
       legs: [[7, 18, 0, -20, 0], [24, 20, 0, -24, 0], [38, 18, 0, -20, 0]], dip: [[7, 4], [24, 8], [38, 4]],
-      main: [[7, 26, 0, 0], [13, 36, -6, 0], [24, 37, -6, 0], [30, 34, -2, 0]], off: [[5, -10, -18, 0], [8, -12, -22, 0], [14, 30, -6, 0], [21, 0, -8, 0], [24, -2, -8, 0], [27, -20, -10, 0], [38, 0, 8, 0]],
-      lean: [[7, 0.04], [14, 0], [24, -0.14], [30, -0.04]],
+      main: [[7, 26, 0, 0], [13, 36, -6, 0], [24, 37, -6, 0], [30, 34, -2, 0]], off: [[5, -8, -30, 0], [8, -10, -37, 0], [21, -12, -38, 0], [24, 28, -24, 0], [27, 38, -4, 0], [38, 14, 12, 0]],
+      lean: [[7, -0.04], [14, -0.12], [21, -0.18], [24, 0.1], [30, 0.12]],
       hits: [],
     } },
-    /* two quick steps and a jab with the arrow */
+    /* two quick steps and the sling cracks like a whip */
     fa: { from: {
-      name: 'Short Draw', total: 40, noWeak: true, stab: true, drive: [6, 19, 2.8], legBase: STANCE,
+      name: 'Sling Snap', total: 40, noWeak: true, lash: true, drive: [6, 19, 2.8], legBase: STANCE,
       legs: [[5, 16, -10, -16, 0], [9, 26, 0, -22, 0], [13, 4, 0, -12, -8], [20, 36, 0, -32, 0], [29, 30, 0, -26, 0]], dip: [[5, 4], [9, 8], [13, 6], [20, 14], [29, 8]],
-      main: [[5, 26, 2, -0.3], [14, 28, 0, -0.3], [20, -22, 4, -0.5], [28, -18, 6, -0.4]], off: [[5, -8, -18, -1.2], [10, -18, -4, 0.1], [16, -20, 2, 0], [20, 43, 2, 0.04], [24, 41, 4, 0.06], [30, 16, 10, 0.2]],
+      main: [[5, 24, 4, -1.2], [14, 20, 6, -1.5], [20, -22, 4, -2.5], [28, -18, 6, -2.4]], off: [[5, -8, -18, -1.2], [10, -18, -4, 0.1], [16, -20, 2, 0], [20, 43, 2, 0.04], [24, 41, 4, 0.06], [30, 16, 10, 0.2]],
       lean: [[5, 0.1], [14, 0.06], [20, 0.4], [28, 0.28]],
       hits: [{ from: 20, to: 24, arm: 'staff', dmg: 7, kb: 4, up: 2 }],
     } },
-    /* a hop back, swatting with the bow */
+    /* a hop back, swatting with the staff */
     ba: { from: {
-      name: 'Mind the Gap', total: 40, noWeak: true, limb: true, lunge: [[6, 1], [16, -11]], legBase: STANCE,
+      name: 'Stay Back', total: 40, noWeak: true, lunge: [[6, 1], [16, -11]], legBase: STANCE,
       legs: [[6, 18, 0, -16, 0], [12, 20, 0, -16, 0], [17, 24, -16, -12, -22], [22, 14, -22, -24, -14], [28, 20, 0, -20, 0]], dip: [[6, 10], [12, 16], [17, 0], [22, -4], [28, 12]],
       main: [[6, -6, -20, -2.4], [12, -10, -22, -2.7], [17, 36, -14, -0.1], [20, 30, 10, 0.8], [28, 20, 10, 0.6]], off: [[6, 12, 8, 0], [17, -22, 4, 0], [28, -8, 14, 0]],
       lean: [[6, 0.08], [12, 0.14], [17, -0.08], [22, -0.28], [28, 0]],
       hits: [{ from: 17, to: 20, arm: 'main', dmg: 6, kb: 6, up: 2 }],
     } },
-    /* stabs an arrow at their foot, as if pegging down a tent */
+    /* the stone in the sling cracks down on their foot */
     lp: { from: {
-      name: 'Tent Peg', total: 30, crouch: true, noWeak: true, stab: true, lunge: [11, 3], legBase: STANCE,
+      name: 'Ankle Crack', total: 30, crouch: true, noWeak: true, lash: true, lunge: [11, 3], legBase: STANCE,
       legs: [[6, 22, 0, -22, 0], [16, 30, 0, -26, 0], [26, 26, 0, -24, 0]], dip: [[6, 0], [16, 10], [26, 4]],
-      main: [[6, 10, 4, -0.6], [16, -18, 6, -0.8], [26, 0, 6, -0.5]], off: [[6, 12, -28, 0.9], [12, 12, -34, 0.9], [16, 36, 20, 0.8], [20, 35, 21, 0.8], [24, 24, 6, 0.6]],
+      main: [[6, 10, 4, -1.5], [16, -18, 6, -2.5], [26, 0, 6, -2.0]], off: [[6, 12, -28, 0.9], [12, 12, -34, 0.9], [16, 36, 20, 0.8], [20, 35, 21, 0.8], [24, 24, 6, 0.6]],
       lean: [[6, 0], [12, -0.06], [16, 0.4], [22, 0.3]],
       hits: [{ from: 16, to: 20, arm: 'staff', dmg: 5, kb: 4, up: 1, lv: 'l' }],
     } },
-    /* a peck with the tip of the bow */
+    /* a peck with the crook of the staff */
     j: { from: {
-      name: 'Magpie', total: 34, air: true, limb: true, dive: [8, 5, 3], legBase: [12, -12, -10, -6],
+      name: 'Goat Leap', total: 34, air: true, dive: [8, 5, 3], legBase: [12, -12, -10, -6],
       legs: [[5, 12, -30, 0, -28], [10, 2, -24, -16, -16], [26, 2, -22, -18, -14]],
       main: [[4, 8, -28, -0.6], [7, 4, -30, 0.2], [10, 32, 10, 0.8], [26, 31, 14, 0.85]], off: [[5, -24, -20, 0], [10, -32, -10, 0], [26, -32, -12, 0]],
       lean: [[4, -0.06], [7, -0.1], [10, 0.4], [26, 0.42]],
       hits: [{ from: 8, to: 26, arm: 'main', dmg: 6, kb: 8, up: 5 }],
     } },
-    /* both hands on one end, and the whole bow comes down like a branch */
+    /* both hands on the staff, and down it comes, as it did on the lion */
     n3: { from: {
-      name: 'Yew Tree', total: 64, fin: true, noWeak: true, limb: true, lunge: [26, 6], legBase: STANCE,
+      name: 'For the Lion', total: 64, fin: true, noWeak: true, lunge: [26, 6], legBase: STANCE,
       legs: [[8, 10, 0, -16, 0], [24, 12, -8, -20, 0], [30, 36, 0, -30, 0], [54, 32, 0, -28, 0]], dip: [[8, 2], [24, 0], [30, 10], [34, 18], [54, 14]],
       main: [[8, 0, -38, -1.7], [17, -8, -38, -2.1], [25, -10, -38, -2.3], [30, 36, -12, -0.1], [34, 33, 14, 0.7], [54, 30, 14, 0.7]], off: [[8, -4, -32, 0], [25, -12, -32, 0], [30, 28, -8, 0], [34, 25, 12, 0], [54, 22, 12, 0]],
       lean: [[8, -0.12], [25, -0.3], [30, 0.28], [34, 0.44], [54, 0.36]],
       hits: [{ from: 30, to: 35, arm: 'main', dmg: 18, kb: 10, up: 5 }],
     } },
-    /* the bow held across, and out they go */
+    /* the staff held upright in both hands, and out they go */
     fs: { from: {
-      name: 'Closing Time', total: 52, noWeak: true, drive: [17, 29, 5], legBase: STANCE,
+      name: 'For the Bear', total: 52, noWeak: true, drive: [17, 29, 5], legBase: STANCE,
       legs: [[7, 18, 0, -20, 0], [16, 18, 0, -22, 0], [20, 4, -12, -14, 0], [24, 26, 0, -24, -6], [28, 36, 0, -32, 0], [42, 34, 0, -30, 0]], dip: [[7, 8], [16, 10], [28, 14], [42, 10]],
-      main: [[7, 14, -14, 0], [16, 8, -12, 0], [28, 41, -12, 0], [42, 38, -10, 0]], off: [[7, 10, 12, 0], [16, 4, 14, 0], [28, 38, 12, 0], [42, 34, 12, 0]],
+      main: [[7, 14, -14, -1.45], [16, 8, -12, -1.45], [28, 41, -12, -1.45], [42, 38, -10, -1.45]], off: [[7, 10, 12, 0], [16, 4, 14, 0], [28, 38, 12, 0], [42, 34, 12, 0]],
       lean: [[7, -0.1], [16, -0.16], [28, 0.36], [42, 0.28]],
       hits: [{ from: 28, to: 33, arm: 'fist', dmg: 10, kb: 14, up: 0 }],
     } },
-    /* the tip of the bow flicks up under the chin */
+    /* the crook comes up under the chin */
     la: { from: {
-      name: 'Hat Off', total: 60, noWeak: true, limb: true, lunge: [18, 2], legBase: STANCE,
+      name: 'Up the Hill', total: 60, noWeak: true, lunge: [18, 2], legBase: STANCE,
       legs: [[7, 24, 0, -20, 0], [19, 26, 0, -22, 0], [24, 18, 0, -16, 0], [28, 8, 0, -12, -4], [48, 8, 0, -10, 0]], dip: [[7, 22], [19, 26], [24, 6], [28, -3], [48, -2]],
       main: [[7, 2, 26, 1.1], [19, -2, 28, 1.2], [24, 29, 10, 0], [27, 22, -32, -1.2], [31, 16, -40, -1.5], [48, 14, -40, -1.5]], off: [[7, -10, 12, 0], [19, -14, 10, 0], [26, -14, 14, 0], [34, 10, -30, 0], [48, 10, -30, 0]],
       lean: [[7, 0.28], [19, 0.34], [24, 0.1], [28, -0.16], [48, -0.12]],
       hits: [{ from: 24, to: 28, arm: 'main', dmg: 8, kb: 1.6, up: 12, launch: true }],
     } },
-    /* looses an arrow down past his boots. He does not dive, the arrow does */
+    /* slings a stone down past his feet. He does not dive, the stone does */
     as: { from: {
-      name: 'Rookfall', total: 58, air: true, fin: true, shotLv: 'o', fire: 16, aim: 1.0, arrow: { dmg: 12, speed: 16, life: 60, down: true }, land: 32, legBase: [12, -12, -10, -6],
+      name: 'Hailstone', total: 58, air: true, fin: true, shotLv: 'o', fire: 16, arrow: { dmg: 12, speed: 16, life: 60, down: true }, land: 32, legBase: [12, -12, -10, -6],
       legs: [[7, 2, -38, -14, -30], [16, -2, -40, -18, -32], [31, 10, -30, -14, -20], [33, 24, 0, -24, 0], [50, 20, 0, -20, 0]], dip: [[31, 0], [33, 24], [50, 14]],
-      main: [[6, 24, 10, 0.6], [10, 24, 30, 1.0], [16, 24, 30, 1.0], [22, 22, 26, 0.6], [33, 24, 4, 0]], off: [[6, -14, -20, 0], [10, 10, 10, 0], [14, -4, -12, 0], [16, -6, -14, 0], [20, -24, -26, 0], [33, -10, 10, 0]],
+      main: [[6, 24, 10, 0.6], [10, 24, 30, 1.0], [16, 24, 30, 1.0], [22, 22, 26, 0.6], [33, 24, 4, 0]], off: [[6, -8, -34, 0], [10, -12, -38, 0], [14, -8, -40, 0], [16, 30, -12, 0], [20, 30, 24, 0], [33, 4, 12, 0]],
       lean: [[6, 0.16], [10, 0.3], [16, 0.32], [24, 0.1], [33, 0.36], [50, 0.2]],
       hits: [],
     } },
-    /* rummages for that one arrow, kisses it, and draws to the ear. It crosses in a blink, at belt height, so ducking does not help */
+    /* feels in the bag for the smoothest stone, looks at it, and whirls it low at his side. It crosses in a blink, at belt height, so ducking does not help */
     rd: { from: {
-      name: 'Old Grudge', total: 82, fin: true, noWeak: true, ub: true, shoots: true, stab: [12, 24], nock: 24, kiss: [16, 30], legBase: STANCE,
+      name: 'Smooth Stone', total: 82, fin: true, noWeak: true, ub: true, shoots: true, pick: [11, 24], legBase: STANCE,
       legs: [[7, 10, 0, -14, 0], [21, 10, 0, -14, 0], [28, 28, 0, -30, 0], [70, 28, 0, -30, 0]], dip: [[7, 2], [21, 2], [28, 22], [70, 22]],
-      main: [[6, 18, 22, 0.1], [20, 18, 22, 0.1], [26, 35, 6, 0], [44, 36, 4, 0], [70, 34, 8, 0]], off: [[4, -16, -18, -2.2], [7, -20, -12, -2.2], [9, -14, -20, -2.2], [11, -20, -12, -2.2], [13, -10, -26, -1.4], [17, 16, -16, -0.5], [20, 16, -16, -0.5], [24, 32, 6, 0], [30, 0, 2, 0], [44, -5, 2, 0], [46, -22, -2, 0], [70, -12, 8, 0]],
+      main: [[6, 18, 22, 0.1], [20, 18, 22, 0.1], [26, 35, 6, 0], [44, 36, 4, 0], [70, 34, 8, 0]], off: [[4, -4, 32, 0], [6, -7, 36, 0], [8, -3, 33, 0], [10, -7, 36, 0], [15, 26, -10, 0], [21, 26, -12, 0], [25, -22, 14, 0], [42, -27, 14, 0], [44, 10, 26, 0], [47, 38, 2, 0], [54, 36, -6, 0], [70, 14, 14, 0]],
       lean: [[7, -0.08], [12, -0.1], [18, 0.06], [28, -0.1], [44, -0.18], [50, -0.02], [70, 0]],
       hits: [{ from: 44, to: 48, arm: 'arrow', dmg: 22, kb: 10, up: 4 }],
     } },
@@ -1652,10 +1652,10 @@ const BACK_HEAVY = {
     hits: [],
   },
   huangzhong: {
-    name: 'Aimed Shot', t: 30, post: 18, total: 34, fire: 22, arrow: { dmg: 12, speed: 12, life: 150, vy: -0.3 },
-    main: [[4, 34, -8, 0], [22, 34, -8, 0], [26, 32, -4, 0]],
-    off: [[4, 30, -6, 0], [18, 2, -10, 0], [22, 2, -10, 0], [26, 22, -4, 0]],
-    lean: [[4, -0.08], [22, -0.12], [26, -0.04]],
+    name: 'Aimed Stone', t: 30, post: 18, total: 34, fire: 22, arrow: { dmg: 12, speed: 12, life: 150, vy: -0.3 },
+    main: [[4, 36, -10, 0], [19, 38, -12, 0], [22, 12, 10, 0], [26, 6, 14, 0]],
+    off: [[4, -10, -38, 0], [19, -13, -38, 0], [22, 28, -24, 0], [26, 40, -2, 0], [30, 24, 14, 0]],
+    lean: [[4, -0.1], [19, -0.2], [22, 0.14], [26, 0.2]],
     hits: [],
   },
   drunkfei: {
@@ -2095,11 +2095,10 @@ const IDLES = {
     l: [[2000, 0], [2300, -0.05], [2600, 0.06], [3000, 0]],
     n: [[2000, 0], [2250, -0.3], [2450, -0.3], [2650, 0.36], [2850, 0.3], [3150, 0]],
     snd: [[900, 'tap'], [1250, 'tap'], [1600, 'tap']] },
-  huangzhong: { len: 5000, rest: [[-2, 8, 0, 0], [-16, 16, 0]], cr: 0, lean: -0.1, hx: -5, feet: [2, 2], still: 0.3, sway: [1, 1.5, 0.02, 1],
-    /* plucks the string, licks a finger, holds it up to the wind */
-    o: [[600, 0, 0, 0], [950, 23, -11, 0], [1050, 23, -11, 0], [1250, 12, -11, 0], [1300, 8, -9, 0], [1700, 8, -9, 0], [2150, 24, -36, 0], [2500, 24, -36, 0], [2900, 22, -64, 0], [3900, 23, -65, 0], [4500, 0, 0, 0]],
-    n: [[1800, 0], [2150, 0.16], [2500, 0.16], [2850, -0.24], [3800, -0.24], [4300, 0]],
-    h: [[2600, 0], [3000, 3], [3800, 3], [4400, 0]], snd: [[1250, 'pluck']] },
+  huangzhong: { len: 5000, rest: [[-37, 26, -0.75, 0], [12, 4, 0]], cr: 0, lean: -0.03, hx: -2, feet: [0, 2], still: 0.5, sway: [1, 1.5, 0.02, 1],
+    /* leans on the staff behind him, the sling hanging from the other hand; throws a stone up and catches it, twice (slingPebble), and looks past it at the opponent */
+    o: [[700, 0, 0, 0], [950, 5, 5, 0], [1100, 7, -9, 0], [1300, 6, -5, 0], [1600, 6, -7, 0], [1720, 6, 2, 0], [2000, 6, 3, 0], [2120, 7, -11, 0], [2300, 6, -5, 0], [2780, 6, -7, 0], [2920, 6, 3, 0], [3300, 5, -3, 0], [4100, 0, 0, 0]],
+    n: [[950, 0], [1300, -0.18], [1700, 0.08], [2050, 0.06], [2450, -0.26], [2900, 0.1], [3300, 0.12], [3700, 0]], snd: [[1660, 'tap'], [2850, 'tap']] },
   zhangfei: { len: 4000, rest: [[-2, 5, 0.1, 0], [-2, 3, 0]], cr: 2, lean: 0.04, hx: 0, feet: [4, -5], still: 0, sway: [2, 1, 0.025, 2],
     /* rolls the shoulders, knocks the axe heads together twice, rolls the neck */
     m: [[300, 0, 0, 0], [550, -3, -8, -0.2], [850, -7, 2, 0.15], [1150, 0, 0, 0], [1450, 8, 4, -0.95], [1600, 2, 4, -1.3], [1780, 9, 3, -0.9], [1940, 2, 4, -1.3], [2060, 5, 4, -1.15], [2500, 0, 0, 0]],
@@ -2171,7 +2170,6 @@ function idleSound(p, name) {
   if (!g || g.mode === 'story' || g.trailer || g.phase !== PHASE.FIGHT || g.players[p.idx] !== p || Math.abs(g.players[0].x - g.players[1].x) < 120) return;
   if (name === 'tap') Sound.tone(420, 260, 0.05, 'triangle', 0.035);
   else if (name === 'clink') Sound.tone(2100, 1900, 0.09, 'triangle', 0.025);
-  else if (name === 'pluck') Sound.tone(330, 326, 0.5, 'triangle', 0.04);
   else if (name === 'hic') Sound.tone(380, 620, 0.07, 'sine', 0.035);
   else { const f = [147, 165, 196][+name[3]]; Sound.tone(f, f, 0.7, 'sine', 0.035); }
 }
@@ -2400,7 +2398,7 @@ function bladeSeg(p, pose, arm, ox = p.x, oy = p.y) {
     return { ax: ox + p.f * pose.mh.x, ay: oy + pose.mh.y, bx: ox + p.f * (e[0] + 10), by: oy + e[1], r: 8 };
   }
   if (arm === 'staff') {
-    /* the Centurion's vine staff in the off hand, or the arrow in the Deadeye's fist */
+    /* the Centurion's vine staff in the off hand, or the stone at the end of David's sling */
     const c = Math.cos(pose.ow), sn = Math.sin(pose.ow);
     return { ax: ox + p.f * pose.oh.x, ay: oy + pose.oh.y, bx: ox + p.f * (pose.oh.x + c * 27), by: oy + pose.oh.y + sn * 27, r: 7 * p.ws };
   }
@@ -3432,7 +3430,7 @@ function damage(att, def, h, pt) {
         const amv = moveOf(att), seq = CHAR[att.c].chainSeq;
         let need = 0;
         for (const x of amv.hits) if (x.from > att.af) need = Math.max(need, x.to - att.af + 3);
-        if (seq && att.cs >= 0 && att.cs < seq.length - 1 && !h.keepKb && !def.sl) { /* the Deadeye's boot sends them away instead */
+        if (seq && att.cs >= 0 && att.cs < seq.length - 1 && !h.keepKb && !def.sl) { /* David's foot sends them away instead */
           const nx = CHAR[att.c][MOVES[seq[att.cs + 1]]];
           need = Math.max(need, amv.lastHitEnd + 3 - att.af + firstActive(nx) + 9);
         }
@@ -3568,7 +3566,7 @@ const mix = (a, b, t) => a + (b - a) * t;
 /* ----------------------------- victory moves: what the winner of a match does on the win screen -----------------------------
  * Same keyframes as an attack: m / o = main and off hand [frame, x, y, weapon angle] from the shoulder, lean, cr (crouch),
  * hop (height off the sand), ff / fb (feet). Frame ranges: two = both hands on the weapon, hide = weapons put away,
- * aim / nock = the bow points at the sky / an arrow is on the string, cup = the wineskin is out, shake = arms trembling.
+ * ht = head tilt, pebble = [thrown up, caught, back in the bag] for David's stone, cup = the wineskin is out, shake = arms trembling.
  * snd = [frame, sound]. After the last keyframe the pose is simply held. quote = the line under the winner's name. */
 const VICTORY = {
   /* Shinobi: flicks both blades clean, slides them home on his back, then a hand seal and a short bow */
@@ -3618,13 +3616,14 @@ const VICTORY = {
     two: [0, 26],
     lean: [[10, -0.1], [26, -0.16], [36, -0.05], [120, -0.06]],
     snd: [[18, 'heavy'], [36, 'thud']] },
-  /* Deadeye: looses one arrow straight up, shades his eyes to watch it, and flinches when it comes back down */
-  huangzhong: { quote: 'I was aiming for the laurels.',
-    m: [[10, 16, -10, -0.6], [22, 10, -36, -1.35], [60, 10, -36, -1.35], [76, 18, -2, -0.3], [150, 20, 4, -0.2]],
-    o: [[10, 10, 6, 0], [22, 9, -30, 0], [34, 4, -11, 0], [44, 4, -11, 0], [46, 8, -22, 0], [60, 10, -30, 0], [70, 6, -34, 0], [122, 6, -34, 0], [136, 8, 14, 0]],
-    lean: [[10, -0.05], [22, -0.2], [60, -0.24], [76, -0.12], [124, -0.14], [130, -0.32], [142, 0]],
-    aim: [20, 62], nock: [24, 44], shot: 44,
-    snd: [[44, 'twang'], [128, 'thud']] },
+  /* David: throws a stone up and catches it, drops it back in the bag, then lifts the sling and his eyes to the sky */
+  huangzhong: { quote: 'One stone. I still have four left.',
+    m: [[14, -17, 34, -1.85], [150, -17, 34, -1.85]],
+    o: [[10, 16, 18, 0], [18, 18, 22, 0], [23, 20, 2, 0], [30, 18, 10, 0], [48, 18, 8, 0], [54, 18, 18, 0], [66, 18, 10, 0], [78, -5, 33, 0], [88, -5, 33, 0], [104, 24, -35, 0], [150, 24, -36, 0]],
+    lean: [[10, -0.02], [30, -0.08], [54, 0.04], [78, 0.06], [104, -0.1], [150, -0.08]],
+    ht: [[0, 0], [20, 0], [34, -0.32], [44, -0.32], [54, 0.12], [86, 0.16], [104, -0.26]],
+    pebble: [23, 52, 82],
+    snd: [[23, 'whirl'], [52, 'click'], [84, 'click'], [104, 'cheer']] },
   /* Enforcer: stick over his head in both hands, three jumps, then a big pull-down fist pump */
   enforcer: { quote: 'Scoreboard.',
     m: [[10, 14, -20, -0.2], [18, 12, -42, 0], [26, 12, -36, 0], [34, 12, -43, 0], [42, 12, -36, 0], [50, 12, -43, 0], [64, 16, 24, 1.0]],
@@ -3669,7 +3668,7 @@ function victoryPose(p, V, style, now) {
     cr: V.cr ? sampleKeys(V.cr, t)[0] : 0, hop: V.hop ? sampleKeys(V.hop, t)[0] : 0,
     ff: V.ff ? sampleKeys(V.ff, t) : null, fb: V.fb ? sampleKeys(V.fb, t) : null,
     tilt: V.tilt ? sampleKeys(V.tilt, t)[0] : 0,
-    two: inR(V.two), hide: inR(V.hide), aim: inR(V.aim), nock: inR(V.nock), cup: inR(V.cup),
+    two: inR(V.two), hide: inR(V.hide), cup: inR(V.cup), ht: V.ht ? sampleKeys(V.ht, t)[0] : 0,
   };
 }
 
@@ -3750,10 +3749,11 @@ const SCN = {
       hits: [[7, 0.25, 'bam']], end: [42, 3, -5, 'bam'] },
   },
   huangzhong: {
-    p: { name: 'Point Blank', len: 58, ext: 150,
-      m: [[10, 16, -4, -0.55], [18, 34, -8, 0], [32, 34, -8, 0], [38, 32, -4, 0]],
-      o: [[6, 30, -4, 0], [12, 10, 6, 0], [18, 30, -6, 0], [28, 2, -10, 0], [32, 2, -10, 0], [36, 22, -4, 0]],
-      lean: [[6, 0.1], [9, -0.25], [14, 0], [18, -0.08], [32, -0.12], [38, -0.04]],
+    /* a foot in the belly, and a stone after them. sling: the whirl starts, the stone leaves, the sling hangs again */
+    p: { name: 'Push and Sling', len: 58, ext: 150, sling: [13, 32, 48],
+      m: [[10, 16, -4, -0.8], [18, 34, -8, 0], [29, 36, -10, 0], [32, 14, 8, 0], [44, 12, 12, 0]],
+      o: [[6, 30, -4, 0], [13, -8, -34, 0], [29, -12, -38, 0], [32, 28, -24, 0], [36, 38, -4, 0], [48, 14, 12, 0]],
+      lean: [[6, 0.1], [9, -0.25], [14, -0.06], [29, -0.2], [32, 0.12], [38, 0.16], [48, 0.04]],
       ff: [[0, 14, 0], [5, 10, -20], [9, 50, -52], [14, 16, 0], [58, 14, 0]],
       v: [[0, 38, 60, 0, 60], [8, 40, 60, 0, 60], [18, 112, 60, 0, 60], [31, 116, 60, 0, 60], [32, 120, 62, -0.2, 60]],
       tag: [[9, 'gut']],
@@ -3934,7 +3934,7 @@ function drawThumb(c, x, y, a, d) {
   c.restore();
 }
 /* a block of stone from a catapult */
-function drawStone(c, x, y, rot, k = 1) {
+function drawBoulder(c, x, y, rot, k = 1) {
   at(c, x, y, rot, () => { c.scale(k, k); shape(c, [[-21, -8], [-12, -20], [6, -22], [20, -12], [23, 6], [12, 20], [-6, 22], [-20, 11]], '#a49a8c', 2); strokeLine(c, -8, -10, 2, -3, 'rgba(40,32,26,0.5)', 1.6); strokeLine(c, 4, 10, 12, 3, 'rgba(40,32,26,0.5)', 1.6); });
 }
 /* fast asleep */
@@ -4188,7 +4188,7 @@ const EXEC = {
           /* a catapult stone over his head: in on a long curve, out with the customer */
           const k = part01(t, 72, 90), n = t - 90, x = n < 0 ? mix(-400, 52, k) : 52 + n * 17, y = n < 0 ? -72 - 290 * Math.pow(1 - k, 0.7) : Math.min(-20, -72 - n * 4 + n * n * 0.36);
           for (let i = 1; i < 4; i++) strokeLine(c, x - i * 13 - 18, y - 12 + i * 5, x - i * 13 - 50, y - 20 + i * 5, 'rgba(255,253,240,0.6)', 2.4);
-          drawStone(c, x, y, t * 0.3);
+          drawBoulder(c, x, y, t * 0.3);
         }
         if (t >= 92 && t < 122) {
           /* wax tablet and stylus */
@@ -5416,7 +5416,7 @@ function updateAI(ai, me, opp, inp) {
     inp.l = mv < 0; inp.r = mv > 0;
   }
   if (me.c === 'huangzhong') {
-    /* archer: keeps mid distance, shoots from range, swings the bow up close */
+    /* slinger: keeps mid distance, shoots from range, swings the staff up close */
     if (adx < 110) mv = ai.mode === 'retreat' ? -dir : mv === dir ? 0 : mv; /* does not back off all the time, or it would block everything */
     else if (adx > 340) mv = dir;
     else if (adx > 200 && Math.random() < 0.35) mv = 0;
@@ -5664,7 +5664,7 @@ const HERO_STEPS = {
   caocao: [{ k: 'away', n: 1, d: 'Hold away and press {S} and arrows drop where they stand.' }, { k: 'chain', n: 1, d: 'Your chain goes high, mid, low by itself. Land it all with {A}' }],
   zhaoyun: [{ k: 'tow', n: 1, d: 'Hold toward and press {S} to drag a blocker in close.' }, { k: 'away', n: 1, d: 'Hold away and press {S} to let a swing miss, then cut back.' }],
   lubu: [{ k: 'awayhit', n: 1, hop: 1, d: 'Hold away and press {S} to stop a jump.' }],
-  huangzhong: [{ k: 'chain', n: 1, d: 'Press {A} {A} {A} to kick them away and shoot after them.' }, { k: 'away', n: 1, d: 'Get far away. Hold away and press {S} for an aimed shot.' }],
+  huangzhong: [{ k: 'chain', n: 1, d: 'Press {A} {A} {A} to kick them away and sling a stone after them.' }, { k: 'away', n: 1, d: 'Get far away. Hold away and press {S} to sling an aimed stone.' }],
   enforcer: [{ k: 'away', n: 1, d: 'Hold away and press {S} to shoot the puck. Only a low block stops it.' }, { k: 'tow', n: 1, d: 'Hold toward and press {S} to shove them away.' }],
   matador: [{ k: 'awayhit', n: 1, atk: 1, d: 'Hold away and press {S} for the cape. If they hit it, you cut them.' }],
   calavera: [{ k: 'ghost', n: 2, d: 'Press {F} to call your ghost. Then hold away and keep pressing {A}' }],
@@ -7808,7 +7808,7 @@ const SFX = {
 };
 const SFX_VOICES = 14, SFX_SAME = 3; /* recordings sounding at once: in all, and of one name */
 /* what a hero's weapon does to a body; everyone else lands plain blows */
-const HIT_KIND = { liubei: 'cut', guanyu: 'cut', zhangfei: 'cut', zhaoyun: 'cut', lubu: 'cut', caocao: 'stab', matador: 'stab', huangzhong: 'stab', calavera: 'stab' };
+const HIT_KIND = { liubei: 'cut', guanyu: 'cut', zhangfei: 'cut', zhaoyun: 'cut', lubu: 'cut', caocao: 'stab', matador: 'stab', calavera: 'stab' };
 const Sound = {
   buf: {}, loading: false, kicks: [0, 0], /* recordings by name; whether each fighter's last swing was a punch or kick */
   ctx: null, noiseBuf: null, enabled: true,
@@ -7932,6 +7932,8 @@ const Sound = {
   /* a body lands on the sand */
   fall() { if (!this.play('fall')) this.hit(false); },
   slam() { if (!this.play('wall')) this.hit(true); },
+  /* the cords crack as the stone leaves */
+  sling() { this.play('whoosh', { gain: 1.8 }); this.noise(0.14, 900, 3200, 0.9, 0.2); this.noise(0.035, 4200, 2400, 1.4, 0.3); },
   bow() { if (!this.play('bow')) this.tone(520, 180, 0.12, 'triangle', 0.15); },
   ko() { if (this.play('ko')) return; this.tone(110, 98, 1.8, 'triangle', 0.5); this.tone(166, 150, 1.4, 'sine', 0.25); this.noise(0.5, 400, 120, 0.6, 0.4); },
   block() { if (this.play('block')) return; this.tone(1400, 900, 0.12, 'square', 0.08); this.noise(0.08, 5000, 3000, 2, 0.3); },
@@ -8675,7 +8677,7 @@ function handleEvent(ev) {
       break;
     case 'shoot': {
       const by = game && game.players[ev.p];
-      if (by && by.c !== 'huangzhong') Sound.swing(false); else Sound.bow(); /* a dart is thrown, an arrow comes off a string */
+      if (by && by.c === 'huangzhong') Sound.sling(); else if (by) Sound.swing(false); else Sound.bow(); /* a stone leaves the sling, a dart is thrown, an arrow comes off a string */
       break;
     }
     case 'land':
@@ -8931,8 +8933,9 @@ function handleEvent(ev) {
         fx.shake = Math.max(fx.shake, ev.kind === 'dust' || ev.kind === 'bonk' ? 12 : 3);
         break;
       }
-      Sound.hit(!!ev.big, ev.kind === 'bam' ? '' : ev.kind === 'stab' || ev.kind === 'shot' ? 'stab' : HIT_KIND[ev.c]);
-      if (ev.kind === 'shot') Sound.bow();
+      const stone = ev.kind === 'shot' && ev.c === 'huangzhong';
+      Sound.hit(!!ev.big, ev.kind === 'bam' || stone ? '' : ev.kind === 'stab' || ev.kind === 'shot' ? 'stab' : HIT_KIND[ev.c]);
+      if (stone) Sound.sling(); else if (ev.kind === 'shot') Sound.bow();
       impact(ev.x, ev.y, col, !!ev.big);
       const flat = ev.kind === 'stab' || ev.kind === 'shot';
       fx.slashes.push({ x: ev.x, y: ev.y, a: flat ? (Math.random() - 0.5) * 0.2 : -0.9 + Math.random() * 1.8, len: (flat ? 130 : 100) * (ev.big ? 1.5 : 1), life: 16, max: 16 });
@@ -13273,12 +13276,9 @@ function drawWeapon(c, type, hx, hy, ang, s, now, ink, grip = 0) {
       strokeLine(c, 75, -6.5, 80.5, -17, '#f4f4f0', 1.4);
       break;
     }
-    case 'longbow': {
-      /* only when it is not in a hand: slung on the back or lying on the sand. Its string runs along the x axis */
-      strokeLine(c, -36, 2, 36, 2, 'rgba(60,50,40,0.8)', 1);
-      c.strokeStyle = '#8a6230'; c.lineWidth = 3.6; c.beginPath(); c.moveTo(-36, 2); c.quadraticCurveTo(0, -20, 36, 2); c.stroke();
+    case 'sling':
+      slingStaff(c, SLING.tail, ink);
       break;
-    }
     case 'estoque': {
       /* a slim straight sword: red wrapped grip, gold knuckle bow, the point a little bent */
       strokeLine(c, -9, 0, 0, 0, ink, 5); strokeLine(c, -9, 0, 0, 0, '#b3261e', 3.2);
@@ -13316,53 +13316,184 @@ function drawWeapon(c, type, hx, hy, ang, s, now, ink, grip = 0) {
 function drawBow(c, p, pose, ink) {
   const { mh, oh } = pose;
   const mv = p.af >= 0 ? moveOf(p) : null;
-  const frames = mv ? (mv.shoots ? [mv.hits[0].from] : fireFrames(mv)) : [];
-  const nextFire = frames.find(f => p.af <= f);
-  const drawing = nextFire != null && p.af < nextFire && p.af >= ((mv && mv.nock) || 0);
-  const long = weaponId(p) === 'longbow';
-  const span = long ? 36 : 30, belly = long ? 18 : 14;
-  const shot = mv && mv.aim && p.af > 5 && p.af < frames[0] + 8; /* down from the air */
-  const scn = pose.scn && pose.scn.aim !== null ? pose.scn : shot ? { aim: mv.aim, nock: p.af < frames[0] } : null, nock = scn ? scn.nock : pose.vic && pose.vic.nock;
-  if (scn || (pose.vic && pose.vic.aim)) {
-    /* victory shot (at the sky) or an execution: the string hand holds the arrow until it is let go */
-    const ang = scn ? scn.aim : SKY_SHOT, ca = Math.cos(ang), sa = Math.sin(ang);
-    c.save(); c.translate(mh.x, mh.y); c.rotate(ang);
-    c.strokeStyle = '#8a6230'; c.lineWidth = 3.6; c.lineCap = 'round';
-    c.beginPath(); c.moveTo(-4, -span); c.quadraticCurveTo(belly, 0, -4, span); c.stroke();
-    c.restore();
-    const tip = s => [mh.x - 4 * ca - s * span * sa, mh.y - 4 * sa + s * span * ca];
-    const [ax, ay] = tip(-1), [bx, by] = tip(1);
-    c.strokeStyle = 'rgba(60,50,40,0.8)'; c.lineWidth = 1;
-    c.beginPath(); c.moveTo(ax, ay); if (nock) c.lineTo(oh.x, oh.y); c.lineTo(bx, by); c.stroke();
-    if (nock) drawArrow(c, { x: oh.x + ca * 26, y: oh.y + sa * 26, vx: ca, vy: sa });
-    return;
-  }
-  const swinging = !drawing && p.af >= 0 && mv && mv.hits && mv.hits.length;
+  const nextFire = fireFrames(mv).find(f => p.af <= f);
+  const drawing = nextFire != null && p.af < nextFire;
+  const span = 30, belly = 14;
   c.save();
   c.translate(mh.x, mh.y);
-  if (swinging) c.rotate(mv.limb ? (pose.w + Math.PI / 2) * clamp(Math.min(p.af / 5, (mv.total - p.af) / 6), 0, 1) : pose.w);
-  c.strokeStyle = long ? '#8a6230' : '#6b4a2a'; c.lineWidth = long ? 3.6 : 3; c.lineCap = 'round';
+  if (!drawing && mv && mv.hits && mv.hits.length) c.rotate(pose.w);
+  c.strokeStyle = '#6b4a2a'; c.lineWidth = 3; c.lineCap = 'round';
   c.beginPath(); c.moveTo(-4, -span); c.quadraticCurveTo(belly, 0, -4, span); c.stroke();
-  if (long) {
-    c.strokeStyle = ink; c.lineWidth = 1.2;
-    c.beginPath(); c.moveTo(-2, -span + 4); c.lineTo(2, -span + 2); c.moveTo(-2, span - 4); c.lineTo(2, span - 2); c.stroke();
-  }
-  if (!drawing) {
-    c.strokeStyle = 'rgba(60,50,40,0.75)'; c.lineWidth = 1;
-    /* idle: plucked once, then it hums */
-    const il = pose.idl, pt = il && il.iw > 0.9 ? il.t : 0;
-    const sx = pt > 1050 && pt < 1250 ? oh.x - mh.x : pt >= 1250 && pt < 1900 ? -4 + Math.sin(pt * 0.09) * 5 * (1 - (pt - 1250) / 650) : -4;
-    c.beginPath(); c.moveTo(-4, -span); if (sx !== -4) c.lineTo(Math.min(sx, 4), pt < 1250 ? oh.y - mh.y : 0); c.lineTo(-4, span); c.stroke();
-    c.restore();
-    return;
-  }
+  if (!drawing) strokeLine(c, -4, -span, -4, span, 'rgba(60,50,40,0.75)', 1);
   c.restore();
+  if (!drawing) return;
   const sx = oh.x, sy = oh.y;
   c.strokeStyle = 'rgba(60,50,40,0.8)'; c.lineWidth = 1;
   c.beginPath(); c.moveTo(mh.x - 4, mh.y - span); c.lineTo(sx, sy); c.lineTo(mh.x - 4, mh.y + span); c.stroke();
   strokeLine(c, sx, sy, mh.x + 18, mh.y, '#5a4630', 1.8);
   c.fillStyle = '#c3c9d0';
   c.beginPath(); c.moveTo(mh.x + 18, mh.y - 2.5); c.lineTo(mh.x + 26, mh.y); c.lineTo(mh.x + 18, mh.y + 2.5); c.closePath(); c.fill();
+}
+
+/* ----------------------------- David: sling, stones, staff -----------------------------
+ * The staff is his main weapon up close. While he slings, it goes on his back and the front hand points at the target. */
+const SLING = { len: 33, tail: 56, hair: '#a34a22', curl: '#cf7436', cord: '#e8cf9a', hide: '#8a5430' };
+/* a smooth stone out of the brook */
+function drawStone(c, x, y, r = 5) {
+  c.beginPath(); c.arc(x, y, r, 0, TAU); c.fillStyle = '#c9c3b6'; c.fill();
+  c.strokeStyle = INK; c.lineWidth = Math.max(1.2, r * 0.34); c.stroke();
+  c.beginPath(); c.arc(x - r * 0.28, y - r * 0.32, r * 0.32, 0, TAU); c.fillStyle = '#fffdf4'; c.fill();
+}
+/* The sling, hand at (x, y). k = 0: held out along the angle a. Otherwise it whirls: k is the phase in radians
+ * (0 = in front, pi = behind) and a tilts the circle. o.flat: 0.4 is a circle over the head seen from the side, 1 a wheel beside the body.
+ * o.empty: the stone is gone. o.blur: 0 to 1, the streak behind the pouch */
+function drawSling(c, x, y, a, k = 0, o = {}) {
+  const flat = o.flat || 0.4, L = o.len || SLING.len, ca = Math.cos(a), sa = Math.sin(a);
+  const pos = q => { const u = Math.cos(q) * L, v = Math.sin(q) * L * flat; return [x + u * ca - v * sa, y + u * sa + v * ca]; };
+  const [px, py] = k ? pos(k) : [x + ca * L, y + sa * L], d = Math.hypot(px - x, py - y) || 1, nx = -(py - y) / d, ny = (px - x) / d;
+  c.save(); c.lineCap = 'round'; c.lineJoin = 'round';
+  if (k && o.blur) {
+    const al = c.globalAlpha, dir = o.dir || 1, cap = [c.lineCap, c.lineCap = 'butt'][0];
+    for (let i = 0; i < 9; i++) {
+      const [ax, ay] = pos(k - dir * i * 0.24), [bx, by] = pos(k - dir * (i + 1) * 0.24);
+      c.globalAlpha = al * o.blur * 0.62 * (1 - i / 9); strokeLine(c, ax, ay, bx, by, '#fff6dc', 8 - i * 0.6); c.globalAlpha *= 0.75; strokeLine(c, ax, ay, bx, by, INK, 2.4);
+    }
+    c.globalAlpha = al; c.lineCap = cap;
+  }
+  for (const [col, w] of [[INK, 3.6], [SLING.cord, 1.7]]) {
+    c.strokeStyle = col; c.lineWidth = w; c.beginPath();
+    for (const q of [-1, 1]) { c.moveTo(x, y); c.quadraticCurveTo((x + px) / 2 + nx * q * 3.4, (y + py) / 2 + ny * q * 3.4, px + nx * q * 4, py + ny * q * 4); }
+    c.stroke();
+  }
+  blob(c, px, py, 4.2, 6.4, SLING.hide, 1.5, Math.atan2(py - y, px - x));
+  if (!o.empty) drawStone(c, px + (px - x) / d * 1.5, py + (py - y) / d * 1.5, 4.8);
+  c.restore();
+}
+/* a stone in flight: the streak makes it as easy to see coming as an arrow */
+function slingShot(c, a) {
+  const d = Math.hypot(a.vx, a.vy) || 1, ux = a.vx / d, uy = a.vy / d;
+  c.save(); c.lineCap = 'round';
+  for (const [off, len, w] of [[0, 38, 6], [-5, 26, 2], [5, 26, 2]]) {
+    const x = a.x - uy * off, y = a.y + ux * off;
+    c.globalAlpha = 0.4; strokeLine(c, x, y, x - ux * len, y - uy * len, INK, w + 1.6);
+    c.globalAlpha = 0.85; strokeLine(c, x, y, x - ux * (len - 3), y - uy * (len - 3), '#fff6dc', w - 0.6);
+  }
+  c.globalAlpha = 1; drawStone(c, a.x, a.y, 7);
+  c.restore();
+}
+/* a shepherd's staff along the x axis, the hand at 0: it ends in a crook. tail: how much of it is below the hand */
+function slingStaff(c, tail, ink) {
+  for (const [col, w] of [[ink, 5.6], ['#a8713c', 3.2]]) {
+    c.strokeStyle = col; c.lineWidth = w;
+    c.beginPath(); c.moveTo(-tail, 0); c.lineTo(34, 0); c.bezierCurveTo(52, -1, 53, 17, 41, 17); c.quadraticCurveTo(34, 17, 34, 10); c.stroke();
+  }
+  strokeLine(c, -5, 0, 6, 0, '#5f3a1e', 3.6);
+}
+/* where a shot is: t now, [from, fire, end] the whirl starts, the stone leaves, the sling hangs again. low: whirled beside the hip */
+function slingState(p) {
+  const mv = p.af >= 0 && p.st === ST.ATK ? moveOf(p) : null, S = p.st === ST.GRAB && !isExec(p) ? sceneOf(p) : null;
+  if (S && S.sling) return { t: p.gt, from: S.sling[0], fire: S.sling[1], end: S.sling[2], in: S.sling[0], out: S.len };
+  if (!mv || (mv.fire == null && !mv.shoots)) return null;
+  const F = mv.shoots ? [mv.hits[0].from] : fireFrames(mv), i = Math.max(0, F.findIndex(f => p.af <= f)), last = p.af > F[F.length - 1], n = last ? F.length - 1 : i;
+  return { t: p.af, from: n ? F[n - 1] + 3 : mv.pick ? mv.pick[1] : Math.min(6, F[0] - 8), fire: F[n], end: F[n] + 16, in: 2, out: mv.total, low: !!mv.shoots };
+}
+/* 0: the staff is in his hand. 1: it is on his back */
+const slingBack = (Z) => (Z ? ease01(Math.min(part01(Z.t, Z.in, Z.in + 5), 1 - part01(Z.t, Z.out - 8, Z.out - 2))) : 0);
+/* how far round the sling is. It starts slowly and the last turn is the fastest */
+function slingPhase(Z) {
+  const n = Math.max(1, Math.round((Z.fire - Z.from) / 8)), u = part01(Z.t, Z.from, Z.fire), q = TAU * n * (1 - u * (0.6 + 0.4 * u));
+  return Z.low ? 0.5 + q : -0.01 - q;
+}
+function drawDavidStaff(c, p, pose, ink, now, behind) {
+  const k = pose.scn ? 0 : slingBack(slingState(p));
+  if (k > 0.5 !== behind) return;
+  const { mh, sh, hip } = pose;
+  let w = pose.w, x = mh.x, y = mh.y, grip = 0;
+  if (k < 0.01 && (pose.idl || pose.vic)) {
+    /* standing: the hand slides on the staff, and its foot stands on the sand */
+    const q = pose.vic ? part01(game.pt, 4, 14) : pose.idl.iw;
+    grip = q * clamp(-1 - y - SLING.tail, -14, 26);
+  }
+  let tail = SLING.tail + grip;
+  if (k > 0) { tail = mix(tail, 42, k); w = mix(w, nearAngle(-2.0 + pose.lean, w), k); x = mix(x, (sh.x + hip.x) / 2 - 5, k); y = mix(y, (sh.y + hip.y) / 2, k); }
+  /* low swings: the foot of the staff does not go into the sand */
+  if (p.g && Math.sin(w) < -0.05) tail = Math.min(tail, Math.max(16, (y + 1) / Math.sin(w)));
+  c.save(); c.translate(x, y); c.rotate(w); c.translate(-grip, 0); slingStaff(c, tail - grip, ink); c.restore();
+}
+/* what his other hand is doing: whirling, letting go, snapping the sling like a whip, or just carrying it */
+function drawDavidSling(c, p, pose, now) {
+  const { oh } = pose, mv = p.af >= 0 && p.st === ST.ATK ? moveOf(p) : null, Z = slingState(p);
+  if (pose.scn || (p.mv === 's' && mv && !Z)) return; /* executions and a special without a plain shot draw their own sling */
+  const hang = Math.PI / 2 + clamp(p.vx * p.f, -6, 9) * 0.1 + Math.sin(now * 0.004 + p.idx) * 0.07 - (p.g ? 0 : clamp(p.vy, -9, 9) * 0.07);
+  if (Z && mv && mv.pick && Z.t < Z.from) {
+    /* the smooth one: out of the bag, up to the light */
+    drawSling(c, oh.x, oh.y, hang, 0, { empty: true, len: 24 });
+    if (Z.t > mv.pick[0]) { drawStone(c, oh.x + 1, oh.y - 7, 5.6); const q = part01(Z.t, mv.pick[0] + 4, mv.pick[1]); if (q > 0 && q < 1) drawGlint(c, oh.x + 4, oh.y - 10, 15 * Math.sin(Math.PI * q)); }
+    return;
+  }
+  if (Z && Z.t >= Z.from && Z.t <= Z.fire) {
+    const u = part01(Z.t, Z.from, Z.fire);
+    drawSling(c, oh.x, oh.y, Z.low ? 0 : -0.1, slingPhase(Z), { flat: Z.low ? 1 : 0.42, len: Z.low ? 36 : 41, blur: 0.5 + 0.5 * u, dir: Z.low ? -1 : 1 });
+    return;
+  }
+  if (Z && Z.t > Z.fire && Z.t < Z.end) { drawSling(c, oh.x, oh.y, mix(-0.25, hang, ease01(part01(Z.t, Z.fire + 3, Z.end))), 0, { empty: true }); return; }
+  if (mv && mv.lash) {
+    const k = ease01(Math.min(part01(p.af, 1, 7), 1 - part01(p.af, mv.lastHitEnd + 2, mv.total - 2)));
+    drawSling(c, oh.x, oh.y, mix(hang, nearAngle(pose.ow, hang), k), 0, { len: mix(24, 29, k) });
+    return;
+  }
+  drawSling(c, oh.x, oh.y, hang, 0, { empty: true, len: 24 });
+  slingPebble(c, p, pose);
+}
+/* the stone he throws up and catches, standing still or on the win screen */
+function slingPebble(c, p, pose) {
+  const { oh, idl } = pose, pb = pose.vic && VICTORY[p.c].pebble;
+  const up = (t, a, b, h) => drawStone(c, oh.x + 1, oh.y - 6 - (t > a && t < b ? 4 * h * part01(t, a, b) * (1 - part01(t, a, b)) : 0), 5);
+  if (pb) { if (game.pt > 8 && game.pt < pb[2]) up(game.pt + clamp(acc / SIM_MS, 0, 1), pb[0], pb[1], 62); return; }
+  if (!idl || idl.iw < 0.9 || idl.t < 850 || idl.t > 3700) return;
+  if (idl.t < 1900) up(idl.t, 1120, 1660, 26); else up(idl.t, 2140, 2850, 44);
+}
+/* every turn of the sling can be heard, faster and faster. Called once a frame for each fighter */
+function slingHum(p) {
+  const Z = slingState(p), n = Z && Z.t >= Z.from && Z.t < Z.fire ? Math.floor((slingPhase(Z) + (Z.low ? 0 : 1000 * TAU)) / TAU) : null;
+  if (n !== null && n !== p.slN) { const u = part01(Z.t, Z.from, Z.fire); Sound.noise(0.11, 420 + 500 * u, 900 + 1100 * u, 1.1, 0.1 + 0.08 * u); }
+  p.slN = n;
+}
+/* curly auburn hair and a headband */
+function davidHair(c, wear, ink, R, drag, flutter) {
+  c.lineCap = 'round';
+  for (const [col, w] of [[ink, 4.4], [wear.band, 2.6]]) {
+    c.strokeStyle = col; c.lineWidth = w; c.beginPath();
+    c.moveTo(-R, -3); c.quadraticCurveTo(-R - 7 - drag, -3 + flutter * 0.6, -R - 13 - drag * 1.3, 4 + flutter);
+    c.moveTo(-R, -2); c.quadraticCurveTo(-R - 5 - drag, 3 + flutter * 0.4, -R - 8 - drag, 11 + flutter * 0.7); c.stroke();
+  }
+  const curls = [[-9.4, 6.6, 2.9], [-11.6, 2, 3.5], [-11.4, -3.8, 4.1], [-9, -9, 3.6], [-4.6, -12.4, 4.5], [1, -12.6, 3.6], [5.8, -12.2, 4.2], [10.2, -8.6, 2.9], [-7, 1.4, 3.4], [-5, -6, 5.4], [2, -8.4, 4.6]];
+  for (const [x, y, r] of curls) { c.fillStyle = ink; c.beginPath(); c.arc(x, y, r + 1.3, 0, TAU); c.fill(); }
+  for (const [x, y, r] of curls) { c.fillStyle = SLING.hair; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); }
+  for (const [x, y, r] of curls.slice(2, 8)) { c.strokeStyle = '#7a3216'; c.lineWidth = 1; c.beginPath(); c.arc(x, y, r * 0.8, 0.2, 2.2); c.stroke(); c.strokeStyle = SLING.curl; c.lineWidth = 1.5; c.beginPath(); c.arc(x, y, r * 0.5, 2.9, 5.2); c.stroke(); }
+  for (const [col, w] of [[ink, 5.2], [wear.band, 3.2]]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(-R - 0.4, -2.4); c.quadraticCurveTo(0, -7.4, R - 0.4, -5.4); c.stroke(); }
+}
+/* short wool sleeve */
+function davidSleeve(c, ch, a, b, ink) {
+  const x = mix(a.x, b.x, 0.42), y = mix(a.y, b.y, 0.42);
+  strokeLine(c, a.x, a.y, x, y, ink, 9); strokeLine(c, a.x, a.y, x, y, ch.wear.tunic, 6.6);
+}
+/* sandals: a sole and two straps up the shin */
+function davidSandal(c, knee, foot) {
+  for (const q of [0.72, 0.86]) { const x = mix(knee.x, foot.x, q), y = mix(knee.y, foot.y, q); strokeLine(c, x - 2.6, y + 1, x + 2.6, y - 1, '#b8793e', 1.8); }
+  strokeLine(c, foot.x - 2, foot.y + 0.5, foot.x + 6, foot.y + 0.5, '#8a5430', 3);
+}
+/* the lion of the flag, walking towards the pole. u: half its height */
+function slingLion(c, x, y, u) {
+  const P = (px, py) => [x + px * u, y + py * u], poly = pts => { c.beginPath(); for (const q of pts) c.lineTo(...P(...q)); c.closePath(); c.fill(); };
+  c.fillStyle = '#f0bd3a';
+  poly([[-0.5, -0.35], [0.75, -0.3], [0.95, 0.05], [0.95, 0.85], [0.7, 0.85], [0.6, 0.35], [0.42, 0.85], [0.18, 0.85], [0.3, 0.25], [-0.25, 0.3], [-0.28, 0.85], [-0.52, 0.85], [-0.56, 0.3], [-0.95, 0.42], [-1.1, 0.25], [-0.7, 0]]);
+  c.beginPath(); c.arc(...P(-0.62, -0.4), u * 0.52, 0, TAU); c.fill();
+  poly([[-0.9, -0.62], [-1.28, -0.34], [-1.22, -0.12], [-0.8, -0.05]]);
+  c.strokeStyle = '#f0bd3a'; c.lineWidth = u * 0.17; c.lineCap = 'round';
+  c.beginPath(); c.moveTo(...P(0.85, -0.15)); c.bezierCurveTo(...P(1.5, -0.1), ...P(0.95, -0.75), ...P(1.35, -0.9)); c.stroke();
+  c.beginPath(); c.arc(...P(1.36, -0.92), u * 0.17, 0, TAU); c.fill();
+  c.strokeStyle = '#1b3a86'; c.lineWidth = u * 0.1; c.beginPath(); c.arc(...P(-0.78, -0.36), u * 0.36, -1.5, 1.4); c.stroke();
 }
 
 function drawSoldierHead(c, ch, p, hd, ink, now) {
@@ -13564,17 +13695,10 @@ function drawHead(c, ch, p, pose, now, ink) {
       c.beginPath(); c.moveTo(-R - 8.5, -9.5); c.quadraticCurveTo(0, 1.6, R + 8.5, -9.5); c.quadraticCurveTo(0, -4.8, -R - 8.5, -9.5); c.closePath(); c.fill(); outline(1.3);
       break;
     }
-    case 'huangzhong': {
-      /* forester's hood with a feather */
-      if (wear.edge) strokeLine(c, -5, -R + 1, -14, -R - 10, ink, 4.6); /* a white feather is lost against a pale wall */
-      strokeLine(c, -5, -R + 1, -14, -R - 10, wear.feather, 2.4);
-      c.fillStyle = wear.hood;
-      c.beginPath();
-      c.moveTo(9, -6); c.quadraticCurveTo(2, -R - 10, -R - 3, -4);
-      c.lineTo(-R - 6, 9); c.quadraticCurveTo(-R + 3, 2, -5, -5);
-      c.closePath(); c.fill(); outline(1.3);
+    case 'huangzhong':
+      davidHair(c, wear, ink, R, drag, flutter);
+      if (!ko) { c.strokeStyle = ink; c.lineWidth = 1.2; c.beginPath(); c.arc(5.6, 2.6, 3.4, 0.5, 1.9); c.stroke(); } /* a small smile */
       break;
-    }
     case 'enforcer': {
       /* hockey helmet: white shell, red stripe, clear visor, chin strap */
       c.fillStyle = wear.shell;
@@ -13617,7 +13741,7 @@ function drawHead(c, ch, p, pose, now, ink) {
     c.beginPath(); c.moveTo(3, -3); c.lineTo(7, 1); c.moveTo(7, -3); c.lineTo(3, 1); c.stroke();
   } else if (id !== 'calavera') {
     c.fillStyle = ink; c.beginPath(); c.arc(5, -0.5, 1.7, 0, TAU); c.fill();
-    if (id === 'zhangfei' || id === 'guanyu' || id === 'huangzhong' || id === 'enforcer' || id === 'lubu') strokeLine(c, 1.5, -5.5, 8.5, -3, ink, 1.8);
+    if (id === 'zhangfei' || id === 'guanyu' || id === 'enforcer' || id === 'lubu') strokeLine(c, 1.5, -5.5, 8.5, -3, ink, 1.8);
   }
 
   if (ch.drunk) {
@@ -13655,13 +13779,6 @@ function drawHead(c, ch, p, pose, now, ink) {
   } else if (id === 'drunkfei') {
     c.fillStyle = '#3a2a20';
     for (let i = 0; i < 5; i++) { const a = 0.4 + i * 0.3; c.beginPath(); c.arc(Math.cos(a) * (R - 0.4), Math.sin(a) * (R - 0.4), 2.7, 0, TAU); c.fill(); }
-  } else if (id === 'huangzhong') {
-    c.fillStyle = '#d8d0c0';
-    c.beginPath();
-    c.moveTo(-6, 6); c.quadraticCurveTo(-2, 14, 2, 8);
-    c.quadraticCurveTo(6, 16, 8, 7);
-    c.quadraticCurveTo(2, 11, -6, 6);
-    c.fill(); outline(0.9);
   }
   c.restore();
 }
@@ -13709,7 +13826,7 @@ function makeRag(p, vx, vy, soft) {
   else if (xs) {
     /* executed: their weapon has been lying on the sand since the scene began */
     if (!WEAPONS[wid].nodrop) { const [x, y] = xs.S.laid || LAID, a = { x: xs.wx(x), y: GROUND + y, r: 3, vx: 0, vy: 0 }; wep = { a, b: { ...a, x: a.x + xs.dir * 44 }, len: 44, id: wid }; }
-  } else if (wid !== 'bow' && wid !== 'longbow' && !WEAPONS[wid].nodrop) {
+  } else if (wid !== 'bow' && !WEAPONS[wid].nodrop) {
     /* the weapon leaves the hand and spins away on its own */
     const wa = (pose.w || 0) - spin, ux = p.f * Math.cos(wa), uy = Math.sin(wa);
     const a = { x: pts.mh.x, y: pts.mh.y, r: 3 }, b = { x: a.x + ux * 44, y: a.y + uy * 44, r: 3 };
@@ -13884,6 +14001,8 @@ const HIGH = {
   caocao: { m: [18, 18, -1.2], o: [-10, -38, 0], lean: 0, ff: [5, 51], fb: [-4, 51] },
   /* the skeleton has her under the arms: legs dangling, arms out */
   calavera: (p, t) => ({ m: [34, -12 + 5 * Math.sin(t * 0.008), -0.5], o: [28, -26 + 5 * Math.sin(t * 0.008), -0.8], lean: 0.1 + 0.05 * Math.sin(t * 0.005), ff: [9 + 9 * Math.sin(t * 0.009), 47], fb: [-5 + 9 * Math.sin(t * 0.009 + 1.5), 47] }),
+  /* the sling whirls over his head so fast that it seems to carry him */
+  huangzhong: (p, t) => ({ m: [6, 12, 1.1], o: [3, -42, 0], lean: 0.04, ff: [8 + 5 * Math.sin(t * 0.01), 46], fb: [-8 + 5 * Math.sin(t * 0.01 + 2), 44] }),
   /* a figure skater's spin */
   enforcer: { m: [10, 14, -1.1], o: [5, 12, 0], lean: 0, ff: [5, 52], fb: [-4, 46] },
   /* stands on nothing, as if for a portrait */
@@ -13910,6 +14029,8 @@ function drawLift(c, p, x, y, now, alpha) {
   if (p.c === 'calavera') {
     const G = Object.assign(Object.create(p), { st: ST.IDLE, g: true, af: -1, hk: 0, hj: 0, gho: null, ghost: 1, vx: 0 });
     c.save(); c.globalAlpha = a; drawGhost(c, G, now, x, y, 1, 1, 'lift'); c.restore();
+  } else if (p.c === 'huangzhong') {
+    c.save(); c.globalAlpha = a; drawSling(c, x + p.f * 4, y - 133, 0, (now * 0.034) % TAU + 0.01, { flat: 0.24, len: 40, blur: 1 }); c.restore();
   } else if (p.c === 'caocao') {
     const w = dressed(p), col = (w.wear && w.wear.cape) || '#b22222', f = Math.sin(now * 0.02) * 2, R = 46 * a;
     c.save(); c.translate(x, y - 100); c.lineJoin = 'round'; c.lineCap = 'round';
@@ -13947,7 +14068,10 @@ const WEAR = {
     { sw: ['#b3261e', '#f7f5ef'], plume: '#c0392b', belt: '#d9ae3c' },
     { sw: ['#ecbb3a', '#2d55a5'], body: '#ecbb3a', patch: '#c8201e', stripe: '#2d55a5', plume: '#2d55a5', belt: '#2d55a5' },
   ],
-  huangzhong: [{ sw: ['#3f6b3a', '#c0392b'], hood: '#3f6b3a', feather: '#c0392b' }, { sw: ['#f2ede0', '#b8242c'], body: '#f2ede0', hood: '#b8242c', feather: '#f4f4f0', edge: true }],
+  huangzhong: [
+    { sw: ['#ead7a9', '#2f5fb8'], tunic: '#ead7a9', hem: '#b5552f', band: '#2f5fb8', belt: '#6b3f20' },
+    { sw: ['#8e2f5e', '#e8bd48'], body: '#8e2f5e', accent: '#e8bd48', tunic: '#8e2f5e', hem: '#e8bd48', band: '#e8bd48', belt: '#4a2a18' },
+  ],
   enforcer: [
     { sw: ['#c8102e', '#f4f4f0'], trim: '#f4f4f0', shell: '#f4f4f0', shellLine: '#c8102e', glove: '#c8102e' },
     { sw: ['#f4f4f0', '#c8102e'], body: '#f4f4f0', accent: '#f4f4f0', trim: '#c8102e', shell: '#c8102e', shellLine: '#f4f4f0', glove: '#c8102e' },
@@ -14005,8 +14129,10 @@ function drawFlag(c, code, x, y, w, h) {
       R('#da291c', 0, 0, 1, 1);
       c.fillStyle = '#fff'; c.fillRect(x + w / 2 - h * 0.1, y + h * 0.2, h * 0.2, h * 0.6); c.fillRect(x + w / 2 - h * 0.3, y + h * 0.4, h * 0.6, h * 0.2);
       break;
-    case 'en':
-      R('#fff', 0, 0, 1, 1); R('#ce1124', 0.42, 0, 0.16, 1); R('#ce1124', 0, 0.38, 1, 0.24);
+    case 'jd':
+      /* ancient Judah: a gold lion on deep blue */
+      R('#1b3a86', 0, 0, 1, 1);
+      slingLion(c, x + w / 2, y + h / 2, h * 0.4);
       break;
     case 'ca': {
       R('#fff', 0, 0, 1, 1); R('#d80621', 0, 0, 0.25, 1); R('#d80621', 0.75, 0, 0.25, 1);
@@ -14356,12 +14482,12 @@ function drawGhostBar(c, p) {
   c.restore();
 }
 
-/* things worn on the back, drawn before the body: cape, quiver */
+/* things worn on the back, drawn before the body: cape, David's staff */
 function drawBackGear(c, ch, p, pose, now, ink) {
   if (pose.scn && pose.scn.back) {
-    /* long weapons and the bow are slung across the back when an execution needs both hands */
+    /* long weapons are slung across the back when an execution needs both hands */
     const wid = weaponId(p), mx = (pose.sh.x + pose.hip.x) / 2 - 5, my = (pose.sh.y + pose.hip.y) / 2;
-    drawWeapon(c, wid, mx, my, (wid === 'longbow' ? -1.2 : -2.15) + pose.lean, p.ws, now, ink, wid === 'longbow' ? 0 : 16);
+    drawWeapon(c, wid, mx, my, -2.15 + pose.lean, p.ws, now, ink, wid === 'sling' ? 0 : 16);
   }
   if (((pose.vic && pose.vic.hide) || (pose.scn && pose.scn.away)) && weaponId(p) === 'twin') {
     /* blades put away: two lacquered scabbards cross his back, the hilts stand up behind the shoulders */
@@ -14376,18 +14502,6 @@ function drawBackGear(c, ch, p, pose, now, ink) {
   }
   if (ch.id === 'caocao') drawCape(c, p, pose, now);
   if (ch.id === 'matador' || ch.id === 'calavera') drawNewBack(c, ch, p, pose, now, ink);
-  if (ch.id === 'huangzhong') {
-    const { hip, sh } = pose;
-    c.save(); c.translate(sh.x, sh.y); c.rotate(Math.atan2(sh.x - hip.x, hip.y - sh.y) + 0.38);
-    for (let i = 0; i < 3; i++) {
-      strokeLine(c, -8.6 + i * 1.6, -3, -9.4 + i * 2.4, -12, '#5a4630', 1.3);
-      strokeLine(c, -9.4 + i * 2.4, -12, -9.8 + i * 2.6, -15.5, i === 1 ? '#f4f4f0' : '#b3261e', 2.6);
-    }
-    c.fillStyle = '#6b4a2a'; c.beginPath(); c.roundRect(-10.5, -4, 6, 27, 2); c.fill();
-    c.strokeStyle = ink; c.lineWidth = 1.2; c.stroke();
-    strokeLine(c, -10.5, 2, -4.5, 2, '#c9a227', 1.4);
-    c.restore();
-  }
 }
 
 /* clothes and armour over the torso line. The torso frame follows the body: (0,0) is the shoulder,
@@ -14425,6 +14539,9 @@ function drawOutfit(c, ch, p, pose, now, ink) {
         lines('rgba(31,26,23,0.55)', 1, [[-6, -3, -7, len], [-3, -3, -3.5, len], [0, -3, 0, len], [3, -3, 3.5, len], [6, -3, 7, len]]);
         lines(gold, 2, [[-w, len - 2, w, len - 2]]);
       });
+      break;
+    case 'huangzhong':
+      skirt(25, 6.8, 12, wear.tunic, (len, w) => { lines(wear.hem, 2.6, [[-w, len - 4, w, len - 4]]); lines('rgba(31,26,23,0.28)', 1, [[-3, 0, -5, len], [2.4, 0, 4, len]]); });
       break;
     case 'zhaoyun':
       skirt(18, 6.5, 10.5, wear.kilt, (len, w) => {
@@ -14497,10 +14614,13 @@ function drawOutfit(c, ch, p, pose, now, ink) {
       lines(wear.belt, 3.4, [[-5, 34.6, 5, 34]]);
       break;
     case 'huangzhong':
-      /* quiver strap and belt */
-      lines('#5a3a22', 1.8, [[3.2, 3, -3, 30]]);
-      lines('#5a3a22', 3.4, [[-5, 33.6, 5, 33]]);
-      c.fillStyle = gold; c.fillRect(-0.5, 32, 3, 3);
+      /* wool tunic, leather belt, and the shepherd's bag for the stones on its strap */
+      c.beginPath(); c.moveTo(-5.6, -1); c.lineTo(5.4, -1); c.lineTo(6.4, 34); c.lineTo(-6.4, 34); c.closePath(); c.fillStyle = wear.tunic; c.fill(); outline(1.4);
+      lines(wear.hem, 1.8, [[1.6, 0, 4.4, 5]]);
+      lines(ink, 5.6, [[-5.6, 32.4, 5.6, 32]]); lines(wear.belt, 3.8, [[-5.6, 32.4, 5.6, 32]]);
+      lines(ink, 4, [[4, 0, -5, 34]]); lines('#a3683a', 2.2, [[4, 0, -5, 34]]);
+      c.beginPath(); c.roundRect(-13, 33, 13, 13, 4.5); c.fillStyle = '#a3683a'; c.fill(); outline(1.5);
+      c.beginPath(); c.moveTo(-13, 36); c.quadraticCurveTo(-6.5, 44, 0, 36); c.strokeStyle = '#5f3a1e'; c.lineWidth = 1.6; c.stroke();
       break;
     case 'enforcer':
       /* shoulder pads, white chest stripe and hem */
@@ -14619,8 +14739,7 @@ function drawFighter(c, p, now, ox, oy, alpha) {
 
   /* things about to be thrown or shot: the jar in the throwing hand, the puck waiting on the sand */
   if (amv && amv.toss && p.af < amv.toss.f) drawJar(c, { x: pose.oh.x, y: pose.oh.y - 8 });
-  if (amv && amv.stab && (amv.stab === true ? p.af > 3 && p.af < amv.total - 4 : p.af > amv.stab[0] && p.af < amv.stab[1])) at(c, pose.oh.x, pose.oh.y, pose.ow, () => drawArrow(c, { x: 22, y: 0, vx: 1, vy: 0 }));
-  if (amv && amv.shoots && p.af >= amv.red && p.af <= amv.red + 3) drawArrow(c, { x: pose.mh.x + 60 + (p.af - amv.red) * 56, y: pose.mh.y, vx: 1, vy: 0 });
+  if (amv && amv.shoots && p.af >= amv.red && p.af <= amv.red + 3) slingShot(c, { x: pose.mh.x + 60 + (p.af - amv.red) * 56, y: pose.mh.y, vx: 1, vy: 0 });
   if (amv && amv.puck && p.af < amv.puck.f) { c.fillStyle = '#17171a'; c.beginPath(); c.ellipse(52, -5, 8, 3.6, 0, 0, TAU); c.fill(); }
 
   /* back arm (and the second sword of a twin-blade fighter) */
@@ -14633,6 +14752,7 @@ function drawFighter(c, p, now, ox, oy, alpha) {
   if (OFF_GEAR[ch.id]) drawOffGear(c, ch, p, pose, now, ink, amv, gone);
   limb(c, pose.sh, pose.oe, pose.oh, softInk, 4.2);
   if (OFF_GEAR[ch.id]) drawSleeve(c, ch, pose.sh, pose.oe, pose.oh, ink);
+  if (ch.id === 'huangzhong') { if (wid === 'sling' && held && !pose.drop) drawDavidStaff(c, p, pose, ink, now, true); davidSleeve(c, ch, pose.sh, pose.oe, ink); }
   if (wd.fist && held) drawWeapon(c, wid, pose.oh.x, pose.oh.y, pose.ow, p.ws, now, ink);
   const line = amv && amv.cord && cordEnd(p, pose); /* the Berserker's thrown axe */
   if (wid === 'haxe' && held) {
@@ -14645,6 +14765,7 @@ function drawFighter(c, p, now, ox, oy, alpha) {
   limb(c, pose.hip, pose.kb, pose.fb, softInk, 4.6);
   limb(c, pose.hip, pose.kf, pose.ff, ink, 4.6);
   if (ch.id === 'enforcer') { drawSkate(c, pose.kb, pose.fb, softInk); drawSkate(c, pose.kf, pose.ff, ink); }
+  if (ch.id === 'huangzhong') { davidSandal(c, pose.kb, pose.fb); davidSandal(c, pose.kf, pose.ff); }
   if (OFF_GEAR[ch.id]) { drawTrouser(c, ch, pose.hip, pose.kb, pose.fb, ink, true); drawTrouser(c, ch, pose.hip, pose.kf, pose.ff, ink); }
 
   /* torso: ink outline, then the fighter's colour, then clothes and armour */
@@ -14659,7 +14780,8 @@ function drawFighter(c, p, now, ox, oy, alpha) {
   drawHead(c, ch, p, pose, now, ink);
 
   /* main weapon and front arm */
-  if (wid === 'bow' || wid === 'longbow') { if (!away && !(rag && rag.bare)) drawBow(c, p, pose, ink); }
+  if (wid === 'bow') { if (!away && !(rag && rag.bare)) drawBow(c, p, pose, ink); }
+  else if (wid === 'sling') { if (held) { if (!pose.drop) drawDavidStaff(c, p, pose, ink, now, false); drawDavidSling(c, p, pose, now); } }
   else if (!rag && pose.drop) drawDropped(c, ch, wid, pose, p, now, ink);
   else if (line && held) {
     /* once it has caught somebody the axe comes back with them */
@@ -14683,6 +14805,7 @@ function drawFighter(c, p, now, ox, oy, alpha) {
   }
   limb(c, pose.sh, pose.me, pose.mh, ink, 4.6);
   if (OFF_GEAR[ch.id]) drawSleeve(c, ch, pose.sh, pose.me, pose.mh, ink, true);
+  if (ch.id === 'huangzhong') davidSleeve(c, ch, pose.sh, pose.me, ink);
   if (candleOut(p, pose)) drawCandle(c, pose.mh.x, pose.mh.y - 1, pose.vic ? part01(game.pt, 28, 32) : 1, now);
   if (wd.fist && held) drawWeapon(c, wid, pose.mh.x, pose.mh.y, pose.w, p.ws, now, ink);
 
@@ -14724,13 +14847,6 @@ function drawFighter(c, p, now, ox, oy, alpha) {
     /* a long breath of frost */
     const t = p.af - amv.frost[0];
     for (let i = 0; i < 9; i++) { const q = (t - i * 1.4) / 12; if (q <= 0 || q >= 1) continue; c.globalAlpha = alpha * 0.8 * (1 - q); c.fillStyle = i % 2 ? '#ffffff' : '#d8ecf8'; c.strokeStyle = '#8fb4cc'; c.lineWidth = 1; c.beginPath(); c.arc(pose.hd.x + 14 + q * 46, pose.hd.y + 5 + Math.sin(i * 2.1) * 9 * q - q * 4, 3 + q * 8, 0, TAU); c.fill(); c.stroke(); }
-    c.globalAlpha = alpha;
-  }
-  if (amv && amv.kiss && p.af > amv.kiss[0] && p.af < amv.kiss[1]) {
-    /* a kiss for the arrow */
-    const q = part01(p.af, amv.kiss[0], amv.kiss[1]), x = pose.hd.x + 22 + q * 8, y = pose.hd.y - 6 - q * 24;
-    c.globalAlpha = alpha * Math.min(1, (1 - q) * 3); c.fillStyle = RED; c.strokeStyle = INK; c.lineWidth = 1.2;
-    c.beginPath(); c.moveTo(x, y + 8); c.bezierCurveTo(x - 12, y, x - 6, y - 8, x, y - 2); c.bezierCurveTo(x + 6, y - 8, x + 12, y, x, y + 8); c.fill(); c.stroke();
     c.globalAlpha = alpha;
   }
   if (amv && amv.nap && p.af > amv.nap[0] && p.af < amv.nap[1]) napMarks(c, pose.hd.x, pose.hd.y, p.af - amv.nap[0], p.f);
@@ -14784,9 +14900,6 @@ function drawIdleBits(c, p, pose, ink) {
       const x = mh.x + ca * bx - sa * by, y = mh.y + sa * bx + ca * by, r = 10 * Math.sin(Math.PI * k);
       drawGlint(c, x, y, r);
     }
-  } else if (p.c === 'huangzhong') {
-    /* one finger up in the wind */
-    if (t > 2150 && t < 4100) strokeLine(c, oh.x, oh.y, oh.x + (t < 2550 ? -3 : 0.5), oh.y - 8, ink, 2.4);
   } else if (p.c === 'guanyu') {
     for (const s of [600, 1600, 2600, 3500]) {
       /* a hummed note drifts up */
@@ -15355,7 +15468,7 @@ function drawSeatedRider(c, p, basePose, now, ink, soft, bob) {
   drawHead(c, ch, p, seat, now, ink);
 
   const wid = weaponId(p);
-  if (wid === 'bow' || wid === 'longbow') drawBow(c, p, seat, ink);
+  if (wid === 'bow') drawBow(c, p, seat, ink);
   else drawWeapon(c, wid, mh.x, mh.y, seat.w, p.ws, now, ink, seat.grip);
   limb(c, sh, me, mh, ink, 4.2);
   if (WEAPONS[wid].dual) drawWeapon(c, wid, oh.x, oh.y - 8, seat.ow, p.ws, now, ink);
@@ -15427,6 +15540,7 @@ const rgbOf = hex => { const n = parseInt(hex.slice(1), 16); return `${(n >> 16)
 /* 궤적은 지난 그리기 이후의 공격 프레임 사이를 소수 프레임으로 나눠 샘플링한다. 한 프레임에 40°씩 도는 회전도 매끄러운 호가 된다. */
 function updateTrails(p, now) {
   trackIdle(p, now);
+  if (p.c === 'huangzhong') slingHum(p);
   const mv = p.af >= 0 && p.st === ST.ATK ? moveOf(p) : null;
   const arms = mv && mv.cape ? (p.af > mv.cape.turn && p.af < mv.cape.cut + 4 ? ['main'] : []) : mv && !arcing(p) ? mv.arms.filter(a => a !== 'fist' && a !== 'body' && a !== 'arrow' && a !== 'cord') : [];
   for (const arm of Object.keys(p.trails)) {
@@ -15693,7 +15807,7 @@ function drawCallsAbove(c, g) {
     }
     const k = 1 - a.life / C.life, d = a.y < 0 ? -1 : 1, x = a.x - d * 240 * (1 - k), y = mix(-80, GROUND - 26, Math.pow(k, 1.35));
     for (let i = -1; i < 2; i++) strokeLine(c, x - d * 34 + i * 12, y - 40 - i * d * 10, x - d * 70 + i * 12, y - 84 - i * d * 10, 'rgba(255,253,240,0.6)', 3);
-    drawStone(c, x, y, k * 5 * d, 1.5);
+    drawBoulder(c, x, y, k * 5 * d, 1.5);
     const v = g.players[1 - a.owner.idx];
     if (a.spc && v.st === ST.HIT) continue; /* out of a landed heavy it is already a hit */
     dodgeWord(c, a.x, GROUND - 196, k, easyHelp() && a.owner.idx === 1);
@@ -16113,8 +16227,7 @@ function renderAll(now, k) {
   for (const p of g.players) if (p.st === ST.GRAB && p.gp === GP.SHADOW && g.players.length === 2) drawShades(ctx, p, now);
   if (g.players.length === 2) for (const p of g.players) if (p.c === 'matador' && p.st === ST.GRAB) drawVeil(ctx, p, g.players[1 - p.idx], now);
   if (!g.menu) drawParryWord(ctx, g, k);
-  if (g.projs) for (const a of g.projs) { if (CALL[a.kind]) continue; if (a.kind === 'jar') drawJar(ctx, a); else if (a.kind === 'puck') drawPuck(ctx, a); else if (a.owner.c === 'calavera') drawDart(ctx, a); else drawArrow(ctx, a); }
-  if (g.phase === PHASE.WIN) drawVictoryProps(ctx, g);
+  if (g.projs) for (const a of g.projs) { if (CALL[a.kind]) continue; if (a.kind === 'jar') drawJar(ctx, a); else if (a.kind === 'puck') drawPuck(ctx, a); else if (a.owner.c === 'calavera') drawDart(ctx, a); else if (a.owner.c === 'huangzhong') slingShot(ctx, a); else drawArrow(ctx, a); }
 
   if (g.mode !== 'story' && g.players.length === 2 && g.players[g.me] && !g.trailer && !g.menu) {
     /* duel prompts: break a grab, punish a dazed opponent, execute a beaten one */
@@ -16409,7 +16522,6 @@ function readWhy(g, d) {
 /* ----------------------------- win screen -----------------------------
  * When a match ends the camera pushes in on the winner, who does their own victory move, their name comes up on the
  * open side of the screen, and three buttons let the player go again, pick another hero or leave. Nothing restarts by itself. */
-const SKY_SHOT = -1.35; /* the angle of the Deadeye's victory shot */
 const WIN_ZOOM = 1.8;   /* how far the camera pushes in on the winner */
 
 /* which side the winner stands on: -1 = left (the words go on the right), 1 = right, 0 = nobody won */
@@ -16433,14 +16545,14 @@ function winCam(k) {
   return [clamp(C.x - (tx - C.x) / d, 0, W), clamp(GROUND - (ty - GROUND) / d, 0, H), z];
 }
 
-/* sounds of the victory move, petals thrown from the stands, the dust where the Deadeye's arrow lands */
+/* sounds of the victory move, petals thrown from the stands */
 const VSND = {
   swing: () => Sound.swing(false), heavy: () => Sound.swing(true), whirl: () => Sound.noise(0.14, 900, 2600, 0.9, 0.16),
   thud: () => { Sound.noise(0.16, 300, 90, 0.8, 0.5); Sound.tone(90, 50, 0.16, 'sine', 0.4); },
   thump: () => Sound.tone(130, 60, 0.12, 'sine', 0.5), roar: () => Sound.roar(),
   gulp: () => Sound.tone(260, 170, 0.1, 'sine', 0.22), cheer: () => Crowd.cheer(0.5),
   ring: () => { Sound.tone(1500, 1900, 0.3, 'triangle', 0.16); Sound.tone(2250, 2250, 0.4, 'sine', 0.07); },
-  twang: () => Sound.tone(520, 170, 0.22, 'triangle', 0.3), click: () => Sound.tone(900, 700, 0.05, 'square', 0.08),
+  click: () => Sound.tone(900, 700, 0.05, 'square', 0.08),
 };
 const PETALS = ['rgba(179,38,30,', 'rgba(246,236,208,', 'rgba(233,192,76,'];
 function winFx(g, k) {
@@ -16450,24 +16562,12 @@ function winFx(g, k) {
     const V = VICTORY[w.c];
     for (let t = g.vT + 1; t <= g.pt; t++) {
       if (V && V.snd) for (const [f, kind] of V.snd) if (f === t && VSND[kind]) VSND[kind]();
-      if (V && V.shot && t === V.shot + 84) for (let i = 0; i < 8; i++) fx.parts.push({ x: w.x + w.f * 64, y: GROUND - 2, vx: (Math.random() - 0.5) * 4, vy: -Math.random() * 2.2, r: 2 + Math.random() * 3, life: 22, max: 22, col: 'rgba(120,100,80,', g: 0.08 });
     }
     if (g.pt > 10 && g.pt < 280 && Math.random() < 0.55 * k) {
       fx.parts.push({ x: w.rx + (Math.random() - 0.5) * 560, y: GROUND - 330 - Math.random() * 40, vx: (Math.random() - 0.5) * 1.2, vy: 1 + Math.random() * 1.4, r: 1.6 + Math.random() * 2, life: 170, max: 170, col: PETALS[(Math.random() * 3) | 0], g: 0.004 });
     }
   }
   g.vT = g.pt;
-}
-
-/* props of a victory move that live in the arena, not in a hand: the Deadeye's arrow going up and coming back down */
-function drawVictoryProps(c, g) {
-  const w = g.players[matchWinner(g)], V = w && VICTORY[w.c];
-  if (!V || !V.shot || w.st === ST.KO) return;
-  const t = g.pt + clamp(acc / SIM_MS, 0, 1) - V.shot, f = w.f, ca = Math.cos(SKY_SHOT), sa = Math.sin(SKY_SHOT);
-  if (t >= 0 && t < 30) drawArrow(c, { x: w.rx + f * (6 + ca * 20 * t), y: w.ry - 147 + sa * 20 * t, vx: f * ca, vy: sa });
-  const lx = w.rx + f * 64, t2 = t - 74; /* it lands a second and a half later, a step in front of him */
-  if (t2 >= 0 && t2 < 10) drawArrow(c, { x: lx - f * 1.6 * (10 - t2), y: GROUND + 4 - (10 - t2) * 46, vx: f * 0.04, vy: 1 });
-  else if (t2 >= 10) drawArrow(c, { x: lx, y: GROUND + 4, vx: f * 0.04, vy: 1 });
 }
 
 /* the Reveler's wineskin, in his off hand on the win screen (tipped up while he drinks) */
@@ -17425,10 +17525,10 @@ const GUIDE = {
     tips: ['Blocked hits still hurt them.', 'AWAY and {S} stops jumps and charges.'],
   },
   huangzhong: {
-    play: 'Kick them away, then shoot.',
+    play: 'Kick them away, then sling a stone.',
     sp: 'Three arrows in a row',
-    sig: 'Land 3 aimed shots',
-    tips: ['{A} {A} {A} kicks them away and shoots after them.', 'AWAY and {S} only from far away.'],
+    sig: 'Land 3 aimed stones',
+    tips: ['{A} {A} {A} kicks them away and slings a stone after them.', 'AWAY and {S} only from far away.'],
   },
   enforcer: {
     play: 'Shove them away, then shoot the puck.',
@@ -17781,7 +17881,7 @@ const SAGA_LEN = 6;
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI'];
 /* A chapter is fought near the opponent's home. The final, and opponents with no place of their own, use the colosseum,
  * in the light SAGA_ARENAS gives that chapter. A fight can name its own `arena` when its lines speak of one place or hour. */
-const SAGA_HOME = { liubei: 'harbour', huangzhong: 'harbour', enforcer: 'harbour', drunkfei: 'forum', zhaoyun: 'desert', guanyu: 'north', zhangfei: 'north' };
+const SAGA_HOME = { liubei: 'harbour', huangzhong: 'desert', enforcer: 'harbour', drunkfei: 'forum', zhaoyun: 'desert', guanyu: 'north', zhangfei: 'north' };
 function sagaArena(f, i) {
   const near = i === SAGA_LEN - 1 ? [] : ARENAS.filter(a => a.place === SAGA_HOME[f.foe]);
   return f.arena || (near.length ? near[i % near.length].id : SAGA_ARENAS[i]);
@@ -17801,11 +17901,11 @@ const SAGA = {
           ['drunkfei', 'A masked guest! Sit, drink! No? Then dance with me, little shadow.'],
           ['liubei', 'I did not cross the sea to dance.']],
         post: [['liubei', 'Sleep it off, Greek. You fight better than you walk.']] },
-      { foe: 'huangzhong', name: 'Arrows at Noon', arena: 'ostia',
-        pre: [['', 'High noon. The Deadeye of England plants a row of arrows in the sand, one for every step the Shinobi will have to take.'],
-          ['huangzhong', 'Nothing personal. I just never miss.'],
+      { foe: 'huangzhong', name: 'Lost Sheep', arena: 'sands',
+        pre: [['', 'High noon. David of Judea turns a stone over in his hand and hums. He has been humming since breakfast.'],
+          ['huangzhong', 'My sheep used to vanish too. I always found them.'],
           ['liubei', 'You cannot hit what is already behind you.']],
-        post: [['liubei', 'An arrow flies straight. A shadow does not.']] },
+        post: [['liubei', 'A stone flies straight. A shadow does not.']] },
       { foe: 'enforcer', name: 'Cold Steel, Colder Ice', arena: 'tide',
         pre: [['', 'The third gate opens on a stranger in red, carrying a crooked stick and wearing knives on both feet.'],
           ['enforcer', 'Whoa. Didn\'t even see you come in. You\'re gonna want to keep your head up, bud.'],
@@ -17854,16 +17954,16 @@ const SAGA = {
           ['zhangfei', 'My grandfathers raided your grandfathers! Let us see whose blood remembers it better!'],
           ['guanyu', 'Mine remembers sending yours home.']],
         post: [['zhangfei', 'HA! A good fight! When this is over, you drink at my fire.']] },
-      { foe: 'lubu', name: 'The Hired Pike',
-        pre: [['', 'The Halberdier of Switzerland fights for whoever pays. Today, someone has paid well to see the Highlander fall.'],
-          ['lubu', 'Nothing personal. The contract says you lose before sunset.'],
-          ['guanyu', 'Then ye should have asked for more coin.']],
-        post: [['guanyu', 'Fight for something ye love next time. It hits harder.']] },
-      { foe: 'huangzhong', name: 'The Old Border', arena: 'market',
-        pre: [['', 'The semi-final. The Deadeye of England strings the longbow slowly. On the border between their two lands, their families have been burning each other\'s barns for three hundred years.'],
-          ['huangzhong', 'My father used to say the only good thing to come over that border was the weather.'],
-          ['guanyu', 'Mine said the same about the arrows. Let\'s end it here, where nobody\'s barn gets burned.']],
-        post: [['huangzhong', '…Three hundred years, and it took a patch of sand in Rome. Go on. Win it for the both of us.']] },
+      { foe: 'matador', name: 'Landlords',
+        pre: [['', 'The Matador of Spain bows, and asks the Highlander about the glen. Nobody else in these games has asked.'],
+          ['matador', 'You fight for a glen. I fight for a sewing room. Eleven seamstresses, one landlord, one locked door.'],
+          ['guanyu', 'Ye\'ve got landlords as well? Ach. I was hopin\' no\' to like ye.']],
+        post: [['guanyu', 'When I\'m done here, I\'ll have a wee word wi\' yer landlord. The axe can wait outside.']] },
+      { foe: 'huangzhong', name: 'The Last Big Man', arena: 'market',
+        pre: [['', 'The semi-final. David of Judea is half the Highlander\'s size, and everyone has heard about the last big man he fought. That one is leaning on the wall, waving.'],
+          ['guanyu', 'Yer pal\'s the size of a kirk. And ye beat him wi\' a pebble?'],
+          ['huangzhong', 'He tells it better than I do. He does both voices.']],
+        post: [['huangzhong', 'You have sheep in that glen? Then go and win it. I know what a good hill is worth.']] },
       { foe: 'caocao', name: 'Rome Does Not Kneel',
         pre: [['', 'The final. The Centurion\'s legions have marched across the whole world and stopped at only one place: the Highlands. Tonight the Centurion means to finish the job in person.'],
           ['caocao', 'We built a wall to keep your people out. I will not need one.'],
@@ -17882,11 +17982,11 @@ const SAGA = {
       'In a fjord in Norway, the harvest has failed and the ice is coming early. The Berserker has sailed south to win bread for a whole village.',
     ],
     fights: [
-      { foe: 'huangzhong', name: 'Feathers',
-        pre: [['', 'The first bout. The Deadeye of England would like the Berserker to stay very far away.'],
-          ['huangzhong', 'Two axes and no bow. Shame about your reach.'],
-          ['zhangfei', 'HA! Shoot, little bird! I have walked through hail bigger than your arrows!']],
-        post: [['zhangfei', 'You shoot well. Come north some day. We have bears that need shooting.']] },
+      { foe: 'huangzhong', name: 'Hailstones', arena: 'dusk',
+        pre: [['', 'The first bout. David of Judea would like the Berserker to stay very far away.'],
+          ['huangzhong', 'You are very big and very loud. I have a friend you would like.'],
+          ['zhangfei', 'HA! Throw, little shepherd! I have walked through hail bigger than your stones!']],
+        post: [['zhangfei', 'You throw well! Come north some day. Bring the big friend. We have a boat that needs pushing.']] },
       { foe: 'zhaoyun', name: 'Sun and Snow', arena: 'sands',
         pre: [['', 'The Medjay of Egypt has never seen snow. The Berserker has never seen a fighter this fast.'],
           ['zhaoyun', 'You are far from your ice, northerner. Here the sun is on my side.'],
@@ -17902,11 +18002,11 @@ const SAGA = {
           ['guanyu', 'Yer grandfathers stole my grandfathers\' cattle.'],
           ['zhangfei', 'And they were DELICIOUS! Come, take your revenge!']],
         post: [['guanyu', 'Ach. Go on then, ye great bear. Feed yer village.']] },
-      { foe: 'lubu', name: 'What Weighs More',
-        pre: [['', 'The semi-final. The Halberdier of Switzerland looks at the Berserker the way a butcher looks at a scale.'],
-          ['lubu', 'You fight for bread. I fight for gold. Gold is heavier. That is why I win.'],
-          ['zhangfei', 'You fight for a purse. I fight for forty hungry children. Ask me again which is heavier.']],
-        post: [['lubu', '…Take the win. And take this purse north with you. Tell no one.']] },
+      { foe: 'calavera', name: 'What Weighs More',
+        pre: [['', 'The semi-final. The Calavera of Mexico sets a table for the dead wherever the road stops. The Berserker counts the empty chairs, and stops smiling.'],
+          ['calavera', 'Everyone has a place here. Nobody is in a hurry to fill it.'],
+          ['zhangfei', 'I have forty hungry children at home. I fight so that your table gets NONE of them!']],
+        post: [['calavera', 'Take the bread north. All of it. My dead say they have eaten.']] },
       { foe: 'caocao', name: 'The Eagle and the Bear',
         pre: [['', 'The final. The Centurion of Rome has never lost on this sand. The Berserker has never cared about odds.'],
           ['caocao', 'A barbarian in the final. The Senate will laugh for a year.'],
@@ -17940,16 +18040,16 @@ const SAGA = {
           ['liubei', 'Your feet make no sense. I cannot read you.'],
           ['drunkfei', 'Neither can I, my friend. Neither can I.']],
         post: [['liubei', '…There was no technique. And yet.']] },
-      { foe: 'huangzhong', name: 'Moving Target',
-        pre: [['', 'The Deadeye of England has never missed a standing target. The Reveler has not stood still since breakfast.'],
-          ['huangzhong', 'Hold still, would you?'],
-          ['drunkfei', 'I am trying! The ground keeps moving!']],
-        post: [['huangzhong', 'Thirty arrows. Thirty! Not one. I need a drink.']] },
-      { foe: 'lubu', name: 'Paid to Frown',
-        pre: [['', 'The semi-final. The Halberdier of Switzerland has been hired to remove the Reveler by someone who is very tired of the singing.'],
-          ['lubu', 'I have been paid double to stop the noise.'],
-          ['drunkfei', 'Double! Then you can afford to buy the first round.']],
-        post: [['lubu', '…One drink. Then I go home.']] },
+      { foe: 'huangzhong', name: 'Moving Target', arena: 'temple',
+        pre: [['', 'David of Judea learned to aim on wolves. Wolves, at least, run in a line. The Reveler has not done that since breakfast.'],
+          ['huangzhong', 'Are you dancing or falling? I need to know where to aim.'],
+          ['drunkfei', 'I will tell you when I land!']],
+        post: [['huangzhong', 'Thirty stones, and all I hit was a melon stall. Goliath is eating the evidence.']] },
+      { foe: 'guanyu', name: 'The Room Next Door', arena: 'market',
+        pre: [['', 'The semi-final. The Highlander of Scotland has the room next to the Reveler\'s, and has not slept since the games began.'],
+          ['guanyu', 'Six nights ye\'ve sung through my wall. Last night ye brought a choir.'],
+          ['drunkfei', 'That was David and his large friend! You heard it all? Which part was your favourite?']],
+        post: [['guanyu', '…The one about the goat. How does it end?']] },
       { foe: 'caocao', name: 'Whose Gods Are These',
         pre: [['', 'The final. Rome took the gods of Greece, the theatre of Greece and the columns of Greece, and put its own name on all of them. The Reveler has come, at last, to collect.'],
           ['caocao', 'This is the champion of Greece? Philosophy has made your people soft.'],
@@ -17968,11 +18068,11 @@ const SAGA = {
       'The Centurion has held it every time. This year the whole world has come to take it away, and the Centurion intends to send the whole world home.',
     ],
     fights: [
-      { foe: 'huangzhong', name: 'The First Challenger',
-        pre: [['', 'By ancient custom, the champion fights first. The Deadeye of England bows, a little too cheerfully.'],
-          ['huangzhong', 'They say you\'ve never taken a step back. I\'ve a quiver here that says otherwise.'],
-          ['caocao', 'Then empty it. I will still be standing here.']],
-        post: [['caocao', 'Good aim. Poor judgment.']] },
+      { foe: 'huangzhong', name: 'The First Challenger', arena: 'dusk',
+        pre: [['', 'By ancient custom, the champion fights first. David of Judea, the youngest name on the list, picks a stone out of the Centurion\'s own sand and says thank you.'],
+          ['huangzhong', 'They say you have never taken a step back. My friend Goliath used to say that too.'],
+          ['caocao', 'I am not your friend Goliath. Begin.']],
+        post: [['caocao', 'Good arm, shepherd. But Rome does not tip over so easily.']] },
       { foe: 'zhangfei', name: 'Barbarian at the Gate',
         pre: [['', 'The Berserker of Norway does not bow. The Berserker roars, and half the front row spills its wine.'],
           ['zhangfei', 'Rome! Big walls! Small swords! COME!'],
@@ -17993,11 +18093,11 @@ const SAGA = {
           ['drunkfei', 'Centurion! Still copying our statues? I brought you a real one. It is me.'],
           ['caocao', 'Three games I have endured you. There will not be a fourth.']],
         post: [['drunkfei', 'Same time next generation? …No? I will come anyway.']] },
-      { foe: 'lubu', name: 'The One That Would Not Break',
-        pre: [['', 'The final. Once, in a mountain pass, a single company of Swiss pikes stopped the Centurion\'s whole legion for a day and a night. Their captain stands across the sand.'],
-          ['lubu', 'You remember the pass. I can see it in your eyes.'],
-          ['caocao', 'I remember. I have spent ten years learning how I should have fought it.']],
-        post: [['lubu', '…You learned. The pass is yours. So is the Laurel.']] },
+      { foe: 'guanyu', name: 'The Wall',
+        pre: [['', 'The final. The Centurion\'s legions marched across the whole world and were stopped in one place: the Highlands. The one who stopped them stands across the sand, leaning on an axe.'],
+          ['guanyu', 'Ye came all that way, took one look at us, and built a wall.'],
+          ['caocao', 'I laid some of those stones myself. I have had ten years to think about what I should have done instead.']],
+        post: [['guanyu', '…Aye. That\'s what ye should have done. The Laurel\'s yours. The glen\'s still ours.']] },
     ],
     end: [
       'For the fourth time, the Golden Laurel stays in Rome. The crowd chants one name until the torches burn out.',
@@ -18021,16 +18121,16 @@ const SAGA = {
           ['drunkfei', 'A temple guard! Tell me, do your gods throw good parties?'],
           ['zhaoyun', 'They weigh hearts against a feather. Yours would break the scale.']],
         post: [['drunkfei', 'Heavy heart, light feet! Write that on my tomb. Then guard it for me!']] },
-      { foe: 'huangzhong', name: 'Line of Sight',
-        pre: [['', 'The Deadeye of England can put an arrow through a ring at two hundred paces. The Medjay intends to be somewhere else.'],
-          ['huangzhong', 'Stand still and this won\'t take a moment.'],
-          ['zhaoyun', 'The sandstorm does not stand still.']],
-        post: [['huangzhong', 'Couldn\'t draw a bead. Whatever you\'re after, I hope you get it.']] },
-      { foe: 'lubu', name: 'A Price on the Eye',
-        pre: [['', 'A collector in the stands has paid the Halberdier of Switzerland to make sure the Eye of the Sun never leaves the vault.'],
-          ['lubu', 'Someone rich wants your relic to stay where it is. I am what that costs.'],
-          ['zhaoyun', 'It was stolen once. It will not be bought.']],
-        post: [['lubu', '…I will return the fee. Some things are not for sale. I had forgotten.']] },
+      { foe: 'huangzhong', name: 'Count to Ten',
+        pre: [['', 'David of Judea once hit a wolf in the dark by the sound of its feet. The Medjay intends to make no sound.'],
+          ['huangzhong', 'My flock hides in the dust too. I always count to ten first. It is only fair.'],
+          ['zhaoyun', 'The sandstorm does not wait to be counted.']],
+        post: [['huangzhong', 'I got to ten, and there was only desert. Whatever you came for, I hope you find it.']] },
+      { foe: 'enforcer', name: 'Somebody Else\'s Cup',
+        pre: [['', 'The Enforcer of Canada has been to look at the vault, and has questions about the Eye of the Sun.'],
+          ['enforcer', 'Hang on. They took your trophy, and they keep it in their own trophy case?'],
+          ['zhaoyun', 'It is not a trophy. But yes.']],
+        post: [['enforcer', 'Go get it back, bud. You don\'t keep another team\'s cup. That\'s just wrong.']] },
       { foe: 'liubei', name: 'Two Winds', arena: 'market',
         pre: [['', 'The semi-final. Ten years ago, the Medjay\'s teacher beat the Shinobi\'s master on this sand. The Shinobi has carried that loss across the world.'],
           ['liubei', 'My master lost here to yours. I am not here for the Laurel. I am here for you.'],
@@ -18060,10 +18160,10 @@ const SAGA = {
           ['lubu', 'A banker. By the hour. Let us be quick.']],
         post: [['lubu', 'Sloppy. But harder to hit than expected. Noted.']] },
       { foe: 'huangzhong', name: 'Range and Reach',
-        pre: [['', 'The Deadeye of England fights from far away. The Halberdier owns eight feet of ash and steel for exactly this reason.'],
-          ['huangzhong', 'A mercenary, eh? What\'s the going rate for getting shot?'],
+        pre: [['', 'David of Judea fights from far away. The Halberdier owns eight feet of ash and steel for exactly this reason.'],
+          ['huangzhong', 'A mercenary? What would it cost for you to go home?'],
           ['lubu', 'More than you can afford.']],
-        post: [['huangzhong', 'Fair enough. Should\'ve asked for a discount.']] },
+        post: [['huangzhong', 'Fair enough. I get paid in sheep.']] },
       { foe: 'zhaoyun', name: 'The Guardian',
         pre: [['', 'The Medjay of Egypt fights for a stolen relic. The Halberdier has been offered a bonus to see that fight end here.'],
           ['zhaoyun', 'You guard nothing. You love nothing. How do you stand so firmly?'],
@@ -18091,46 +18191,48 @@ const SAGA = {
     ],
   },
   huangzhong: {
-    title: 'The Outlaw\'s Pardon',
+    title: 'A Taller Door',
     intro: [
       'Once in a generation, the Arena of Nations opens its gates, and the champion who wins it may ask one boon that no king can refuse.',
-      'In the greenwood of England, a band of outlaws is one bad winter away from the gallows. Their best archer has come to Rome to win a pardon for every one of them.',
+      'Everyone knows how David of Judea, a shepherd with a sling, met Goliath in the valley. Hardly anyone asks what happened next. David went over to see if he was all right, and they have been friends ever since.',
+      'Now Goliath\'s army will not have him back, and David\'s town will not let him in. David has come to Rome to win his friend a home. Goliath came too. He turns up when David whistles.',
     ],
     fights: [
-      { foe: 'enforcer', name: 'Friendly Fire',
-        pre: [['', 'The first bout. The Deadeye\'s opponent wears red, carries a bent stick, and says sorry before anything has happened.'],
+      { foe: 'enforcer', name: 'Sorry in Advance',
+        pre: [['', 'The first bout. David\'s opponent wears red, carries a bent stick, and says sorry before anything has happened.'],
           ['enforcer', 'Sorry, bud. Gotta take the body here. Nothing personal.'],
-          ['huangzhong', 'Politest threat I\'ve ever had. Right then. Mind the arrows.']],
+          ['huangzhong', 'That is how I met my best friend. Shall we?']],
         post: [['enforcer', 'Good hands. Seriously. You ever try shooting a puck?']] },
-      { foe: 'liubei', name: 'A Shadow in the Sights',
-        pre: [['', 'The Shinobi of Japan is hard to see and harder to hit. The Deadeye has shot sparrows in fog.'],
-          ['liubei', 'Your arrows are fast. I am already where they are not.'],
-          ['huangzhong', 'Everybody says that. Once.']],
+      { foe: 'liubei', name: 'Counting Sheep',
+        pre: [['', 'The Shinobi of Japan is hard to see and harder to hit. David has found black sheep on nights with no moon.'],
+          ['liubei', 'Your stones are fast. I am already where they are not.'],
+          ['huangzhong', 'So was every lamb I ever lost. They all came home.']],
         post: [['liubei', '…You did not aim at me. You aimed at where I was going.']] },
-      { foe: 'zhaoyun', name: 'Desert Wind',
-        pre: [['', 'The Medjay of Egypt moves like a sandstorm. The Deadeye licks a finger and checks the wind.'],
-          ['zhaoyun', 'You are a thief, I am told. I guard the dead from thieves. We will not be friends.'],
-          ['huangzhong', 'I only rob the living. And only the ones who can spare it.']],
-        post: [['zhaoyun', 'A thief with a code. There are stranger things in my tombs. Go well.']] },
-      { foe: 'zhangfei', name: 'Big Game',
-        pre: [['', 'The Berserker of Norway charges like a bull. The Deadeye has hunted boar, and knows better than to stand in front of one.'],
-          ['zhangfei', 'Stop running, little bird! Fight me nose to nose!'],
-          ['huangzhong', 'With that nose? Not a chance.']],
-        post: [['zhangfei', 'HA! Stuck me like a hedgehog! Come north, bird. We will hunt together!']] },
-      { foe: 'guanyu', name: 'The Old Border', arena: 'market',
-        pre: [['', 'The semi-final. The Highlander\'s family and the Deadeye\'s have raided each other across the border for three hundred years.'],
-          ['guanyu', 'An English archer. My granny warned me about ye.'],
-          ['huangzhong', 'Mine warned me about yours. Shall we give the old girls something new to argue about?']],
-        post: [['guanyu', 'Three hundred years, and it took a wee patch o\' sand in Rome. Go on. Win yer pardon.']] },
-      { foe: 'caocao', name: 'The Law Itself',
-        pre: [['', 'The final. The Centurion of Rome has spent a lifetime upholding the law. Across the sand stands someone who has spent a lifetime breaking it.'],
-          ['caocao', 'An outlaw, in the final of the games. You know I cannot let you win.'],
-          ['huangzhong', 'Never asked anyone to let me do anything.']],
-        post: [['caocao', '…The law says the champion names a boon. I uphold the law. Name it.']] },
+      { foe: 'zhaoyun', name: 'The Town Gate',
+        pre: [['', 'The Medjay of Egypt knows a great deal about doors, and has kept most of them shut.'],
+          ['zhaoyun', 'You want a gate opened for a giant. Gates are closed for good reasons.'],
+          ['huangzhong', 'He knocked, and it fell in. He did put it back.']],
+        post: [['zhaoyun', 'He put it back. In three thousand years, no visitor of ours has done that. Go well, shepherd.']] },
+      { foe: 'zhangfei', name: 'Nose to Nose',
+        pre: [['', 'The Berserker of Norway roars before every fight. David has met lions. Lions stop for breath.'],
+          ['zhangfei', 'Stop skipping about, little shepherd! Fight me nose to nose!'],
+          ['huangzhong', 'I would need a ladder. One moment, I will whistle for him.']],
+        post: [['zhangfei', 'HA! Your ladder picked me UP! Nobody has done that since I was a baby! AGAIN!']] },
+      { foe: 'guanyu', name: 'Another Big Man', arena: 'market',
+        pre: [['', 'The semi-final. The Highlander of Scotland is the biggest champion in the games, and has heard what happens to big men around David.'],
+          ['guanyu', 'I ken what ye do tae big lads, shepherd.'],
+          ['huangzhong', 'I make friends with them. There is usually a fight first.']],
+        post: [['guanyu', 'Friends it is, then. Now, this door ye\'re after. How tall are we talkin\'?']] },
+      { foe: 'caocao', name: 'No Rule About Giants',
+        pre: [['', 'The final. The Centurion of Rome has had the rules searched twice. There is nothing in them about giants.'],
+          ['caocao', 'A shepherd, in the final of the games. Where is your armour?'],
+          ['huangzhong', 'I tried some on once. I could not find my way out.']],
+        post: [['caocao', '…Name your boon, champion. And ask your friend to get off my wall.']] },
     ],
     end: [
-      'The Deadeye asks for no gold. Only a single sheet of parchment, with a king\'s seal at the bottom and forty names at the top.',
-      'The greenwood throws a feast that lasts a week. The Golden Laurel is hung in the tallest oak, well out of the sheriff\'s reach.',
+      'David asks for no gold. Only a house in his own town for Goliath, and a gate that stays open to him.',
+      'The Highlander sends the timber, and it makes the tallest door in Judea. Goliath ducks anyway, out of habit.',
+      'The Golden Laurel hangs above it. Most evenings there is music inside: David\'s harp, and one very deep voice, half a line behind.',
     ],
   },
   enforcer: {
@@ -18156,11 +18258,11 @@ const SAGA = {
           ['guanyu', 'What\'s that wee stick for? Herdin\' sheep?'],
           ['enforcer', 'Mostly for this.']],
         post: [['guanyu', 'Ach! Ye hit like a caber! Where\'s this Canada? I\'m movin\'.']] },
-      { foe: 'lubu', name: 'Contract Year',
-        pre: [['', 'The Halberdier of Switzerland is paid to fight. So, the Enforcer explains, is the Enforcer. They take a moment to compare contracts.'],
-          ['lubu', 'You are paid to hit anyone who touches your smaller friends? This is an honest trade.'],
-          ['enforcer', 'Right? Nobody back home gets it. Okay. Let\'s go.']],
-        post: [['lubu', 'A good, clean hit. I respect your profession.']] },
+      { foe: 'huangzhong', name: 'The Big Friend', arena: 'gate',
+        pre: [['', 'David of Judea comes out alone, with a sling. Then he whistles, and a man taller than the gate leans over it to say hello.'],
+          ['enforcer', 'So you do the shooting, and he looks after anybody who touches you? Bud. That\'s my job. That\'s literally my job.'],
+          ['huangzhong', 'Then you know. He is the gentle one.']],
+        post: [['huangzhong', 'Good game. Goliath would like to know if those shoes come in his size.']] },
       { foe: 'zhangfei', name: 'Battle of the North', arena: 'market',
         pre: [['', 'The semi-final. The Berserker of Norway has finally found somebody else who thinks this weather is far too warm.'],
           ['zhangfei', 'You fight on frozen water! With knives on your feet! You are the best thing I have ever seen! Now I must crush you!'],
@@ -18200,10 +18302,10 @@ const SAGA = {
           ['matador', 'Sir. Put down the wine, and nobody needs to fall over.']],
         post: [['matador', 'Not one drop. My compliments to your balance. It failed at the right moment.']] },
       { foe: 'huangzhong', name: 'Thread and Needle',
-        pre: [['', 'The Deadeye of England can put an arrow through a wedding ring. There are four hundred gold buttons on the suit of lights.'],
-          ['huangzhong', 'Stand still and I\'ll only take the top one.'],
+        pre: [['', 'David of Judea can knock a fly off a ram without waking the ram. There are four hundred gold buttons on the suit of lights.'],
+          ['huangzhong', 'Stand still and I will only take the top one.'],
           ['matador', 'Each has a name sewn under it. You would have to apologise to all of them.']],
-        post: [['huangzhong', 'Not a button. Tell your tailors they\'ve got a customer in the greenwood.']] },
+        post: [['huangzhong', 'Not one button. Do your tailors sew for taller men? My friend splits everything.']] },
       { foe: 'calavera', name: 'The Empty Chair', arena: 'market',
         pre: [['', 'The semi-final. The Calavera of Mexico looks at the suit for a long time, and then at one crooked stitch on the left cuff.'],
           ['calavera', 'Somebody old sewed that one. Somebody who could not see the needle any more.'],
@@ -18240,11 +18342,11 @@ const SAGA = {
           ['calavera', 'Whoever taught you that tune.'],
           ['guanyu', '…My da. Right. Let\'s no\' keep him waitin\'.']],
         post: [['guanyu', 'He\'d have liked ye. He\'d have told ye yer club\'s too short.']] },
-      { foe: 'lubu', name: 'Names on a List',
-        pre: [['', 'The Halberdier of Switzerland keeps a small book. It has the name of every comrade who did not come home from a contract.'],
-          ['lubu', 'I read it once a year. Alone. It is efficient.'],
-          ['calavera', 'Read it at my table. There is room, and they will be hungry.']],
-        post: [['lubu', 'Forty-one names. You set forty-one places. I counted.']] },
+      { foe: 'liubei', name: 'The Left Hand', arena: 'tide',
+        pre: [['', 'The Shinobi of Japan swore an oath at a master\'s grave, and has not spoken of the old one since.'],
+          ['liubei', 'I visit the stone once a year. Alone. In silence.'],
+          ['calavera', 'Come to my table instead. There is a seat with its back to the wall.']],
+        post: [['liubei', '…You put the cup on the left. I never told you which hand.']] },
       { foe: 'zhaoyun', name: 'Keepers',
         pre: [['', 'The Medjay of Egypt guards the dead behind stone doors. The Calavera leaves the door open and puts the soup on.'],
           ['zhaoyun', 'We keep them safe. You call them out into the noise.'],
@@ -18278,7 +18380,7 @@ const LOSS_TIPS = {
   caocao: 'Step out of the ring. Grab the Centurion when the thumb is out.',
   zhaoyun: 'Block the chain, crouch for the third hit, then hit back.',
   lubu: 'Get inside. Up close the first two chain hits are weak.',
-  huangzhong: 'Duck the arrows and get close. Jump the red one.',
+  huangzhong: 'Duck the stones and get close. Jump the red one.',
   enforcer: 'Jump the puck. Punish the slow swings.',
   matador: 'Never hit the cape. Grab him, or wait for it to drop.',
   calavera: 'Jump over the ghost and stay close to him. It only fights when he has room.',

@@ -64,7 +64,7 @@ On phones and tablets a touch pad appears: a floating stick on the left and atta
   - Highlander: takes one hit and answers with a bigger one. Grab him, or block.
   - Berserker: throws an axe on a cord, pulls you in and stuns you for one light. Duck, block or jump.
   - Matador: holds out a cape. Hit it and he cuts you, grab him and he cannot break free, or wait until it drops.
-  - Enforcer, Reveler, Deadeye, Calavera and Centurion: a puck, an amphora, an arrow, a dart, and archers in the crowd.
+  - Enforcer, Reveler, David, Calavera and Centurion: a puck, an amphora, a stone from a sling, a dart, and archers in the crowd.
 - **The Shinobi's smoke bomb:** his special makes him invisible to the other player for 6 seconds, even while he swings. Only a small trail of sand at his feet gives him away. Two attacks that land do extra damage and end it. Or he can grab: two more shinobi stab you and leave their swords in, which costs a little more health for 6 seconds. Duck or jump the grab, because you cannot break free of it. Any hit ends the smoke at once.
 - **The Calavera's ghost:** his special calls a ghost with 20 health that fights in front of him for 7 seconds. While it is out, every `A` or `S` from range is a dart from him and a blow from the ghost. It copies the arrow you hold, too. To get past it, jump over it and stay close to him, dash through it once it has been out for a second, or hit it until it is gone. A grab or a parry takes half its health.
 - **Charge:** toward + `S`. If it is blocked, you still move first.
@@ -90,7 +90,7 @@ On phones and tablets a touch pad appears: a floating stick on the left and atta
 | Berserker | Norway | Twin Hand Axes | Grapplers | Axes and grabs |
 | Reveler | Greece | Cestus (bound fists) | Grapplers | Drunk bar fighter |
 | Centurion | Italy | Gladius | Ranged | Tactician |
-| Deadeye | England | Longbow | Ranged | Sharpshooter |
+| David | Judea | Sling | Ranged | Slinger |
 | Calavera | Mexico | Darts and Club | Ranged | Ghost caller |
 | Shinobi | Japan | Twin Ninjato | Skirmishers | Rushdown |
 | Medjay | Egypt | Khopesh | Skirmishers | Hit and run |
@@ -100,7 +100,7 @@ Factions share a perk:
 
 - **Heavy Hitters:** slow on their feet, the slowest attacks and the biggest hits. A hit does not stop the end of a big swing.
 - **Grapplers:** faster, longer grabs that are harder to break, and throws and grab strikes that hurt more. The only ones who can grab in the air.
-- **Ranged:** away + heavy reaches across the arena. The Deadeye shoots, the Calavera throws a dart, the Centurion has archers in the crowd do it.
+- **Ranged:** away + heavy reaches across the arena. David slings a stone, the Calavera throws a dart, the Centurion has archers in the crowd do it.
 - **Skirmishers:** the quickest attacks, short reach, and dashes that recharge fast.
 - **Brawlers:** after they block a hit, their own next hit does more damage.
 
