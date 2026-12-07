@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,600;0,700;0,800;1,700;1,800;1,900&display=swap">
 
-  <link rel="stylesheet" href="style.css?v=95">
+  <link rel="stylesheet" href="style.css?v=96">
   <script src="https://unpkg.com/peerjs@1.5.1/dist/peerjs.min.js"></script>
 </head>
 <body>
@@ -178,7 +178,7 @@
         </div>
         <div class="act act-tutorial">
           <div class="cpu-level" id="tutCourse" role="group" aria-label="Course" tabindex="0" data-nav>
-            <button type="button" tabindex="-1" data-course="basics">Basics</button><button type="button" tabindex="-1" data-course="moves">Moves</button><button type="button" tabindex="-1" data-course="mind">Mind games</button>
+            <button type="button" tabindex="-1" data-course="all">General</button><button type="button" tabindex="-1" data-course="hero">This hero</button>
           </div>
           <button id="tutorialBtn" class="go primary" type="button" data-nav>Start</button>
         </div>
@@ -326,7 +326,8 @@
             <li class="more"><b>Charge</b><span class="k-keys"><kbd>Toward</kbd> + <kbd>S</kbd></span><span class="k-pad"><kbd>Toward</kbd> + <kbd>Heavy</kbd></span></li>
             <li class="more"><b>Hero trick</b><span class="k-keys"><kbd>Away</kbd> + <kbd>S</kbd></span><span class="k-pad"><kbd>Away</kbd> + <kbd>Heavy</kbd></span></li>
             <li class="more"><b>Plunge</b><span class="k-keys"><kbd class="ar u" aria-label="Up"></kbd> then <kbd>S</kbd></span><span class="k-pad"><kbd>Jump</kbd> then <kbd>Heavy</kbd></span></li>
-            <li class="more"><b>Red finisher</b><span class="k-keys"><kbd>A</kbd> then <kbd>A</kbd> then <kbd>S</kbd></span><span class="k-pad"><kbd>Light</kbd> then <kbd>Light</kbd> then <kbd>Heavy</kbd></span></li>
+            <li class="more"><b>Combo</b><span class="k-keys">land <kbd>A</kbd> then <kbd>S</kbd> then dash, <kbd>A</kbd></span><span class="k-pad">land <kbd>Light</kbd> <kbd>Heavy</kbd> then <kbd>Dash</kbd> <kbd>Light</kbd></span></li>
+            <li class="more"><b>Red finisher</b><span class="k-keys"><kbd>A</kbd> <kbd>A</kbd> <kbd>S</kbd> if they block</span><span class="k-pad"><kbd>Light</kbd> <kbd>Light</kbd> <kbd>Heavy</kbd> if they block</span></li>
             <li class="more"><b>Special finish</b><span class="k-keys">land <kbd>S</kbd> then <kbd>F</kbd></span><span class="k-pad">land <kbd>Heavy</kbd> then <kbd>Special</kbd></span></li>
           </ul>
           <ul>
@@ -360,6 +361,6 @@
     </div>
   </div>
 
-  <script src="script.js?v=95"></script>
+  <script src="script.js?v=96"></script>
 </body>
 </html>

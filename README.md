@@ -13,7 +13,7 @@ Play it: https://zmansharks-bit.github.io/stick_brawl/
 | **Play a Friend** | Pick a hero and create a room. Send your friend the 4-character room code or the invite link (`?room=CODE`). First to 3 rounds wins. |
 | **Versus CPU** | Fight the computer on Easy, Normal or Hard. Choose the opponent or leave it on Random. |
 | **Story** | Six chapters for each hero, with scenes before and after every fight. The fifth chapter is the hero's rival and the sixth is the final. Progress is saved in the browser. |
-| **Tutorial** | Three short courses against a dummy. Basics: moving, light and heavy attacks, blocking, grabs, dodging a red attack and executions. Moves: attacks with an arrow held, ducking, high and low blocks, the launcher and the plunge. Mind games: the parry, feints, the red finisher and the special finish. |
+| **Tutorial** | General goes over everything every hero can do, from walking to combos, parries, feints and executions. It remembers where you stopped. This hero shows only what the picked hero does differently: their trick, their special and their own way to fill the gauge. |
 | **Training** | A practice dummy that gets its health back after your combo. Make it stand, block, attack or fight back, fill the special gauge, and practise executions. |
 | **Heroes** | The roster by faction, with each hero's playstyle, move list and tips. |
 
@@ -46,7 +46,8 @@ On the first visit a short intro trailer plays after the loading screen. Skip it
 | Grab, or feint during a heavy wind-up | `D` |
 | Feint, then grab | `S`, `D`, `D` |
 | Feint, then low | `S`, `D`, then `↓` + `A` |
-| Red finisher | `A`, `A`, `S` |
+| Combo | land `A`, then `S`, then dash at them and go on with `A` |
+| Red finisher | `A`, `A`, `S` if they block |
 | Special (when the gauge is full) | `F` |
 | Block | hold the arrow that points away from your opponent |
 
@@ -66,9 +67,10 @@ On phones and tablets a touch pad appears: a floating stick on the left and atta
   - Enforcer, Reveler, Deadeye, Calavera and Centurion: a puck, an amphora, an arrow, a dart, and archers in the crowd.
 - **The Calavera's ghost:** his special calls a ghost with 20 health that fights in front of him for 7 seconds. While it is out, every `A` or `S` from range is a dart from him and a blow from the ghost. It copies the arrow you hold, too. To get past it, jump over it and stay close to him, dash through it once it has been out for a second, or hit it until it is gone. A grab or a parry takes half its health.
 - **Charge:** toward + `S`. If it is blocked, you still move first.
-- **Perfect parry:** tap away once, just before the hit. The attacker is left dazed, and a grab on a dazed fighter becomes a punish.
+- **Perfect parry:** tap away once, just before the hit. A parried light leaves them dazed, with time for a heavy or a punish grab. A parried heavy or special only stuns them long enough for one light.
+- **Combos:** if a light lands, the heavy or launcher after it lands too, twice a combo. `A` with each arrow fits in once. After a heavy you can dash at them once and go on. In the air up to 6 hits connect. Later hits do less damage.
 - **Feints:** `D` during the wind-up of a heavy calls it off. Then `D` again grabs at once and `↓` + `A` goes low at once. A feinted low that lands can be followed with `A`.
-- **Red attacks** cannot be blocked or parried. The attacker glows, then flashes red with the word DODGE: jump or dash, you have half a second. `A`, `A`, `S` is a red finisher once the second hit has touched them. The Berserker's and the Reveler's roars and the Centurion's catapult are red too.
+- **Red attacks** cannot be blocked or parried. The attacker glows, then flashes red with the word DODGE: jump or dash, you have half a second. `A`, `A`, `S` is a red finisher when they block the first two. The Berserker's and the Reveler's roars and the Centurion's catapult are red too.
 - **Markers:** one dark arrow is a light attack, two amber arrows a heavy.
 - **Rings on the sand** show where the Centurion's arrows or catapult stone will land. Step out of an amber ring or block. Jump or dash out of a red one.
 - **Grabs** beat blocking. Press `D` early to break free. After a grab, press `D` to strike or hold `←` / `→` to throw. Grapplers can also catch a jumping opponent: `D` in the air.
