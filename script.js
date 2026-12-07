@@ -3935,31 +3935,51 @@ function napMarks(c, x, y, n, f) {
   c.restore();
 }
 
-const LEAF = [[0, -6.5], [1.8, -3.2], [5.6, -3.6], [4, 0.2], [5, 2.6], [0.8, 2.6], [0, 6], [-0.8, 2.6], [-5, 2.6], [-4, 0.2], [-5.6, -3.6], [-1.8, -3.2]];
-/* the Enforcer's friend: a rap star from the cold north. Toque, shades, puffer jacket, a gold maple leaf on a chain, a microphone */
+const LEAF = [[0, -8.5], [1.7, -5.2], [3.4, -6], [2.7, -1.8], [5.2, -4.2], [5.8, -2.8], [8.4, -3.1], [7.4, -0.6], [8.6, 0.4], [4.2, 3.6], [4.6, 5], [0.7, 4.3], [0.7, 8.5], [-0.7, 8.5], [-0.7, 4.3], [-4.6, 5], [-4.2, 3.6], [-8.6, 0.4], [-7.4, -0.6], [-8.4, -3.1], [-5.8, -2.8], [-5.2, -4.2], [-2.7, -1.8], [-3.4, -6], [-1.7, -5.2]];
+/* the Enforcer's friend: a rap star from the cold north, drawn as a person and facing us. Braids with rainbow clips, a neat beard,
+ * a puffer jacket, a gold maple leaf on a chain, a microphone */
+const CLIPS = ['#ff4d5e', '#ff9d2e', '#ffe04a', '#4fd06a', '#45b4ff', '#b06bff', '#ff7ac8'];
 function drawRapStar(c, x, t) {
   if (t < 18) return;
-  const walk = t < 42, a = t * 0.42, st = walk ? Math.sin(a) * 13 : 9, up = ease01(part01(t, 48, 55)) * (1 - part01(t, 96, 102)), nod = walk ? 0 : Math.sin(t * 0.45) * 2.2, jy = -96 + (walk ? Math.abs(Math.cos(a)) * -2 : Math.abs(nod) * 0.6);
-  c.save(); c.translate(x, 0); c.scale(-1, 1); c.lineJoin = c.lineCap = 'round';
-  c.globalAlpha *= part01(t, 18, 22); blob(c, 0, 1, 26, 5, 'rgba(40,28,16,0.22)', 0);
-  for (const d of [-1, 1]) { strokeLine(c, 0, -52, d * st * 0.6, -27, INK, 7); strokeLine(c, d * st * 0.6, -27, d * st, -4, INK, 7); blob(c, d * st + 4, -3, 8.5, 4, '#f6f4ee', 1.5); }
-  /* the far arm points at the sky */
-  const px = mix(16, 20, up), py = mix(-62, -136, up); strokeLine(c, 2, jy + 10, mix(14, 16, up), mix(-76, -108, up), INK, 11); strokeLine(c, 2, jy + 10, mix(14, 16, up), mix(-76, -108, up), '#3f6fb5', 8); strokeLine(c, mix(14, 16, up), mix(-76, -108, up), px, py, INK, 8); strokeLine(c, mix(14, 16, up), mix(-76, -108, up), px, py, '#3f6fb5', 5.4); blob(c, px, py, 3.4, 3.4, INK, 0);
-  if (up > 0.5) strokeLine(c, px, py, px + 2, py - 9, INK, 2.6);
-  /* jacket in fat quilted rolls */
-  for (let i = 0; i < 4; i++) blob(c, 0, -52 + (jy + 52) * (i / 3.3), 15 + (i === 2 ? 2 : 0), 8.4, i % 2 ? '#4b80cb' : '#3f6fb5', 1.7);
-  strokeLine(c, -6, jy + 4, 3, jy + 19, '#e8b62e', 1.9); strokeLine(c, 11, jy + 4, 5, jy + 19, '#e8b62e', 1.9);
-  at(c, 4, jy + 23, 0, () => shape(c, LEAF, '#f2c53c', 1));
-  /* head */
-  c.save(); c.translate(3, jy - 13 + nod * 0.5); c.rotate(nod * 0.05 - up * 0.2);
-  strokeLine(c, -2, 8, -1, 14, INK, 5); blob(c, 0, 0, 11.5, 11.5, '#fffaf0', 2.6);
-  c.fillStyle = '#b3261e'; c.beginPath(); c.arc(0, -2.5, 12.6, Math.PI, 0); c.closePath(); c.fill(); c.strokeStyle = INK; c.lineWidth = 1.8; c.stroke();
-  strokeLine(c, -12, -3.6, 12, -3.6, INK, 6.4); strokeLine(c, -12, -3.6, 12, -3.6, '#f6f4ee', 4); blob(c, 0, -17, 4.6, 4.6, '#f6f4ee', 1.6);
-  shape(c, [[1, -0.6], [12, -0.6], [11, 4], [3, 4.2]], INK, 1); strokeLine(c, 1, 0, -9, 0.4, INK, 1.4); strokeLine(c, 5, 7.4, 9.4, 6.4, INK, 1.5);
+  const walk = t < 42, a = t * 0.42, st = walk ? Math.sin(a) : 0, up = ease01(part01(t, 48, 55)) * (1 - part01(t, 96, 102)), nod = walk ? 0 : Math.sin(t * 0.45), by = walk ? -Math.abs(Math.cos(a)) * 2.5 : Math.abs(nod) * 1.2;
+  const skin = '#c98f62', shade = '#a87047', hair = '#1c1412', coat = '#22252e', roll = '#343947';
+  const tube = (pts, col, w) => { for (const [k, v] of [[INK, w + 3], [col, w]]) { c.strokeStyle = k; c.lineWidth = v; c.beginPath(); pts.forEach((p, n) => (n ? c.lineTo(...p) : c.moveTo(...p))); c.stroke(); } };
+  c.save(); c.translate(x, 0); c.scale(1.06, 1.06); c.lineJoin = c.lineCap = 'round'; c.globalAlpha *= part01(t, 18, 22);
+  blob(c, 0, 1, 32, 5.5, 'rgba(40,28,16,0.22)', 0);
+  /* jeans and white trainers, toes towards us */
+  for (const d of [-1, 1]) { const lift = walk ? Math.max(0, d * st) * 7 : 0; tube([[d * 6, -60], [d * 9, -32 - lift], [d * 10, -9 - lift]], '#4a638c', 11); blob(c, d * 12, -4 - lift, 9, 5.6, '#f8f6f0', 1.7); strokeLine(c, d * 12 - 4, -6 - lift, d * 12 + 4, -6 - lift, '#b9b4a8', 1.4); }
+  c.translate(0, by);
+  /* one arm points at the sky */
+  const ex = mix(-30, -31, up), ey = mix(-76, -112, up), hx = mix(-28, -27, up), hy = mix(-54, -146, up);
+  tube([[-19, -98], [ex, ey], [hx, hy]], coat, 13); strokeLine(c, mix(-19, ex, 0.5) - 5, mix(-98, ey, 0.5), mix(-19, ex, 0.5) + 5, mix(-98, ey, 0.5) + 2, roll, 2);
+  const hd = up > 0.5 ? -1 : 1; blob(c, hx, hy + hd * 8, 5.2, 5.6, skin, 1.6); if (up > 0.5) tube([[hx + 1, hy - 11], [hx + 2, hy - 21]], skin, 3.2);
+  /* the jacket: quilted rolls, open over a white shirt */
+  c.beginPath(); c.moveTo(-20, -108); c.quadraticCurveTo(0, -115, 20, -108); c.quadraticCurveTo(27, -82, 22, -56); c.quadraticCurveTo(0, -51, -22, -56); c.quadraticCurveTo(-27, -82, -20, -108); c.closePath(); c.fillStyle = coat; c.fill(); c.strokeStyle = INK; c.lineWidth = 2; c.stroke();
+  shape(c, [[-8, -110], [8, -110], [6, -56], [-6, -56]], '#f6f3ea', 1.4);
+  for (let k = 0; k < 4; k++) for (const d of [-1, 1]) { c.strokeStyle = roll; c.lineWidth = 2.2; c.beginPath(); c.moveTo(d * 9, -97 + k * 11); c.quadraticCurveTo(d * 16, -94 + k * 11, d * 22, -97 + k * 11); c.stroke(); }
+  c.strokeStyle = '#e8b62e'; c.lineWidth = 2.2; c.beginPath(); c.moveTo(-8, -108); c.quadraticCurveTo(-5, -94, 0, -90); c.quadraticCurveTo(5, -94, 8, -108); c.stroke();
+  at(c, 0, -82, 0, () => { c.scale(1.25, 1.25); shape(c, LEAF, '#f2c53c', 0.9); });
+  /* neck and head */
+  shape(c, [[-6.5, -120], [6.5, -120], [7.5, -107], [0, -104], [-7.5, -107]], shade, 1.6);
+  c.save(); c.translate(0, -134); c.rotate(nod * 0.07); c.scale(1.12, 1.12);
+  /* braids hang behind the ears, each with clips on it */
+  let n = 0;
+  for (const d of [-1, 1]) for (const [bx, len] of [[13, 13], [17, 8]]) { tube([[d * (bx - 2), -10], [d * bx, 0], [d * (bx + 0.6), len]], hair, 3.6); for (const q of [0.35, 0.9]) blob(c, d * bx, mix(-4, len, q), 3, 2, CLIPS[n++ % 7], 0.9, d * 0.3); }
+  for (const d of [-1, 1]) { blob(c, d * 13.4, 1, 2.8, 4.4, skin, 1.5); blob(c, d * 13.8, 4.6, 1.2, 1.2, '#fff6c8', 0.6); }
+  c.beginPath(); c.moveTo(-13, -8); c.bezierCurveTo(-14, 8, -10, 18, 0, 19); c.bezierCurveTo(10, 18, 14, 8, 13, -8); c.bezierCurveTo(12, -20, -12, -20, -13, -8); c.closePath(); c.fillStyle = skin; c.fill(); c.strokeStyle = INK; c.lineWidth = 2; c.stroke();
+  /* beard: a thin line down the cheeks, full on the chin, joined to the moustache */
+  c.fillStyle = hair; c.beginPath(); c.moveTo(-13.2, -3); c.bezierCurveTo(-13.6, 9, -10, 18.6, 0, 19.4); c.bezierCurveTo(10, 18.6, 13.6, 9, 13.2, -3); c.bezierCurveTo(11.6, 4, 10.4, 7, 7.4, 7.2); c.quadraticCurveTo(3.6, 5, 0, 6.2); c.quadraticCurveTo(-3.6, 5, -7.4, 7.2); c.bezierCurveTo(-10.4, 7, -11.6, 4, -13.2, -3); c.closePath(); c.fill();
+  blob(c, 0, 10, 5.2, 2.7, '#b8665a', 0); strokeLine(c, -4.8, 9.7, 4.8, 9.5, '#5a2a22', 1.1);
+  /* hair: a sharp hairline and rows of braids running back */
+  c.beginPath(); c.moveTo(-13.6, -4); c.lineTo(-11.6, -9.6); c.lineTo(11.6, -9.6); c.lineTo(13.6, -4); c.bezierCurveTo(16.4, -25, -16.4, -25, -13.6, -4); c.closePath(); c.fillStyle = hair; c.fill(); c.strokeStyle = INK; c.lineWidth = 1.6; c.stroke();
+  for (let k = -2; k < 3; k++) strokeLine(c, k * 4.6, -10, k * 3.6, -18.6 + Math.abs(k) * 0.9, shade, 0.9);
+  for (let k = 0; k < 6; k++) { const u = (k - 2.5) / 2.5; blob(c, u * 11.6, -14.6 + u * u * 2.6 - (k % 2) * 2, 3.1, 2, CLIPS[k], 0.9, u * 0.8); }
+  /* heavy brows, sleepy brown eyes, a broad nose */
+  for (const d of [-1, 1]) { const look = up * -0.9; strokeLine(c, d * 2.8, -4.7, d * 9.4, -5.7, hair, 2.5); blob(c, d * 6, -0.9, 3.4, 2.3, '#fff', 0.8); blob(c, d * 6, -0.7 + look, 1.7, 1.8, '#3a2014', 0); strokeLine(c, d * 2.7, -2.4, d * 9.3, -2.4, hair, 1.4); }
+  c.strokeStyle = shade; c.lineWidth = 1.4; c.beginPath(); c.moveTo(-1.4, -1); c.lineTo(-2.2, 3); c.quadraticCurveTo(0, 5, 2.8, 3.2); c.stroke();
   c.restore();
-  /* the near hand holds the microphone */
-  const mx = 18, my = jy + mix(8, 0, walk ? 0 : 1); strokeLine(c, -3, jy + 10, 4, jy + 26, INK, 11); strokeLine(c, -3, jy + 10, 4, jy + 26, '#4b80cb', 8); strokeLine(c, 4, jy + 26, mx, my, INK, 8); strokeLine(c, 4, jy + 26, mx, my, '#4b80cb', 5.4);
-  strokeLine(c, mx + 1, my + 6, mx + 2, my - 5, INK, 3.6); blob(c, mx + 2, my - 8, 4, 4.4, '#9aa0a8', 1.4); blob(c, mx, my, 3.4, 3.4, INK, 0);
+  /* the other hand holds the microphone */
+  tube([[19, -98], [29, -78], [15, -93]], coat, 12); strokeLine(c, 13, -90, 11, -103, INK, 5); blob(c, 10.6, -106, 4.6, 4.8, '#9aa0a8', 1.5); blob(c, 13, -94, 5, 5, skin, 1.6);
   c.restore();
 }
 /* an owl as wide as a cart, in black and gold, with the same chain as its friend. x, y: where its feet close */
