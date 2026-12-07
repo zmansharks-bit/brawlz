@@ -1390,6 +1390,7 @@ function emit(ev) {
   game.pending.push(ev);
   handleEvent(ev);
   if (game && game.tut) tutEvent(ev);
+  if (game && game.train) trainEvent(ev);
 }
 
 /* ----------------------------- 호스트 물리 시뮬레이션 ----------------------------- */
@@ -1404,9 +1405,11 @@ function simStep() {
   const P = g.players, ctrl = g.phase === PHASE.FIGHT;
   if (g.tut) tutorialStep(g);
   else if (g.trailer) trailerStep(g);
+  else if (g.train) trainStep(g);
   else if (g.mode === 'practice') updateAI(g.ai, P[1], P[0], g.inputs[1]);
   updatePlayer(P[0], g.inputs[0], P[1], ctrl);
   updatePlayer(P[1], g.inputs[1], P[0], ctrl);
+  if (g.train) trainHold(g);
   if (g.phase === PHASE.INTRO && g.round === 1) introWalk(g);
   for (const p of P) {
     /* safety net: nobody stays held unless the other fighter is really holding them */
@@ -1428,13 +1431,13 @@ function simStep() {
   if (g.phase === PHASE.KO) {
     /* a round ends after the knockout banner; a finished match goes to the win screen sooner (a story chapter keeps its longer banner) */
     const mw = matchWinner(g), end = mw === -2 ? KO_FRAMES : g.onMatchEnd ? KO_FRAMES + MATCH_END_FRAMES : WIN_AT;
-    if (g.pt >= end) { if (g.tut) g.tut.exit = 1; else if (!g.trailer) nextRound(); }
+    if (g.pt >= end) { if (g.tut) g.tut.exit = 1; else if (!g.trailer && !g.train) nextRound(); }
   } else if (g.phase === PHASE.WIN && g.again) { g.again = 0; rematch(g); }
 }
 
 /* who has won the match: 0 or 1, -1 for a draw, -2 while it is still going */
 function matchWinner(g) {
-  if (!g || g.story || g.tut || g.players.length !== 2) return -2;
+  if (!g || g.story || g.tut || g.train || g.players.length !== 2) return -2;
   const need = g.winRounds || WIN_ROUNDS, a = g.players[0].wins >= need, b = g.players[1].wins >= need;
   return a && b ? -1 : a ? 0 : b ? 1 : -2;
 }
@@ -4681,9 +4684,10 @@ function onHostData(d) {
       const clientChar = CHAR[d.c] ? d.c : CHARACTERS[0].id;
       if (!game) {
         createGame({ mode: 'host', me: 0, chars: [selectedChar, clientChar], code: net.code, arena: mapPick });
+        game.players[1].look = d.k === 1 ? 1 : 0;
         enterGame();
       }
-      netSend({ t: 'init', chars: [game.players[0].c, game.players[1].c], arena: bgThemeId });
+      netSend({ t: 'init', chars: [game.players[0].c, game.players[1].c], arena: bgThemeId, k: game.players.map(p => p.look | 0) });
       break;
     }
     case 'i':
@@ -4734,7 +4738,7 @@ function joinRoom() {
     });
     conn.on('open', () => {
       lobbyMsg('Connected.');
-      conn.send({ t: 'hello', c: selectedChar, v: 1 });
+      conn.send({ t: 'hello', c: selectedChar, v: 1, k: wearing(selectedChar) }); /* k: the second colours (1) or not */
     });
     conn.on('data', onClientData);
     conn.on('close', () => { if (net.conn === conn) { if (game) onDisconnect('Connection lost.'); else fail('Connection lost. Join again.'); } });
@@ -4755,6 +4759,7 @@ function onClientData(d) {
       if (!game) {
         clearTimeout(net.joinTimer);
         createGame({ mode: 'client', me: 1, chars: d.chars, code: net.code, arena: d.arena });
+        game.players[0].look = Array.isArray(d.k) && d.k[0] === 1 ? 1 : 0;
         enterGame();
       }
       break;
@@ -5034,6 +5039,7 @@ window.addEventListener('keydown', e => {
   if (e.target && e.target.tagName === 'INPUT') return;
   if (e.code === 'KeyH') { showHitbox = !showHitbox; $('hitboxOpt').checked = showHitbox; syncOpts(); return; }
   if (e.code === 'Enter' && !e.repeat && game && game.tut) { tutSkip(); return; }
+  if (e.code === 'Enter' && game && game.train) { e.preventDefault(); if (!e.repeat) openTrain(); return; }
   const k = KEYMAP[e.code];
   if (!k || !game) return;
   e.preventDefault();
@@ -5066,7 +5072,7 @@ window.addEventListener('blur', () => {
 /* ----------------------------- gamepad -----------------------------
  * pollGamepad runs once per drawn frame. In a fight it fills gpHeld, so a pad feeds the same localInput as the keyboard.
  * Everywhere else it sends the key events the keyboard would. All connected pads play as the local player. */
-const GP_BUTTONS = { ok: [0], back: [1], light: [2], heavy: [3], dash: [4, 6], sp: [5, 7], up: [12], down: [13], left: [14], right: [15] };
+const GP_BUTTONS = { ok: [0], back: [1], light: [2], heavy: [3], dash: [4, 6], sp: [5, 7], up: [12], down: [13], left: [14], right: [15], menu: [9] };
 const GP_NAMES = Object.keys(GP_BUTTONS);
 const GP_ARROWS = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' };
 const GP_ON = 0.38, GP_OFF = 0.28; /* the stick has to pass ON to count and fall under OFF to stop counting */
@@ -5093,6 +5099,7 @@ function gpContext() {
   const sheet = ['controlsGuide', 'charGuide', 'installGuide'].find(id => !$(id).classList.contains('hidden'));
   if (sheet) return sheet;
   if (curScreen !== 'game') return curScreen;
+  if (trainOpen) return 'trainUi';
   if (winUiOn) return 'winUi';
   return $('storyResult').classList.contains('hidden') ? 'fight' : 'storyResult';
 }
@@ -5153,9 +5160,10 @@ function pollGamepad() {
   if (!pads.length) { gpCtx = ''; return; }
   if (fight) {
     if (game) gpDash(hit);
+    if (hit('menu') && game && game.train) openTrain();
   } else if (ctx !== 'away' && performance.now() >= gpQuiet) {
     const dir = Object.keys(GP_ARROWS).find(n => hit(n) && step[n]);
-    const code = hit('ok') ? 'Enter' : hit('back') ? 'Escape' : dir && GP_ARROWS[dir];
+    const code = hit('ok') ? 'Enter' : hit('back') || (hit('menu') && ctx === 'trainUi') ? 'Escape' : dir && GP_ARROWS[dir];
     if (code) gpMenuKey(ctx, code);
   }
 }
@@ -8084,12 +8092,13 @@ function drawCape(c, p, pose, now) {
   for (const [x, y] of front) c.lineTo(x, y);
   for (let i = 5; i >= 0; i--) c.lineTo(rear[i][0], rear[i][1]);
   c.closePath();
-  c.fillStyle = '#b22222'; c.fill();
-  c.strokeStyle = '#6e1212'; c.lineWidth = 1.6; c.stroke();
+  const { wear } = dressed(p);
+  c.fillStyle = wear.cape; c.fill();
+  c.strokeStyle = wear.capeEdge; c.lineWidth = 1.6; c.stroke();
 }
 
 function drawHead(c, ch, p, pose, now, ink) {
-  const { hd } = pose, R = SK.headR, id = ch.id;
+  const { hd } = pose, R = SK.headR, id = ch.id, wear = ch.wear;
   const drag = clamp(p.vx * p.f, -5, 8);
   const flutter = Math.sin(now * 0.012 + p.idx * 3) * 3;
   const ko = p.st === ST.KO;
@@ -8135,29 +8144,30 @@ function drawHead(c, ch, p, pose, now, ink) {
     case 'liubei': {
       /* hood and mask: only the eyes show; red headband */
       c.save(); c.beginPath(); c.arc(0, 0, R - 1.3, 0, TAU); c.clip();
-      c.fillStyle = '#27324a'; c.fillRect(-R, -R, R * 2, R * 2);
+      c.fillStyle = wear.hood; c.fillRect(-R, -R, R * 2, R * 2);
       c.fillStyle = PAPER_LIGHT; c.beginPath(); c.roundRect(-2.5, -4.6, R + 6, 7, 3.2); c.fill();
+      if (wear.slit) outline(1.4); /* a pale hood needs an edge round the eyes */
       c.restore();
       strokeLine(c, -10.3, -6.2, 10.3, -7.4, ch.accent, 3);
       break;
     }
     case 'guanyu': {
       /* blue bonnet with a checked band and a red toorie */
-      c.fillStyle = '#1f3f7a';
+      c.fillStyle = wear.bonnet;
       c.beginPath(); c.ellipse(-1.5, -R + 0.5, R + 4.5, 6, -0.14, 0, TAU); c.fill(); outline(1.3);
-      strokeLine(c, -R + 0.5, -R + 5.2, R + 0.5, -R + 3, '#b3261e', 2.4);
+      strokeLine(c, -R + 0.5, -R + 5.2, R + 0.5, -R + 3, wear.check, 2.4);
       c.strokeStyle = '#f4f4f0'; c.lineWidth = 2.4; c.setLineDash([2.2, 2.2]);
       c.beginPath(); c.moveTo(-R + 0.5, -R + 5.2); c.lineTo(R + 0.5, -R + 3); c.stroke(); c.setLineDash([]);
-      c.fillStyle = '#c0392b'; c.beginPath(); c.arc(-3, -R - 5.4, 2.8, 0, TAU); c.fill(); outline(1);
+      c.fillStyle = wear.toorie; c.beginPath(); c.arc(-3, -R - 5.4, 2.8, 0, TAU); c.fill(); outline(1);
       break;
     }
     case 'zhangfei':
       /* knitted sea cap with a rolled brim, pulled down over the wild hair */
-      c.fillStyle = '#2f5d7c';
+      c.fillStyle = wear.cap;
       c.beginPath(); c.moveTo(-R - 0.5, -4.5); c.quadraticCurveTo(-R - 1, -R - 8, -1, -R - 8.5); c.quadraticCurveTo(R, -R - 6, R + 0.5, -6); c.closePath(); c.fill(); outline(1.3);
       c.strokeStyle = 'rgba(246,236,208,0.35)'; c.lineWidth = 1;
       for (const x of [-6, -2, 2, 6]) { c.beginPath(); c.moveTo(x * 1.3, -7); c.lineTo(x * 0.9, -R - 5.5); c.stroke(); }
-      strokeLine(c, -R - 0.5, -5, R + 0.5, -6.6, ink, 5.6); strokeLine(c, -R - 0.5, -5, R + 0.5, -6.6, '#8fb8d8', 3.4);
+      strokeLine(c, -R - 0.5, -5, R + 0.5, -6.6, ink, 5.6); strokeLine(c, -R - 0.5, -5, R + 0.5, -6.6, wear.brim, 3.4);
       break;
     case 'drunkfei': {
       /* dark curls, an ivy wreath and a few grapes */
@@ -8175,10 +8185,10 @@ function drawHead(c, ch, p, pose, now, ink) {
     case 'caocao': {
       /* legionary helmet: red crest, brow band, cheek and neck guards */
       const sway = Math.sin(now * 0.01 + p.idx) * 1.5 - drag * 0.5;
-      c.fillStyle = '#c0392b';
+      c.fillStyle = wear.crest;
       c.beginPath(); c.moveTo(9, -R + 0.5); c.quadraticCurveTo(3 + sway * 0.4, -R - 17, -13 + sway, -R - 9);
       c.lineTo(-16 + sway, -R + 4); c.quadraticCurveTo(-6, -R - 3, 6, -R + 1.5); c.closePath(); c.fill(); outline(1.2);
-      c.strokeStyle = 'rgba(110,18,18,0.7)'; c.lineWidth = 0.9;
+      c.strokeStyle = wear.crestLine; c.lineWidth = 0.9;
       for (let i = 0; i < 6; i++) {
         const t = i / 5;
         c.beginPath(); c.moveTo(6 - t * 15, -R + 1 - Math.sin(t * 2.6) * 2.5); c.lineTo(4 - t * 17 + sway * t, -R - 10 - Math.sin(t * 2.2) * 4.5); c.stroke();
@@ -8200,7 +8210,7 @@ function drawHead(c, ch, p, pose, now, ink) {
       c.lineTo(-4.5, R + 6);
       c.quadraticCurveTo(-7.5, 2, -5, -4);
       c.closePath();
-      c.fillStyle = '#f6eed8'; c.fill(); outline(1.3);
+      c.fillStyle = wear.cloth; c.fill(); outline(1.3);
       c.save(); c.clip();
       c.strokeStyle = ch.accent; c.lineWidth = 2;
       for (let i = -2; i <= 6; i++) { c.beginPath(); c.moveTo(-R - 12, -R + i * 5.4 + 3); c.lineTo(R + 2, -R + i * 5.4 - 3.5); c.stroke(); }
@@ -8214,7 +8224,7 @@ function drawHead(c, ch, p, pose, now, ink) {
       /* morion: tall comb, boat-shaped brim, red plume */
       let sway = Math.sin(now * 0.01 + p.idx) * 3 * (idl ? idl.still : 1) - drag;
       if (idl && idl.I.beat) for (const b of idl.I.beat) { const d = (idl.t - b + idl.I.len) % idl.I.len; if (d < 900) sway += Math.sin(d * 0.022) * 8 * (1 - d / 900) * idl.iw; } /* the plume wobbles after every adjustment */
-      c.strokeStyle = '#c0392b'; c.lineWidth = 4.6; c.lineCap = 'round';
+      c.strokeStyle = wear.plume; c.lineWidth = 4.6; c.lineCap = 'round';
       c.beginPath(); c.moveTo(-4, -R - 6); c.quadraticCurveTo(-12 + sway, -R - 25, -25 + sway, -R - 12); c.stroke();
       c.fillStyle = steel;
       c.beginPath(); c.moveTo(-R + 0.6, -4.5); c.quadraticCurveTo(-R + 1, -R - 9, 0, -R - 11.5); c.quadraticCurveTo(R - 1, -R - 9, R - 0.6, -4.5); c.closePath(); c.fill(); outline(1.4);
@@ -8224,8 +8234,9 @@ function drawHead(c, ch, p, pose, now, ink) {
     }
     case 'huangzhong': {
       /* forester's hood with a feather */
-      strokeLine(c, -5, -R + 1, -14, -R - 10, '#c0392b', 2.4);
-      c.fillStyle = '#3f6b3a';
+      if (wear.edge) strokeLine(c, -5, -R + 1, -14, -R - 10, ink, 4.6); /* a white feather is lost against a pale wall */
+      strokeLine(c, -5, -R + 1, -14, -R - 10, wear.feather, 2.4);
+      c.fillStyle = wear.hood;
       c.beginPath();
       c.moveTo(9, -6); c.quadraticCurveTo(2, -R - 10, -R - 3, -4);
       c.lineTo(-R - 6, 9); c.quadraticCurveTo(-R + 3, 2, -5, -5);
@@ -8234,14 +8245,14 @@ function drawHead(c, ch, p, pose, now, ink) {
     }
     case 'enforcer': {
       /* hockey helmet: white shell, red stripe, clear visor, chin strap */
-      c.fillStyle = '#f4f4f0';
+      c.fillStyle = wear.shell;
       c.beginPath();
       c.moveTo(R + 1, -4);
       c.quadraticCurveTo(R, -R - 3.6, 0, -R - 2.6);
       c.quadraticCurveTo(-R - 3.2, -R - 2, -R - 2.2, 2);
       c.lineTo(-R + 2, 6.6); c.lineTo(-3, 4.6); c.lineTo(-2, -3.6);
       c.closePath(); c.fill(); outline(1.4);
-      c.strokeStyle = '#c8102e'; c.lineWidth = 2.8;
+      c.strokeStyle = wear.shellLine; c.lineWidth = 2.8;
       c.beginPath(); c.moveTo(-R - 1.4, -4.6); c.quadraticCurveTo(-2, -R - 6.6, R - 0.6, -6.6); c.stroke();
       c.fillStyle = ink; c.beginPath(); c.arc(-6.4, 0.4, 1.5, 0, TAU); c.fill();
       c.fillStyle = 'rgba(165,215,240,0.5)';
@@ -8450,6 +8461,46 @@ function airFlip(p) {
 }
 
 /* ----------------------------- flags, clothes and armour ----------------------------- */
+/* What each hero wears: their own colours first, then the second set that finishing their story unlocks. Only cloth
+ * changes: weapons, steel, hair and leather stay. `sw` is the pair shown on the hero screen. */
+const WEAR = {
+  liubei: [{ sw: ['#27324a', '#c0392b'], hood: '#27324a' }, { sw: ['#dde3ea', '#c0392b'], body: '#dde3ea', hood: '#dde3ea', slit: true }],
+  guanyu: [
+    { sw: ['#1f5e33', '#b3261e'], kilt: '#1f5e33', band: '#16305e', line: '#b3261e', sash: '#b3261e', sashLine: '#16305e', bonnet: '#1f3f7a', check: '#b3261e', toorie: '#c0392b' },
+    { sw: ['#3a86d8', '#f4f4f0'], body: '#3a86d8', accent: '#3a86d8', kilt: '#3a86d8', band: '#1d4588', line: '#f4f4f0', sash: '#f4f4f0', sashLine: '#3a86d8', bonnet: '#3a86d8', check: '#1d4588', toorie: '#f4f4f0' },
+  ],
+  zhangfei: [
+    { sw: ['#b9ab8e', '#2f5d7c'], strap: '#5a3a22', cap: '#2f5d7c', brim: '#8fb8d8' },
+    { sw: ['#243c78', '#c0283a'], body: '#243c78', accent: '#f4f4f0', strap: '#b98a56', cap: '#c0283a', brim: '#3a5cae' },
+  ],
+  drunkfei: [{ sw: ['#f2ede0', '#2a5db0'], chiton: '#f2ede0', hem: '#2a5db0' }, { sw: ['#2f6cc4', '#f2ede0'], body: '#2f6cc4', accent: '#f2ede0', chiton: '#2f6cc4', hem: '#f2ede0' }],
+  caocao: [
+    { sw: ['#b22222', '#c9a227'], tunic: '#8a2a22', cape: '#b22222', capeEdge: '#6e1212', crest: '#c0392b', crestLine: 'rgba(110,18,18,0.7)' },
+    { sw: ['#1f8a4c', '#f4f4f0'], body: '#1f8a4c', tunic: '#8a2a22', cape: '#1f8a4c', capeEdge: '#0e4a28', crest: '#f4f4f0', crestLine: 'rgba(90,84,74,0.7)' },
+  ],
+  zhaoyun: [
+    { sw: ['#fbf8f0', '#1f8fb5'], kilt: '#fbf8f0', cloth: '#f6eed8', bracer: '#1f6fb5' },
+    { sw: ['#2450a8', '#e8bd48'], body: '#2450a8', accent: '#2450a8', kilt: '#2450a8', cloth: '#e8bd48', bracer: '#d9ae3c' },
+  ],
+  lubu: [
+    { sw: ['#b3261e', '#f7f5ef'], plume: '#c0392b', belt: '#d9ae3c' },
+    { sw: ['#ecbb3a', '#2d55a5'], body: '#ecbb3a', patch: '#c8201e', stripe: '#2d55a5', plume: '#2d55a5', belt: '#2d55a5' },
+  ],
+  huangzhong: [{ sw: ['#3f6b3a', '#c0392b'], hood: '#3f6b3a', feather: '#c0392b' }, { sw: ['#f2ede0', '#b8242c'], body: '#f2ede0', hood: '#b8242c', feather: '#f4f4f0', edge: true }],
+  enforcer: [
+    { sw: ['#c8102e', '#f4f4f0'], trim: '#f4f4f0', shell: '#f4f4f0', shellLine: '#c8102e', glove: '#c8102e' },
+    { sw: ['#f4f4f0', '#c8102e'], body: '#f4f4f0', accent: '#f4f4f0', trim: '#c8102e', shell: '#c8102e', shellLine: '#f4f4f0', glove: '#c8102e' },
+  ],
+};
+const SECOND = {}; /* the same heroes in their second colours */
+for (const id in WEAR) {
+  const [own, two] = WEAR[id], ch = CHAR[id];
+  ch.wear = own;
+  SECOND[id] = Object.assign(Object.create(ch), { body: two.body, accent: two.accent || ch.accent, wear: two });
+}
+/* the hero as this fighter is dressed: p.look 1 is the second set */
+const dressed = p => (p.look && SECOND[p.c]) || CHAR[p.c];
+
 const MAPLE = [[0, -1], [0.2, -0.6], [0.42, -0.72], [0.34, -0.18], [0.62, -0.42], [0.7, -0.22], [0.98, -0.26], [0.82, 0.06], [0.92, 0.2], [0.4, 0.52], [0.46, 0.74], [0.07, 0.68], [0.07, 1]];
 function drawFlag(c, code, x, y, w, h) {
   if (!code) return;
@@ -8549,7 +8600,7 @@ function drawBackGear(c, ch, p, pose, now, ink) {
 /* clothes and armour over the torso line. The torso frame follows the body: (0,0) is the shoulder,
  * +y runs down the spine to the hip (40 away), +x points forward. Skirts hang from the hip along the thighs. */
 function drawOutfit(c, ch, p, pose, now, ink) {
-  const { hip, sh } = pose, id = ch.id;
+  const { hip, sh } = pose, id = ch.id, wear = ch.wear;
   if (ch.soldier || !CHAR[id] || !NATION[id]) return;
   const steel = '#aab1ba', gold = '#d9ae3c';
   const drag = clamp(p.vx * p.f, -4, 8), fl = Math.sin(now * 0.012 + p.idx) * 2;
@@ -8568,22 +8619,22 @@ function drawOutfit(c, ch, p, pose, now, ink) {
 
   switch (id) {
     case 'guanyu':
-      skirt(23, 6.5, 11.5, '#1f5e33', (len, w) => {
-        lines('#16305e', 2.2, [[-w, 6, w, 6], [-w, 14, w, 14], [-w, 22, w, 22]]);
-        lines('#b3261e', 1.1, [[-7, -3, -9, len], [-2.2, -3, -3, len], [2.4, -3, 3.2, len], [7, -3, 9, len], [-w, 10, w, 10], [-w, 18, w, 18]]);
+      skirt(23, 6.5, 11.5, wear.kilt, (len, w) => {
+        lines(wear.band, 2.2, [[-w, 6, w, 6], [-w, 14, w, 14], [-w, 22, w, 22]]);
+        lines(wear.line, 1.1, [[-7, -3, -9, len], [-2.2, -3, -3, len], [2.4, -3, 3.2, len], [7, -3, 9, len], [-w, 10, w, 10], [-w, 18, w, 18]]);
       });
       break;
     case 'drunkfei':
-      skirt(19, 6.5, 10.5, '#f2ede0', (len, w) => { lines('#2a5db0', 2, [[-w, len - 3.4, w, len - 3.4]]); lines('rgba(31,26,23,0.25)', 1, [[-3, 0, -4.5, len], [2, 0, 3, len]]); });
+      skirt(19, 6.5, 10.5, wear.chiton, (len, w) => { lines(wear.hem, 2, [[-w, len - 3.4, w, len - 3.4]]); lines('rgba(31,26,23,0.25)', 1, [[-3, 0, -4.5, len], [2, 0, 3, len]]); });
       break;
     case 'caocao':
-      skirt(15, 6.5, 9.5, '#8a2a22', (len, w) => {
+      skirt(15, 6.5, 9.5, wear.tunic, (len, w) => {
         lines('rgba(31,26,23,0.55)', 1, [[-6, -3, -7, len], [-3, -3, -3.5, len], [0, -3, 0, len], [3, -3, 3.5, len], [6, -3, 7, len]]);
         lines(gold, 2, [[-w, len - 2, w, len - 2]]);
       });
       break;
     case 'zhaoyun':
-      skirt(18, 6.5, 10.5, '#fbf8f0', (len, w) => {
+      skirt(18, 6.5, 10.5, wear.kilt, (len, w) => {
         c.fillStyle = gold; c.beginPath(); c.moveTo(0.5, -3); c.lineTo(5.5, -3); c.lineTo(8, len); c.lineTo(1.5, len); c.closePath(); c.fill();
         lines(ch.accent, 1.6, [[2.6, -3, 4.6, len], [-w, len - 2.6, w, len - 2.6]]);
       });
@@ -8602,14 +8653,14 @@ function drawOutfit(c, ch, p, pose, now, ink) {
       break;
     case 'guanyu':
       /* tartan sash from the shoulder, belt with a round buckle */
-      lines('#b3261e', 3.4, [[-3, 3, 3.6, 33]]); lines('#16305e', 1, [[-3, 3, 3.6, 33]]);
+      lines(wear.sash, 3.4, [[-3, 3, 3.6, 33]]); lines(wear.sashLine, 1, [[-3, 3, 3.6, 33]]);
       lines('#3a2a1c', 3.2, [[-5, 35, 5, 34.4]]);
       c.fillStyle = gold; c.beginPath(); c.arc(1.5, 34.8, 2.2, 0, TAU); c.fill();
       break;
     case 'zhangfei':
       /* rowing harness over a plain shirt, leather belt */
-      lines('#5a3a22', 2.6, [[-3.6, 3, 3.4, 31], [3.4, 3, -3.4, 31]]);
-      lines('#5a3a22', 2.8, [[-5, 15.5, 5, 15]]);
+      lines(wear.strap, 2.6, [[-3.6, 3, 3.4, 31], [3.4, 3, -3.4, 31]]);
+      lines(wear.strap, 2.8, [[-5, 15.5, 5, 15]]);
       c.fillStyle = '#c9a227'; c.beginPath(); c.arc(0, 16, 2.1, 0, TAU); c.fill(); outline(0.8);
       lines('#3a2a1c', 3.6, [[-5, 34.5, 5, 33.8]]);
       c.fillStyle = gold; c.beginPath(); c.arc(1.2, 34.2, 2.3, 0, TAU); c.fill();
@@ -8644,8 +8695,13 @@ function drawOutfit(c, ch, p, pose, now, ink) {
     case 'lubu':
       /* steel gorget, white cross on the chest, yellow belt */
       lines(steel, 4.6, [[-5, 2, 5, 1.2]]);
+      if (wear.patch) {
+        /* guard stripes below a red breast, so the cross stays white on red */
+        lines(wear.stripe, 1.8, [[-2.4, 28, 2.4, 30], [-2.2, 38.5, 2.2, 40.5]]);
+        lines(wear.patch, 6, [[0, 6, 0, 22]]);
+      }
       c.fillStyle = '#f7f5ef'; c.fillRect(-1.4, 8, 2.8, 15); c.fillRect(-4.4, 13.2, 8.8, 3);
-      lines(gold, 3.4, [[-5, 34.6, 5, 34]]);
+      lines(wear.belt, 3.4, [[-5, 34.6, 5, 34]]);
       break;
     case 'huangzhong':
       /* quiver strap and belt */
@@ -8655,17 +8711,17 @@ function drawOutfit(c, ch, p, pose, now, ink) {
       break;
     case 'enforcer':
       /* shoulder pads, white chest stripe and hem */
-      c.fillStyle = '#f4f4f0'; c.fillRect(-3.6, 12, 7.2, 5.4); c.fillRect(-3.6, 30.5, 7.2, 3);
+      c.fillStyle = wear.trim; c.fillRect(-3.6, 12, 7.2, 5.4); c.fillRect(-3.6, 30.5, 7.2, 3);
       c.fillStyle = ch.body; c.fillRect(-1.2, 13.4, 2.4, 2.6);
       c.beginPath(); c.roundRect(-10, -4, 19.5, 9, 4); c.fillStyle = ch.body; c.fill(); outline(1.3);
-      lines('#f4f4f0', 1.6, [[-8, 2.4, 7.6, 2.4]]);
+      lines(wear.trim, 1.6, [[-8, 2.4, 7.6, 2.4]]);
       break;
   }
   c.restore();
 }
 
 function drawFighter(c, p, now, ox, oy, alpha) {
-  const ch = CHAR[p.c];
+  const ch = dressed(p);
   const rag = p.st === ST.KO && p.rag ? p.rag : null;
   trackIdle(p, now);
   const pose = rag ? ragPose(p) : computePose(p, now);
@@ -8747,11 +8803,11 @@ function drawFighter(c, p, now, ox, oy, alpha) {
   if (wd.fist && held) drawWeapon(c, wid, pose.mh.x, pose.mh.y, pose.w, p.ws, now, ink);
 
   const glove = ch.id === 'enforcer' && !pose.drop;
-  c.fillStyle = glove ? ch.body : ink;
+  c.fillStyle = glove ? ch.wear.glove : ink;
   if (!wd.fist) { c.beginPath(); c.arc(pose.mh.x, pose.mh.y, glove ? 4.6 : 3.2, 0, TAU); c.fill(); }
   if (glove) { c.strokeStyle = ink; c.lineWidth = 1.2; c.stroke(); }
   if (!wd.fist) { c.beginPath(); c.arc(pose.oh.x, pose.oh.y, glove ? 4.2 : 2.8, 0, TAU); c.fill(); }
-  if (ch.id === 'zhaoyun') strokeLine(c, mix(pose.oe.x, pose.oh.x, 0.45), mix(pose.oe.y, pose.oh.y, 0.45), mix(pose.oe.x, pose.oh.x, 0.8), mix(pose.oe.y, pose.oh.y, 0.8), '#1f6fb5', 6.4); /* lapis bracer */
+  if (ch.id === 'zhaoyun') strokeLine(c, mix(pose.oe.x, pose.oh.x, 0.45), mix(pose.oe.y, pose.oh.y, 0.45), mix(pose.oe.x, pose.oh.x, 0.8), mix(pose.oe.y, pose.oh.y, 0.8), ch.wear.bracer, 6.4);
   if (glove) c.stroke();
   if (pose.vic && pose.vic.cup) drawWineskin(c, pose.oh.x, pose.oh.y, pose.vic.tilt, ink);
   if (pose.idl && pose.idl.iw > 0.5) drawIdleBits(c, p, pose, ink);
@@ -8848,7 +8904,7 @@ function drawDropped(c, ch, wid, pose, p, now, ink) {
   for (const [gx, sx, sy, r] of [[-20, pose.oh.x, pose.oh.y, 0.5], [-7, pose.mh.x, pose.mh.y, -0.4]]) {
     c.save();
     c.translate(mix(sx, gx, k), mix(sy, -3.4, e)); c.rotate(r * k);
-    c.fillStyle = ch.body; c.strokeStyle = ink; c.lineWidth = 1.2;
+    c.fillStyle = ch.wear.glove; c.strokeStyle = ink; c.lineWidth = 1.2;
     c.beginPath(); c.roundRect(-5.2, -3.4, 10.4, 6.8, 3); c.fill(); c.stroke();
     c.fillStyle = ch.accent; c.fillRect(-5.2, -1.2, 3.2, 2.4);
     c.restore();
@@ -8904,7 +8960,7 @@ function drawHUD(c) {
   if (g.mode === 'story') { drawStoryHUD(c); return; }
   for (let i = 0; i < 2; i++) drawPlayerBar(c, P[i], i === 0, i === g.me);
   c.textAlign = 'center'; c.textBaseline = 'alphabetic';
-  hudText(c, g.tut ? 'TUTORIAL' : `ROUND ${g.round}`, W / 2, 88, `italic 800 28px ${HEAD}`, null, true);
+  hudText(c, g.tut ? 'TUTORIAL' : g.train ? 'TRAINING' : `ROUND ${g.round}`, W / 2, 88, `italic 800 28px ${HEAD}`, null, true);
   if (g.label) hudText(c, g.label.toUpperCase(), W / 2, 108, `700 16px ${HEAD}`, null, true);
   if (fx.combo && fx.combo.n >= 2) {
     const cb = fx.combo, left = cb.t === 1; /* shown on the attacker's side */
@@ -9006,7 +9062,7 @@ function drawPlayerBar(c, p, left, isMe) {
   };
   if (p.isBoss) tag('BOSS', '#6a2c8f');
 
-  if (duel && !game.tut) {
+  if (duel && !game.tut && !game.train) {
     /* round markers, on the inner end of the name row (the tutorial has no rounds) */
     const need = game.winRounds || WIN_ROUNDS;
     for (let wv = 0; wv < need; wv++) {
@@ -9095,6 +9151,7 @@ function drawPhaseBanner(c) {
   } else if (g.phase === PHASE.KO) {
     const mw = matchWinner(g);
     if (g.pt < 80) drawBanner(c, fx.exec > 0 ? 'EXECUTED' : 'K.O.', null, fx.exec > 0 ? 66 : 86, '#e0463a', g.pt / 10);
+    else if (g.train) { /* no rounds: they are about to get up again */ }
     else if (g.tut) { /* the tutorial's own panel has the last word */ }
     else if (mw !== -2 && !g.onMatchEnd) { /* the match is over: the win screen is about to say so */ }
     else if (mw !== -2 && g.pt >= 150) {
@@ -9321,7 +9378,7 @@ function drawHorseBody(c, now, ink, soft, mount) {
 
 /* 안장에 앉은 기수 — 말 등과 한 덩어리로 보이게 */
 function drawSeatedRider(c, p, basePose, now, ink, soft, bob) {
-  const ch = CHAR[p.c];
+  const ch = dressed(p);
   const lean = clamp(p.vx * p.f * 0.35, -4, 6);
   const hip = { x: 4 + lean * 0.2, y: -52 + bob };
   const sh = { x: 8 + lean, y: -78 + bob };
@@ -9994,6 +10051,7 @@ function gameTick() {
   if (!g) return;
   try {
     if (g.trailer) { trailerTick(g); return; }
+    if (trainOpen) { for (const p of g.players) { p.ox = p.x; p.oy = p.y; } return; } /* the training settings are open */
     if (g.saga && g.saga.hold) return; /* a story scene is playing: the fight waits */
     if (g.mode === 'story') {
       for (const p of g.players) { p.ox = p.x; p.oy = p.y; }
@@ -10048,11 +10106,11 @@ let cpuLosses = 0; /* matches lost in a row to the Normal or Hard CPU */
 function matchDone() { try { localStorage.removeItem('sb_new'); } catch (e) { /* private mode */ } }
 const previews = [];
 const SCREENS = ['loading', 'home', 'heroes', 'saga', 'lobby'];
-const MODE_NAME = { friend: 'Play a Friend', cpu: 'Versus CPU', story: 'Story', tutorial: 'Tutorial', browse: 'Heroes' };
+const MODE_NAME = { friend: 'Play a Friend', cpu: 'Versus CPU', story: 'Story', tutorial: 'Tutorial', training: 'Training', browse: 'Heroes' };
 const FAC_ORDER = ['heavy', 'grappler', 'ranged', 'skirmisher'];
 const MENU_ARENA = 'gate'; /* the arena shown behind the menus */
 let curScreen = 'loading';
-let menuMode = 'browse'; /* what the hero screen is for right now: friend, cpu, story, tutorial or browse */
+let menuMode = 'browse'; /* what the hero screen is for right now: friend, cpu, story, tutorial, training or browse */
 
 function showScreen(name) {
   curScreen = name;
@@ -10063,6 +10121,8 @@ function showScreen(name) {
   const inGame = name === 'game';
   $('pad').classList.toggle('hidden', !inGame);
   $('exitBtn').classList.toggle('hidden', !inGame);
+  trainOpen = false; $('trainUi').classList.add('hidden');
+  $('trainBtn').classList.toggle('hidden', !inGame || !game || !game.train);
   resetExit();
   if (inGame) requestAnimationFrame(cachePadRects);
   if (name === 'heroes') refreshHeroScreen();
@@ -10089,6 +10149,7 @@ function navCtx() {
   if (curScreen === 'loading') return 'loading';
   if (curScreen === 'intro') return '';
   if (topSheet()) return 'sheet';
+  if (trainOpen) return 'train';
   if (curScreen === 'game') return winUiOn ? 'win' : $('storyResult').classList.contains('hidden') ? 'game' : 'result';
   if (curScreen === 'home' && $('home').dataset.sub === 'options') return 'options';
   return curScreen;
@@ -10102,10 +10163,11 @@ function navStops(ctx) {
   const list = ctx === 'loading' ? [$('enterBtn')]
     : ctx === 'home' ? all('#homeMenu button')
     : ctx === 'options' ? all('#options button')
-    : ctx === 'heroes' ? [heroCard(selectedChar), $('movesBtn'), ...all('#heroAction [data-nav]')]
+    : ctx === 'heroes' ? [heroCard(selectedChar), $('colourBtn'), $('movesBtn'), ...all('#heroAction [data-nav]')]
     : ctx === 'saga' ? [...all('#sagaLadder li[data-nav]'), $('sagaFight'), $('sagaReset')]
     : ctx === 'lobby' ? [$('copyBtn'), $('cancelBtn')]
     : ctx === 'sheet' ? [$(SHEETS[topSheet()])]
+    : ctx === 'train' ? all('#trainUi button')
     : ctx === 'win' ? all('#winUi button')
     : ctx === 'result' ? all('#storyResult button') : [];
   return list.filter(el => shown(el) && !el.disabled);
@@ -10209,8 +10271,8 @@ function menuNav(e) {
   const dx = code === 'ArrowRight' ? 1 : code === 'ArrowLeft' ? -1 : 0, dy = code === 'ArrowDown' ? 1 : code === 'ArrowUp' ? -1 : 0;
   if (e.target === $('codeInput') && !dy && !esc) return false; /* typing a room code */
   if (!(enter || space || esc || dx || dy)) {
-    if (code === 'Tab' && (ctx === 'sheet' || ctx === 'loading')) e.preventDefault(); /* nothing behind these may take the cursor */
-    return ctx === 'loading' || ((ctx === 'win' || ctx === 'result') && code !== 'KeyH');
+    if (code === 'Tab' && (ctx === 'sheet' || ctx === 'loading' || ctx === 'train')) e.preventDefault(); /* nothing behind these may take the cursor */
+    return ctx === 'loading' || ctx === 'train' || ((ctx === 'win' || ctx === 'result') && code !== 'KeyH');
   }
   e.preventDefault();
   const ending = ctx === 'win' || ctx === 'result';
@@ -10224,6 +10286,7 @@ function menuNav(e) {
     else if (ctx === 'heroes') $('heroesBack').click();
     else if (ctx === 'saga') $('sagaBack').click();
     else if (ctx === 'lobby') $('cancelBtn').click();
+    else if (ctx === 'train') closeTrain();
     else if (ctx === 'win') focusStop($('winMenu'));
     else if (ctx === 'result') $('resultMenu').click();
     return true;
@@ -10238,7 +10301,7 @@ function menuNav(e) {
 
   if (enter) {
     if (card) selectChar(el.dataset.id);
-    if (card || setting) focusStop(mainAction()); else el.click();
+    if (card || setting || el.id === 'dumStep') focusStop(mainAction()); else el.click();
     return true;
   }
   if (ctx === 'sheet') { $(topSheet()).querySelector('.sheet-body').scrollTop += 60 * dy; return true; }
@@ -10248,13 +10311,15 @@ function menuNav(e) {
     focusStop(heroCard(selectedChar));
   } else if (dx && el.id === 'cpuLevel') stepLevel(dx);
   else if (dx && el.id === 'foeStep') stepFoe(dx);
+  else if (dx && el.id === 'dumStep') stepDummy(dx);
+  else if (dx && el.dataset.tr) stepTrain(el.dataset.tr, dx);
   else if (dx && map) stepMap(dx);
-  else if (dx && el.dataset.opt) { if (!e.repeat) el.click(); }
+  else if (dx && (el.dataset.opt || el.id === 'colourBtn')) { if (!e.repeat) el.click(); }
   else {
     const stops = navStops(ctx), n = stops.length, i = card ? 0 : stops.indexOf(el);
     if (i < 0) { focusStart(); return true; } /* on BACK, reached with Tab */
     const to = i + (dx || dy);
-    focusStop(stops[ctx === 'home' || ctx === 'options' || ctx === 'win' ? (to + n) % n : clamp(to, 0, n - 1)]);
+    focusStop(stops[ctx === 'home' || ctx === 'options' || ctx === 'win' || ctx === 'train' ? (to + n) % n : clamp(to, 0, n - 1)]);
   }
   return true;
 }
@@ -10276,6 +10341,184 @@ function setupNav() {
   document.addEventListener('pointerdown', take);
 }
 
+/* ----------------------------- training room -----------------------------
+ * A duel without rounds against a dummy, offline only. Everything hangs on game.train, so no other mode ever sees these
+ * settings. trainStep plays the dummy through the same inputs a player has. */
+const TRAIN = {
+  dummy: [['stand', 'Stand'], ['crouch', 'Crouch'], ['jump', 'Jump'], ['block', 'Block'], ['attack', 'Attack'], ['fight', 'Fight']],
+  attack: [['light', 'Light'], ['heavy', 'Heavy'], ['low', 'Low']],
+  level: [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']],
+  exec: [['off', 'Off'], ['on', 'On']], /* on: the next heavy beats the dummy */
+  gauge: [['full', 'Full'], ['normal', 'Normal']],
+};
+const trainSet = { dummy: 'stand', attack: 'light', level: 'easy', exec: 'off', gauge: 'full' };
+const TRAIN_REFILL = 48; /* steps after the last hit before health comes back */
+const TRAIN_UP = 100;    /* steps a beaten fighter stays down */
+const TRAIN_LOW = 24;    /* the dummy's health while executions are practised: light hits never beat the dummy, any heavy does (see trainStep) */
+let trainOpen = false;
+let dummyHero = 'guanyu';
+
+function startTraining() {
+  createGame({ mode: 'practice', me: 0, chars: [selectedChar, dummyHero], arena: 'dusk' });
+  game.train = { cd: 48, calm: [0, 0], hit: 0, sum: 0, over: true };
+  game.phase = PHASE.FIGHT; game.pt = FIGHT_BANNER + 1;
+  /* no intro: an old key press must not fire at the first step */
+  const p = game.players[0];
+  p.ljc = localInput.jc; p.lac = localInput.ac; p.ldc = localInput.dc; p.lsc = localInput.sc | 0; p.luc = localInput.uc | 0; p.lgc = localInput.gc | 0;
+  applyTrain();
+  enterGame();
+}
+
+/* a setting changed: the dummy starts its new job fresh */
+function applyTrain() {
+  const g = game, fight = trainSet.dummy === 'fight';
+  g.ai = { t: 0, mode: 'approach', lvl: fight ? trainSet.level : 'easy' };
+  setCpuDmg(g);
+  if (!fight) { g.players[1].dmgMul = 0; g.players[1].mp = 0; }
+  g.train.cd = 48;
+}
+
+function trainReset(g) {
+  for (const p of g.players) { p.wins = 0; resetPlayer(p); }
+  g.phase = PHASE.FIGHT; g.pt = FIGHT_BANNER + 1; g.winner = -1; g.hitstop = 0; g.projs.length = 0;
+  Object.assign(g.train, { cd: 48, calm: [0, 0], hit: 0, sum: 0, over: true });
+  g.label = '';
+  fx.combo = null; fx.exec = 0; fx.slow = 0; fx.cine = 0; fx.stains.length = 0;
+  clearFx();
+}
+
+/* after a knockout the loser gets up where they fell */
+function trainUp(g) {
+  for (const p of g.players) {
+    p.wins = 0;
+    if (p.st !== ST.KO) continue;
+    const x = clamp(p.rag ? p.rag.pts.hip.x : p.x, 24, W - 24), f = p.f;
+    resetPlayer(p);
+    p.x = p.rx = p.ox = x; p.f = f; p.st = ST.DOWN; p.kt = 8; p.bnc = 1;
+  }
+  g.phase = PHASE.FIGHT; g.pt = FIGHT_BANNER + 1; g.winner = -1; g.train.cd = 48;
+  fx.exec = 0;
+}
+
+/* last hit on the dummy, and the damage of everything since it was last free to act */
+function trainEvent(ev) {
+  const T = game.train;
+  if (ev.k !== 'hit') return;
+  T.calm[ev.t] = 0;
+  if (ev.t !== 1) return;
+  T.sum = T.over ? ev.d : T.sum + ev.d;
+  T.hit = ev.d; T.over = false;
+  game.label = T.sum > T.hit ? `Damage ${T.hit} · Total ${T.sum}` : `Damage ${T.hit}`;
+}
+
+/* free to act: not hit, held, down or beaten */
+const trainFree = p => ![ST.HIT, ST.HELD, ST.DOWN, ST.KO].includes(p.st) && !p.fin && !p.lau;
+
+/* the hit the dummy has to block next: a shot in the air first, then the swing */
+function trainThreat(g, me) {
+  const shot = g.projs.find(a => a.owner === me);
+  if (shot) return shot.lv || 'm';
+  if (me.af < 0) return 'm';
+  const mv = moveOf(me), h = mv.hits.find(q => q.to >= me.af);
+  return h ? h.lv || 'm' : 'm';
+}
+
+function trainStep(g) {
+  const T = g.train, me = g.players[0], d = g.players[1], inp = g.inputs[1], job = trainSet.dummy;
+  inp.l = inp.r = inp.f = inp.b = inp.a = false;
+  if (g.phase === PHASE.KO) {
+    /* an execution plays to its end first */
+    if (g.pt >= TRAIN_UP && me.st !== ST.GRAB && d.st !== ST.GRAB) trainUp(g);
+    return;
+  }
+  if (trainFree(d)) T.over = true;
+  const low = trainSet.exec === 'on';
+  for (const p of g.players) {
+    if (!trainFree(p)) { T.calm[p.idx] = 0; continue; }
+    if (++T.calm[p.idx] > TRAIN_REFILL && !(low && p === d)) p.hp = Math.min(p.maxHp, p.hp + p.maxHp / 16);
+  }
+  if (low && d.hp > 0 && !d.fin) {
+    /* shots, roars and counters hit without an entry in hits */
+    const heavy = (me.af >= 0 && (me.mv === 'bh' || me.mv === 's' || moveOf(me).hits.some(h => h.hv))) || g.projs.some(a => a.owner === me);
+    d.hp = heavy ? 1 : TRAIN_LOW;
+  }
+  if (trainSet.gauge === 'full') me.mp = METER_MAX;
+  if (job === 'fight') { updateAI(g.ai, d, me, inp); return; }
+  d.mp = 0;
+
+  const dist = Math.abs(me.x - d.x), dir = me.x >= d.x ? 1 : -1;
+  const idle = trainFree(d) && d.g && d.af < 0 && d.df <= 0 && d.bs <= 0;
+  if (T.cd > 0 && idle) T.cd--;
+  if (job === 'crouch') inp.b = true;
+  else if (job === 'jump') { if (idle && T.cd <= 0) { inp.jc++; T.cd = 24; } }
+  else if (job === 'block') {
+    inp.l = dir > 0; inp.r = dir < 0; inp.b = trainThreat(g, me) === 'l';
+    d.backT = PARRY_WINDOW + 1; /* a plain block, never a parry */
+    T.x = d.x;
+  } else if (job === 'attack' && idle && T.cd <= 0 && trainFree(me)) {
+    if (dist > (trainSet.attack === 'low' ? 58 : clamp(AI_RANGE[d.c] * 0.8, 52, 78))) { inp.l = dir < 0; inp.r = dir > 0; return; }
+    if (trainSet.attack === 'heavy') inp.uc++;
+    else { inp.b = trainSet.attack === 'low'; inp.ac++; }
+    T.cd = 60;
+  }
+}
+
+/* the blocking dummy stands its ground, and changes stance even between two hits of one attack */
+function trainHold(g) {
+  const d = g.players[1];
+  if (trainSet.dummy !== 'block' || g.phase !== PHASE.FIGHT || !d.g || !trainFree(d)) return;
+  d.cr = g.inputs[1].b ? 1 : 0;
+  if (d.bs <= 0 && d.af < 0) { d.x = g.train.x ?? d.x; d.vx = 0; }
+}
+
+function stepDummy(n) {
+  const i = CHARACTERS.findIndex(c => c.id === dummyHero), N = CHARACTERS.length, ch = CHARACTERS[(i + n + N) % N];
+  dummyHero = ch.id;
+  $('dumStep').querySelector('.val').textContent = ch.name;
+}
+
+function stepTrain(k, n) {
+  const list = TRAIN[k], i = list.findIndex(o => o[0] === trainSet[k]);
+  trainSet[k] = list[(i + n + list.length) % list.length][0];
+  syncTrain();
+  if (game && game.train) applyTrain();
+}
+/* writes the values on the rows; ATTACK and LEVEL only show when the dummy uses them */
+function syncTrain() {
+  for (const b of $('trainUi').querySelectorAll('[data-tr]')) {
+    const k = b.dataset.tr;
+    b.querySelector('b').textContent = TRAIN[k].find(o => o[0] === trainSet[k])[1];
+    b.classList.toggle('hidden', (k === 'attack' && trainSet.dummy !== 'attack') || (k === 'level' && trainSet.dummy !== 'fight'));
+  }
+}
+
+function openTrain() {
+  if (trainOpen || !game || !game.train) return;
+  trainOpen = true;
+  resetExit();
+  syncTrain();
+  $('trainUi').classList.remove('hidden');
+  focusStart();
+}
+function closeTrain() {
+  trainOpen = false;
+  if (document.activeElement) document.activeElement.blur(); /* the fight needs the keyboard back */
+  $('trainUi').classList.add('hidden');
+}
+
+function setupTraining(go) {
+  const s = $('dumStep');
+  s.querySelector('.l').addEventListener('click', () => stepDummy(-1));
+  for (const q of ['.val', '.r']) s.querySelector(q).addEventListener('click', () => stepDummy(1));
+  stepDummy(0);
+  go('trainGo', () => { goFullscreen(); menuMsg(''); startTraining(); });
+  $('trainBtn').addEventListener('click', e => { e.currentTarget.blur(); openTrain(); });
+  for (const b of $('trainUi').querySelectorAll('[data-tr]')) b.addEventListener('click', e => stepTrain(b.dataset.tr, e.target.closest('.l') ? -1 : 1));
+  $('trainReset').addEventListener('click', () => { trainReset(game); closeTrain(); });
+  $('trainHero').addEventListener('click', () => leaveGame('heroes'));
+  $('trainBack').addEventListener('click', closeTrain);
+}
+
 function menuMsg(t) { $('menuMsg').textContent = t || ''; $('heroMsg').textContent = t || ''; }
 function lobbyMsg(t) { $('lobbyMsg').textContent = t; }
 function netInfo(t) { $('netInfo').textContent = t || ''; }
@@ -10295,6 +10538,8 @@ function clearFx() {
 
 let wakeLock = null;
 async function enterGame() {
+  const own = game && game.players[game.me];
+  if (own) own.look = wearing(own.c);
   clearFx();
   acc = 0;
   showScreen('game');
@@ -10354,11 +10599,44 @@ function flagURL(code) {
 function resetPv(pv, id) {
   pv.p = makePlayer(0, id);
   pv.p.f = 1;
+  pv.p.look = pv === homeB ? 0 : wearing(id);
   if (CHAR[id].drunk) pv.p.drunk = 60;
   pv.t = 0; pv.step = 0;
   pv.rest = pv === guidePv ? 0 : IDLES[id].len; /* heroes show their idle first; the move sheet starts with the moves */
 }
 const stagePv = { cv: $('heroStage') }, sagaPv = { cv: $('sagaCanvas') }, guidePv = { cv: $('guideCanvas') }, champPv = { cv: $('champCanvas') }, homeA = {}, homeB = {};
+
+/* ----------------------------- second colours -----------------------------
+ * One number per hero, kept on this device: 1 unlocked + 2 worn + 4 the unlock has been shown.
+ * A story finished before this existed counts too, and starting a story over takes nothing away. */
+let colours = {};
+try {
+  const v = JSON.parse(localStorage.getItem('bz_colour_v1'));
+  if (v && typeof v === 'object' && !Array.isArray(v)) colours = v;
+} catch (e) { /* private mode */ }
+const colourWon = id => !!(colours[id] & 1) || (sagaProgress()[id] | 0) >= SAGA_LEN;
+const wearing = id => (colours[id] & 2 && colourWon(id) ? 1 : 0);
+function setColour(id, bits) {
+  colours[id] = bits;
+  try { localStorage.setItem('bz_colour_v1', JSON.stringify(colours)); } catch (e) { /* private mode */ }
+}
+function swapColour() {
+  const id = selectedChar;
+  if (!colourWon(id)) return;
+  setColour(id, (colours[id] ^ 2) | 5);
+  for (const pv of [...previews, stagePv, sagaPv, guidePv, homeA]) if (pv.p && pv.p.c === id) pv.p.look = wearing(id);
+  syncColour();
+}
+function syncColour() {
+  const b = $('colourBtn'), open = colourWon(selectedChar), on = wearing(selectedChar);
+  b.disabled = !open;
+  b.setAttribute('aria-label', open ? `Colour ${on + 1} of 2` : 'Second colour: win the story to unlock');
+  b.querySelectorAll('.sw').forEach((s, i) => {
+    const [x, y] = WEAR[selectedChar][i].sw;
+    s.style.background = `linear-gradient(90deg, ${x} 62%, ${y} 62%)`;
+    s.classList.toggle('on', i === on);
+  });
+}
 
 /* the roster: one card per hero, grouped by faction */
 function buildRoster() {
@@ -10439,11 +10717,12 @@ function buildMenu() {
   const go = (id, fn) => $(id).addEventListener('click', () => { Sound.init(); fn(); });
 
   /* main menu */
-  for (const id of ['mFriend', 'mCpu', 'mStory', 'mTutorial', 'mHeroes']) $(id).addEventListener('click', () => { homeLast = id; });
+  for (const id of ['mFriend', 'mCpu', 'mStory', 'mTutorial', 'mTraining', 'mHeroes']) $(id).addEventListener('click', () => { homeLast = id; });
   go('mFriend', () => { openHeroes('friend'); firstGameCard(); });
   go('mCpu', () => { openHeroes('cpu'); firstGameCard(); });
   go('mStory', () => { openHeroes('story'); firstGameCard(); });
   go('mTutorial', () => openHeroes('tutorial'));
+  go('mTraining', () => { openHeroes('training'); firstGameCard(); });
   go('mHeroes', () => openHeroes('browse'));
   go('mHow', () => openSheet('controlsGuide'));
   go('mOptions', () => { menuMsg(''); setOptions(true); focusStart(); });
@@ -10526,7 +10805,10 @@ function buildMenu() {
   /* tutorial */
   go('tutorialBtn', () => { goFullscreen(); menuMsg(''); startTutorial(); });
 
+  setupTraining(go);
+
   /* heroes list */
+  go('colourBtn', swapColour);
   for (const id of ['movesBtn', 'browseMoves']) go(id, () => showCharGuide(selectedChar));
   go('browseStory', () => { menuMode = 'story'; showScreen('saga'); });
   go('browseCpu', () => { menuMode = 'cpu'; showScreen('heroes'); });
@@ -10680,6 +10962,7 @@ function selectChar(id) {
     for (let i = 0; i < 5; i++) { const d = document.createElement('i'); d.className = 'pip' + (i < v ? ' on' : ''); pips.appendChild(d); }
     stats.append(l, pips);
   }
+  syncColour();
   const n = sagaProgress()[id] | 0, S = SAGA[id];
   $('storyGo').textContent = n >= SAGA_LEN ? 'Chapters' : n ? 'Continue' : 'Begin';
   $('storyProg').textContent = S.title;
@@ -10792,6 +11075,7 @@ function drawChampion(g, now) {
   const pv = champPv, cv = pv.cv;
   sizeCanvas(cv);
   if (!pv.p || pv.p.c !== g.saga.hero) resetPv(pv, g.saga.hero);
+  pv.p.look = g.saga.look;
   const c = cv.getContext('2d'), cw = cv.width, chh = cv.height, s = chh / 190, was = [g.phase, g.pt];
   c.setTransform(1, 0, 0, 1, 0, 0);
   c.clearRect(0, 0, cw, chh);
@@ -11310,9 +11594,10 @@ function sagaProgress() {
   try { return JSON.parse(localStorage.getItem('bz_saga_v1')) || {}; } catch (e) { return {}; }
 }
 function sagaSave(id, n, force) {
-  const P = sagaProgress();
+  const P = sagaProgress(), done = Math.max(P[id] | 0, n) >= SAGA_LEN;
   P[id] = force ? n : Math.max(P[id] | 0, n);
   try { localStorage.setItem('bz_saga_v1', JSON.stringify(P)); } catch (e) { /* private mode */ }
+  if (done) setColour(id, colours[id] | 1);
 }
 const sagaNext = id => Math.min(SAGA_LEN - 1, sagaProgress()[id] | 0);
 
@@ -11440,6 +11725,11 @@ function showSagaResult(g, won, mw) {
   $('resultTitle').textContent = title;
   $('resultSub').textContent = sub;
   $('resultStats').innerHTML = '';
+  /* the first time: the hero on the plate tries the second colours on */
+  const fresh = won && last && !(colours[S.hero] & 4);
+  if (fresh) setColour(S.hero, colours[S.hero] | 5);
+  S.look = fresh ? 1 : wearing(S.hero);
+  $('resultColour').classList.toggle('hidden', !fresh);
   $('resultNext').classList.toggle('hidden', !won || last);
   $('resultRetry').classList.toggle('hidden', won);
   $('resultEasy').classList.toggle('hidden', won || g.ai.lvl === 'easy');

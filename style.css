@@ -1741,6 +1741,7 @@ img.flag {
 #heroes[data-mode="cpu"] .act-cpu,
 #heroes[data-mode="story"] .act-story,
 #heroes[data-mode="tutorial"] .act-tutorial,
+#heroes[data-mode="training"] .act-training,
 #heroes[data-mode="browse"] .act-browse { display: flex; }
 /* on the night bar a plain plate needs a lighter fill to show */
 .act > button,
@@ -2221,6 +2222,93 @@ body.touch #winUi button:not(:active) { background: rgba(246, 236, 208, 0.1); }
   .stepper #foeName, .stepper .val { font-size: 14px; }
   .act-cpu .cpu-level button { padding: 0 7px; }
   .act-cpu .go { min-width: 0; width: 120px; }
+}
+
+/* ---------- training room: the SETTINGS button mirrors EXIT, the panel looks like the options ---------- */
+#trainBtn {
+  position: absolute;
+  z-index: 30;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  height: calc(28px + env(safe-area-inset-bottom));
+  padding: 0 18px env(safe-area-inset-bottom);
+  gap: 6px;
+  font-size: 14px;
+  clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 100%, 0 100%);
+}
+#trainBtn:active { transform: translateX(-50%); }
+#trainBtn.hidden { display: none; }
+#trainBtn kbd { font-size: 12px; border-bottom-width: 2px; }
+body.touch #trainBtn { height: calc(38px + env(safe-area-inset-bottom)); font-size: 16px; }
+body.touch #trainBtn kbd { display: none; }
+#trainUi {
+  z-index: 44;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  background: linear-gradient(90deg, rgba(14, 10, 8, 0.95) 0%, rgba(14, 10, 8, 0.88) 40%, rgba(14, 10, 8, 0.42) 66%, rgba(14, 10, 8, 0.2) 100%);
+}
+#trainUi.hidden,
+#trainUi .hidden { display: none; }
+#trainUi h2 {
+  margin: 0 0 clamp(6px, 2vh, 18px);
+  font: italic 800 clamp(24px, 5.5vh, 44px)/1 var(--head);
+  text-transform: uppercase;
+  color: var(--gold);
+}
+#trainUi .rows { width: 440px; max-width: 100%; }
+#trainUi .rows button { height: 48px; font-size: 30px; }
+#trainUi b { width: 4.2em; font-weight: 800; text-align: center; color: var(--gold-hi); }
+#trainUi .tri { flex: none; width: 1em; font-size: 22px; text-align: center; color: var(--dim); }
+#trainUi .tri::before { display: inline-block; }
+#trainUi .tri.l { margin-left: auto; }
+#trainUi .cur .tri { color: var(--cream); }
+body.touch #trainUi h2 { margin-left: 22px; }
+@media (max-height: 470px) {
+  #home .rows { margin-top: 8px; }
+  #trainUi .rows { width: 360px; gap: 1px; }
+  #trainUi .rows button { height: 40px; font-size: 22px; }
+  #trainUi .tri { font-size: 18px; }
+}
+/* very low phones: seven rows still have to fit */
+@media (max-height: 365px) {
+  body.touch #homeMenu button { height: calc((100vh - 90px) / 7); }
+  #trainUi .rows button { height: calc((100vh - 62px) / 7); }
+}
+/* the only stepper without a screen full of others: it keeps its label on a phone */
+.act-training #dumStep { width: 250px; padding-left: 14px; }
+.act-training #dumStep .bar-label { display: block; }
+
+/* ---------- second colours: two swatches, the locked one behind a padlock ---------- */
+#colourBtn { align-self: flex-start; height: 44px; gap: 10px; padding: 0 26px 0 14px; }
+#colourBtn .sw { position: relative; flex: none; width: 34px; height: 20px; transform: skewX(-12deg); box-shadow: 0 0 0 2px var(--night); }
+#colourBtn .sw.on { box-shadow: 0 0 0 2px var(--night), 0 0 0 4px var(--gold-hi); }
+#colourBtn small { display: none; font: 600 18px/1 var(--head); letter-spacing: 0; text-transform: none; color: var(--cream); }
+#colourBtn:disabled { opacity: 1; padding: 0; background: none; clip-path: none; pointer-events: none; }
+#colourBtn:disabled small { display: block; }
+#colourBtn:disabled .sw + .sw { box-shadow: 0 0 0 2px var(--night), inset 0 0 0 20px rgba(14, 10, 8, 0.55); }
+#colourBtn:disabled .sw + .sw::before,
+#colourBtn:disabled .sw + .sw::after { content: ""; position: absolute; left: 50%; transform: translateX(-50%) skewX(12deg); box-sizing: border-box; }
+#colourBtn:disabled .sw + .sw::before { top: 3px; width: 8px; height: 9px; border: 2px solid #fff; border-radius: 4px 4px 0 0; }
+#colourBtn:disabled .sw + .sw::after { top: 9px; width: 12px; height: 8px; background: #fff; }
+#resultColour { margin: -14px 0 24px; font: 700 22px/1.2 var(--head); color: var(--gold-hi); }
+#resultColour.hidden { display: none; }
+@media (max-height: 470px) {
+  #colourBtn { height: 40px; gap: 8px; }
+  #colourBtn small { font-size: 15px; }
+  #colourBtn .sw { width: 28px; }
+  #resultColour { margin: -8px 0 12px; font-size: 15px; }
+}
+/* very low phones: the hero's one-line plan gives its place to the colours */
+@media (max-height: 350px) {
+  #charInfo .info-main { gap: 2px; }
+  #infoDesc { display: none; }
+  #colourBtn { height: 34px; }
+  #colourBtn:disabled .bar-label,
+  #colourBtn:disabled .sw.on { display: none; }
+  #colourBtn:disabled { margin-left: 4px; }
+  #colourBtn small { font-size: 14px; }
 }
 
 /* ---------- the cursor (last, so it wins over every plate above) ---------- */

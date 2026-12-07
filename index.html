@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,600;0,700;0,800;1,700;1,800;1,900&display=swap">
 
-  <link rel="stylesheet" href="style.css?v=84">
+  <link rel="stylesheet" href="style.css?v=85">
   <script src="https://unpkg.com/peerjs@1.5.1/dist/peerjs.min.js"></script>
 </head>
 <body>
@@ -48,6 +48,23 @@
       </div>
     </div>
     <button id="exitBtn" class="hidden" type="button">Exit</button>
+
+    <button id="trainBtn" class="hidden" type="button"><kbd>Enter</kbd>Settings</button>
+
+    <!-- training room settings: the fight waits while they are open -->
+    <div id="trainUi" class="screen hidden">
+      <h2>Settings</h2>
+      <div class="rows">
+        <button type="button" data-tr="dummy" data-nav>Dummy <i class="tri l"></i><b></b><i class="tri"></i></button>
+        <button type="button" data-tr="attack" data-nav>Attack <i class="tri l"></i><b></b><i class="tri"></i></button>
+        <button type="button" data-tr="level" data-nav>Level <i class="tri l"></i><b></b><i class="tri"></i></button>
+        <button type="button" data-tr="exec" data-nav>Executions <i class="tri l"></i><b></b><i class="tri"></i></button>
+        <button type="button" data-tr="gauge" data-nav>Special gauge <i class="tri l"></i><b></b><i class="tri"></i></button>
+        <button id="trainReset" type="button" data-nav>Reset positions</button>
+        <button id="trainHero" type="button" data-nav>Change hero</button>
+        <button id="trainBack" type="button" data-nav>Back</button>
+      </div>
+    </div>
 
     <!-- loading screen -->
     <section id="loading" class="screen">
@@ -74,6 +91,7 @@
           <button id="mCpu" type="button" data-nav>Versus CPU</button>
           <button id="mStory" type="button" data-nav>Story</button>
           <button id="mTutorial" type="button" data-nav>Tutorial</button>
+          <button id="mTraining" type="button" data-nav>Training</button>
           <button id="mHeroes" type="button" data-nav>Heroes</button>
           <button id="mHow" class="quiet" type="button" data-nav>Controls</button>
           <button id="mOptions" class="quiet" type="button" data-nav>Options</button>
@@ -111,6 +129,7 @@
           <div id="infoName"></div>
           <div class="info-land"><img id="infoFlag" class="flag" alt=""><span id="infoCountry"></span></div>
           <div id="infoDesc"></div>
+          <button id="colourBtn" type="button" data-nav><span class="bar-label">Colour</span><i class="sw"></i><i class="sw"></i><small>Win the story to unlock</small></button>
         </div>
         <div class="info-side">
           <div id="infoStats"></div>
@@ -157,6 +176,15 @@
         </div>
         <div class="act act-tutorial">
           <button id="tutorialBtn" class="go primary" type="button" data-nav>Start</button>
+        </div>
+        <div class="act act-training">
+          <div class="stepper" id="dumStep" role="group" aria-label="Dummy" tabindex="0" data-nav>
+            <span class="bar-label">Dummy</span>
+            <button class="tri l" type="button" tabindex="-1" aria-label="Previous dummy"></button>
+            <button class="val" type="button" tabindex="-1" aria-live="polite"></button>
+            <button class="tri r" type="button" tabindex="-1" aria-label="Next dummy"></button>
+          </div>
+          <button id="trainGo" class="go primary" type="button" data-nav>Start</button>
         </div>
         <div class="act act-browse">
           <button id="browseStory" type="button" data-nav>Story</button>
@@ -210,6 +238,7 @@
       <div class="band">
         <h2 id="resultTitle"></h2>
         <p id="resultSub"></p>
+        <p id="resultColour" class="hidden">New colour unlocked. Choose it on the hero screen.</p>
         <div id="resultStats"></div>
         <div class="result-actions">
           <button id="resultNext" class="primary" type="button" data-nav>Next chapter</button>
@@ -312,6 +341,6 @@
     </div>
   </div>
 
-  <script src="script.js?v=84"></script>
+  <script src="script.js?v=85"></script>
 </body>
 </html>
