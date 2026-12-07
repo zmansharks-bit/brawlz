@@ -3548,6 +3548,7 @@ function techBreak(p, opp, clash) {
 }
 
 function connectGrab(p, opp, down) {
+  if (p.x1) down = false; /* the second execution is still locked */
   const dazed = opp.dz > 0 && opp.st === ST.HIT, fin = !!opp.fin, shadow = p.sm > 0 && !fin;
   const C = capeOf(opp);
   if (C && opp.af < C.miss) p.stl = 2; /* hands full of cape: no breaking free */
@@ -3792,7 +3793,7 @@ const SCN = {
       hits: [[18, 0.25, 'bam'], [28, 0.25, 'bam']], end: [42, 11, -6, 'bam'] },
   },
 };
-/* ----------------------------- executions: two for every hero (D, down + D) -----------------------------
+/* ----------------------------- executions: two for every hero (D, down + D). A player unlocks the second one half way through that hero's story -----------------------------
  * Same keys as the scenes above, plus:
  *   bk        room needed behind the attacker.  If there is no room in front the attacker swings the loser round and plays it the other way
  *   turn, vf  [t, 1 or -1] which way the attacker / the loser looks (1 = at each other)
@@ -7136,7 +7137,7 @@ function onHostData(d) {
       const clientChar = CHAR[d.c] ? d.c : CHARACTERS[0].id;
       if (!game) {
         createGame({ mode: 'host', me: 0, chars: [selectedChar, clientChar], code: net.code, arena: mapPick });
-        game.players[1].look = d.k === 1 ? 1 : 0;
+        game.players[1].look = d.k === 1 ? 1 : 0; game.players[1].x1 = d.x === 1 ? 0 : 1;
         enterGame();
       }
       netSend({ t: 'init', chars: [game.players[0].c, game.players[1].c], arena: bgThemeId, k: game.players.map(p => p.look | 0) });
@@ -7195,7 +7196,7 @@ function joinRoom() {
     });
     conn.on('open', () => {
       lobbyMsg('Connected.');
-      conn.send({ t: 'hello', c: selectedChar, v: 1, k: wearing(selectedChar) }); /* k: the second colours (1) or not */
+      conn.send({ t: 'hello', c: selectedChar, v: 1, k: wearing(selectedChar), x: execWon(selectedChar) ? 1 : 0 }); /* k: the second colours (1) or not. x: the second execution is unlocked */
     });
     conn.on('data', onClientData);
     conn.on('close', () => { if (net.conn === conn) { if (game) onDisconnect('Connection lost.'); else fail('Connection lost. Join again.'); } });
@@ -16863,7 +16864,7 @@ let wakeLock = null;
 async function enterGame() {
   if (window.godWarm) setTimeout(godWarm, 60);
   const own = game && game.players[game.me];
-  if (own) own.look = wearing(own.c);
+  if (own) { own.look = wearing(own.c); own.x1 = game.train || execWon(own.c) ? 0 : 1; } /* training has every execution open */
   clearFx();
   acc = 0;
   showScreen('game');
@@ -16932,7 +16933,7 @@ function resetPv(pv, id) {
 const stagePv = { cv: $('heroStage') }, sagaPv = { cv: $('sagaCanvas') }, guidePv = { cv: $('guideCanvas') }, champPv = { cv: $('champCanvas') }, homeA = {}, homeB = {};
 
 /* ----------------------------- second colours -----------------------------
- * One number per hero, kept on this device: 1 unlocked + 2 worn + 4 the unlock has been shown.
+ * One number per hero, kept on this device: 1 unlocked + 2 worn + 4 the unlock has been shown + 8 the second execution is unlocked.
  * A story finished before this existed counts too, and starting a story over takes nothing away. */
 let colours = {};
 try {
@@ -16940,6 +16941,8 @@ try {
   if (v && typeof v === 'object' && !Array.isArray(v)) colours = v;
 } catch (e) { /* private mode */ }
 const colourWon = id => !!(colours[id] & 1) || (sagaProgress()[id] | 0) >= SAGA_LEN;
+const EXEC_AT = 3; /* story chapters to win for the second execution */
+const execWon = id => !!(colours[id] & 8) || colourWon(id) || (sagaProgress()[id] | 0) >= EXEC_AT;
 const wearing = id => (colours[id] & 2 && colourWon(id) ? 1 : 0);
 function setColour(id, bits) {
   colours[id] = bits;
@@ -18088,6 +18091,7 @@ function sagaSave(id, n, force) {
   const P = sagaProgress(), done = Math.max(P[id] | 0, n) >= SAGA_LEN;
   P[id] = force ? n : Math.max(P[id] | 0, n);
   try { localStorage.setItem('bz_saga_v1', JSON.stringify(P)); } catch (e) { /* private mode */ }
+  if (n >= EXEC_AT) setColour(id, colours[id] | 8);
   if (done) setColour(id, colours[id] | 1);
 }
 const sagaNext = id => Math.min(SAGA_LEN - 1, sagaProgress()[id] | 0);
@@ -18110,7 +18114,7 @@ function buildSaga() {
   S.fights.forEach((f, i) => {
     const foe = CHAR[f.foe], li = document.createElement('li');
     li.className = i < n ? 'done' : i === n ? 'next' : 'locked';
-    const state = i < n ? 'Won' : i === n ? AI_LEVELS[SAGA_LEVELS[i]].label : i === SAGA_LEN - 2 ? 'Rival' : i === SAGA_LEN - 1 ? 'Final' : '';
+    const state = i < n ? 'Won' : i === n ? AI_LEVELS[SAGA_LEVELS[i]].label : i === EXEC_AT - 1 && !execWon(id) ? 'New execution' : i === SAGA_LEN - 2 ? 'Rival' : i === SAGA_LEN - 1 ? 'Final' : '';
     li.innerHTML = `<span class="no">${ROMAN[i]}</span><img class="flag" alt="" src="${flagURL(foe.flag)}"><span class="nm">${foe.name}</span>`
       + `<span class="ti">${f.name}</span><span class="state">${state}</span>`;
     if (i <= n) {
@@ -18180,7 +18184,9 @@ function sagaMatchEnd(g, mw) {
   matchDone();
   const D = SAGA[S.hero], f = D.fights[S.i], last = S.i === SAGA_LEN - 1;
   if (mw !== 0) { showSagaResult(g, false, mw); return; }
+  S.exec = !execWon(S.hero);
   sagaSave(S.hero, S.i + 1);
+  S.exec = S.exec && execWon(S.hero); /* this win unlocked it */
   const lines = f.post.slice();
   if (last) for (const t of D.end) lines.push(['', t]);
   showTalk(lines, () => showSagaResult(g, true, mw));
@@ -18221,7 +18227,8 @@ function showSagaResult(g, won, mw) {
   const fresh = won && last && !(colours[S.hero] & 4);
   if (fresh) setColour(S.hero, colours[S.hero] | 5);
   S.look = fresh ? 1 : wearing(S.hero);
-  $('resultColour').classList.toggle('hidden', !fresh);
+  $('resultColour').textContent = fresh ? 'New colour unlocked. Choose it on the hero screen.' : `New execution unlocked: ${EXEC[S.hero][1].name}. Hold Down when you grab to finish.`;
+  $('resultColour').classList.toggle('hidden', !fresh && !(won && S.exec));
   $('resultNext').classList.toggle('hidden', !won || last);
   $('resultRetry').classList.toggle('hidden', won);
   $('storyResult').classList.toggle('champion', won && last);

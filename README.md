@@ -79,7 +79,7 @@ On phones and tablets a touch pad appears: a floating stick on the left and atta
 - **Launcher:** `↓` + `S` pops the opponent into the air. Keep pressing `A` to juggle: they float at first and fall faster with every hit. It is the only attack that launches, and it recovers slowly, so a launcher that misses or is blocked can be punished.
 - **Special:** hits given, taken and blocked fill the gauge, faster the more hurt you are. Each class fills it quicker with its own kind of hit: Ranged with shots, Heavy Hitters with heavies, Grapplers with grabs, Skirmishers with follow-up hits, Brawlers by hitting back after a block. A full gauge unlocks the hero's special, which opens with a cut-in. Pressed right after `S` or toward + `S` lands, it connects.
 - **Signature feat:** every hero has a feat of their own (for example, three hits with the crowd's arrows or catapult for the Centurion). Doing it three times fills the special gauge at once.
-- **Execution:** win a round with a heavy attack and the loser is left open for a finisher with `D` or `↓` + `D`. Every hero has two of their own.
+- **Execution:** win a round with a heavy attack and the loser is left open for a finisher with `D` or `↓` + `D`. Every hero has two of their own. The second one opens when you win chapter III of that hero's story; Training always has both.
 - **Win screen:** when a match ends, the winner does their own victory move and you choose Rematch, Change hero or Main menu. Nothing restarts by itself.
 
 ## Heroes
