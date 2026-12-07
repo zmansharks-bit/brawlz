@@ -32,9 +32,10 @@ On the first visit a short intro trailer plays after the loading screen. Skip it
 | Parting cut | away + `A` |
 | Low poke | `↓` + `A` |
 | Charge | toward + `S` |
-| Step back and strike, or a projectile | away + `S` |
+| Hero trick (different for every hero) | away + `S` |
 | Launcher | `↓` + `S` |
 | Air attacks | `↑` then `A` or `S` |
+| Air grab (Grapplers only) | `↑` then `D` |
 | Grab, or feint during a heavy wind-up | `D` |
 | Feint, then grab | `S`, `D`, `D` |
 | Feint, then low | `S`, `D`, then `↓` + `A` |
@@ -48,15 +49,23 @@ On phones and tablets a touch pad appears: a floating stick on the left and atta
 
 - **Block** by holding away from your opponent. **Overhead** attacks must be blocked standing, **low** attacks crouching, and **high** attacks can be ducked.
 - **Arrows change attacks.** Hold toward, away or down when you press `A` or `S`. After a block, `A` and `S` give the plain attack while you keep holding away; let go and press away again for the away move.
+- **Hero tricks:** away + `S`.
+  - Shinobi: flips over you and cuts from behind. Block the other way.
+  - Medjay: cannot be hit while the air ripples, then cuts back in. Wait and block.
+  - Highlander: takes one hit and answers with a bigger one. Grab him, or block.
+  - Halberdier: holds out the point, which hits harder if you jump or charge onto it. Stay back or block.
+  - Berserker: throws an axe on a cord and pulls you in. Duck, block or jump.
+  - Enforcer, Reveler, Deadeye and Centurion: a puck, an amphora, an arrow, and archers in the crowd.
 - **Charge:** toward + `S`. If it is blocked, you still move first.
 - **Perfect parry:** tap away once, just before the hit. The attacker is left dazed, and a grab on a dazed fighter becomes a punish.
 - **Feints:** `D` during the wind-up of a heavy calls it off. Then `D` again grabs at once and `↓` + `A` goes low at once. A feinted low that lands can be followed with `A`.
-- **Red attacks** cannot be blocked or parried. The attacker glows, then flashes red with the word DODGE: jump or dash, you have half a second. `A`, `A`, `S` is a red finisher once the second hit has touched them. The Berserker's and the Reveler's roars are red too.
+- **Red attacks** cannot be blocked or parried. The attacker glows, then flashes red with the word DODGE: jump or dash, you have half a second. `A`, `A`, `S` is a red finisher once the second hit has touched them. The Berserker's and the Reveler's roars and the Centurion's catapult are red too.
 - **Markers:** one dark arrow is a light attack, two amber arrows a heavy.
-- **Grabs** beat blocking. Press `D` early to break free. After a grab, press `D` to strike or hold `←` / `→` to throw.
+- **Rings on the sand** show where the Centurion's arrows or catapult stone will land. Step out of an amber ring or block. Jump or dash out of a red one.
+- **Grabs** beat blocking. Press `D` early to break free. After a grab, press `D` to strike or hold `←` / `→` to throw. Grapplers can also catch a jumping opponent: `D` in the air.
 - **Launcher:** `↓` + `S` pops the opponent into the air. Keep pressing `A` to juggle: they float at first and fall faster with every hit. It is the only attack that launches, and it recovers slowly, so a launcher that misses or is blocked can be punished.
 - **Special:** hits given, taken and blocked fill the gauge. A full gauge unlocks the hero's special, which opens with a cut-in. Pressed right after `S` or toward + `S` lands, it connects.
-- **Signature feat:** every hero has a feat of their own (for example, three perfect parries for the Centurion). Doing it three times fills the special gauge at once.
+- **Signature feat:** every hero has a feat of their own (for example, three hits with the crowd's arrows or catapult for the Centurion). Doing it three times fills the special gauge at once.
 - **Execution:** win a round with a heavy attack and the loser is left open for a finisher with `D` or `↓` + `D`. Every hero has two of their own.
 - **Win screen:** when a match ends, the winner does their own victory move and you choose Rematch, Change hero or Main menu. Nothing restarts by itself.
 
@@ -77,8 +86,8 @@ On phones and tablets a touch pad appears: a floating stick on the left and atta
 Factions share a perk:
 
 - **Heavy Hitters:** slow on their feet, the slowest attacks and the biggest hits. A hit does not stop the end of a big swing, and throws slam opponents into the arena wall and leave them dazed.
-- **Grapplers:** faster, longer grabs that are harder to break, and throws and grab strikes that hurt more.
-- **Ranged:** away + heavy launches a projectile.
+- **Grapplers:** faster, longer grabs that are harder to break, and throws and grab strikes that hurt more. The only ones who can grab in the air.
+- **Ranged:** away + heavy reaches across the arena. The Deadeye shoots, the Centurion has archers in the crowd do it.
 - **Skirmishers:** the quickest attacks, short reach, and dashes that recharge fast.
 
 ## Playing online

@@ -1858,7 +1858,7 @@ img.flag {
 .ctl-cols li {
   display: flex;
   align-items: center;
-  min-height: clamp(36px, 6.4vh, 60px);
+  min-height: clamp(36px, 5.6vh, 60px);
   padding: 3px 0;
 }
 /* the same plates as the story chapters; together they fill the page */
@@ -1903,7 +1903,7 @@ body.touch .ctl-top { display: none; }
 .ctl-move .d ~ span:not(.down) { margin: 0 0 0 8px; }
 .ctl-move .up + kbd + span { grid-column: 1; }
 .ctl-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 48px; }
-.ctl-cols li { min-height: clamp(32px, 4.4vh, 50px); padding: 1px 0; white-space: nowrap; }
+.ctl-cols li { min-height: clamp(30px, 4vh, 50px); padding: 1px 0; white-space: nowrap; }
 .ctl-cols b { flex: 0 0 170px; }
 .ctl-cols span { color: var(--dim); }
 .ctl-marks { display: flex; flex-wrap: wrap; gap: 4px 48px; padding-top: 10px !important; font-size: 20px; }
