@@ -3590,7 +3590,7 @@ function knockDown(def, vx, vy) {
 /* a grab is a high move: it goes over a crouching fighter, blocking or not */
 const ducksGrab = o => !!o.cr && o.g && o.hit <= 0 && !o.fin && !(o.dz > 0);
 function grabReach(p, opp) {
-  if (opp.st === ST.KO || opp.st === ST.DOWN || opp.st === ST.HELD || !opp.g || opp.mount || (game.frame < opp.ngb && !opp.fin)) return false;
+  if (opp.st === ST.KO || opp.st === ST.DOWN || opp.st === ST.HELD || !opp.g || opp.mount || ((opp.sl || game.frame < opp.ngb) && !opp.fin)) return false;
   if (opp.inv > 0 && !opp.fin) return false;
   if (opp.st === ST.HIT && !(opp.dz > 0) && !opp.fin) return false; /* no grabbing someone who is reeling from a hit */
   const far = opp.fin || opp.dz > 0;
