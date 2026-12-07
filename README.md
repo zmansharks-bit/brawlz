@@ -1,6 +1,6 @@
 # Brawlz · Arena of Nations
 
-A real-time 1v1 stickman fighting game that runs in the browser. Eleven heroes from eleven countries meet in a Roman arena. Play a friend online with a room code, fight the CPU, or play a six-chapter story for every hero.
+A real-time 1v1 stickman fighting game that runs in the browser. Ten heroes from ten countries meet in a Roman arena. Play a friend online with a room code, fight the CPU, or play a six-chapter story for every hero.
 
 There is nothing to install and no build step: the game is one HTML page, one stylesheet and one script. Every fighter, weapon, flag and arena is drawn in code on a canvas, and the music is made in code with Web Audio. The fight and crowd sounds are short public domain recordings, with sounds made in code behind them. The repository holds no image files.
 
@@ -62,11 +62,10 @@ On phones and tablets a touch pad appears: a floating stick on the left and atta
   - Shinobi: flips over you and cuts from behind. Block the other way.
   - Medjay: cannot be hit while the air ripples, then cuts back in. Wait and block.
   - Highlander: takes one hit and answers with a bigger one. Grab him, or block.
-  - Halberdier: holds out the point, which hits harder if you jump or charge onto it. Stay back or block.
   - Berserker: throws an axe on a cord, pulls you in and stuns you for one light. Duck, block or jump.
   - Matador: holds out a cape. Hit it and he cuts you, grab him and he cannot break free, or wait until it drops.
   - Enforcer, Reveler, Deadeye, Calavera and Centurion: a puck, an amphora, an arrow, a dart, and archers in the crowd.
-- **The Shinobi's smoke bomb:** his special hides him for 6 seconds. Two attacks that land do extra damage and end it. Or he can grab: two more shinobi stab you and leave their swords in, which costs a little more health for 6 seconds. Duck or jump the grab, because you cannot break free of it. Watch for the sand he kicks up: any hit ends the smoke at once.
+- **The Shinobi's smoke bomb:** his special makes him invisible to the other player for 6 seconds, even while he swings. Only a small trail of sand at his feet gives him away. Two attacks that land do extra damage and end it. Or he can grab: two more shinobi stab you and leave their swords in, which costs a little more health for 6 seconds. Duck or jump the grab, because you cannot break free of it. Any hit ends the smoke at once.
 - **The Calavera's ghost:** his special calls a ghost with 20 health that fights in front of him for 7 seconds. While it is out, every `A` or `S` from range is a dart from him and a blow from the ghost. It copies the arrow you hold, too. To get past it, jump over it and stay close to him, dash through it once it has been out for a second, or hit it until it is gone. A grab or a parry takes half its health.
 - **Charge:** toward + `S`. If it is blocked, you still move first.
 - **Perfect parry:** tap away once, just before the hit. A parried light leaves them dazed, with time for a heavy or a punish grab. A parried heavy or special only stuns them long enough for one light.
@@ -87,7 +86,6 @@ On phones and tablets a touch pad appears: a floating stick on the left and atta
 | Hero | Country | Weapon | Faction | Style |
 | --- | --- | --- | --- | --- |
 | Highlander | Scotland | Lochaber Axe | Heavy Hitters | Bruiser |
-| Halberdier | Switzerland | Halberd | Heavy Hitters | Guard breaker |
 | Enforcer | Canada | Hockey Stick | Heavy Hitters | Rough and tough |
 | Berserker | Norway | Twin Hand Axes | Grapplers | Axes and grabs |
 | Reveler | Greece | Cestus (bound fists) | Grapplers | Drunk bar fighter |
@@ -100,7 +98,7 @@ On phones and tablets a touch pad appears: a floating stick on the left and atta
 
 Factions share a perk:
 
-- **Heavy Hitters:** slow on their feet, the slowest attacks and the biggest hits. A hit does not stop the end of a big swing, and throws slam opponents into the arena wall and leave them dazed.
+- **Heavy Hitters:** slow on their feet, the slowest attacks and the biggest hits. A hit does not stop the end of a big swing.
 - **Grapplers:** faster, longer grabs that are harder to break, and throws and grab strikes that hurt more. The only ones who can grab in the air.
 - **Ranged:** away + heavy reaches across the arena. The Deadeye shoots, the Calavera throws a dart, the Centurion has archers in the crowd do it.
 - **Skirmishers:** the quickest attacks, short reach, and dashes that recharge fast.
@@ -144,7 +142,7 @@ The engine underneath Brawlz is that project's work: the canvas stickman drawing
 Changes made in this fork (2026):
 
 - Renamed to Brawlz and restyled as a Roman arena; all text in English.
-- Eleven heroes representing eleven countries, grouped into five factions, including three new fighters: the Enforcer, the Matador and the Calavera.
+- Ten heroes representing ten countries, grouped into five factions, including three new fighters: the Enforcer, the Matador and the Calavera.
 - Duel mechanics: blocking heights, perfect parries, grabs with strikes and throws, punishes, a launcher and air juggles, signature feats, special cut-ins, executions, a win screen with a victory move for every hero, best of five, no stamina bar.
 - A loading screen, an intro trailer, a main menu, a hero roster with move lists, CPU difficulty levels, a tutorial and a six-chapter story for every hero.
 - A separate online room prefix, so Brawlz rooms never mix with rooms of the original game. Uploading scores to a global ranking is disabled.

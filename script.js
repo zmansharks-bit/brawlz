@@ -14,7 +14,7 @@ const W = 960, H = 540, GROUND = 462;
 const TICK_MS = 1000 / 60;
 /* the fight runs a little slower than the screen refresh so moves are easier to read and react to */
 const GAME_SPEED = 0.8, SIM_MS = TICK_MS / GAME_SPEED;
-const PEER_PREFIX = 'brawlz-duel-v12-';
+const PEER_PREFIX = 'brawlz-duel-v13-';
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const BASE_HP = 150;
 const GRAVITY = 0.8, MOVE_SPEED = 4.6, JUMP_V = 15.5;
@@ -313,7 +313,7 @@ const CHARACTERS = [
   },
   {
     id: 'enforcer', name: 'Enforcer', weapon: 'stick', weaponName: 'Hockey Stick',
-    desc: 'Shoves, trips and body checks · slides a puck along the ground · throws slam you into the wall',
+    desc: 'Shoves, trips and body checks · slides a puck along the ground · throws you a long way',
     hp: 1.04, speed: 0.95, jump: 0.98, body: '#c8102e', accent: '#f4f4f0', fx: '#e63946',
     stats: { HP: 3, Speed: 2, Power: 4, 'Atk Spd': 2, Reach: 3 },
     idle: { main: [16, 26, 1.0], off: [0, 0, 0], lean: 0.04 },
@@ -764,7 +764,7 @@ function retime(src, pre, post = 0) {
  * their own heavy (n3), and a trait; some also have a back+heavy projectile. The numbers are in MOVESET. */
 /* Factions: a shared perk for each group of fighters. */
 const FACS = {
-  heavy: { name: 'Heavy Hitters', fill: [1.1, 0.5], perk: 'Slow on their feet, slowest attacks, biggest hits. Near the end of a big swing, a hit will not stop them. Throws slam into the wall.' },
+  heavy: { name: 'Heavy Hitters', fill: [1.1, 0.5], perk: 'Slow on their feet, slowest attacks, biggest hits. Near the end of a big swing, a hit will not stop them.' },
   grappler: { name: 'Grapplers', fill: [2, 0.5], perk: 'Faster, stronger grabs that are harder to break. The only ones who grab in the air.' },
   ranged: { name: 'Ranged', fill: [1, 0.5], perk: 'Away + heavy reaches across the arena.' },
   skirmisher: { name: 'Skirmishers', fill: [0.9, 0.5], perk: 'Quickest attacks. Short reach. Dashes recharge fast.' },
@@ -1490,7 +1490,7 @@ const MOVESET = {
       legs: [[7, 16, 0, -30, 0], [19, 18, 0, -34, 0], [24, 30, 0, -40, -8], [29, 22, 0, -8, 0], [33, 36, 0, -12, 0], [46, 34, 0, -16, 0]], dip: [[7, 14], [19, 18], [33, 18], [46, 14]],
       main: [[8, 8, 0, 2.3], [19, 2, 2, 2.7], [27, -10, 10, 2.9], [33, -14, 12, 3.0], [46, -12, 12, 2.9]],
       lean: [[7, 0.3], [19, 0.36], [26, 0.1], [33, -0.42], [46, -0.34]],
-      hits: [{ from: 33, to: 38, arm: 'body', dmg: 11, kb: 15, up: 0, slam: 40 }],
+      hits: [{ from: 33, to: 38, arm: 'body', dmg: 11, kb: 15, up: 0 }],
     } },
     /* lays the blade flat under them and flips it, like a pass over a stick */
     la: { t: 28, dmg: 8, from: {
@@ -1940,6 +1940,10 @@ for (const ch of [...CHARACTERS, ...SOLDIERS]) {
   if (!ch.guard.off) ch.guard.off = ch.idle.off;
   CHAR[ch.id] = ch;
 }
+/* out of the game for now: the Halberdier keeps his data, but nobody can pick or meet him */
+const BENCHED = ['lubu'];
+CHARACTERS.splice(0, CHARACTERS.length, ...CHARACTERS.filter(ch => !BENCHED.includes(ch.id)));
+const inRoster = id => CHARACTERS.some(ch => ch.id === id);
 
 const MOVES = MOVE_PROP;
 /* sent over the network by index: only ever append */
@@ -2445,7 +2449,7 @@ function makePlayer(idx, charId) {
     wins: 0, ad: false, ljc: 0, lac: 0, ldc: 0, lsc: 0, luc: 0, bj: 0, ba: 0, bd: 0, bsp: 0, bu: 0, prevSeg: null,
     rx: 0, ry: GROUND, rz: 0, wp: 0, hpLag: maxHp, trails: {}, trailAf: -1, ghosts: [],
     mount: null, lootWep: null, jTap: 0, mountHit: null, mountTip: 0, drunk: 0, drunkRage: 0,
-    gp: 0, gt: 0, lgc: 0, bg: 0, cr: 0, thr: 0, fin: 0, ex: 0, rg: 0, lk: 0,
+    gp: 0, gt: 0, lgc: 0, bg: 0, cr: 0, fin: 0, ex: 0, rg: 0, lk: 0,
     sig: 0, lau: 0, jg: 0, ch: 0, gch: 0, lcn: 0, nfT: 0,
   };
   resetPlayer(p);
@@ -2463,11 +2467,11 @@ function resetPlayer(p) {
   p.ad = false; p.bj = p.ba = p.bd = p.bsp = p.bu = 0; p.prevSeg = null; p.trails = {}; p.trailAf = -1; p.ghosts.length = 0;
   p.mount = null; p.lootWep = null; p.jTap = 0; p.mountHit = null; p.mountTip = 0;
   p.drunk = 0; p.drunkRage = 0; p.bnc = 0; p.spin = 0;
-  p.gp = 0; p.gt = 0; p.bg = 0; p.cr = 0; p.thr = 0; p.fin = 0; p.rag = null; p.lau = 0; p.jg = 0; p.ch = 0; p.gch = 0; p.lcn = 0; p.ex = 0; p.rg = 0; p.lk = 0; p.ox = p.x; p.oy = p.y;
+  p.gp = 0; p.gt = 0; p.bg = 0; p.cr = 0; p.fin = 0; p.rag = null; p.lau = 0; p.jg = 0; p.ch = 0; p.gch = 0; p.lcn = 0; p.ex = 0; p.rg = 0; p.lk = 0; p.ox = p.x; p.oy = p.y;
   /* bad, bud: arrow of the saved A and S press. bkH, bkT: away still held since the last block, and for how long that counts.
    * airT: steps off the ground. offT: steps since away was last held. pw: parry window of the current tap, pf: free tap after block stun.
-   * tl: tail of a back dash. tc, cl, clT: this move touched, hit cleanly, and how long ago. ws1: already slammed into the wall in this combo. slm: if this push ends at a wall, the daze it gives */
-  p.bad = p.bud = 'n'; p.bkH = p.bkT = p.airT = p.pw = p.pf = p.tl = p.dbk = p.dsl = p.tc = p.cl = p.clT = p.ws1 = p.slm = p.chs = 0; p.offT = 99;
+   * tl: tail of a back dash. tc, cl, clT: this move touched, hit cleanly, and how long ago. */
+  p.bad = p.bud = 'n'; p.bkH = p.bkT = p.airT = p.pw = p.pf = p.tl = p.dbk = p.dsl = p.tc = p.cl = p.clT = p.chs = 0; p.offT = 99;
   /* bgn, pl: grab presses and a low still waiting for their heavy to start. fq, fn: a feint is queued, and what follows it ('grab', 'low').
    * fw: the two doors after a feint are open. fcd, nfe: heavies that cannot be feinted. cfl: this chain began with a feinted low, ffl: this is that low.
    * stl: this grab came out of a feint. rdz: the red attack this fighter dashed away from. spc: this special came out of a heavy */
@@ -2817,7 +2821,7 @@ function updatePlayer(p, inp, opp, ctrl) {
   } else if (p.st === ST.DOWN) {
     /* knocked down: lies there, cannot be hit, then gets back up */
     p.inv = Math.max(p.inv, 2); p.cr = 0;
-    if (p.g) { p.kt++; if (p.kt >= DOWN_FRAMES) { p.st = ST.IDLE; p.kt = 0; p.inv = 12; p.thr = 0; p.ws1 = 0; } }
+    if (p.g) { p.kt++; if (p.kt >= DOWN_FRAMES) { p.st = ST.IDLE; p.kt = 0; p.inv = 12; } }
   } else if (p.st === ST.GRAB) {
     p.cr = 0;
     updateGrab(p, inp, opp, dir, down);
@@ -2827,7 +2831,7 @@ function updatePlayer(p, inp, opp, ctrl) {
     if (p.tow > 0) { p.x += (p.towX - p.x) / p.tow--; p.vx = 0; } /* on the hook */
     if (p.lau && !p.g && p.hit < 2) p.hit = 2; /* launched: helpless until they land */
     if (p.hit === 0) {
-      p.st = p.g ? ST.IDLE : ST.AIR; p.ws1 = 0;
+      p.st = p.g ? ST.IDLE : ST.AIR;
       if (p.fin) knockOut(opp, p, -p.f * 2.5, -4); /* nobody executed them in time: they simply collapse */
     }
   } else if (p.bs > 0) {
@@ -2967,7 +2971,7 @@ function updatePlayer(p, inp, opp, ctrl) {
           const S1 = moveOf(p), at = S1.cancelAt, next = S1.hits.find(h => h.from >= at);
           p.spc = 1; p.af = at; p.f = toward; p.vx = 0;
           /* they reel on the spot until the first blow. An arrow needs a little longer to get there, and so does the stone */
-          opp.vx = opp.dz = opp.slm = 0; opp.hit = Math.max(opp.hit, (next ? next.from : firstActive(S1)) - at + (S1.fire ? 18 : 6) + (S1.call ? S1.call.life : 0));
+          opp.vx = opp.dz = 0; opp.hit = Math.max(opp.hit, (next ? next.from : firstActive(S1)) - at + (S1.fire ? 18 : 6) + (S1.call ? S1.call.life : 0));
         }
         p.nfT = game.frame + 48; /* pressing again while it starts is not a mistake */
         if (duel) game.hitstop = Math.max(game.hitstop, 34); /* the fight freezes for the cut-in */
@@ -3101,7 +3105,7 @@ function updatePlayer(p, inp, opp, ctrl) {
         /* a launched fighter lands flat on their back, then gets up */
         p.lau = 0; p.jg = 0;
         if (p.st === ST.HIT && p.hp > 0 && !p.fin) {
-          p.st = ST.DOWN; p.hit = 0; p.kt = 0; p.bnc = 1; p.thr = 0; p.ch = 0; p.vx *= 0.4;
+          p.st = ST.DOWN; p.hit = 0; p.kt = 0; p.bnc = 1; p.ch = 0; p.vx *= 0.4;
           emit({ k: 'thud', x: r1(p.x), y: GROUND, z: 0 });
           if (game && !game.story && p.idx < 2) sigGain(game.players[1 - p.idx], 'down');
         }
@@ -3121,18 +3125,6 @@ function updatePlayer(p, inp, opp, ctrl) {
     p.g = false;
   }
   p.airT = p.g ? 0 : p.airT + 1;
-  if (p.st === ST.DOWN && p.thr && !p.ws1 && !p.g && (p.x <= 24 || p.x >= W - 24) && Math.abs(p.vx) > 5) {
-    /* thrown into the edge of the arena: wall splat, left dazed and open to a punish */
-    p.x = clamp(p.x, 24, W - 24);
-    p.st = ST.HIT; p.hit = 56; p.dz = 56; p.thr = 0; p.ws1 = 1; /* one slam in a combo: a second is an ordinary knockdown */ p.vx = 0; p.vy = Math.min(p.vy, 0);
-    emit({ k: 'wall', x: r1(p.x), y: r1(p.y - 70), t: p.idx });
-  }
-  if (p.slm && (p.st !== ST.HIT || p.lau)) p.slm = 0;
-  if (p.slm && !p.ws1 && ((p.x <= 24 && p.vx < -2) || (p.x >= W - 24 && p.vx > 2))) {
-    /* checked into the wall by the Enforcer: dazed, long enough for a grab */
-    p.hit = p.dz = p.slm; p.slm = 0; p.ws1 = 1; p.vx = 0;
-    emit({ k: 'wall', x: r1(clamp(p.x, 24, W - 24)), y: r1(p.y - 70), t: p.idx });
-  }
   if (p.x < 24) { p.x = 24; if (p.vx < 0) p.vx = 0; }
   if (p.x > W - 24) { p.x = W - 24; if (p.vx > 0) p.vx = 0; }
   /* 말: 이동·대시 시 스태미나 소모 + 걸음 위상 */
@@ -3251,7 +3243,7 @@ function airGrabs(a, b) {
     emit({ k: 'grab', p: p.idx, t: o.idx, x: r1((p.x + o.x) / 2), y: r1(p.y - 84), m: 3, c: p.c });
   }
   for (const [p, o] of [[a, b], [b, a]]) {
-    if (p.ride && !riding(p)) { p.ride = 0; if (o.st === ST.HIT) knockDown(o, p.f * 3, -2, false); continue; }
+    if (p.ride && !riding(p)) { p.ride = 0; if (o.st === ST.HIT) knockDown(o, p.f * 3, -2); continue; }
     if (!riding(p)) continue;
     const mv = moveOf(p), gap = 56 * p.f;
     if (p.ride) {
@@ -3262,7 +3254,7 @@ function airGrabs(a, b) {
       p.ride = 0; o.y = GROUND; o.g = true;
       damage(p, o, { dmg: mv.dmg, kb: mv.slide, up: 0, flat: 1 }, { x: p.x + gap * 0.4, y: GROUND - 20 });
       if (o.st === ST.KO) continue;
-      knockDown(o, p.f * mv.slide, 0, false);
+      knockDown(o, p.f * mv.slide, 0);
       o.y = GROUND; o.g = true; o.bnc = 1; o.inv = 2;
       emit({ k: 'thud', x: r1(p.x), y: GROUND, z: 0 });
     } else if (o.st === ST.DOWN && p.af < 62) { p.x = clamp(o.x - gap, 24, W - 24); p.vx = 0; p.inv = Math.max(p.inv, 2); }
@@ -3282,7 +3274,7 @@ function slipRed(att, def) {
 function capeCatch(att, def) {
   const C = moveOf(def).cape, past = def.x - def.f * 62, room = past >= 24 && past <= W - 24, to = room ? past : def.x + def.f * 62;
   /* ch 0: the cut does its full damage, whatever combo this attacker was in before */
-  Object.assign(att, { af: -1, mv: 'n', st: ST.HIT, hit: 20, f: -def.f, vx: 0, vy: 0, df: 0, dz: 0, bs: 0, cr: 0, cw: 0, cs: -1, ch: 0, lau: 0, slm: 0, tl: 0, fw: 0, fq: 0, fn: '', spc: 0, inv: 0, prevSeg: null });
+  Object.assign(att, { af: -1, mv: 'n', st: ST.HIT, hit: 20, f: -def.f, vx: 0, vy: 0, df: 0, dz: 0, bs: 0, cr: 0, cw: 0, cs: -1, ch: 0, lau: 0, tl: 0, fw: 0, fq: 0, fn: '', spc: 0, inv: 0, prevSeg: null });
   att.tow = room || Math.abs(att.x - def.x) > 62 ? 10 : 0; att.towX = clamp(to, 24, W - 24); att.pas = room ? 1 : 0;
   def.af = C.ans; def.inv = Math.max(def.inv, C.cut - C.ans + 4); def.vx = 0;
   game.hitstop = Math.max(game.hitstop, 8);
@@ -3420,7 +3412,7 @@ function damage(att, def, h, pt) {
     def.vx = dir * h.kb;
     def.vy = -(h.up ?? 3);
     if (duelHit) {
-      def.dz = 0; def.slm = h.slam && def.hp > 0 ? h.slam : 0;
+      def.dz = 0;
       if (att.ffl && att.mv === 'lp' && def.ch === 1 && !h.proj) att.cs = 0; /* a feinted low that lands first goes on into chain hit 2 */
       if (def.lau && !def.g) {
         /* juggle: a launched fighter who is hit again pops back up, a little lower each time */
@@ -3456,7 +3448,7 @@ function damage(att, def, h, pt) {
     }
     def.g = def.vy >= 0 && def.g;
     def.st = ST.HIT;
-    if (h.trip && def.hp > 0 && !def.lau) knockDown(def, dir * 4, -6, false);
+    if (h.trip && def.hp > 0 && !def.lau) knockDown(def, dir * 4, -6);
   }
   if (def.x <= 34 || def.x >= W - 34) att.vx -= dir * h.kb * 0.7;
   const fin = att.af >= 0 && (moveOf(att).fin || att.mv === 's') ? 1 : 0;
@@ -3496,16 +3488,16 @@ function knockOut(att, def, vx, vy) {
   emit({ k: 'ko', t: def.idx, vx: r1(vx), vy: r1(vy) });
 }
 
-function knockDown(def, vx, vy, thrown) {
+function knockDown(def, vx, vy) {
   def.st = ST.DOWN; def.hit = 0; def.kt = 0; def.bnc = 0; def.g = false; def.af = -1; def.mv = 'n'; def.df = 0; def.cr = 0; def.dz = 0; def.gp = 0;
-  def.vx = vx; def.vy = vy; def.thr = thrown ? 1 : 0; def.y = Math.min(def.y, GROUND - 1);
+  def.vx = vx; def.vy = vy; def.y = Math.min(def.y, GROUND - 1);
   def.lau = 0; def.jg = 0; def.ch = 0;
   if (game && !game.story && def.idx < 2) sigGain(game.players[1 - def.idx], 'down');
 }
 
 /* ----------------------------- grabs, throws, punishes and executions -----------------------------
  * A grab beats a standing block and goes over a crouch. The grabbed fighter can break free by pressing grab early in the hold.
- * Forward throw sends them flying (into the arena edge = wall splat). Holding back throws them behind.
+ * Forward throw sends them flying. Holding back throws them behind.
  * Grabbing a dazed fighter is a lift-and-slam punish; grabbing a beaten ("finish") fighter is an execution. */
 /* a grab is a high move: it goes over a crouching fighter, blocking or not */
 const ducksGrab = o => !!o.cr && o.g && o.hit <= 0 && !o.fin && !(o.dz > 0);
@@ -4711,7 +4703,7 @@ function runScene(p, opp, gp, t) {
       const used = S.hits.reduce((n, h) => n + (h[1] || 0), 0);
       opp.st = ST.HIT;
       damage(p, opp, { dmg: Math.max(1, Math.round(total * (1 - used))), kb: 3, up: 0 }, { x: vx0, y: vy0 });
-      if (opp.st !== ST.KO) knockDown(opp, p.f * evx, evy, isHeavy(p) && Math.abs(evx) >= 9);
+      if (opp.st !== ST.KO) knockDown(opp, p.f * evx, evy);
     }
   }
   if (t >= S.len) { p.y = GROUND; p.g = true; endGrab(p); }
@@ -4845,7 +4837,7 @@ function updateGrab(p, inp, opp, dir, down) {
       opp.y = GROUND; opp.st = ST.HIT;
       damage(p, opp, { dmg: throwDmg(p, 10), kb: 13, up: 8 }, front);
       wallFinish(p, opp, p.f, 0);
-      if (opp.st !== ST.KO) knockDown(opp, p.f * 13, -8, isHeavy(p)); /* only Heavy Hitters wall-splat */
+      if (opp.st !== ST.KO) knockDown(opp, p.f * 13, -8);
     }
     if (t >= FWD_TOTAL) endGrab(p);
   } else if (gp === GP.BACK) {
@@ -4854,7 +4846,7 @@ function updateGrab(p, inp, opp, dir, down) {
       opp.y = GROUND - 4; opp.st = ST.HIT;
       damage(p, opp, { dmg: throwDmg(p, 10), kb: 5, up: 0 }, { x: opp.x, y: GROUND - 14 });
       wallFinish(p, opp, -p.f, 1);
-      if (opp.st !== ST.KO) knockDown(opp, -p.f * 12, -7, isHeavy(p));
+      if (opp.st !== ST.KO) knockDown(opp, -p.f * 12, -7);
     }
     if (t >= BACK_TOTAL) endGrab(p);
   } else if (sceneOf(p)) {
@@ -4866,7 +4858,7 @@ function updateGrab(p, inp, opp, dir, down) {
       opp.y = GROUND - 2; opp.st = ST.HIT;
       damage(p, opp, { dmg: 14, kb: 3, up: 0 }, { x: opp.x, y: GROUND - 12 });
       emit({ k: 'thud', x: r1(opp.x), y: GROUND, z: 0 });
-      if (opp.st !== ST.KO) knockDown(opp, p.f * 3, -5, false);
+      if (opp.st !== ST.KO) knockDown(opp, p.f * 3, -5);
     }
     if (t >= LIFT_TOTAL) endGrab(p);
   } else endGrab(p);
@@ -4927,7 +4919,7 @@ function grabAnim(p, style) {
 /* ----------------------------- the Shinobi's smoke -----------------------------
  * Hidden for `life` steps. Two swings that land lift it (each does `dmg` more), or one grab: that one cannot be broken, two more shinobi come and stab,
  * for `grab` damage, and their swords stay in for `stuck` steps and cost 1 health every `drip`. Being hit, parried or grabbed lifts it at once.
- * His own player sees him faintly. The other one sees a shimmer, the sand he kicks up, and more of him whenever he swings or reaches */
+ * His own player sees him. The other one sees only a small trail of sand at his feet, even while he swings, until a grab lands */
 const SMOKE = { life: 288, hits: 2, dmg: 4, grab: 28, stuck: 288, drip: 36 };
 /* nothing of him shows: he is not swinging, reaching or holding anybody */
 const unseenBy = p => p.sm > 0 && p.af < 0 && p.st !== ST.GRAB;
@@ -4986,7 +4978,7 @@ function callGhost(p, opp) {
   if (Math.abs(opp.x - x) < GHOST.push && ![ST.DOWN, ST.HELD, ST.KO].includes(opp.st) && !opp.fin && !(opp.st === ST.ATK && moveOf(opp).ghost)) {
     ox = clamp(x + d * GHOST.push, 24, W - 24);
     if (opp.st === ST.GRAB) dropGrab(opp);
-    if (!(opp.lau && !opp.g)) Object.assign(opp, { st: ST.HIT, hit: 12, af: -1, mv: 'n', df: 0, dz: 0, bs: 0, cr: 0, cw: 0, cs: -1, vx: 0, slm: 0, tl: 0, fw: 0, fq: 0, fn: '', spc: 0, prevSeg: null });
+    if (!(opp.lau && !opp.g)) Object.assign(opp, { st: ST.HIT, hit: 12, af: -1, mv: 'n', df: 0, dz: 0, bs: 0, cr: 0, cw: 0, cs: -1, vx: 0, tl: 0, fw: 0, fq: 0, fn: '', spc: 0, prevSeg: null });
     opp.tow = 10; opp.towX = ox;
   }
   const G = p.gho = makeGhost(p);
@@ -5668,7 +5660,7 @@ const HERO_STEPS = {
   zhaoyun: [{ k: 'tow', n: 1, d: 'Hold toward and press {S} to drag a blocker in close.' }, { k: 'away', n: 1, d: 'Hold away and press {S} to let a swing miss, then cut back.' }],
   lubu: [{ k: 'awayhit', n: 1, hop: 1, d: 'Hold away and press {S} to stop a jump.' }],
   huangzhong: [{ k: 'chain', n: 1, d: 'Press {A} {A} {A} to kick them away and shoot after them.' }, { k: 'away', n: 1, d: 'Get far away. Hold away and press {S} for an aimed shot.' }],
-  enforcer: [{ k: 'away', n: 1, d: 'Hold away and press {S} to shoot the puck. Only a low block stops it.' }, { k: 'tow', n: 1, d: 'Hold toward and press {S} to shove. Into a wall it dazes them.' }],
+  enforcer: [{ k: 'away', n: 1, d: 'Hold away and press {S} to shoot the puck. Only a low block stops it.' }, { k: 'tow', n: 1, d: 'Hold toward and press {S} to shove them away.' }],
   matador: [{ k: 'awayhit', n: 1, atk: 1, d: 'Hold away and press {S} for the cape. If they hit it, you cut them.' }],
   calavera: [{ k: 'ghost', n: 2, d: 'Press {F} to call your ghost. Then hold away and keep pressing {A}' }],
 };
@@ -5696,7 +5688,7 @@ function tutLeave() {
 
 function startTutorial() {
   /* the general one is always played with the plain beginner's hero, whoever is picked */
-  const own = tutCourse === 'all' ? FIRST_HERO : selectedChar, foe = own === 'guanyu' ? 'lubu' : 'guanyu';
+  const own = tutCourse === 'all' ? FIRST_HERO : selectedChar, foe = own === 'guanyu' ? 'zhangfei' : 'guanyu';
   createGame({ mode: 'practice', me: 0, chars: [own, foe], arena: 'dusk' });
   game.tut = { course: tutCourse, i: tutCourse === 'all' ? tutPlace() : 0, c: 0, ok: 0, cd: 80, f: {}, exit: 0 };
   if (tutSteps()[game.tut.i].k === 'exec') game.players[1].hp = 14;
@@ -7134,7 +7126,7 @@ function onHostData(d) {
   if (game) game.lastRecv = performance.now();
   switch (d.t) {
     case 'hello': {
-      const clientChar = CHAR[d.c] ? d.c : CHARACTERS[0].id;
+      const clientChar = inRoster(d.c) ? d.c : CHARACTERS[0].id;
       if (!game) {
         createGame({ mode: 'host', me: 0, chars: [selectedChar, clientChar], winRounds: ONLINE_ROUNDS, code: net.code, arena: mapPick });
         game.players[1].look = d.k === 1 ? 1 : 0; game.players[1].x1 = d.x === 1 ? 0 : 1;
@@ -8538,7 +8530,7 @@ const Crowd = {
       case 'ole': this.react(0.9, 2, (m, t) => this.playOle(m, t)); break;
       case 'call': this.cheer(0.45); break; /* he is asking them, after all */
       case 'thud': this.cheer(0.3); break; /* a throw or a knockdown lands */
-      case 'wall': case 'gbreak': this.cheer(0.6); break;
+      case 'gbreak': this.cheer(0.6); break;
       case 'finish': this.gasp(); break;
       case 'execd': case 'ko': this.cheer(1); break;
       case 'win': { const lost = ev.w != null && !!game && ev.w !== game.me; this.react(2, lost ? this.LOST_SECS : this.WIN_SECS, (m, t) => this.playWin(m, t, lost)); break; }
@@ -8873,12 +8865,6 @@ function handleEvent(ev) {
       fx.rings.push({ x: ev.x, y: ev.y, r: 8, grow: 4, life: 18, max: 18, col: '232,176,74', w: 4 });
       popText(ev.x, ev.y - 30, 'BREAK!', 30, '#c98a12', 55);
       fx.shake = Math.max(fx.shake, 7);
-      break;
-    case 'wall':
-      Sound.slam();
-      popText(ev.x + (ev.x < W / 2 ? 60 : -60), ev.y - 20, 'WALL SLAM!', 28, RED, 70);
-      sparks(ev.x, ev.y, 18, 'rgba(120,100,80,', 6);
-      fx.shake = Math.max(fx.shake, 13);
       break;
     case 'finish':
       Sound.gbreak();
@@ -14447,8 +14433,13 @@ function smokeBurst(x, n, y = GROUND - 50) {
 /* how much of somebody shows on this screen */
 function smokeAlpha(g, p) {
   if (!(p.sm > 0)) return 1;
-  if (p.idx === g.me || g.menu || g.trailer) return 0.4;
-  return unseenBy(p) ? 0.07 + 0.03 * Math.sin(renderFrame * 0.11) : 0.5;
+  if (p.idx === g.me || g.menu || g.trailer) return 0.7;
+  return p.st === ST.GRAB && p.gp !== GP.REACH ? 1 : 0;
+}
+/* hidden, and walking: sand at his feet */
+function smokeTrail(p) {
+  if (p.ry < GROUND - 2 || Math.abs(p.vx) < 0.5 || renderFrame % 3) return;
+  fx.parts.push({ x: p.rx - Math.sign(p.vx) * 6, y: GROUND - 2, vx: -p.vx * 0.1, vy: -0.35 - Math.random() * 0.35, r: 3 + Math.random() * 2, life: 30, max: 30, col: 'rgba(128,96,58,', g: 0 });
 }
 const shades = [];
 function drawShades(c, p, now) {
@@ -15923,7 +15914,7 @@ function renderAll(now, k) {
 
   // 그림자 (발 밑: 점프 높이와 z 깊이 반영)
   for (const p of g.players) {
-    if (unseen(p) || (p.sm > 0 && smokeAlpha(g, p) < 0.2)) continue;
+    if (unseen(p) || !smokeAlpha(g, p)) continue;
     const gz = groundSy(p.rz || 0);
     const rg = p.st === ST.KO && p.rag ? p.rag.pts.hip : null;
     const hgt = rg ? Math.max(0, gz - rg.y - 30) : Math.max(0, gz - toScreen(p.rx, p.ry, p.rz || 0).sy), sc = clamp(1 - hgt / 320, 0.3, 1);
@@ -15950,6 +15941,8 @@ function renderAll(now, k) {
   const meP = g.players[g.me];
   for (const p of order) {
     if (unseen(p)) continue;
+    if (p.sm > 0) smokeTrail(p);
+    if (!smokeAlpha(g, p)) continue;
     const scr = toScreen(p.rx, p.ry, p.rz || 0);
     drawTrail(ctx, p);
     const fade = g.mode === 'story' && p !== meP && p.st === ST.KO ? clamp(1 - (p.kt - 40) / 30, 0, 1) : 1;
@@ -15962,7 +15955,6 @@ function renderAll(now, k) {
     const shim = rmv && rmv.evade && p.af >= 4 && p.af <= rmv.evade[1] + 2; /* Mirage: the air ripples and nobody is quite there */
     if (shim) for (const d of [-1, 1, -2, 2]) drawFighter(ctx, p, now, scr.sx + d * (9 + 5 * Math.sin(p.af * 0.9 + d)), scr.sy, Math.abs(d) > 1 ? 0.12 : 0.26);
     const pose = drawFighter(ctx, p, now, scr.sx, scr.sy, shim ? 0.7 : fade * smokeAlpha(g, p));
-    if (p.sm > 0 && p.g && Math.abs(p.vx) > 1 && renderFrame % 9 === 0) fx.parts.push({ x: p.rx - Math.sign(p.vx) * 8, y: GROUND - 3, vx: -p.vx * 0.15, vy: -0.7 - Math.random() * 0.6, r: 4 + Math.random() * 3, life: 26, max: 26, col: 'rgba(150,116,72,', g: 0 }); /* footsteps in the sand */
     if (shim) drawShimmer(ctx, scr.sx - p.f * 12, scr.sy, p.af);
     if (hot) drawGlow(ctx, scr.sx, scr.sy, 0.62, 0);
     if (p !== meP && g.mode === 'story' && p.af >= 0 && p.st === ST.ATK) {
@@ -16079,7 +16071,7 @@ function renderAll(now, k) {
   }
   /* the markers go over both fighters and the damage numbers, or the one drawn last would hide them */
   if (g.menu) return; /* behind the main menu: the fight only, no markers, banners or bars */
-  if (g.mode !== 'story') for (const p of order) if (p.af >= 0 && p.st === ST.ATK && !unseen(p)) drawTell(ctx, p);
+  if (g.mode !== 'story') for (const p of order) if (p.af >= 0 && p.st === ST.ATK && !unseen(p) && smokeAlpha(g, p)) drawTell(ctx, p);
   if (!xs) for (const p of g.players) if (p.gho) { drawGhostBar(ctx, p); if (p.gho.gs === 2) drawTell(ctx, p.gho); }
   if (g.mode !== 'story') drawCallsAbove(ctx, g);
 
@@ -16505,7 +16497,7 @@ function frame(ts) {
 const FIRST_HERO = 'caocao';
 if (!localStorage.getItem('sb_char')) localStorage.setItem('sb_new', '1');
 let selectedChar = localStorage.getItem('sb_char') || FIRST_HERO;
-if (!CHAR[selectedChar]) selectedChar = FIRST_HERO;
+if (!inRoster(selectedChar)) selectedChar = FIRST_HERO;
 /* sb_level is only written when a player picks a level. The older sb_cpu was also written by itself as 'normal', so that value is no choice */
 const oldLevel = localStorage.getItem('sb_cpu');
 let cpuLevel = localStorage.getItem('sb_level') || (oldLevel === 'hard' ? 'hard' : 'easy');
@@ -17328,10 +17320,10 @@ const GUIDE = {
     tips: ['{A} {A} {A} kicks them away and shoots after them.', 'AWAY and {S} only from far away.'],
   },
   enforcer: {
-    play: 'Shove them to the wall, then throw.',
+    play: 'Shove them away, then shoot the puck.',
     sp: 'Armoured charge, one big hit',
     sig: 'Hit them 3 times while they recover or are dazed',
-    tips: ['A standing block does not stop the puck.', 'TOWARD and {S} into a wall dazes them.'],
+    tips: ['A standing block does not stop the puck.', 'TOWARD and {S} shoves them away.'],
   },
 };
 const LV_NAME = { g: 'Air grab', h: 'High', l: 'Low', o: 'Overhead', r: 'Unblockable', u: 'Launcher' };                /* mid is the normal case and is left blank */
@@ -18176,7 +18168,7 @@ const LOSS_TIPS = {
   zhaoyun: 'Block the chain, crouch for the third hit, then hit back.',
   lubu: 'Get inside. Up close the first two chain hits are weak.',
   huangzhong: 'Duck the arrows and get close. Jump the red one.',
-  enforcer: 'Stay off the walls. Jump the puck.',
+  enforcer: 'Jump the puck. Punish the slow swings.',
   matador: 'Never hit the cape. Grab him, or wait for it to drop.',
   calavera: 'Jump over the ghost and stay close to him. It only fights when he has room.',
 };
@@ -18344,7 +18336,7 @@ const TRAILER = [
   { k: 'title', len: 112 },
   { k: 'fight', len: 150, cap: 'PARRY', a: 'caocao', b: 'guanyu', arena: 'gate', x: [430, 520], run: shotParry },
   { k: 'fight', len: 126, cap: 'LAUNCH', a: 'zhaoyun', b: 'zhangfei', arena: 'dusk', x: [430, 512], run: shotLaunch },
-  { k: 'fight', len: 138, cap: 'SPECIAL', a: 'lubu', b: 'huangzhong', arena: 'market', x: [372, 548], run: shotSpecial },
+  { k: 'fight', len: 138, cap: 'SPECIAL', a: 'guanyu', b: 'huangzhong', arena: 'market', x: [372, 548], run: shotSpecial },
   { k: 'fight', len: 206, cap: 'EXECUTION', a: 'enforcer', b: 'liubei', arena: 'night', x: [450, 506], run: shotExec },
   { k: 'cover', len: 270 },
 ];
@@ -18458,7 +18450,7 @@ function shotLaunch(s, A, B, ia) {
   if (A.lcn || s.go) { s.go = 1; if (s.f % 4 === 0) aiPress(A, B, ia, 'a'); }
 }
 
-/* the Halberdier spends a full gauge while the Deadeye is still drawing the bow */
+/* the Highlander spends a full gauge while David is still winding up */
 function shotSpecial(s, A, B, ia, ib) {
   if (s.f === 0) A.mp = METER_MAX;
   if (s.f === 3) aiPress(B, A, ib, 'u', 'b');
