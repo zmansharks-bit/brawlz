@@ -331,7 +331,7 @@ const CHARACTERS = [
       total: 44, armor: [2, 28], noWeak: true, drive: [8, 24, 9],
       main: [[4, 8, -4, -1.5, 28], [10, 30, -6, -1.5, 28], [26, 34, -6, -1.5, 28]],
       lean: [[4, -0.2], [8, 0.45], [26, 0.5], [32, 0.2]],
-      hits: [{ from: 9, to: 25, arm: 'main', dmg: 20, kb: 14, up: 7 }],
+      hits: [{ from: 9, to: 25, arm: 'main', dmg: 17, kb: 14, up: 7 }],
     },
   },
   {
@@ -1443,86 +1443,86 @@ const MOVESET = {
   },
   /* everything on skates: long glides, one knee always bent */
   enforcer: {
-    n: { t: 20, dmg: 9 }, n2: { t: 20, dmg: 9 }, s: { t: 25 },
+    n: { t: 20, dmg: 7 }, n2: { t: 20, dmg: 7 }, s: { t: 25 },
     /* glides in alongside and hooks a skate round the heel */
-    c3: { t: 24, dmg: 9, lv: 'l', from: {
+    c3: { t: 24, dmg: 7, lv: 'l', from: {
       name: 'Slew Foot', total: 50, crouch: true, noWeak: true, chase: true, drive: [10, 20, 6], legBase: STANCE,
       legs: [[8, 10, 0, -22, 0], [14, -14, -12, -8, 0], [20, 24, -30, -10, 0], [24, 60, -5, -10, 0], [28, 46, -2, -10, 0], [36, 26, 0, -16, 0]], dip: [[8, 4], [14, -4], [20, -6], [24, 8], [36, 4]],
       main: [[8, 10, 2, 0.8], [14, 2, -14, 1.5], [20, -18, -2, 2.4], [24, -22, 0, 2.6], [30, -14, -12, 2.1], [36, 8, 0, 0.9]],
       lean: [[8, 0.2], [14, 0.1], [20, -0.2], [24, -0.5], [30, -0.4], [38, 0]],
-      hits: [{ from: 24, to: 28, arm: 'foot', dmg: 9, kb: 5, up: 6, trip: true }],
+      hits: [{ from: 24, to: 28, arm: 'foot', dmg: 7, kb: 5, up: 6, trip: true }],
     } },
     /* two long glides, stick first */
-    fa: { from: {
+    fa: { dmg: 9, from: {
       name: 'Forecheck', total: 46, noWeak: true, drive: [8, 20, 1.4], legBase: STANCE,
       legs: [[5, 20, 0, -30, 0], [10, 26, 0, -42, -10], [14, 4, 0, -10, 0], [18, 24, 0, -44, -12], [24, 36, 0, -36, 0], [34, 30, 0, -28, 0]], dip: [[5, 12], [10, 14], [14, 8], [18, 16], [24, 18], [34, 12]],
       main: [[6, 12, 18, 0.72, 16], [18, -2, 16, 0.5, 16], [24, 40, 8, 0.22, 16], [29, 39, 10, 0.26, 16], [36, 20, 18, 0.6, 8]],
       lean: [[5, 0.2], [18, 0.26], [24, 0.46], [34, 0.3]],
-      hits: [{ from: 24, to: 28, arm: 'main', dmg: 11, kb: 4, up: 2 }],
+      hits: [{ from: 24, to: 28, arm: 'main', dmg: 9, kb: 4, up: 2 }],
     } },
     /* glides backwards while one hand jabs the stick out */
-    ba: { from: {
+    ba: { dmg: 7, from: {
       name: 'Poke Check', total: 46, offPunch: true, noWeak: true, lunge: [[8, 2], [22, -11]], legBase: STANCE,
       legs: [[8, 18, 0, -20, 0], [17, 18, 0, -22, 0], [22, 26, 0, -22, 0], [28, 30, -8, -20, 0], [36, 18, 0, -18, 0]], dip: [[8, 8], [17, 12], [22, 10], [28, 14], [36, 8]],
       main: [[8, -4, 14, 0.3], [17, -18, 4, -0.05], [22, 43, -8, -0.12], [26, 42, -8, -0.1], [34, 14, 16, 0.6]], off: [[8, 10, 14, 0], [17, 16, 8, 0], [22, -30, -8, 0], [28, -30, -6, 0], [36, -6, 14, 0]],
       lean: [[8, 0.14], [17, 0.06], [22, 0.2], [28, -0.06], [36, 0]],
-      hits: [{ from: 22, to: 25, arm: 'main', dmg: 9, kb: 6, up: 2 }],
+      hits: [{ from: 22, to: 25, arm: 'main', dmg: 7, kb: 6, up: 2 }],
     } },
     /* the blade goes round a heel and tugs. A push of less than nothing: they come closer */
-    lp: { from: {
+    lp: { dmg: 6, from: {
       name: 'Hook the Heel', total: 36, crouch: true, noWeak: true, lunge: [13, 1], legBase: STANCE,
       legs: [[7, 24, 0, -22, 0], [20, 30, 0, -28, 0], [26, 22, 0, -26, 0]], dip: [[7, 4], [20, 8], [28, 6]],
       main: [[7, 6, 14, 0.5], [13, 4, 4, 0.2], [17, 22, 4, 0.2], [20, 38, 24, 0.3], [25, 10, 26, 0.34], [30, 8, 22, 0.5]],
       lean: [[7, 0.06], [14, 0.1], [20, 0.36], [25, 0.02]],
-      hits: [{ from: 20, to: 24, arm: 'main', dmg: 7, kb: -2, up: 1, lv: 'l' }],
+      hits: [{ from: 20, to: 24, arm: 'main', dmg: 6, kb: -2, up: 1, lv: 'l' }],
     } },
     /* a skate kicks out */
-    j: { from: {
+    j: { dmg: 6, from: {
       name: 'Loose Skate', total: 36, air: true, dive: [9, 6, 3], legBase: [12, -12, -10, -6],
       legs: [[5, 2, -34, -14, -18], [8, 0, -36, -16, -18], [10, 48, -16, -26, -14], [28, 48, -14, -26, -14]],
       main: [[5, 14, 10, 0.8], [10, 24, -20, -0.7], [28, 24, -22, -0.8]],
       lean: [[5, 0.16], [8, 0.14], [10, -0.24], [28, -0.24]],
-      hits: [{ from: 9, to: 28, arm: 'foot', dmg: 8, kb: 8, up: 5 }],
+      hits: [{ from: 9, to: 28, arm: 'foot', dmg: 6, kb: 8, up: 5 }],
     } },
     /* turns a hip and keeps going. Into the wall it dazes them */
-    fs: { t: 33, from: {
+    fs: { t: 33, dmg: 11, from: {
       name: 'Into the Boards', total: 56, noWeak: true, drive: [20, 36, 5.6], legBase: STANCE,
       legs: [[7, 16, 0, -30, 0], [19, 18, 0, -34, 0], [24, 30, 0, -40, -8], [29, 22, 0, -8, 0], [33, 36, 0, -12, 0], [46, 34, 0, -16, 0]], dip: [[7, 14], [19, 18], [33, 18], [46, 14]],
       main: [[8, 8, 0, 2.3], [19, 2, 2, 2.7], [27, -10, 10, 2.9], [33, -14, 12, 3.0], [46, -12, 12, 2.9]],
       lean: [[7, 0.3], [19, 0.36], [26, 0.1], [33, -0.42], [46, -0.34]],
-      hits: [{ from: 33, to: 38, arm: 'body', dmg: 13, kb: 15, up: 0, slam: 40 }],
+      hits: [{ from: 33, to: 38, arm: 'body', dmg: 11, kb: 15, up: 0, slam: 40 }],
     } },
     /* lays the blade flat under them and flips it, like a pass over a stick */
-    la: { t: 28, dmg: 10, from: {
+    la: { t: 28, dmg: 8, from: {
       name: 'Saucer Pass', total: 68, noWeak: true, lunge: [22, 3], legBase: STANCE,
       legs: [[8, 26, 0, -24, 0], [22, 30, 0, -28, 0], [28, 24, 0, -24, 0], [32, 18, 0, -26, -8], [52, 16, 0, -20, 0]], dip: [[8, 18], [22, 24], [28, 10], [32, 0], [52, 0]],
       main: [[8, 0, 20, 1.0], [14, 12, 24, 0.5], [17, 6, 24, 0.5], [22, 12, 24, 0.5], [26, 30, 22, 0.3], [28, 36, 6, -0.1], [31, 30, -24, -0.8], [34, 22, -34, -1.1], [52, 18, -32, -1.0]],
       lean: [[8, 0.3], [22, 0.36], [28, 0.16], [33, -0.16], [52, -0.1]],
-      hits: [{ from: 28, to: 32, arm: 'main', dmg: 10, kb: 1.6, up: 12, launch: true }],
+      hits: [{ from: 28, to: 32, arm: 'main', dmg: 8, kb: 1.6, up: 12, launch: true }],
     } },
     /* both skates, straight down */
-    as: { from: {
+    as: { dmg: 12, from: {
       name: 'Ice Breaker', total: 62, air: true, fin: true, noWeak: true, skates: true, dive: [20, 5, 16], land: 36, legBase: [12, -12, -10, -6],
       legs: [[8, 14, -34, 0, -32], [19, 18, -40, 4, -38], [22, 24, 2, 10, 2], [35, 24, 2, 10, 2], [37, 28, 0, -20, 0], [54, 22, 0, -20, 0]], dip: [[35, 0], [37, 28], [54, 16]],
       main: [[8, 20, -30, -0.5, 30], [19, 22, -38, 0, 34], [35, 22, -38, 0, 34], [38, 24, 4, 0.3, 20], [52, 18, 20, 0.8]],
       lean: [[8, 0.1], [19, 0.14], [22, -0.1], [35, -0.1], [37, 0.34], [54, 0.2]],
-      hits: [{ from: 20, to: 34, arm: 'foot', dmg: 15, kb: 9, up: 4 }],
+      hits: [{ from: 20, to: 34, arm: 'foot', dmg: 12, kb: 9, up: 4 }],
     } },
     /* knees bent, two hands, all the way over */
-    n3: { t: 35, dmg: 22, from: {
+    n3: { t: 35, dmg: 18, from: {
       name: 'Lumberjack Chop', total: 76, fin: true, lunge: [30, 5], legBase: STANCE,
       legs: [[9, 10, 0, -18, 0], [20, 14, -10, -22, 0], [30, 14, -12, -24, 0], [35, 38, 0, -32, 0], [62, 34, 0, -30, 0]], dip: [[9, 8], [20, 2], [30, 2], [35, 12], [40, 18], [62, 14]],
       main: [[9, -10, -26, -2.3], [20, -14, -32, -2.6], [30, -14, -34, -2.7], [33, 6, -42, -1.5], [35, 34, -16, -0.25], [39, 33, 14, 0.6], [62, 30, 14, 0.62]],
       lean: [[9, -0.16], [20, -0.28], [30, -0.32], [35, 0.28], [39, 0.44], [62, 0.34]],
-      hits: [{ from: 35, to: 40, arm: 'main', dmg: 22, kb: 10, up: 5 }],
+      hits: [{ from: 35, to: 40, arm: 'main', dmg: 18, kb: 10, up: 5 }],
     } },
     /* taps the sand three times, asking for the pass, then swings from the heels */
-    rd: { t: 50, from: {
+    rd: { t: 50, dmg: 22, from: {
       name: 'Sudden Death', total: 88, fin: true, noWeak: true, ub: true, chase: true, drive: [45, 52, 20], legBase: STANCE,
       legs: [[6, 22, 0, -22, 0], [26, 22, 0, -22, 0], [34, 26, -10, -26, 0], [44, 28, -14, -28, 0], [50, 42, 0, -38, 0], [56, 36, 0, -36, -8], [76, 34, 0, -34, 0]], dip: [[6, 12], [26, 12], [34, 6], [44, 8], [50, 18], [76, 12]],
       main: [[5, 18, 8, 0.6], [8, 20, 18, 0.9], [11, 18, 6, 0.5], [14, 20, 18, 0.9], [17, 18, 6, 0.5], [20, 20, 18, 0.9], [26, 16, 18, 1.1], [31, -12, 8, 2.7], [36, -20, -20, 3.9], [44, -22, -24, 4.05], [47, -2, 10, 2.1], [50, 32, 14, 0.35], [53, 40, -8, -0.2], [58, 22, -38, -1.3], [76, 16, -38, -1.6]],
       lean: [[6, 0.2], [26, 0.22], [36, -0.2], [44, -0.3], [50, 0.4], [58, 0.16], [76, 0.12]],
-      hits: [{ from: 50, to: 54, arm: 'main', dmg: 26, kb: 11, up: 4 }],
+      hits: [{ from: 50, to: 54, arm: 'main', dmg: 22, kb: 11, up: 4 }],
     } },
   },
 };
@@ -1666,7 +1666,7 @@ const BACK_HEAVY = {
     hits: [],
   },
   enforcer: {
-    name: 'Slapshot', t: 32, post: 16, total: 34, puck: { f: 14, speed: 12.5, dmg: 10, life: 80 },
+    name: 'Slapshot', t: 32, post: 16, total: 34, puck: { f: 14, speed: 12.5, dmg: 8, life: 80 },
     main: [[8, -12, -22, 3.98], [12, 4, 20, 2.2], [14, 22, 24, 0.95], [18, 34, 4, 0.1], [24, 30, -6, -0.3]],
     lean: [[8, -0.15], [12, 0.25], [14, 0.4], [18, 0.3], [24, 0.15]],
     hits: [],
@@ -1836,7 +1836,7 @@ Object.assign(MOVESET, {
 /* The Matador's away + S: the cape. One track with two parts. The bait: open from `on` to `off`, then he folds it, open to anything, until `miss`.
  * The answer, when a blow has met the cape: from `ans` he lets them run past, turns on `turn`, and the cut lands on `cut` (see capeCatch) */
 HERO_TOOL.matador = { t: 9, from: {
-  name: 'After You', total: 99, fin: true, noWeak: true, cape: { on: 9, off: 32, miss: 66, ans: 69, turn: 78, cut: 83, dmg: 14 }, legBase: STANCE,
+  name: 'After You', total: 99, fin: true, noWeak: true, cape: { on: 9, off: 32, miss: 66, ans: 69, turn: 78, cut: 83, dmg: 22 }, legBase: STANCE,
   legs: [[7, 6, 0, -3, 0], [32, 6, 0, -3, 0], [38, 16, 0, -14, 0], [56, 16, 0, -14, 0], [65, 14, 0, -12, 0], [69, 6, 0, -3, 0], [75, 8, 0, -6, 0], [78, 14, 0, -14, 0], [83, 38, 0, -34, 0], [93, 30, 0, -26, 0]],
   dip: [[7, -3], [32, -3], [38, 7], [56, 5], [65, 2], [69, -3], [76, -3.5], [83, 15], [93, 9]],
   main: [[7, -16, 18, 2.3], [32, -18, 16, 2.4], [40, -6, 28, 1.9], [54, -4, 28, 1.9], [65, 16, 10, -0.5], [69, -18, 16, 2.4], [75, -26, -4, 3.1], [79, -20, -26, 3.8], [81, 6, -40, 4.9], [83, 41, -6, TAU], [87, 34, 14, TAU + 0.5], [93, 28, 14, TAU + 0.4]],
