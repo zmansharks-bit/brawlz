@@ -1474,7 +1474,8 @@ function updatePlayer(p, inp, opp, ctrl) {
       if (ch.drunk && p.g && p.af < 0) {
         const sway = Math.sin((game ? game.frame : 0) * 0.13 + p.idx * 2.1) * (0.18 + drunkLevel(p) * 0.55);
         p.vx += sway;
-        p.vz += Math.cos((game ? game.frame : 0) * 0.11 + p.idx) * (0.08 + drunkLevel(p) * 0.2);
+        /* a duel is one flat line: the Reveler staggers left and right, never into the screen */
+        if (!duel) p.vz += Math.cos((game ? game.frame : 0) * 0.11 + p.idx) * (0.08 + drunkLevel(p) * 0.2);
       }
     } else if (p.df > 0) {
       p.vz *= 0.85;
@@ -1505,6 +1506,7 @@ function updatePlayer(p, inp, opp, ctrl) {
     if ((p.jg || 0) < JUGGLE_MAX) p.vy = Math.min(p.vy, LAUNCH_FALL + JUGGLE_SINK * Math.max(0, (p.jg || 0) - 1));
   } else if (!(p.df > 0 && !p.g)) p.vy += GRAVITY;
   p.x += p.vx; p.y += p.vy; p.z += p.vz;
+  if (duel) { p.z = 0; p.vz = 0; } /* duels are flat 2D: nothing may push a fighter off the fighting line */
   if (p.z < Z_MIN) { p.z = Z_MIN; if (p.vz < 0) p.vz = 0; }
   if (p.z > Z_MAX) { p.z = Z_MAX; if (p.vz > 0) p.vz = 0; }
   if (p.y >= GROUND && (p.st === ST.KO || p.st === ST.DOWN) && !p.g && !p.bnc && p.vy > 5) {
