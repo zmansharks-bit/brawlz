@@ -2509,7 +2509,7 @@ function resetPlayer(p) {
   p.ad = false; p.bj = p.ba = p.bd = p.bsp = p.bu = 0; p.prevSeg = null; p.trails = {}; p.trailAf = -1; p.ghosts.length = 0;
   p.mount = null; p.lootWep = null; p.jTap = 0; p.mountHit = null; p.mountTip = 0;
   p.drunk = 0; p.drunkRage = 0; p.bnc = 0; p.spin = 0;
-  p.gp = 0; p.gt = 0; p.bg = 0; p.cr = 0; p.fin = 0; p.rag = p.fall = null; p.hk = 0; p.lau = 0; p.jg = 0; p.ch = 0; p.gch = 0; p.lcn = 0; p.ex = 0; p.rg = 0; p.lk = 0; p.ox = p.x; p.oy = p.y;
+  p.gp = 0; p.gt = 0; p.bg = 0; p.cr = 0; p.fin = 0; p.rag = p.fall = null; p.hk = p.ngb = 0; p.lau = 0; p.jg = 0; p.ch = 0; p.gch = 0; p.lcn = 0; p.ex = 0; p.rg = 0; p.lk = 0; p.ox = p.x; p.oy = p.y;
   /* bad, bud: arrow of the saved A and S press. bkH, bkT: away still held since the last block, and for how long that counts.
    * airT: steps off the ground. offT: steps since away was last held. pw: parry window of the current tap, pf: free tap after block stun.
    * tl: tail of a back dash. tc, cl, clT: this move touched, hit cleanly, and how long ago. */
@@ -2689,6 +2689,7 @@ const throwDmg = (p, d) => Math.round(d * (isGrappler(p) ? 1.3 : 1));
 /* help for new players: only against the Easy CPU and in the tutorial, never online */
 const easyHelp = () => !!game && game.mode === 'practice' && !game.trailer && (!!game.tut || game.ai.lvl === 'easy');
 /* stl 2: grabbed the Matador with his cape out. No breaking free from that, not even with the Easy help */
+const STEP_IN = 45;
 const techWin = p => (p.stl === 2 ? 0 : easyHelp() && p.idx === 1 ? 36 : p.stl ? (isGrappler(p) ? 14 : 18) : isGrappler(p) ? 16 : TECH_WINDOW);
 
 /* Combos. A light that landed cleanly runs on into
@@ -2861,7 +2862,7 @@ function updatePlayer(p, inp, opp, ctrl) {
   if (p.inv > 0) p.inv--;
   if (p.fl > 0) p.fl--;
   if (p.dz > 0) p.dz--;
-  if (p.sl && p.st !== ST.HIT) p.sl = 0;
+  if (p.sl && p.st !== ST.HIT) { p.sl = 0; p.ngb = game.frame + 16; } /* out of a parry: a grab that was already on its way misses */
   if (p.cw > 0) p.cw--;
   if (p.mountTip > 0) p.mountTip--;
   if (p.drunkRage > 0) p.drunkRage--;
@@ -2928,6 +2929,11 @@ function updatePlayer(p, inp, opp, ctrl) {
       /* a launcher that landed recovers twice as fast, so the juggle can start */
       if (p.mv === 'la' && p.lcn && p.af > mv.lastHitEnd && p.af < mv.total - 1) p.af++;
       if (p.g) for (const [f, v] of mv.lunges) if (p.af === f) p.vx = p.f * v * ch.speed;
+      /* the first A walks itself in: up to STEP_IN further than its own reach, but never closer than it needs to be */
+      if (p.mv === 'n' && p.g && !game.story && p.idx < 2 && p.af >= 3 && p.af < firstActive(mv)) {
+        const gap = (opp.x - p.x) * p.f;
+        if (gap > 90 && gap < 280) p.x += p.f * Math.min(gap - 90, STEP_IN / (firstActive(mv) - 3));
+      }
       if (mv.roar && p.af === mv.roar.f) doRoar(p, opp);
       if (fireFrames(mv).includes(p.af)) fireArrow(p, mv.arrow);
       /* the plunge comes down on whoever is close, also just behind: a jump held a moment too long still counts */
@@ -3521,7 +3527,7 @@ function damage(att, def, h, pt) {
         }
         if (h.adv != null) def.hit = Math.max(def.hit, amv.total - att.af + h.adv); /* a charge that lands is never worse than one that is blocked */
         def.hit = Math.max(def.hit, Math.min(need, 80));
-        if (def.sl) { def.sl = 2; def.hit = Math.min(def.hit, Math.max(12, need)); } /* one light for a parried heavy, then they can block again */
+        if (def.sl) { def.sl = 2; def.hit = Math.min(def.hit, Math.max(12, need)); } /* one light after a parry, then they can block again */
         if (need > 0) def.vx = dir * Math.min(h.kb, 2); /* and they are not knocked out of reach */
         /* hauled in on the cord, and stunned for as long as it takes him to wind it in and land one light, with 10 steps to spare */
         if (h.pull && def.hp > 0) { def.hit = amv.total - att.af + firstActive(CHAR[att.c].attack) + 10; if (Math.abs(def.x - att.x) > h.pull) { def.tow = 10; def.towX = att.x + dir * h.pull; } }
@@ -3584,7 +3590,7 @@ function knockDown(def, vx, vy) {
 /* a grab is a high move: it goes over a crouching fighter, blocking or not */
 const ducksGrab = o => !!o.cr && o.g && o.hit <= 0 && !o.fin && !(o.dz > 0);
 function grabReach(p, opp) {
-  if (opp.st === ST.KO || opp.st === ST.DOWN || opp.st === ST.HELD || !opp.g || opp.mount) return false;
+  if (opp.st === ST.KO || opp.st === ST.DOWN || opp.st === ST.HELD || !opp.g || opp.mount || (game.frame < opp.ngb && !opp.fin)) return false;
   if (opp.inv > 0 && !opp.fin) return false;
   if (opp.st === ST.HIT && !(opp.dz > 0) && !opp.fin) return false; /* no grabbing someone who is reeling from a hit */
   const far = opp.fin || opp.dz > 0;
@@ -5443,13 +5449,12 @@ function block(att, def, h, pt) {
   emit({ k: 'block', x: r1(pt.x), y: r1(pt.y), d: chip, t: def.idx });
 }
 
-/* A parried light leaves them dazed: time for a heavy or a punish grab.
- * A parried heavy or special only stuns them long enough for one light (sl: 1 stunned, 2 the light has landed) */
+/* A parry stuns only long enough for one light, never for a heavy or a grab (sl: 1 stunned, 2 the light has landed) */
 function parry(att, def, pt) {
-  const dir = att.x <= def.x ? 1 : -1, big = !game.story && (HEAVY_MOVES.has(att.mv) || att.mv === 's');
+  const dir = att.x <= def.x ? 1 : -1, duel = !game.story;
   att.af = -1; att.mv = 'n'; att.df = 0; att.prevSeg = null;
   att.st = ST.HIT; att.hit = 46; att.dz = 46; att.vx = -dir * 4; att.fl = 6; att.lau = 0; att.ch = 0; att.sl = 0;
-  if (big) { att.hit = firstActive(CHAR[def.c].attack) + 7; att.dz = 0; att.vx = 0; att.sl = 1; }
+  if (duel) { att.hit = firstActive(CHAR[def.c].attack) + 7; att.dz = 0; att.vx = 0; att.sl = 1; }
   def.backT = PARRY_WINDOW + 1;
   def.mp = Math.min(METER_MAX, def.mp + 18);
   game.hitstop = 12;
@@ -5991,8 +5996,8 @@ const TUT_COURSES = {
     { k: 'combo', t: 'Combo', n: 1, d: 'If {A} lands, {S} lands too. Press {A} then {S}' },
     { k: 'launch', t: 'Air combo', n: 3, d: 'Hold {v} and press {S} then keep pressing {A}', dt: 'Stick down and {S} then keep pressing {A}' },
     { k: 'chase', t: 'Dash combo', n: 1, d: 'Land {S} then dash at them and press {A}' },
-    { k: 'parry', t: 'Parry', n: 1, d: 'Tap away once, just before the hit. Then punish with {S}' },
-    { k: 'pheavy', t: 'Parry a heavy', n: 1, d: 'Same tap, slower swing. After it you only have time for one {A}' },
+    { k: 'parry', t: 'Parry', n: 1, d: 'Tap away once, just before the hit. Then hit back with one {A}' },
+    { k: 'pheavy', t: 'Parry a heavy', n: 1, d: 'Same tap, slower swing. Then hit back with one {A}' },
     { k: 'feint', t: 'Feint', n: 1, d: 'Press {S} then {D} to fake a heavy.' },
     { k: 'fgrab', t: 'Feint, then grab', n: 1, d: 'The dummy blocks. Press {S} {D} then {D} again.' },
     { k: 'fin', t: 'Red finisher', n: 1, d: 'The dummy blocks. Beat it with {A} {A} then {S}' },
