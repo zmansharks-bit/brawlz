@@ -28,8 +28,8 @@ On the first visit a short intro trailer plays after the loading screen. Skip it
 | Crouch | `↓` |
 | Light attack | `A` (press again to continue the chain) |
 | Heavy attack | `S` |
-| Lunge | toward + `A` |
-| Parting cut | away + `A` |
+| Step-in hit | toward + `A` |
+| Step-back hit | away + `A` |
 | Low poke | `↓` + `A` |
 | Charge | toward + `S` |
 | Hero trick (different for every hero) | away + `S` |
