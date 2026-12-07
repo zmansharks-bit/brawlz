@@ -43,7 +43,7 @@ const WIN_AT = 112, WIN_UI_AT = 64;
 const ST = { IDLE: 0, WALK: 1, AIR: 2, ATK: 3, HIT: 4, DASH: 5, KO: 6, GUARD: 7, BLOCK: 8, GRAB: 9, HELD: 10, DOWN: 11 };
 /* Duel moves: grab phases. REACH = trying to grab, HOLD = got them (can be broken), FWD/BACK = throws,
  * PUNISH = lift-and-slam on a dazed opponent, EXEC/EXEC2 = executions on a beaten opponent. */
-const GP = { REACH: 1, HOLD: 2, FWD: 3, BACK: 4, PUNISH: 5, EXEC: 6, EXEC2: 7, STRIKE: 8, SHADOW: 9, CABER: 10 };
+const GP = { REACH: 1, HOLD: 2, FWD: 3, BACK: 4, PUNISH: 5, EXEC: 6, EXEC2: 7, STRIKE: 8, SHADOW: 9, CABER: 10, GOL: 11 };
 /* a match is best of 5 (first to 3 rounds), online best of 3; a launched fighter can be juggled a few times before dropping */
 const WIN_ROUNDS = 3, ONLINE_ROUNDS = 2, MATCH_END_FRAMES = 150, JUGGLE_MAX = 6;
 /* Air combos. A launched fighter shoots up fast (LAUNCH_V, with LAUNCH_RISE times normal gravity), then drifts down
@@ -302,12 +302,13 @@ const CHARACTERS = [
       hits: [{ from: 17, to: 20, arm: 'main', dmg: 7, kb: 4, up: 2 }],
     },
     special: {
-      name: 'Triple Shot', desc: 'Fires three arrows in a row that pierce enemies ahead',
-      total: 52, armor: [4, 40],
-      fire: [14, 26, 38], arrow: { dmg: 8, speed: 13, life: 170, vy: -0.2 },
-      main: [[6, 36, -8, 0], [14, 36, -8, 0], [18, 34, -4, 0], [26, 36, -8, 0], [30, 34, -4, 0], [38, 36, -8, 0], [44, 32, -2, 0]],
-      off: [[6, 32, -6, 0], [12, 2, -10, 0], [14, 2, -10, 0], [18, 28, -4, 0], [24, 2, -10, 0], [26, 2, -10, 0], [30, 28, -4, 0], [36, 2, -10, 0], [38, 2, -10, 0], [44, 22, -2, 0]],
-      lean: [[6, -0.08], [14, -0.12], [26, -0.12], [38, -0.12], [44, -0.05]],
+      /* two fingers in the mouth, a whistle, and an arm that shows where */
+      name: 'Goliath', desc: 'Whistles for Goliath, who grabs them from behind. Only a jump gets away',
+      total: 46, gol: { f: 22 }, legBase: STANCE,
+      legs: [[8, 10, 0, -10, 0], [22, 12, 0, -14, 0], [28, 20, 0, -18, 0], [38, 16, 0, -16, 0]], dip: [[8, 0], [17, 4], [22, -2], [28, 6], [38, 4]],
+      main: [[8, 16, 22, -1.45], [38, 16, 22, -1.45]],
+      off: [[8, 13, -11, 0], [22, 13, -11, 0], [28, 40, -20, 0], [36, 40, -18, 0]],
+      lean: [[8, -0.04], [17, -0.2], [22, 0.06], [28, 0.2], [38, 0.1]],
       hits: [],
     },
   },
@@ -684,7 +685,7 @@ function buildMoveKeys(ch, mv) {
   const fireEnd = fireFrames(mv);
   mv.lastHitEnd = mv.hits.length ? Math.max(...mv.hits.map(h => h.to))
     : fireEnd.length ? Math.max(...fireEnd)
-    : mv.roar ? mv.roar.f : mv.call ? mv.call.f : mv.snatch ? mv.snatch[1] : mv.toss ? mv.toss.f : mv.puck ? mv.puck.f : mv.cape ? mv.cape.off : mv.ghost ? mv.ghost.f : mv.bomb ? mv.bomb.f : 0;
+    : mv.roar ? mv.roar.f : mv.call ? mv.call.f : mv.snatch ? mv.snatch[1] : mv.toss ? mv.toss.f : mv.puck ? mv.puck.f : mv.cape ? mv.cape.off : mv.ghost ? mv.ghost.f : mv.bomb ? mv.bomb.f : mv.gol ? mv.gol.f : 0;
   mv.dipK = mv.dip ? [[0, 0], ...mv.dip, [mv.total, 0]] : null;
   mv.legK = mv.legs ? [[0, ...mv.legBase], ...mv.legs, [mv.total, ...mv.legBase]] : null;
   mv.arms = [...new Set(mv.hits.map(h => h.arm))];
@@ -746,9 +747,9 @@ const feintAt = mv => mv.feintEnd - 2;
 /* how long a blocked hit holds the blocker */
 const blockStun = h => Math.round(8 + h.dmg * 0.45);
 
-/* first frame on which a move can hurt (first hit, arrow, roar, call to the crowd, air grab, thrown jar or puck, open cape, the ghost) */
+/* first frame on which a move can hurt (first hit, arrow, roar, call to the crowd, air grab, thrown jar or puck, open cape, the ghost, the whistle) */
 const firstActive = mv => Math.min(999, ...mv.hits.map(h => h.from), ...fireFrames(mv),
-  mv.call ? mv.call.f : 999, mv.roar ? mv.roar.f : 999, mv.snatch ? mv.snatch[0] : 999, mv.toss ? mv.toss.f : 999, mv.puck ? mv.puck.f : 999, mv.cape ? mv.cape.on : 999, mv.ghost ? mv.ghost.f : 999, mv.bomb ? mv.bomb.f : 999);
+  mv.call ? mv.call.f : 999, mv.roar ? mv.roar.f : 999, mv.snatch ? mv.snatch[0] : 999, mv.toss ? mv.toss.f : 999, mv.puck ? mv.puck.f : 999, mv.cape ? mv.cape.on : 999, mv.ghost ? mv.ghost.f : 999, mv.bomb ? mv.bomb.f : 999, mv.gol ? mv.gol.f : 999);
 
 /* Slow, readable wind-ups. `pre` extra frames go in before the swing: the fighter reaches the cocked pose early,
  * holds it, then swings at the old speed. `post` adds recovery at the end. Every frame number in the move shifts with it. */
@@ -1962,7 +1963,7 @@ for (const ch of [...CHARACTERS, ...SOLDIERS]) {
     for (const mv of [ch.finisher, ch.special]) if (mv && (mv.ub || mv.roar)) { mv.red = mv.ub ? firstActive(mv) : mv.roar.f; mv.flash = Math.max(0, mv.red - RED_FLASH); }
     ch.finisher.feintEnd = ch.finisher.flash;
     /* a special out of a landed heavy starts this far in */
-    ch.special.cancelAt = ch.fac === 'heavy' ? firstActive(ch.special) - 12 : { zhangfei: 10, drunkfei: 38, caocao: 36 }[ch.id] || 0;
+    ch.special.cancelAt = ch.fac === 'heavy' ? firstActive(ch.special) - 12 : { zhangfei: 10, drunkfei: 38, caocao: 36, huangzhong: 12 }[ch.id] || 0;
   }
   /* hit height: h = high (ducked by crouching), m = mid, l = low (crouch-block only), o = overhead (stand-block only).
    * hv marks heavy hits: a heavy that takes the last health sets up an execution instead of a plain knockout. */
@@ -2052,7 +2053,7 @@ const moveOf = p => {
 };
 
 const AI_RANGE = { liubei: 62, guanyu: 90, zhangfei: 72, drunkfei: 56, caocao: 90, zhaoyun: 68, lubu: 124, huangzhong: 300, enforcer: 100, sword: 72, pike: 112, archer: 400, elite: 88 };
-const AI_SP_RANGE = { liubei: 300, guanyu: 115, zhangfei: 150, drunkfei: 170, caocao: 960, zhaoyun: 160, lubu: 135, huangzhong: 380, enforcer: 190, sword: 0, pike: 0, archer: 0, elite: 0 };
+const AI_SP_RANGE = { liubei: 300, guanyu: 115, zhangfei: 150, drunkfei: 170, caocao: 960, zhaoyun: 160, lubu: 135, huangzhong: 960, enforcer: 190, sword: 0, pike: 0, archer: 0, elite: 0 };
 const DRUNK_MAX = 100;
 const isFei = id => id === 'zhangfei' || id === 'drunkfei';
 const drunkLevel = p => (CHAR[p.c] && CHAR[p.c].drunk ? clamp((p.drunk || 0) / DRUNK_MAX, 0, 1) : 0);
@@ -2304,6 +2305,7 @@ function computePose(p, now) {
       const hp = heldPath(game && game.players[1 - p.idx]);
       if (hp && hp.S) { LP = loserPose(hp.S, game.players[1 - p.idx].gt); m = [LP[0], LP[1], 1.1]; o = [LP[2], LP[3], 0.3]; lean = LP[4]; crouch = LP[5]; }
       else if (hp && hp.tag === 'kneel') { lean = 0.35 - hp.k * 0.25; crouch = 30 * hp.k; m = [6, 30, 1.3]; o = [-6, 30, 0.3]; }
+      else if (hp && hp.tag === 'gol') { const q = now * 0.016; lean = Math.sin(q * 0.7) * 0.1; m = [12 + Math.sin(q) * 13, -37 + Math.cos(q * 1.3) * 7, -1.2]; o = [-10 + Math.cos(q * 0.9) * 13, -37 + Math.sin(q * 1.2) * 7, -1.8]; }
       else { lean = hp && hp.tag === 'gut' ? 0.5 : -0.25; m = [10, 28, 1.1]; o = [-14, 22, 0.3]; }
       break;
     }
@@ -2381,7 +2383,7 @@ function computePose(p, now) {
   }
   if (GA && GA.ff && (p.g || GA.air)) { ff = GA.ff; fb = GA.fb || [-16, 0]; }
   if (VP && VP.hop) { ff = [ff[0], ff[1] - VP.hop]; fb = [fb[0], fb[1] - VP.hop]; }
-  if (p.st === ST.HELD) { ff = [8, 0]; fb = [-10, 0]; const hp = heldPath(game && game.players[1 - p.idx]); if (hp && hp.tag === 'kneel') { ff = [22, 0]; fb = [-24, 0]; } if (LP) { ff = [LP[6], LP[7]]; fb = [LP[8], LP[9]]; } }
+  if (p.st === ST.HELD) { ff = [8, 0]; fb = [-10, 0]; const hp = heldPath(game && game.players[1 - p.idx]); if (hp && hp.tag === 'kneel') { ff = [22, 0]; fb = [-24, 0]; } if (hp && hp.tag === 'gol') { ff = [5, 0]; fb = [-3, 0]; } if (LP) { ff = [LP[6], LP[7]]; fb = [LP[8], LP[9]]; } }
   if (IM && p.g) { ff = [ff[0] + IM.ff, ff[1]]; fb = [fb[0] + IM.fb, fb[1]]; }
   if (wd.fist) {
     /* bound fists point wherever the forearm points */
@@ -2526,6 +2528,7 @@ function resetPlayer(p) {
   p.gho = null; p.ghn = p.gbt = 0; p.gan = -1;
   /* sm: steps left hidden in smoke. smn: blows left before it lifts, smA: the swing that landed last, smx: where he was last seen. stk: steps left with two swords stuck in them */
   p.sm = p.smn = p.smx = p.stk = 0; p.smA = -1;
+  p.gol = null; /* Goliath, while he is out */
   /* clh: steps S has been down. clq: what the Highlander does as soon as his sword is up, 'a' or 'g' */
   p.clh = 0; p.clq = '';
 }
@@ -2590,13 +2593,14 @@ function simStep() {
   for (const p of P) {
     /* safety net: nobody stays held unless the other fighter is really holding them */
     const o = P[1 - p.idx];
-    if (p.st === ST.HELD && !(o.st === ST.GRAB && o.gp >= GP.HOLD)) {
+    if (p.st === ST.HELD && !(o.st === ST.GRAB && o.gp >= GP.HOLD) && !golHolds(o)) {
       p.st = ST.IDLE; p.y = Math.min(p.y, GROUND); p.g = false;
       if (p.fin || p.hp <= 0) knockOut(o, p, -p.f * 2, -3);
     }
   }
   separate(P[0], P[1]);
   for (const p of P) if (p.gho) updateGhost(p, P[1 - p.idx]);
+  for (const p of [P[one], P[1 - one]]) if (p.gol) updateGol(p, P[1 - p.idx]);
 
   if (g.phase === PHASE.FIGHT) {
     checkHits(P[one], P[1 - one]);
@@ -2844,7 +2848,8 @@ function updatePlayer(p, inp, opp, ctrl) {
     p.lsc = inp.sc | 0;
     if (ctrl) p.bsp = 8;
     /* the special key always answers: without a full gauge it says so, once a second at most */
-    if (ctrl && !game.story && p.mp < METER_MAX && !p.sm && !opp.fin && !p.fin && !(game.frame < p.nfT) && !(p.af >= 0 && p.mv === 's')) { p.nfT = game.frame + 48; emit({ k: 'nofull', p: p.idx, x: r1(p.x), y: r1(p.y - 150), g: ghostOn(p) ? 1 : 0 }); }
+    if (ctrl && p.gol && !opp.fin && !(game.frame < p.nfT)) { p.nfT = game.frame + 48; emit({ k: 'nofull', p: p.idx, x: r1(p.x), y: r1(p.y - 150), go: 1 }); }
+    if (ctrl && !game.story && p.mp < METER_MAX && !p.sm && !p.gol && !opp.fin && !p.fin && !(game.frame < p.nfT) && !(p.af >= 0 && p.mv === 's')) { p.nfT = game.frame + 48; emit({ k: 'nofull', p: p.idx, x: r1(p.x), y: r1(p.y - 150), g: ghostOn(p) ? 1 : 0 }); }
   }
   if ((inp.uc | 0) !== p.luc) { p.luc = inp.uc | 0; if (ctrl) { p.bu = 8; if (!game.story) p.bud = readArrow(p, inp, inp.uh); p.bg = p.bgn = p.pl = 0; } }
   /* grab presses are counted, two at most: S, D, D typed fast is a feint and then a grab, even if both arrive in one step */
@@ -2941,6 +2946,7 @@ function updatePlayer(p, inp, opp, ctrl) {
       if (mv.cape && p.af >= mv.cape.turn) capeCut(p, opp, mv.cape);
       if (mv.ghost && p.af === mv.ghost.f) callGhost(p, opp);
       if (mv.bomb && p.af === mv.bomb.f && !game.story) startSmoke(p);
+      if (mv.gol && p.af === mv.gol.f && !game.story) callGol(p, opp);
       if (p.af >= mv.total || (mv.snatch && p.af === mv.miss) || (mv.cape && p.af === mv.cape.miss)) {
         if (duel ? p.cs >= 0 : COMBO_MOVES.has(p.mv)) p.cw = COMBO_WINDOW;
         p.af = -1; p.mv = 'n'; mv = ch.attack;
@@ -2969,7 +2975,7 @@ function updatePlayer(p, inp, opp, ctrl) {
       /* out of a heavy the special closes the gap, and the Reveler goes straight from the last blow to the roar */
       if (p.spc && p.mv === 's') {
         const gap = Math.abs(opp.x - p.x) - 60, S1 = CHAR[p.c].special;
-        if (!S1.fire && !S1.call && !(S1.roar && !S1.hits.length) && p.af <= (S1.hits.find(h => h.to >= p.af) ? S1.hits.find(h => h.to >= p.af).to : 0) && gap > 0) p.x += p.f * Math.min(7, gap);
+        if (!S1.fire && !S1.call && !S1.gol && !(S1.roar && !S1.hits.length) && p.af <= (S1.hits.find(h => h.to >= p.af) ? S1.hits.find(h => h.to >= p.af).to : 0) && gap > 0) p.x += p.f * Math.min(7, gap);
         if (S1.roar && S1.hits.length && p.af > S1.lastHitEnd && p.af < S1.roar.f - 1) p.af = S1.roar.f - 1;
       }
     }
@@ -3034,7 +3040,7 @@ function updatePlayer(p, inp, opp, ctrl) {
     /* a clean S or toward + S runs straight into the special */
     const hs = duel && p.af >= 0 && (p.mv === 'n3' || p.mv === 'fs') && p.cl && p.clT <= 10 && opp.st === ST.HIT && !opp.fin && p.mp >= METER_MAX
       && mv.hits.every((h, i) => p.af < h.from || p.af > h.to || (p.hm[opp.idx] | 0) >> i & 1); /* twin blades: both land first */
-    if ((hs || (free && p.g)) && ctrl && p.bsp > 0 && !(duel && opp.fin) && !p.gho && !p.sm) {
+    if ((hs || (free && p.g)) && ctrl && p.bsp > 0 && !(duel && opp.fin) && !p.gho && !p.sm && !p.gol) {
       p.bsp = 0;
       if (p.mp >= METER_MAX) {
         p.mp = 0;
@@ -3047,7 +3053,7 @@ function updatePlayer(p, inp, opp, ctrl) {
           const S1 = moveOf(p), at = S1.cancelAt, next = S1.hits.find(h => h.from >= at);
           p.spc = 1; p.af = at; p.f = toward; p.vx = 0;
           /* they reel on the spot until the first blow. An arrow needs a little longer to get there, and so does the stone */
-          opp.vx = opp.dz = 0; opp.hit = Math.max(opp.hit, (next ? next.from : firstActive(S1)) - at + (S1.fire ? 18 : 6) + (S1.call ? S1.call.life : 0));
+          opp.vx = opp.dz = 0; opp.hit = Math.max(opp.hit, (next ? next.from : firstActive(S1)) - at + (S1.fire ? 18 : 6) + (S1.call ? S1.call.life : 0) + (S1.gol ? GOL.leap : 0));
         }
         p.nfT = game.frame + 48; /* pressing again while it starts is not a mistake */
         if (duel) game.hitstop = Math.max(game.hitstop, 34); /* the fight freezes for the cut-in */
@@ -3465,7 +3471,7 @@ function damage(att, def, h, pt) {
   if (duelHit) tallyHit(att, def, h, dmg, dmv);
   def.hp = Math.max(0, def.hp - dmg);
   def.fl = 10;
-  if (h.call ? h.call !== 'stone' : att.mv !== 's') fillGiven(att, def, h, dmg, hb);
+  if (h.call ? h.call !== 'stone' : att.mv !== 's' && !h.gol) fillGiven(att, def, h, dmg, hb);
   if (!g.story && att.idx !== def.idx && att.af >= 0) att.gd = Math.min(GUARD_MAX, att.gd + 5); /* landing a hit gives a little stamina back */
   fillTaken(def, dmg);
   if (CHAR[att.c] && CHAR[att.c].drunk) att.drunk = Math.min(DRUNK_MAX, (att.drunk || 0) + 7 + dmg * 0.25);
@@ -3876,6 +3882,7 @@ const SCN = {
  *   lost      from this frame on the weapon is out of the hand until the next round
  *   hits, end one more value: the height of the effect.  Kinds tap, ink, soft and dust draw no blood
  *   draw      props, in scene space (x forward from where it began, y down from the sand). over = in front of the fighters
+ *   high      a tall scene: the round's banner is smaller and goes over the attacker
  *   cue       [t, what to play or pop up]. Both screens run draw and cue from the packed frame counter `gt` */
 const LOSER = {
   /*       main hand, off hand, lean, crouch, front foot, back foot, head tilt */
@@ -3905,6 +3912,10 @@ const LOSER = {
   kneel:  [15, 25, 10, 30, 0.16, 25, -20, -1, -25, -1, 0.4],
   dine:   [35, 18, 26, 22, 0.12, 26, 24, 0, 17, 0, 0.05],
   bite:   [16, -7, 28, 22, 0.16, 26, 24, 0, 17, 0, -0.06],
+  dangle: [12, -40, -9, -38, 0, 0, 5, 0, -3, 0, 0],
+  dangl2: [24, -28, 8, -42, 0.1, 0, 5, 0, -3, 0, 0.2],
+  laugh:  [43, -8, 14, 26, -0.16, 2, 13, 0, -11, 0, -0.3],
+  laugh2: [16, 26, 11, 30, 0.34, 6, 13, 0, -11, 0, 0.1],
 };
 const inSpan = (r, t) => !!r && t >= r[0] && t <= r[1];
 const stepAt = (keys, t) => { let v = 1; if (keys) for (const k of keys) if (t >= k[0]) v = k[1]; return v; };
@@ -4112,6 +4123,101 @@ function drawOwl(c, x, y, t, tilt) {
 }
 
 const STAND = [0, 38, 60, 0, 60];
+/* the hero with the sling. The first one needs a friend */
+const GOL_XT = { grab: 42, up: 56, s1: 62, s2: 72, end: 92 };
+/* a stone on its way from (x0, y0), k = 0 to 1 */
+function golStone(c, x0, y0, x1, y1, k, r = 7) {
+  const b = Math.max(0, k - 0.3), X = q => mix(x0, x1, q), Y = q => mix(y0, y1, q);
+  strokeLine(c, X(b), Y(b), X(k), Y(k), 'rgba(31,26,23,0.4)', r + 2); strokeLine(c, X(b), Y(b), X(k), Y(k), '#fff6dc', r - 2);
+  drawStone(c, X(k), Y(k), r);
+}
+const golHum = u => Sound.noise(0.12, 420 + 500 * u, 900 + 1100 * u, 1.1, 0.16 + 0.1 * u);
+const golBonk = f => { knock(f); Sound.tone(f * 0.5, f * 0.2, 0.16, 'sine', 0.4); };
+const GOL_EXEC = [
+  /* kicks them into a pair of shins. The shins belong to somebody */
+  { name: 'David and Goliath', len: 132, ext: 380, high: 1, away: [0, 131], laid: [60, -3], walk: [[100, 112]],
+    m: [[8, 14, 10, 0], [16, 12, 30, 0], [46, 12, 30, 0], [52, 34, -12, 0], [94, 34, -12, 0], [102, 10, 34, 0], [128, 10, 34, 0]],
+    o: [[6, 8, 4, 0], [16, 12, -12, 0], [26, 12, -12, 0], [34, 6, 22, 0], [46, 4, 18, 0], [52, -4, -33, 0], [58, -2, -33, 0], [60, 34, -6, 0], [64, 4, -30, 0], [68, -2, -33, 0], [70, 34, -6, 0], [75, 4, -30, 0], [78, -5, -34, 0], [88, -8, -35, 0], [90, 36, -2, 0], [98, 20, 22, 0], [110, 10, 20, 0], [115, 22, 10, 0], [119, 39, -8, 0], [122, 39, -8, 0], [126, 12, 24, 0]],
+    lean: [[6, 0.1], [9, -0.25], [16, 0], [46, 0], [54, -0.12], [60, 0.3], [66, -0.12], [70, 0.3], [78, -0.1], [88, -0.28], [90, 0.42], [100, 0.06], [114, 0], [119, 0.18], [126, 0]],
+    ht: [[0, 0], [28, 0], [36, -0.25], [48, -0.2], [58, 0], [98, 0], [104, -0.3], [107, 0.2], [111, -0.35], [124, -0.2], [132, 0]],
+    ff: [[0, 14, 0], [5, 10, -20], [9, 50, -52], [14, 18, 0], [86, 16, 0], [90, 30, 0], [98, 14, 0], [132, 14, 0]], fb: [[0, -16, 0], [132, -14, 0]],
+    ax: [[0, 0], [100, 0], [112, 44], [132, 44]],
+    v: [STAND, [8, 42, 4, 0, 4], [19, 150, 4, 0, 4], [42, 150, 4, 0, 4], [50, 150, 130, 2.2, 4], [58, 150, 320, 3.14, 4], [62, 150, 320, 3.14, 4], [65, 151, 320, 2.8, 4], [69, 150, 320, 3.3, 4], [72, 150, 320, 3.14, 4], [75, 151, 320, 2.8, 4], [80, 150, 320, 3.32, 4], [86, 150, 320, 3.1, 4], [92, 150, 320, 3.14, 4]],
+    vf: [[0, 1], [31, -1]],
+    tag: [[8, 'gut', 2], [18, 'dizzy', 6], [31, 'look', 3], [43, 'fling', 4], [50, 'dangle', 5], [57, 'dangl2', 4], [63, 'dangle', 3], [67, 'dangl2', 4], [73, 'dangle', 3], [78, 'dangl2', 4], [83, 'dangle', 4], [88, 'dangl2', 3]], quake: [33, 92],
+    hits: [[9, 0, 'bonk', 0, 60], [62, 0, 'tap', 0, 235], [72, 0, 'tap', 0, 235]], end: [92, 2, -1, 'bonk', 208],
+    draw(c, s, over) {
+      const t = s.t, X = GOL_XT, x0 = (s.dir > 0 ? W - s.org : s.org) + GOL.out, gx = mix(x0, 290, part01(t, 10, 34)), walk = t > 10 && t < 34, T = performance.now(), oh = s.a('oh');
+      let P = golKeys([[0, 'walk', 1], [33, 'loom', 5], [38, 'grip', 5], [X.grab + 2, 'hold', 12], [X.end, 'let', 4], [98, 'stand', 8], [109, 'ready', 6], [115, 'bump', 5], [123, 'ready', 4], [127, 'stand', 5]], t).slice();
+      const has = t >= X.grab && t < X.end;
+      if (t >= 38 && t < X.end) P = golHands(P, gx - 150, t < X.grab ? 22 : Math.max(22, sampleKeys(s.S.v, t)[1]), part01(t, 37, X.grab), 1 - part01(t, X.grab + 2, 52));
+      const b = ease01(Math.min(part01(t, 115, 119), 1 - part01(t, 122, 126))); /* the biggest fist in the world, very gently, against the smallest */
+      P[2] = mix(P[2], (gx - oh.x) / GOL_BIG - 22, b); P[3] = mix(P[3], oh.y / GOL_BIG - 2, b);
+      if (inSpan([103, 111], t)) P[6] += 0.4 * Math.sin(part01(t, 103, 111) * Math.PI);
+      if (!over) {
+        if (t < 10) return;
+        c.fillStyle = 'rgba(31,26,23,0.3)'; c.beginPath(); c.ellipse(gx, 4, 112, 18, 0, 0, TAU); c.fill();
+        if (t < X.up) { c.beginPath(); c.ellipse(150, 4, 24 + 92 * part01(t, 14, 34), 4 + 10 * part01(t, 14, 34), 0, 0, TAU); c.fill(); }
+        golDraw(c, gx, -1, P, T, { ph: (x0 - gx) * Math.PI / (3 * GOL_STRIDE * GOL_BIG), st: walk ? GOL_STRIDE : 0, noNear: has || t >= 111, mood: t > X.up ? 2 : 0 });
+        return;
+      }
+      if (has || (t >= 111)) golDraw(c, gx, -1, P, T, { over: 1 });
+      const h = s.a('oh'), hd = s.v('hd');
+      const whirl = (a, b, turns) => drawSling(c, h.x, h.y, -0.1, 0.01 + TAU * 20 - (1 - part01(t, a, b)) * turns * TAU, { flat: 0.42, len: 41 * golDav, blur: 0.4 + 0.5 * part01(t, a, b) });
+      if (t < 34) { if (t > 30) drawSling(c, h.x, h.y, 1.5, 0, { len: 24 * golDav }); }
+      else if (t < 48) drawSling(c, h.x, h.y, 1.5, 0, { len: 24 * golDav });
+      else if (t < 58) whirl(48, 58, 2);
+      else if (t >= 63 && t < 68) whirl(62, 68, 1.2);
+      else if (t >= 74 && t < 88) { const k = part01(t, 74, 88); drawSling(c, h.x, h.y, -0.1, 0.01 + TAU * 20 - (1 - k * k) * 3 * TAU, { flat: 0.42, len: 43 * golDav, blur: k }); } /* slowly, then not slowly */
+      else if (t < 98) drawSling(c, h.x, h.y, -0.2, 0, { empty: true, len: 33 * golDav });
+      else if (t < 113) drawSling(c, h.x, h.y, 1.5, 0, { empty: true, len: 24 * golDav });
+      for (const [a, b, r] of [[58, X.s1, 6], [68, X.s2, 6], [88, X.end, 8]]) if (t >= a && t < b) golStone(c, 52, -98, hd.x - 8, hd.y + (b === X.end ? -2 : -26), (t - a + 0.5) / (b - a), r);
+      if (inSpan([18, 30], t)) { c.strokeStyle = INK; c.lineWidth = 2.4; const a = s.a('hd'), k = (t % 4) / 4; for (const q of [-0.5, 0, 0.5]) strokeLine(c, a.x + 18 + k * 6, a.y + q * 12, a.x + 28 + k * 8, a.y + q * 26, INK, 2.4); }
+      if (t >= 119 && t < 124) { const k = (t - 119) / 5; for (let i = 0; i < 6; i++) { const a = i * TAU / 6; strokeLine(c, oh.x + 4 + Math.cos(a) * (8 + k * 8), oh.y + Math.sin(a) * (8 + k * 8), oh.x + 4 + Math.cos(a) * (13 + k * 14), oh.y + Math.sin(a) * (13 + k * 14), INK, 2.6); } }
+      if (inSpan([117, 130], t)) sceneText(c, s, 'tink', oh.x + 4, oh.y - 34, 17, INK, (130 - t) / 4);
+    },
+    cue: [[18, () => { Sound.tone(760, 1260, 0.16, 'sine', 0.22); }], [23, () => Sound.tone(820, 1380, 0.34, 'sine', 0.22)],
+      ...[15, 20, 25, 30, 34].map((t, i) => [t, s => golStep(s.wx(650 - i * 90), 0.5 + i * 0.14)]),
+      [GOL_XT.grab, s => { Sound.grab(); sand(s, 150, 12); }], [50, () => golHum(0.2)], [54, () => golHum(0.5)], [57, () => golHum(0.8)], [58, whoosh], [66, () => golHum(0.8)], [68, whoosh],
+      [75, () => golHum(0)], [80, () => golHum(0.3)], [83, () => golHum(0.6)], [85, () => golHum(0.8)], [87, () => golHum(1)], [88, whoosh],
+      [GOL_XT.s1, () => knock(800)], [GOL_XT.s2, () => knock(900)], [GOL_XT.end, () => golBonk(420)],
+      [119, () => Sound.tone(1500, 1400, 0.12, 'sine', 0.2)]] },
+
+  /* slings a stone the wrong way. It comes back */
+  { name: 'Off the Wall', len: 128, ext: 215, bk: -50, away: [0, 127], turn: [[0, 1], [20, -1]],
+    m: [[8, 14, 10, 0], [18, 10, 34, 0], [26, 30, -12, 0], [44, 30, -12, 0], [52, 10, 34, 0], [124, 10, 34, 0]],
+    o: [[6, 8, 4, 0], [20, 4, 22, 0], [28, -4, -33, 0], [42, -6, -34, 0], [44, 36, -4, 0], [52, 12, 26, 0], [80, 10, 22, 0], [90, 26, 8, 0], [124, 26, 8, 0]],
+    lean: [[6, 0.1], [9, -0.25], [18, 0], [28, -0.1], [42, -0.26], [44, 0.4], [54, 0.02], [100, 0], [124, 0]],
+    ht: [[0, 0], [52, 0], [60, -0.3], [84, -0.3], [94, 0], [100, 0.2], [128, 0]],
+    ff: [[0, 14, 0], [5, 10, -20], [9, 50, -52], [14, 14, 0], [42, 14, 0], [44, 28, 0], [54, 12, 0], [128, 12, 0]], fb: [[0, -16, 0], [128, -13, 0]],
+    v: [STAND, [8, 42, 4, 0, 4], [20, 165, 4, 0, 4], [82, 165, 4, 0, 4]],
+    tag: [[8, 'gut', 2], [18, 'stand', 6], [30, 'look', 6], [48, 'laugh', 5], [56, 'laugh2', 4], [61, 'laugh', 4], [66, 'laugh2', 4], [71, 'laugh', 4], [76, 'laugh2', 4]],
+    hits: [[9, 0, 'bonk', 0, 60]], end: [82, -2.5, -2, 'bonk', 112],
+    draw(c, s, over) {
+      const t = s.t;
+      if (!over) return;
+      /* the two ends of the arena, seen from here */
+      const L = (s.dir > 0 ? -s.org : s.org - W) + 10, R = (s.dir > 0 ? W - s.org : s.org) - 10, h = s.a('oh'), hd = s.mark('hd', () => ({ x: 0, y: 0 }));
+      if (t < 84) { const q = s.v('hd'); hd.x = q.x; hd.y = q.y; }
+      c.save(); c.translate(h.x, h.y); c.scale(t >= 20 ? -1 : 1, 1);
+      if (t >= 16 && t < 26) drawSling(c, 0, 0, 1.5, 0, { len: 24 * golDav });
+      else if (t >= 26 && t < 44) { const k = part01(t, 26, 44); drawSling(c, 0, 0, -0.1, 0.01 + TAU * 20 - (1 - k * k) * 4 * TAU, { flat: 0.42, len: 41 * golDav, blur: k }); }
+      else if (t >= 44 && t < 54) drawSling(c, 0, 0, -0.2, 0, { empty: true, len: 33 * golDav });
+      c.restore();
+      const legs = [[44, 52, -40, -112, L, -190], [52, 70, L, -190, R, -236], [70, 82, R, -236, hd.x + 20, hd.y - 4]];
+      for (const [a, b, x0, y0, x1, y1] of legs) if (t >= a && t < b) golStone(c, x0, y0, x1, y1, (t - a + 0.5) / (b - a), 8);
+      for (const [a, x, y] of [[52, L, -190], [70, R, -236]]) if (t >= a && t < a + 7) { const k = (t - a) / 7; puffs(c, x, y, k + 0.01, 14, '190,160,118'); for (let i = 0; i < 5; i++) { const q = i * TAU / 5 + 0.4; strokeLine(c, x + Math.cos(q) * (6 + k * 14), y + Math.sin(q) * (6 + k * 14), x + Math.cos(q) * (14 + k * 20), y + Math.sin(q) * (14 + k * 20), INK, 2.6); } }
+      /* off the skull, up, and into a hand that was waiting for it */
+      if (t >= 82 && t < 102) { const k = part01(t, 82, 102); drawStone(c, mix(hd.x + 8, h.x, k), mix(hd.y - 8, h.y - 8, k) - 4 * 96 * k * (1 - k), 7); }
+      else if (t >= 102) { const k = part01(t, 108, 118); drawStone(c, h.x, h.y - 8 - 4 * 24 * k * (1 - k), 7); }
+      const v = s.v('hd');
+      if (t >= 50 && t < 82) for (let i = 0; i < 2; i++) { const k = ((t - 50 + i * 8) % 16) / 16; sceneText(c, s, 'HA', hd.x - 4 + i * 34 - 12, hd.y - 26 - k * 30, 19, INK, Math.min(1, 3 * (1 - k))); }
+      if (inSpan([103, 127], t) && v) sceneText(c, s, 'HM.', h.x - 4, -156, 17, INK, (128 - t) / 5);
+    },
+    cue: [[28, () => golHum(0)], [34, () => golHum(0.4)], [38, () => golHum(0.7)], [41, () => golHum(0.9)], [43, () => golHum(1)], [44, whoosh], [52, () => knock(1100)], [70, () => knock(1300)],
+      ...[52, 58, 64, 72, 78].map(t => [t, () => Sound.tone(300, 220, 0.09, 'triangle', 0.14)]), [82, () => golBonk(460)], [102, () => knock(600)]] },
+];
+
 const EXEC = {
   liubei: [
     /* gone in a puff of smoke; three strokes of ink; he kneels behind them and they fall on the click of the scabbard */
@@ -4274,56 +4380,7 @@ const EXEC = {
       cue: [[50, s => sand(s, 60, 4)], [73, () => Sound.tone(1500, 320, 0.42, 'sine', 0.16)], [104, () => Sound.tone(1300, 1500, 0.05, 'triangle', 0.16)], [109, () => Sound.tone(1568, 1568, 0.3, 'sine', 0.14)]] },
   ],
 
-  huangzhong: [
-    /* one arrow in the hat, a second splits the first, a third splits the second */
-    { name: 'Splitting Hairs', len: 124, ext: 240, bow: [13, 92, -0.1], nock: [[18, 26], [42, 58], [72, 86]],
-      m: [[8, 14, 0, -0.5], [14, 36, -14, 0], [90, 36, -14, 0], [98, 18, 18, 0.3], [116, 18, 18, 0.3]],
-      o: [[6, 30, -4, 0], [13, 6, 4, 0], [17, 30, -12, 0], [24, 3, -12, 0], [26, 3, -12, 0], [29, -6, -14, 0], [36, 11, -12, 0], [40, 11, -12, 0], [43, 30, -12, 0], [54, 2, -13, 0], [58, 2, -13, 0], [61, -8, -15, 0], [68, 6, 8, 0], [72, 30, -12, 0], [82, 0, -13, 0], [86, 0, -13, 0], [89, -10, -16, 0], [98, 8, 8, 0], [114, 8, 8, 0]],
-      lean: [[6, 0.1], [9, -0.25], [14, 0], [24, -0.08], [32, 0.02], [36, 0.2], [42, 0.16], [52, -0.08], [66, 0.02], [82, -0.12], [90, -0.12], [96, 0], [102, 0.85], [112, 0.85], [122, 0]], ht: [[0, 0], [30, 0], [36, 0.2], [44, 0], [62, 0], [66, 0.2], [72, 0], [124, 0]],
-      ff: [[0, 14, 0], [5, 10, -20], [9, 50, -52], [14, 18, 0], [124, 14, 0]], fb: [[0, -16, 0], [124, -14, 0]],
-      v: [STAND, [8, 42, 4, 0, 4], [20, 150, 4, 0, 4], [28, 150, 4, 0, 4], [30, 152, 4, 0.12, 4], [38, 152, 4, 0, 4], [60, 152, 4, 0, 4], [62, 154, 4, 0.15, 4], [70, 154, 4, 0, 4], [88, 154, 4, 0, 4]],
-      tag: [[8, 'gut', 2], [18, 'stand', 6], [28, 'look', 3]], quake: [32, 88],
-      hits: [[9, 0, 'bonk', 0, 60], [28, 0, 'tap', 0, 122], [60, 0, 'tap', 0, 122]], end: [88, 5, -6, 'tap', 122],
-      draw(c, s, over) {
-        const t = s.t;
-        if (!over) return;
-        const h = s.v('hd'), va = s.va, n = t < 28 ? 0 : t < 60 ? 1 : t < 88 ? 2 : 3;
-        if (n) at(c, h.x, h.y, va, () => {
-          /* stuck through the top of the hat; the split halves of the older arrows curl away from the newest shaft */
-          const y = -13;
-          for (const [col, w] of [[INK, 4.8], ['#d9a866', 2.6]]) strokeLine(c, -26 - n * 11, y, 13, y, col, w);
-          shape(c, [[21, y], [12, y - 4], [12, y + 4]], '#c3c9d0', 1);
-          for (let i = 1; i < n; i++) for (const q of [-1, 1]) { for (const [col, w] of [[INK, 4.6], ['#e6bd84', 2.4]]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(-5 - i * 9, y); c.quadraticCurveTo(-20 - i * 9, y, -26 - i * 10, y + q * (9 + i * 5)); c.stroke(); } strokeLine(c, -26 - i * 10, y + q * (9 + i * 5), -31 - i * 10, y + q * (13 + i * 5), '#c0392b', 3.4); }
-          for (const q of [-1, 1]) strokeLine(c, -26 - n * 11, y, -34 - n * 11, y + q * 6, '#c0392b', 3.4);
-        });
-        for (const r of [26, 58, 86]) if (t >= r && t < r + 2) { const k = (t - r + 0.5) / 2; flyArrow(c, mix(60, h.x - 14, k), mix(-104, h.y - 13, k), -0.12); strokeLine(c, mix(40, h.x - 60, k), -103, mix(60, h.x - 30, k), -106, 'rgba(255,253,240,0.8)', 2); }
-        if (inSpan([30, 42], t)) sceneText(c, s, 'HM.', 4, -150, 17, INK, (42 - t) / 5);
-        if (inSpan([62, 73], t)) sceneText(c, s, 'CLOSER.', 4, -150, 17, INK, (73 - t) / 5);
-      },
-      cue: [26, 58, 86].map(t => [t, () => { Sound.tone(520, 180, 0.12, 'triangle', 0.2); Sound.noise(0.12, 3000, 1200, 1, 0.25); }]).concat([28, 60, 88].map(t => [t, () => knock(900)])) },
-    /* shoots at the sky, has a rest on their shoulder, then takes one step to the side */
-    { name: 'Weather Check', len: 128, ext: 110, bk: -60, bow: [5, 22, -1.45], nock: [[6, 17]], back: [25, 120], walk: [[84, 91]],
-      m: [[6, 14, -34, -1.4], [20, 14, -34, -1.4], [27, -6, -14, 0], [34, 4, 26, 0], [44, 6, 24, 0], [51, 13, -13, 0], [66, 13, -13, 0], [73, 4, 28, 0], [98, 4, 28, 0], [104, 22, 2, 0], [112, 22, 2, 0]],
-      o: [[6, 14, -24, 0], [10, 8, -14, 0], [17, 4, -4, 0], [20, 8, -14, 0], [28, 16, 4, 0], [36, 37, 0, 0], [82, 37, 0, 0], [90, 6, 26, 0]],
-      lean: [[8, -0.16], [20, -0.18], [30, 0], [38, 0.2], [46, 0.2], [54, 0.02], [64, 0.02], [72, 0.24], [80, 0.22], [86, -0.1], [98, 0]],
-      ht: [[0, 0], [8, -0.4], [22, -0.4], [32, 0], [46, 0], [54, -0.35], [64, -0.35], [72, 0.1], [78, 0], [81, -0.6], [86, -0.6], [92, 0.1], [128, 0]],
-      ff: [[0, 14, 0], [30, 14, 0], [38, -9, 0], [80, -9, 0], [86, 12, 0], [128, 12, 0]], fb: [[0, -14, 0], [30, -14, 0], [38, 3, 0], [80, 3, 0], [86, -12, 0], [128, -12, 0]],
-      ax: [[0, 0], [28, 0], [36, 6], [83, 6], [91, -34], [128, -34]],
-      v: [STAND, [10, 46, 4, 0, 4], [38, 46, 4, 0, 4], [44, 47, 4, 0.05, 4], [84, 47, 4, 0.04, 4], [88, 46, 4, 0, 4], [94, 46, 4, 0, 4]],
-      tag: [[6, 'stand'], [40, 'shrug', 8], [54, 'stand', 8], [86, 'look', 4]],
-      hits: [], end: [94, 2, -2, 'tap', 122],
-      draw(c, s, over) {
-        const t = s.t, n = t - 17;
-        if (!over) return;
-        if (n >= 0 && n < 14) flyArrow(c, 20 + n * 3.4, -150 - n * 30, -1.45);
-        if (t >= 82 && t < 94) { const k = part01(t, 82, 94); c.fillStyle = `rgba(30,18,10,${(0.3 * k).toFixed(3)})`; c.beginPath(); c.ellipse(46, 4, 4 + 9 * k, 2 + 2 * k, 0, 0, TAU); c.fill(); }
-        if (t >= 82 && t < 94) flyArrow(c, 46, -122 - (94 - t) * 27, 1.56);
-        else if (t >= 94) { const h = s.v('hd'), m = Math.acos(clamp(h.y / 62, -1, 1)); at(c, h.x, h.y, clamp(s.va, -m, m), () => flyArrow(c, 0, -10, 1.56)); } /* in the top of the hat, and never down through the sand */
-        if (inSpan([50, 68], t)) { const h = s.a('hd'), k = Math.sin(part01(t, 50, 68) * Math.PI); blob(c, h.x + 8, h.y + 5, 2.6, 1 + 4 * k, INK, 0); }
-        if (inSpan([54, 82], t)) sceneText(c, s, 'YAWN', 14, -138 - (t - 54) * 0.8, 18, INK, Math.min((t - 53) / 5, (82 - t) / 8));
-      },
-      cue: [[17, () => { Sound.tone(520, 180, 0.12, 'triangle', 0.2); Sound.noise(0.5, 2600, 5200, 1, 0.14); }], [52, () => Sound.tone(330, 150, 0.8, 'triangle', 0.12)], [84, () => Sound.tone(2200, 700, 0.3, 'sine', 0.1)]] },
-  ],
+  huangzhong: GOL_EXEC,
 
   zhangfei: [
     /* boots them flat, climbs aboard and rows. The ship sails on without him */
@@ -4820,6 +4877,7 @@ function sceneAnim(p, style, S) {
 /* Where the held fighter is, relative to the grabber: cx = how far in front, cy = height of the body's middle,
  * rot = body rotation, piv = height of the rotation point. Used by the simulation and by drawing, so they agree. */
 function heldPath(att) {
+  if (att && golHolds(att)) return golHang(att.gol);
   if (!att || att.st !== ST.GRAB) return null;
   const t = att.gt;
   const S = sceneOf(att);
@@ -4874,6 +4932,7 @@ function jab(att, def, dmg, x, y) {
 const EXEC_PACE = 0.6;
 function updateGrab(p, inp, opp, dir, down) {
   const gp = p.gp;
+  if (gp === GP.GOL) { p.vx = 0; if (!golHolds(p)) endGrab(p); return; } /* Goliath has them: updateGol runs it */
   if (isExec(p) && !game.trailer) {
     p.gk = (p.gk || 0) + EXEC_PACE;
     if (p.gk < 1) {
@@ -5002,6 +5061,7 @@ GRAB_ANIM[GP.PUNISH] = GRAB_ANIM.lift; GRAB_ANIM[GP.STRIKE] = GRAB_ANIM.lift;
 /* from the raised sword into the grab: it drops behind him and trails in one hand */
 const CLAY_REACH = [[0, ...CLAY_UP], [8, -22, -8, -3.0], [22, -26, 6, -3.2], [40, 2, 4, -2.0], [GRAB_TOTAL, 12, -6, -1.4]];
 function grabAnim(p, style) {
+  if (p.gp === GP.GOL) return golSlinger(p);
   const S = sceneOf(p);
   if (S) return sceneAnim(p, style, S);
   if (p.stl === 3 && (p.gp === GP.REACH && !p.far || p.gp === GP.HOLD)) {
@@ -5041,6 +5101,134 @@ function updateStuck(p) {
   p.hp = Math.max(1, p.hp - 1);
   emit({ k: 'drip', x: r1(p.x), y: r1(p.y - 96) });
 }
+
+/* ----------------------------- Goliath -----------------------------
+ * David whistles and Goliath comes in from behind the opponent. He follows them wherever they go and no dodge helps: only being in the air when his
+ * hands close. p.gol is his state, gt the steps in it:
+ *   1 on his way   2 behind them. on: the hands are coming   3 has them by the ankles   4 clutched air   5 walks off
+ * f: the side of them he stands on. n: steps until he is there. leap: out of a landed heavy he jumps in and catches them while they reel
+ *   tell    steps from the word JUMP to the grab. early: a jump this soon after the word was not an answer to it, so he waits for the landing and starts again.
+ *           The second time he keeps his hands there (on: 2) and has them as they land, so hopping all the time is no way out
+ *   off     how far from them he stands. arm: the same with them in his hands. up: how high he holds the ankles. room: from David to the one who hangs there
+ *   stones  steps of the hold in which a stone lands, dmg what each does and, last, the fall. drop: he lets go. fall, set: they are on the sand, or on their feet if the fall beats them
+ *   wait    how long he holds them for a David who cannot sling. life: after this long he gives up */
+const GOL = { tell: 27, early: 5, off: 100, arm: 150, up: 320, room: 165, leap: 34, stones: [30, 44, 60], dmg: [5, 5, 6, 6], drop: 69, fall: 83, set: 91, miss: 66, wait: 90, life: 288, out: 210 };
+const golHolds = p => !!p && !!p.gol && p.gol.gs === 3;
+const golSpot = (opp, d) => clamp(opp.x + d * GOL.off, 30, W - 30); /* at the edge he bends right over them */
+const golSet = (G, gs) => { G.gs = gs; G.gt = 0; G.on = 0; };
+const golMake = () => ({ gs: 1, gt: 0, x: 0, f: 1, n: 0, on: 0, leap: 0, kill: 0, hops: 0, life: GOL.life, wait: 0, key: 0 });
+function callGol(p, opp) {
+  if (p.gol || game.phase !== PHASE.FIGHT) return;
+  const G = p.gol = golMake(), d = G.f = opp.x >= p.x ? 1 : -1;
+  G.x = G.ox = d > 0 ? W + GOL.out : -GOL.out;
+  G.leap = p.spc && opp.st === ST.HIT && opp.hit > 0 && !opp.lau && !opp.fin ? 1 : 0;
+  G.n = G.leap ? GOL.leap : Math.round(clamp(Math.abs(golSpot(opp, d) - G.x) / 10, 46, 90));
+  emit({ k: 'gol', p: p.idx, x: r1(p.x), y: r1(p.y - 158) });
+}
+/* he is fair: nobody is grabbed while they cannot jump because of somebody else */
+const golStuck = (o, p) => [ST.HIT, ST.HELD, ST.DOWN, ST.KO].includes(o.st) || o.bs > 0 || (o.st === ST.GRAB && o.gp >= GP.HOLD) || riding(o) || (p.st === ST.GRAB && p.gp >= GP.HOLD) || p.st === ST.HELD;
+function golCatch(p, opp, G) {
+  const reel = opp.st === ST.HIT, d = G.f = opp.x >= p.x ? 1 : -1;
+  if (opp.st === ST.GRAB) dropGrab(opp);
+  if (!reel) tallyAdd(whyOf(game, opp.idx), 'gol', 0);
+  Object.assign(opp, { st: ST.HELD, af: -1, mv: 'n', df: 0, hit: 0, bs: 0, dz: 0, gp: 0, bg: 0, cr: 0, cw: 0, cs: -1, ch: 0, lau: 0, slm: 0, tl: 0, tow: 0, fw: 0, fq: 0, fn: '', spc: 0, vx: 0, vy: 0, vz: 0, prevSeg: null, y: GROUND, g: true });
+  golSet(G, 3); G.wait = G.kill = 0; G.mul = reel ? 0.88 : 1;
+  /* room for a throw: they hang in front of him, and David hops back if he has to */
+  const u = x => (d > 0 ? x : W - x), hang = clamp(u(opp.x), 40 + GOL.room, W - 60 - GOL.arm);
+  G.hx = u(hang); G.px = u(clamp(u(p.x), 40, hang - GOL.room));
+  game.hitstop = Math.max(game.hitstop, 6);
+  emit({ k: 'golgrab', x: r1(opp.x), f: d, t: opp.idx });
+}
+/* lets go of whoever he has, unhurt */
+function golFree(p, opp, G) {
+  if (G.gs === 3 && opp.st === ST.HELD) { opp.st = ST.IDLE; opp.y = Math.min(opp.y, GROUND); opp.g = false; }
+  if (p.st === ST.GRAB && p.gp === GP.GOL) endGrab(p);
+}
+/* how the one he holds hangs: same numbers as heldPath. Backwards off their feet, up, a swing for each stone, then down on the head, or back on their feet */
+function golHang(G) {
+  const t = G.gt, lift = ease01((t - 2) / 15);
+  let up = mix(4, GOL.up, lift), rot = Math.PI * ease01(t / 13);
+  for (const s of GOL.stones) if (t >= s && t < GOL.drop) rot -= 0.42 * Math.sin((t - s) * 0.42) * Math.exp((s - t) * 0.1);
+  if (t > GOL.drop && G.kill) { const k = ease01(part01(t, GOL.drop, GOL.set)); rot = Math.PI * (1 - k); up = mix(GOL.up, 4, k); }
+  else if (t > GOL.drop) { const k = part01(t, GOL.drop, GOL.fall); up = mix(GOL.up, 122, k * k); }
+  return { cx: 0, cy: up, rot, piv: 4, tag: 'gol' };
+}
+function golHold(p, opp, G) {
+  const ready = p.st === ST.GRAB && p.gp === GP.GOL, t = G.gt;
+  if (!ready && t < GOL.drop) {
+    if (t >= 6 && p.g && ![ST.HIT, ST.DOWN, ST.HELD, ST.KO].includes(p.st)) {
+      Object.assign(p, { st: ST.GRAB, gp: GP.GOL, af: -1, mv: 'n', df: 0, cr: 0, bs: 0, stl: 0, fw: 0, fq: 0, fn: '', spc: 0, cs: -1, tl: 0, tow: 0, prevSeg: null });
+    } else if (t >= 20) { G.gt = 20; if (++G.wait > GOL.wait) G.gt = GOL.drop; }
+  }
+  if (p.st === ST.GRAB && p.gp === GP.GOL) {
+    p.gt = Math.min(G.gt, 99); p.vx = p.vz = 0; p.f = G.f; p.inv = Math.max(p.inv, 2);
+    p.x += clamp(G.px - p.x, -11, 11);
+  }
+  opp.x += clamp(G.hx - opp.x, -12, 12);
+  G.x += clamp(opp.x + G.f * mix(GOL.off, GOL.arm, part01(G.gt, 2, 16)) - G.x, -14, 14);
+  const i = GOL.stones.indexOf(G.gt), mul = G.mul * (p.dmgMul || 1), slung = p.st === ST.GRAB && p.gp === GP.GOL;
+  if (i >= 0 && slung) {
+    const n = Math.max(1, Math.round(GOL.dmg[i] * mul));
+    tallyHit(p, opp, { gol: 1 }, n, null);
+    opp.hp = Math.max(1, opp.hp - n); opp.fl = 10; fillTaken(opp, n);
+    game.hitstop = Math.max(game.hitstop, 4);
+    emit({ k: 'golston', x: r1(opp.x - G.f * 6), y: GROUND - GOL.up + (i === 2 ? 110 : 84), d: n, t: opp.idx });
+  }
+  if (G.gt === GOL.drop) G.kill = opp.hp <= Math.round(GOL.dmg[3] * mul) ? 1 : 0;
+  const H = golHang(G);
+  opp.st = ST.HELD; opp.f = G.f; opp.y = GROUND - (H.cy - H.piv); opp.vx = opp.vy = 0; opp.g = true; opp.inv = Math.max(opp.inv, 2);
+  if (G.gt < (G.kill ? GOL.set : GOL.fall)) return;
+  /* down they go */
+  const kill = G.kill;
+  opp.st = ST.HIT; opp.y = GROUND; opp.ch = 0; opp.inv = 0;
+  damage(p, opp, { dmg: Math.max(1, Math.round(GOL.dmg[3] * G.mul)), kb: 0, up: 0, hv: true, gol: 1 }, { x: opp.x, y: GROUND - (kill ? 60 : 12) });
+  if (!opp.fin && opp.st !== ST.KO) knockDown(opp, -G.f * 1.5, -4);
+  if (slung) endGrab(p);
+  golSet(G, 5);
+}
+function updateGol(p, opp) {
+  const G = p.gol, fight = game.phase === PHASE.FIGHT;
+  if (game.phase === PHASE.INTRO || game.phase === PHASE.WIN) { golFree(p, opp, G); p.gol = null; return; }
+  G.ox = G.x; G.gt++; G.life--;
+  if (G.gs < 5 && (!fight || p.fin || opp.fin)) { golFree(p, opp, G); golSet(G, 5); }
+  if (G.gs === 5) {
+    G.x += G.f * Math.min(11, 1 + G.gt * 0.5);
+    if (G.x < -GOL.out || G.x > W + GOL.out) p.gol = null;
+    return;
+  }
+  if (G.gs === 3) { golHold(p, opp, G); return; }
+  if (G.gs === 4) { if (G.gt >= GOL.miss) golSet(G, 5); return; }
+  if (!G.on && !G.leap) G.f = opp.x >= p.x ? 1 : -1; /* behind them, seen from David */
+  const gap = golSpot(opp, G.f) - G.x;
+  if (G.gs === 1) {
+    G.x += clamp(gap / Math.max(1, G.n), G.leap ? -60 : -16, G.leap ? 60 : 16);
+    if (G.n > 0) G.n--;
+    if (G.n > 0 || Math.abs(golSpot(opp, G.f) - G.x) > 24) return;
+    const reel = G.leap && opp.st === ST.HIT && opp.hit > 0 && opp.g && !opp.lau && !game.players.some(q => q.st === ST.HELD);
+    G.leap = 0; golSet(G, 2);
+    if (reel) golCatch(p, opp, G);
+    return;
+  }
+  G.x += clamp(gap, -16, 16);
+  if (golStuck(opp, p)) G.on = 0;
+  else if (G.on === 1 && G.gt <= GOL.early && !opp.g) G.on = ++G.hops > 1 ? 2 : 0;
+  if (G.on === 2) { if (opp.g) golCatch(p, opp, G); return; }
+  if (!G.on) {
+    if (G.life <= 0) { golSet(G, 4); emit({ k: 'golmiss', x: r1(opp.x), f: G.f }); }
+    else if (opp.g && !golStuck(opp, p) && Math.abs(gap) <= 24) { G.on = 1; G.gt = 0; G.key++; emit({ k: 'goltell', x: r1(opp.x), t: opp.idx }); }
+    return;
+  }
+  if (G.gt < GOL.tell) return;
+  if (opp.g) golCatch(p, opp, G);
+  else { golSet(G, 4); emit({ k: 'golmiss', x: r1(opp.x), f: G.f }); }
+}
+const packGol = p => { const G = p.gol; return G ? [r1(G.x), G.gs, G.gt, G.f, G.on, G.leap, G.kill, G.n] : 0; };
+function unpackGol(p, a) {
+  if (!a) { p.gol = null; return; }
+  const G = p.gol || (p.gol = golMake());
+  [G.x, G.gs, G.gt, G.f, G.on, G.leap, G.kill, G.n] = a;
+}
+
 
 /* ----------------------------- the Calavera's ghost -----------------------------
  * It lives in p.gho, never in game.players. It stands between the two fighters and copies his presses while he throws darts over its shoulder.
@@ -5420,6 +5608,19 @@ function updateAI(ai, me, opp, inp) {
     }
   }
 
+  /* Goliath is coming for it. One roll for each grab: stop swinging when he is close and jump when the hands come in, or not notice */
+  const go = opp.gol;
+  if (go && !go.leap && (go.gs === 1 ? go.n < 24 : go.gs === 2)) {
+    if (ai.gok !== go.key) { ai.gok = go.key; ai.goj = Math.random() < L.gol; ai.got = 9 + ((Math.random() * 9) | 0); }
+    if (ai.goj && (go.gs === 1 || go.on || !me.g)) {
+      if (go.gs === 1 && me.af < 0 && dist < 160) { inp.l = dir > 0; inp.r = dir < 0; }
+      if (go.on && go.gt >= ai.got && me.g && me.af < 0 && me.bj <= 0) inp.jc++;
+      return;
+    }
+  }
+  /* its own Goliath is about to grab: a blow now would only shake them out of his hands */
+  if (golHolds(me) || (me.gol && me.gol.gs === 2 && me.gol.on && !L.rest)) { if (me.af < 0 && dist < 160) { inp.l = dir > 0; inp.r = dir < 0; } return; }
+
   /* the Centurion's thumb is out: run up and grab him before it turns down. The cut-in gave that away, so this needs no eyes */
   const call = opp.af >= 5 && opp.st === ST.ATK ? moveOf(opp).call : null;
   if (call && call.kind === 'stone' && opp.af < call.f - GRAB_FROM) {
@@ -5554,7 +5755,7 @@ function updateAI(ai, me, opp, inp) {
   if (og && !ai.ogs && dist < 110 && me.af < 0 && me.g && !calm && Math.random() < L.swat) inp.jc++;
   ai.ogs = og;
   if (me.mp >= METER_MAX && me.af < 0 && !calm && dist < AI_SP_RANGE[me.c] * me.ws && (Math.random() < L.sp || (me.c === 'calavera' && L.habit && (me.x < 70 || me.x > W - 70)))) {
-    if (me.c !== 'caocao' || (o.g && o.st !== ST.DOWN)) inp.sc++;
+    if (me.c === 'huangzhong' ? o.g && o.st !== ST.DOWN && !me.gol && (dist > 130 || (L.rest && dist > 70)) : me.c !== 'caocao' || (o.g && o.st !== ST.DOWN)) inp.sc++; /* the whistle needs a moment to itself */
   }
   const level = Math.abs(o.y - me.y) < 80, guarded = turtle || o.st === ST.GUARD || o.st === ST.BLOCK;
   if (me.c === 'calavera' && me.af < 0 && !wary && ai.fb <= 0 && dist > 210 && CHAR[opp.c].fac !== 'ranged') {
@@ -5748,16 +5949,16 @@ function aiArrow(ai, me, opp, L, guarded, dist) {
  * tool: the hero's own away + S per step when it fits, and how often it waits behind its guard for yours.
  * cape: waits for the Matador's cape to drop, grabs him (else it has not noticed), and how many steps after the drop it swings.
  * ghost: the Calavera's presses while his ghost is out, steps apart from and to, and how often with an arrow. vsGhost: hits it, jumps or dashes past it, grabs it (else it guards).
- * ring: leaves a ring on the sand. airGrab: catches a jumper (Grapplers), or gets out of a Grappler's way in the air.
+ * gol: jumps when Goliath grabs. ring: leaves a ring on the sand. airGrab: catches a jumper (Grapplers), or gets out of a Grappler's way in the air.
  * red: finisher after two lights that touched, dodges yours, feints its own. pun: hits back after blocking an S, a launcher. gArm: grabs an armoured swing. techF: breaks a grab out of a feint. swat: jumps a grab it sees. rest: steps it stands off after every attack sequence. */
 const EASY_DMG_LOST = 0.6;
 const AI_LEVELS = {
   easy:   { label: 'Easy',   atk: 0.02,  read: 0.15, hold: 0.15, parry: 0,    cgParry: 0,    cgHold: 0.35, tech: 0.1,  punish: 0.04, swat: 0,    grab: 0.015, feint: 0,   proj: 0.01,  dodge: 0.01,  combo: 0, chain: 0.5,  dmg: 0.7, sp: 0.01, mix: [0.75, 0.9, 1], hits: 2, rest: [45, 80], arrow: 0.1, plunge: 0.05, antiAir: 0,
-    see: 24, fol: [0, 0], ans: [0, 0.05], red: [0, 0.25, 0], pun: [0.05, 0.1], gArm: 0, techF: 0.05, hs: 0, ring: 0.35, airGrab: 0, tool: [0.005, 0.3], cape: [0.45, 0.15, 10], ghost: [90, 140, 0], vsGhost: [0.5, 0.1, 0] },
+    gol: 0.08, see: 24, fol: [0, 0], ans: [0, 0.05], red: [0, 0.25, 0], pun: [0.05, 0.1], gArm: 0, techF: 0.05, hs: 0, ring: 0.35, airGrab: 0, tool: [0.005, 0.3], cape: [0.45, 0.15, 10], ghost: [90, 140, 0], vsGhost: [0.5, 0.1, 0] },
   normal: { label: 'Normal', atk: 0.15,  read: 0.5,  hold: 0.3,  parry: 0.08, cgParry: 0.25, cgHold: 0.6,  tech: 0.3,  punish: 0.25, swat: 0.05, grab: 0.04, feint: 0.15, proj: 0.03,  dodge: 0.05,  combo: 0.2, chain: 0.78, dmg: 1, sp: 0.05, mix: [0.7, 0.82, 0.94], hits: 9, arrow: 0.35, plunge: 0.25, antiAir: 0.15,
-    see: 16, fol: [0.35, 0.25], ans: [0.2, 0.2], red: [0.1, 0.6, 0], pun: [0.35, 0.5], gArm: 0.15, techF: 0.2, hs: 0.35, ring: 0.75, airGrab: 0.15, tool: [0.02, 0.6], cape: [0.45, 0.3, 5], ghost: [64, 100, 0.35], vsGhost: [0.4, 0.3, 0.05] },
+    gol: 0.6, see: 16, fol: [0.35, 0.25], ans: [0.2, 0.2], red: [0.1, 0.6, 0], pun: [0.35, 0.5], gArm: 0.15, techF: 0.2, hs: 0.35, ring: 0.75, airGrab: 0.15, tool: [0.02, 0.6], cape: [0.45, 0.3, 5], ghost: [64, 100, 0.35], vsGhost: [0.4, 0.3, 0.05] },
   hard:   { label: 'Hard',   atk: 0.5,   read: 0.9,  hold: 0.4,  parry: 0.3,  cgParry: 0.5,  cgHold: 0.5,  tech: 0.65, punish: 0.7,  swat: 0.2,  grab: 0.1,  feint: 0.35, proj: 0.04,  dodge: 0.08,  combo: 0.4, chain: 0.9,  dmg: 1, sp: 0.05, mix: [0.84, 0.88, 0.97], hits: 9, arrow: 0.5, plunge: 0.35, antiAir: 0.35,
-    see: 13, fol: [0.3, 0.3], ans: [0.3, 0.35], red: [0.2, 0.88, 0.33], pun: [0.8, 0.85], gArm: 0.4, techF: 0.4, hs: 0.75, habit: 1, ring: 0.95, airGrab: 0.4, tool: [0.03, 0.85], cape: [0.45, 0.5, 2], ghost: [54, 72, 0.6], vsGhost: [0.3, 0.45, 0.1] },
+    gol: 0.93, see: 13, fol: [0.3, 0.3], ans: [0.3, 0.35], red: [0.2, 0.88, 0.33], pun: [0.8, 0.85], gArm: 0.4, techF: 0.4, hs: 0.75, habit: 1, ring: 0.95, airGrab: 0.4, tool: [0.03, 0.85], cape: [0.45, 0.5, 2], ghost: [54, 72, 0.6], vsGhost: [0.3, 0.45, 0.1] },
 };
 
 /* ----------------------------- tutorial -----------------------------
@@ -5908,7 +6109,7 @@ function tutorialStep(g) {
   /* nobody can lose during the lessons; the dummy never tires and never uses its special */
   me.hp = me.maxHp; d.mp = 0; d.gd = GUARD_MAX; d.ex = 0;
   if (S.k !== 'exec') d.hp = d.maxHp;
-  if ((S.k === 'spc' || S.k === 'sp' || S.k === 'ghost') && me.af < 0 && !me.gho && !me.sm) me.mp = METER_MAX;
+  if ((S.k === 'spc' || S.k === 'sp' || S.k === 'ghost') && me.af < 0 && !me.gho && !me.sm && !me.gol) me.mp = METER_MAX;
   if (S.k === 'sig') me.mp = Math.min(me.mp, METER_MAX - 1);
   if (T.ok > 0) { if (--T.ok === 0) tutNext(g); return; }
   if (T.cd > 0) T.cd--;
@@ -7419,6 +7620,7 @@ function broadcastState() {
   const pj = g.projs.map(packProj);
   const m = { t: 's', f: g.frame, ph: g.phase, pt: g.pt, rd: g.round, w: g.winner, p: g.players.map(packPlayer), e: g.pending, pj };
   if (g.players.some(p => p.gho)) m.gh = g.players.map(packGhost); /* only while a ghost is out */
+  if (g.players.some(p => p.gol)) m.go = g.players.map(packGol); /* only while a Goliath is out */
   packWhy(g, m);
   if (g.wf) m.wf = g.wf;
   if (g.slowNet) m.sl = 1; /* only past the limit of equal timing */
@@ -7441,7 +7643,7 @@ function applyState(d) {
   g.lastF = d.f; g.slowNet = d.sl === 1;
   const newRound = d.rd !== g.round;
   g.phase = d.ph; g.pt = d.pt; g.round = d.rd; g.winner = d.w; g.wf = readWall(d.wf);
-  d.p.forEach((a, i) => { unpackPlayer(g.players[i], a); unpackGhost(g.players[i], d.gh && d.gh[i]); });
+  d.p.forEach((a, i) => { unpackPlayer(g.players[i], a); unpackGhost(g.players[i], d.gh && d.gh[i]); unpackGol(g.players[i], d.go && d.go[i]); });
   g.projs = (d.pj || []).map(([k, x, y, vx, vy, o, life, spc]) => ({ kind: PROJ_KINDS[k] || 'arrow', x, y, vx, vy, owner: g.players[o] || g.players[0], life, spc }));
   readWhy(g, d);
   if (newRound) for (const p of g.players) { p.rx = p.x; p.ry = p.y; p.rz = p.z; p.hpLag = p.hp; p.trails = {}; p.trailAf = -1; }
@@ -8683,6 +8885,8 @@ const Crowd = {
     switch (ev.k) {
       case 'hit': if (!ev.g && !ev.a && (ev.la || ev.hv || ev.fin)) this.cheer(ev.la ? 0.55 : ev.pu ? 0.5 : ev.hv ? 0.4 : 0.3); break;
       case 'parry': this.cheer(0.5); break;
+      case 'golgrab': this.cheer(0.8); break;
+      case 'golmiss': this.cheer(0.5); break;
       case 'ole': this.react(0.9, 2, (m, t) => this.playOle(m, t)); break;
       case 'call': this.cheer(0.45); break; /* he is asking them, after all */
       case 'thud': this.cheer(0.3); break; /* a throw or a knockdown lands */
@@ -8924,8 +9128,8 @@ function handleEvent(ev) {
       break;
     case 'nofull': {
       Sound.tone(150, 110, 0.16, 'triangle', 0.22);
-      popText(clamp(ev.x, 90, W - 90), ev.y, ev.c ? 'CROWD NOT READY' : ev.g ? 'GHOST IS OUT' : 'NOT FULL YET', 20, INK, 44);
-      const np = !ev.c && game && game.players[ev.p];
+      popText(clamp(ev.x, 90, W - 90), ev.y, ev.go ? 'GOLIATH IS OUT' : ev.c ? 'CROWD NOT READY' : ev.g ? 'GHOST IS OUT' : 'NOT FULL YET', 20, INK, 44);
+      const np = !ev.c && !ev.go && game && game.players[ev.p];
       if (np) np.shk = 18; /* the gauge shakes */
       break;
     }
@@ -8980,6 +9184,33 @@ function handleEvent(ev) {
       for (const [f, v] of [[440, 0.08], [330, 0.08]]) Sound.tone(f, f * 0.75, 0.5, 'triangle', v);
       petalBurst(ev.x, GROUND - 60, 24);
       if (ev.w !== 'end') popText(clamp(ev.x, 90, W - 90), GROUND - 168, 'GHOST GONE', 26, '#c8701a', 60);
+      break;
+    case 'gol':
+      /* a shepherd's whistle: up, and up again */
+      Sound.tone(760, 1260, 0.16, 'sine', 0.22); Sound.tone(1500, 2520, 0.16, 'sine', 0.06);
+      setTimeout(() => { Sound.tone(820, 1380, 0.34, 'sine', 0.22); Sound.noise(0.3, 2400, 3000, 2, 0.06); }, 170);
+      popText(clamp(ev.x, 100, W - 100), ev.y, 'GOLIATH!', 34, INK, 54);
+      break;
+    case 'goltell':
+      Sound.tone(147, 147, 0.4, 'sawtooth', 0.16); Sound.tone(294, 294, 0.4, 'square', 0.1); Sound.tone(440, 660, 0.3, 'triangle', 0.16);
+      break;
+    case 'golgrab':
+      Sound.grab(); Sound.tone(110, 60, 0.3, 'sine', 0.5);
+      fx.shake = Math.max(fx.shake, 9); fx.texts = fx.texts.filter(t => t.txt !== 'GOLIATH!');
+      sand({ wx: x => x }, ev.x, 14);
+      popText(clamp(ev.x - ev.f * 200, 90, W - 90), GROUND - 225, 'GOTCHA!', 34, RED, 44);
+      break;
+    case 'golmiss':
+      /* two enormous palms and nobody between them */
+      Sound.noise(0.12, 1500, 500, 0.9, 0.7); Sound.tone(170, 80, 0.14, 'sine', 0.4);
+      fx.shake = Math.max(fx.shake, 4);
+      for (let i = 0; i < 12; i++) fx.parts.push({ x: ev.x + (Math.random() - 0.5) * 20, y: GROUND - 26, vx: (Math.random() - 0.5) * 8, vy: (Math.random() - 0.7) * 5, r: 3 + Math.random() * 4, life: 22, max: 22, col: 'rgba(170,130,84,', g: 0 });
+      popText(clamp(ev.x - ev.f * 200, 90, W - 90), GROUND - 225, 'MISSED', 26, INK, 44);
+      break;
+    case 'golston':
+      Sound.hit(false); Sound.tone(520, 240, 0.08, 'triangle', 0.24);
+      popText(ev.x, ev.y - 14, `-${ev.d}`, 24, RED);
+      fx.rings.push({ x: ev.x, y: ev.y, r: 6, grow: 5, life: 14, max: 14, col: '31,26,23', w: 4 });
       break;
     case 'flip':
       Sound.noise(0.22, 500, 1500, 0.8, 0.22);
@@ -9180,6 +9411,7 @@ function updateEffects(k) {
       fx.zx += ((a.rx + b.rx) / 2 - fx.zx) * 0.15; fx.zy += (GROUND - 95 - fx.zy) * 0.15;
     }
   }
+  if (fx.xs && fx.xs.S.high) { fx.zoom = Math.min(fx.zoom, 0.08); fx.zy = 70; } /* there is a giant in it: keep his head in the picture */
 }
 
 /* ----------------------------- 캔버스 / 배경 ----------------------------- */
@@ -14908,7 +15140,7 @@ function drawFighter(c, p, now, ox, oy, alpha) {
 
   /* back arm (and the second sword of a twin-blade fighter) */
   /* weapons put away during a victory move or an execution; the loser of an execution has dropped theirs */
-  const scn = pose.scn, xs = fx.xs, gone = !!xs && ((xs.q === p && (p.st === ST.HELD || !!rag)) || (xs.p === p && !!xs.S.lost && xs.t >= xs.S.lost));
+  const scn = pose.scn, xs = fx.xs, gone = golDropped(p) || !!xs && ((xs.q === p && (p.st === ST.HELD || !!rag)) || (xs.p === p && !!xs.S.lost && xs.t >= xs.S.lost));
   const away = gone || !!(pose.vic && pose.vic.hide) || !!(scn && (scn.away || scn.back));
   const wid = weaponId(p), wd = WEAPONS[wid], held = (!away || !!wd.nodrop) && (!rag || wd.nodrop);
   const behind = clayBehind(wid, pose) && held && !pose.drop;
@@ -15366,7 +15598,9 @@ function drawPhaseBanner(c) {
   } else if (g.phase === PHASE.FIGHT && g.pt < FIGHT_BANNER) {
     drawBanner(c, 'Fight!', null, 70, '#e8b04a', g.pt / 8);
   } else if (g.phase === PHASE.KO) {
-    const mw = matchWinner(g);
+    const mw = matchWinner(g), high = !!fx.xs && !!fx.xs.S.high; /* a tall scene: the banner is smaller and goes over the attacker, or behind the giant if there is no room */
+    c.save();
+    if (high) { const x = fx.xs.wx(-40); c.translate(x > 184 && x < W - 184 ? x : fx.xs.wx(560), 132); c.scale(0.6, 0.6); c.translate(-W / 2, -212); }
     if (fx.wf && g.pt < 150) wallBanner(c, fx.wf);
     else if (g.pt < 80) drawBanner(c, fx.exec > 0 ? 'EXECUTED' : 'K.O.', null, fx.exec > 0 ? 66 : 86, '#e0463a', g.pt / 10);
     else if (g.train) { /* no rounds: they are about to get up again */ }
@@ -15380,6 +15614,7 @@ function drawPhaseBanner(c) {
       const sub = `${P[0].wins} – ${P[1].wins}`;
       drawBanner(c, txt, sub, 50, '#e8b04a', (g.pt - 80) / 10);
     }
+    c.restore();
   }
 }
 
@@ -15913,6 +16148,268 @@ function drawGlow(c, x, y, a, rad) {
   c.globalAlpha = 1;
 }
 
+/* ----------------------------- drawing Goliath -----------------------------
+ * Origin between his feet, facing +x. Drawn about 250 high and enlarged by GOL_BIG: four fighters tall, so he stoops to look at anybody. A pose is
+ * [lean, crouch, near hand x, y, far hand x, y, head tilt, open hands 0 to 1]. Poses blend, and the walk adds its legs */
+const GOL_BIG = 1.78, golDav = 0.84; /* golDav: how small David himself is drawn */
+const GOL_POSE = {
+  stand: [0.14, 8, 30, -84, -14, -86, 0.1, 0.35],
+  walk:  [0.2, 10, 26, -88, 14, -90, 0.06, 0.2],
+  loom:  [0.34, 16, 78, -158, 46, -172, 0.2, 1],
+  reach: [0.74, 52, 60, -22, 46, -20, 0.1, 1],
+  grip:  [0.74, 52, 56, -4, 50, -6, 0.1, 0],
+  hold:  [0.16, 12, 84, -180, 34, -92, 0.12, 0],
+  let:   [0.2, 12, 92, -168, 34, -92, 0.3, 1],
+  clap:  [0.78, 50, 64, -32, 60, -30, 0.1, 0.8],
+  look:  [0.26, 12, 66, -138, 44, -146, 0.5, 1],
+  turn:  [0.26, 12, 62, -126, 48, -154, 0.4, 1],
+  bump:  [0.86, 50, 112, -47, -14, -60, -0.1, 0],
+  ready: [0.5, 30, 80, -80, -14, -76, 0.1, 0],
+};
+const golMix = (a, b, k) => { const A = typeof a === 'string' ? GOL_POSE[a] : a, B = GOL_POSE[b], q = ease01(k); return A.map((v, i) => mix(v, B[i], q)); };
+/* keys: [t, pose, steps to blend] */
+const golKeys = (keys, t) => keys.reduce((cur, [t0, name, n = 8]) => (t < t0 ? cur : golMix(cur, name, (t - t0 + 1) / n)), GOL_POSE[keys[0][1]]);
+const GOL_INK = '#1f1a17', GOL_SKIN = '#c98a5a', GOL_DARK = '#a86c43', GOL_BRASS = '#d99a35', GOL_BRASS2 = '#a86d1f', GOL_RED = '#a8322a', GOL_HAIR = '#3a2417';
+/* a thick arm or leg with one joint. Returns the joint */
+function golLimb(c, ax, ay, bx, by, l1, l2, bend, w1, w2, col, palm) {
+  if (palm) { const J = golLimb(null, ax, ay, bx, by, l1, l2, bend); bx -= Math.cos(J.a) * palm; by -= Math.sin(J.a) * palm; } /* the palm goes there, not the wrist */
+  const d0 = Math.hypot(bx - ax, by - ay) || 1, d = clamp(d0, Math.abs(l1 - l2) + 2, l1 + l2 - 0.5);
+  const a = Math.atan2(by - ay, bx - ax), q = Math.acos(clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1)) * bend;
+  const jx = ax + Math.cos(a + q) * l1, jy = ay + Math.sin(a + q) * l1, ex = ax + Math.cos(a) * d, ey = ay + Math.sin(a) * d;
+  if (c) for (const [cc, g] of [[GOL_INK, 5], [col, 0]]) {
+    strokeLine(c, ax, ay, jx, jy, cc, w1 + g); strokeLine(c, jx, jy, ex, ey, cc, w2 + g);
+  }
+  return { jx, jy, ex, ey, a: Math.atan2(ey - jy, ex - jx) };
+}
+/* a hand like a shovel. open: fingers spread */
+function golHand(c, x, y, a, open, col, part) {
+  c.save(); c.translate(x, y); c.rotate(a); c.lineCap = 'round';
+  const fing = (from, to) => {
+    for (const [cc, g] of [[GOL_INK, 4], [col, 0]]) for (let i = from; i < to; i++) {
+      const s = (i - 1.5) * mix(0.12, 0.34, open), L = mix(9, 18, open) - Math.abs(i - 1.4) * 1.6, bx = 11, by = (i - 1.5) * 6;
+      strokeLine(c, bx, by, bx + Math.cos(s) * L, by + Math.sin(s) * L, cc, 7 + g);
+    }
+  };
+  if (part !== 'front') {
+    fing(0, 4);
+    blob(c, 6, 0, 13, 13, col, 2.6);
+  }
+  /* thumb */
+  if (part !== 'back') for (const [cc, g] of [[GOL_INK, 4], [col, 0]]) strokeLine(c, 4, -9, 4 + mix(13, 8, open), -mix(8, 20, open), cc, 7.5 + g);
+  if (open < 0.4 && part !== 'back') for (let i = 0; i < 4; i++) { c.beginPath(); c.roundRect(5, -13 + i * 6.4, 15, 6.6, 3.3); c.fillStyle = col; c.fill(); c.strokeStyle = GOL_INK; c.lineWidth = 2; c.stroke(); }
+  c.restore();
+}
+/* P: pose. o.ph: walking phase, o.st: how far he strides, o.over: only what goes in front of the one he holds, o.mood 1 = puzzled, 2 = pleased, o.y: height off the sand */
+function golDraw(c, x, dir, P, now, o = {}) {
+  const [lean, crouch, nx, ny, fx0, fy0, tilt, open] = P, st = o.st || 0, ph = o.ph || 0;
+  const s = Math.sin(ph), co = Math.cos(ph), bob = st ? -Math.abs(co) * 5 * Math.min(1, st / 20) : 0;
+  const br = Math.sin(now * 0.0022) * 1.2;
+  const hipY = -108 + crouch + bob, rx = (px, py) => [px * Math.cos(lean) - py * Math.sin(lean) - crouch * 0.25, hipY + px * Math.sin(lean) + py * Math.cos(lean)];
+  const [sx, sy] = rx(4, -76 + br), hx = -crouch * 0.25;
+  c.save(); c.translate(x, -(o.y || 0)); c.scale(dir * GOL_BIG, GOL_BIG); c.lineCap = c.lineJoin = 'round';
+  const N = { x: nx + s * st * 0.5, y: ny }, F = { x: fx0 - s * st * 0.5, y: fy0 };
+  const nsx = sx - 14, nsy = sy + 6, fsx = sx + 20, fsy = sy + 4;
+  if (o.over) {
+    /* the near arm and its fingers close round the ankles */
+    const A = golLimb(c, nsx, nsy, N.x, N.y, 54, 52, 1, 25, 21, GOL_SKIN, P.palm);
+    golBracer(c, A); golPad(c, nsx, nsy, lean); golHand(c, A.ex, A.ey, A.a, open, GOL_SKIN);
+    c.restore(); return;
+  }
+  /* cloak */
+  const [cx1, cy1] = rx(-30, -78), [cx2, cy2] = rx(2, -84), sway = st ? -10 - Math.abs(s) * 8 : Math.sin(now * 0.0016) * 3;
+  c.beginPath(); c.moveTo(cx2, cy2); c.quadraticCurveTo(cx1 - 6, cy1, cx1 - 10, cy1 + 24); c.quadraticCurveTo(hx - 50 + sway, hipY - 10, hx - 46 + sway, -34); c.lineTo(hx - 30 + sway, -40); c.lineTo(hx - 18 + sway * 0.6, -33); c.lineTo(hx + 8, -42); c.closePath();
+  c.fillStyle = '#7c2620'; c.fill(); c.strokeStyle = GOL_INK; c.lineWidth = 3; c.stroke();
+  /* far arm, far leg */
+  if (!o.noFar) { const B = golLimb(c, fsx, fsy, F.x, F.y, 52, 50, 1, 23, 19, GOL_DARK, P.palm); golBracer(c, B); golHand(c, B.ex, B.ey, B.a, open, GOL_DARK); }
+  const foot = q => [st ? q * s * st : q * 22 + (q > 0 ? 4 : 0), st ? -Math.max(0, q * co) * st * 0.42 : 0];
+  for (const q of [1, -1]) {
+    const [ffx, ffy] = foot(q), far = q > 0;
+    const L = golLimb(c, hx + q * 11, hipY, ffx, ffy - 10, 54, 52, -1, 30, 22, far ? GOL_DARK : GOL_SKIN);
+    /* bronze greave and a knee like a shield boss */
+    for (const [cc, w] of [[GOL_INK, 27], [far ? GOL_BRASS2 : GOL_BRASS, 22]]) strokeLine(c, mix(L.jx, L.ex, 0.22), mix(L.jy, L.ey, 0.22), mix(L.jx, L.ex, 0.82), mix(L.jy, L.ey, 0.82), cc, w);
+    strokeLine(c, mix(L.jx, L.ex, 0.25) + 4, mix(L.jy, L.ey, 0.25), mix(L.jx, L.ex, 0.75) + 4, mix(L.jy, L.ey, 0.75), far ? '#c48a38' : '#ffd98a', 3);
+    blob(c, L.jx + 2, L.jy, 12, 11, far ? GOL_BRASS2 : GOL_BRASS, 2.4);
+    /* foot and sandal */
+    c.beginPath(); c.moveTo(ffx - 15, ffy); c.quadraticCurveTo(ffx - 16, ffy - 17, ffx - 2, ffy - 17); c.quadraticCurveTo(ffx + 20, ffy - 14, ffx + 27, ffy - 4); c.lineTo(ffx + 27, ffy); c.closePath();
+    c.fillStyle = far ? GOL_DARK : GOL_SKIN; c.fill(); c.strokeStyle = GOL_INK; c.lineWidth = 2.6; c.stroke();
+    strokeLine(c, ffx - 15, ffy, ffx + 28, ffy, '#4a2c17', 5); strokeLine(c, ffx + 4, ffy - 15, ffx + 12, ffy - 3, '#4a2c17', 4);
+  }
+  c.save(); c.translate(hx, hipY); c.rotate(lean);
+  /* leather strips */
+  for (let i = -3; i <= 3; i++) {
+    const w = Math.sin(now * 0.003 + i) * 1 + (st ? s * 3 : 0);
+    shape(c, [[i * 9 - 6, -6], [i * 9 + 6, -6], [i * 9.8 + 6 + w, 32 - Math.abs(i) * 1.5], [i * 9.8 + w, 37 - Math.abs(i) * 1.5], [i * 9.8 - 6 + w, 32 - Math.abs(i) * 1.5]], i % 2 ? '#6b3d20' : '#86502a', 2);
+    blob(c, i * 9.6 + w * 0.7, 23 - Math.abs(i), 2.4, 2.4, GOL_BRASS, 0);
+  }
+  /* scale armour over a barrel of a chest */
+  const body = () => { c.beginPath(); c.moveTo(-28, 2); c.quadraticCurveTo(-40, -44, -31, -78 + br); c.quadraticCurveTo(0, -95 + br, 33, -78 + br); c.quadraticCurveTo(49, -42, 31, 2); c.closePath(); };
+  body(); c.fillStyle = GOL_BRASS2; c.fill();
+  c.save(); body(); c.clip(); c.lineWidth = 1.5;
+  for (let r = 0; r < 9; r++) for (let i = -5; i <= 5; i++) {
+    const px = i * 11 + (r % 2) * 5.5 + 2, py = -90 + r * 11;
+    c.beginPath(); c.moveTo(px - 5.6, py); c.lineTo(px - 5.6, py + 6); c.quadraticCurveTo(px, py + 17, px + 5.6, py + 6); c.lineTo(px + 5.6, py); c.closePath();
+    c.fillStyle = px < -18 ? '#a5701f' : px > 12 ? '#eab355' : '#cf9233'; c.fill(); c.strokeStyle = '#5b3810'; c.stroke();
+  }
+  c.restore();
+  body(); c.strokeStyle = GOL_INK; c.lineWidth = 3.4; c.stroke();
+  shape(c, [[-30, -8], [33, -8], [32, 6], [-29, 6]], '#4a2c17', 2.6); blob(c, 14, -1, 9, 9, GOL_BRASS, 2.4); blob(c, 14, -1, 4, 4, GOL_BRASS2, 1.4);
+  c.restore();
+  /* head */
+  const [hxp, hyp] = rx(13, -101 + br);
+  c.save(); c.translate(hxp, hyp); c.rotate(lean * 0.45 + tilt);
+  golHead(c, now, o.mood);
+  c.restore();
+  /* near arm */
+  if (!o.noNear) { const A = golLimb(c, nsx, nsy, N.x, N.y, 54, 52, 1, 25, 21, GOL_SKIN, P.palm); golBracer(c, A); golPad(c, nsx, nsy, lean); golHand(c, A.ex, A.ey, A.a, open, GOL_SKIN); }
+  c.restore();
+}
+function golBracer(c, A) { for (const [cc, w] of [[GOL_INK, 27], [GOL_BRASS, 22]]) strokeLine(c, mix(A.jx, A.ex, 0.42), mix(A.jy, A.ey, 0.42), mix(A.jx, A.ex, 0.8), mix(A.jy, A.ey, 0.8), cc, w); }
+function golPad(c, x, y, lean) { at(c, x, y, lean, () => { c.beginPath(); c.arc(0, 3, 20, Math.PI * 0.95, TAU * 1.03); c.quadraticCurveTo(2, 14, -20, 6); c.closePath(); c.fillStyle = GOL_BRASS; c.fill(); c.strokeStyle = GOL_INK; c.lineWidth = 3; c.stroke(); strokeLine(c, -9, -8, 3, -12, '#ffe3a0', 3); }); }
+function golHead(c, now, mood) {
+  /* neck, face */
+  strokeLine(c, -6, 20, -2, 4, GOL_INK, 31); strokeLine(c, -6, 20, -2, 4, GOL_DARK, 26);
+  blob(c, 0, -2, 21, 23, GOL_SKIN, 3);
+  /* a beard to lose a goat in: three rows of curls */
+  c.beginPath(); c.moveTo(-15, -2); c.quadraticCurveTo(-22, 22, -10, 36); c.quadraticCurveTo(-3, 34, 0, 46); c.quadraticCurveTo(6, 38, 12, 44); c.quadraticCurveTo(16, 34, 24, 34); c.quadraticCurveTo(30, 18, 22, 5); c.quadraticCurveTo(10, 1, 0, 4); c.closePath();
+  c.fillStyle = GOL_HAIR; c.fill(); c.strokeStyle = GOL_INK; c.lineWidth = 2.6; c.stroke();
+  c.strokeStyle = '#7d5232'; c.lineWidth = 2;
+  for (const [x, y] of [[-9, 13], [2, 14], [13, 14], [-6, 24], [6, 25], [17, 23], [0, 34], [11, 34]]) { c.beginPath(); c.arc(x, y, 4, 0.2, 4.2); c.stroke(); }
+  /* mouth, nose, eye */
+  c.lineCap = 'round';
+  if (mood === 1) blob(c, 14, 10, 4, 4.6, '#2a0f0a', 0);
+  else { c.beginPath(); if (mood === 2) c.arc(13, 6, 7, 0.2, Math.PI - 0.5); else { c.moveTo(7, 11); c.lineTo(20, 9); } c.strokeStyle = '#e9c9a0'; c.lineWidth = 3; c.stroke(); }
+  c.beginPath(); c.moveTo(17, -8); c.quadraticCurveTo(31, 0, 27, 5); c.quadraticCurveTo(21, 8, 16, 4); c.fillStyle = '#d89a6a'; c.fill(); c.strokeStyle = GOL_INK; c.lineWidth = 2.4; c.stroke();
+  blob(c, 11, -5, 4.6, mood === 1 ? 5.4 : mood === 2 ? 3 : 3.8, '#fffdf4', 1.6); blob(c, 13, mood === 1 ? -3 : -5, 2, 2.2, GOL_INK, 0);
+  strokeLine(c, 4, mood === 1 ? -13 : -12, 18, mood === 1 ? -15 : mood === 2 ? -11 : -8, GOL_HAIR, 5);
+  /* helmet: dome, rim, cheek guard, crest */
+  c.beginPath(); c.moveTo(-27, -27); c.quadraticCurveTo(-47, -14, -42, 12); c.lineTo(-33, 3); c.quadraticCurveTo(-34, -10, -20, -20); c.quadraticCurveTo(-8, -42, 18, -33); c.lineTo(25, -42); c.quadraticCurveTo(0, -60, -27, -27); c.closePath();
+  c.fillStyle = GOL_RED; c.fill(); c.strokeStyle = GOL_INK; c.lineWidth = 3; c.stroke();
+  c.save(); c.clip(); c.lineWidth = 1.8; c.strokeStyle = '#6e1d17';
+  for (let i = 0; i < 8; i++) { const a = -0.95 - i * 0.29, r0 = 31, r1 = 46; c.beginPath(); c.moveTo(Math.cos(a) * r0 - 4, -6 + Math.sin(a) * r0); c.lineTo(Math.cos(a) * r1 - 4, -6 + Math.sin(a) * r1); c.stroke(); }
+  c.restore();
+  c.beginPath(); c.moveTo(-24, 6); c.quadraticCurveTo(-30, -35, 0, -36); c.quadraticCurveTo(23, -34, 25, -12); c.lineTo(5, -15); c.lineTo(1, -4); c.lineTo(6, 13); c.quadraticCurveTo(-4, 16, -8, 4); c.lineTo(-24, 8); c.closePath();
+  c.fillStyle = GOL_BRASS; c.fill(); c.strokeStyle = GOL_INK; c.lineWidth = 3; c.stroke();
+  strokeLine(c, -15, -22, -4, -29, '#ffe3a0', 4); strokeLine(c, 5, -16, 25, -13, GOL_BRASS2, 4); strokeLine(c, -23, 1, -10, -2, GOL_BRASS2, 3);
+  for (const [x, y] of [[-17, -8], [-2, -19], [12, -21]]) blob(c, x, y, 1.9, 1.9, GOL_BRASS2, 0);
+}
+/* legs from the distance he has covered, so his feet do not slide. 34 px to a stride */
+const GOL_STRIDE = 30;
+/* once a frame: where he is drawn, and every footfall that shakes the sand */
+function trackGol(g, p, k) {
+  const G = p.gol, client = g.mode === 'client', was = G.rx;
+  if (G.rx == null) { G.rx = G.x; G.ph = 0; G.leg = 0; }
+  else if (client) G.rx = Math.abs(G.x - G.rx) > 160 ? G.x : G.rx + (G.x - G.rx) * (1 - Math.pow(0.45, k));
+  else { const j = G.x - (G.ox ?? G.x); G.rx = Math.abs(j) < 70 ? G.x - j * (1 - clamp(acc / SIM_MS, 0, 1)) : G.x; }
+  const v = was == null ? 0 : G.rx - was;
+  if (G.leap) G.air = 1;
+  else if (G.air) {
+    /* down out of the sky */
+    G.air = 0; fx.shake = Math.max(fx.shake, 16); Sound.tone(90, 34, 0.4, 'sine', 0.8); Sound.noise(0.25, 420, 110, 0.7, 0.6); sand({ wx: x => x }, G.rx, 26);
+  }
+  G.leg += ((Math.abs(v) > 0.6 * k && !G.leap ? GOL_STRIDE : 0) - G.leg) * Math.min(1, 0.2 * k);
+  const n0 = Math.floor(G.ph / Math.PI + 0.5);
+  G.ph += Math.abs(v) * Math.PI / (2 * GOL_STRIDE * GOL_BIG * 1.5);
+  if (Math.floor(G.ph / Math.PI + 0.5) !== n0 && !G.leap && G.leg > 8) golStep(G.rx, G.gs === 5 ? 0.7 : 1);
+}
+function golStep(x, k) {
+  fx.shake = Math.max(fx.shake, 6 * k);
+  Sound.tone(78, 34, 0.2, 'sine', 0.6 * k); Sound.noise(0.1, 240, 80, 0.7, 0.4 * k);
+  if (x > -60 && x < W + 60) for (const d of [-40, 0, 40]) sand({ wx: v => v }, x + d, 6);
+}
+/* the weapon of whoever he holds lies on the sand. Not a fist or a hook: those stay on */
+function golDropped(p) {
+  if (p.st !== ST.HELD || !game || game.players.length !== 2 || !golHolds(game.players[1 - p.idx])) return false;
+  return !WEAPONS[weaponId(p)].nodrop;
+}
+const GOL_GRAB = [[0, 'grip', 1], [2, 'hold', 15]], GOL_LET = [[GOL.drop, 'let', 6]], GOL_SETDOWN = [[GOL.drop, 'grip', 16]];
+const GOL_MISS = [[0, 'clap', 1], [12, 'look', 12], [36, 'turn', 5], [44, 'look', 5], [54, 'stand', 10]];
+/* the hands go where the ankles are, wherever he stands. k: how much */
+function golHands(P, dx, up, k, far) {
+  P = P.slice(); P.palm = 12 * k;
+  P[2] = mix(P[2], dx / GOL_BIG, k); P[3] = mix(P[3], -up / GOL_BIG, k);
+  if (far) { P[4] = mix(P[4], dx / GOL_BIG - 6, k * far); P[5] = mix(P[5], -up / GOL_BIG - 2, k * far); }
+  return P;
+}
+function golPoseOf(G) {
+  const t = G.gt;
+  if (G.gs === 1) return G.leap ? GOL_POSE.loom : golMix('walk', 'loom', 1 - G.n / 14);
+  if (G.gs === 2) return G.on === 2 ? GOL_POSE.reach : G.on ? golKeys([[0, 'loom', 1], [15, 'reach', 11]], t) : GOL_POSE.loom;
+  if (G.gs === 3) return golKeys(GOL_GRAB.concat(t >= GOL.drop ? (G.kill ? GOL_SETDOWN : GOL_LET) : []), t);
+  if (G.gs === 4) return golKeys(GOL_MISS, t);
+  return golMix('stand', 'walk', t / 8);
+}
+function drawGols(c, g, now, over) {
+  if (g.players.length !== 2 || g.mode === 'story') return;
+  for (const p of g.players) {
+    const G = p.gol, o = g.players[1 - p.idx];
+    if (!G || G.rx == null) continue;
+    let P = golPoseOf(G);
+    const holds = G.gs === 3 && G.gt < GOL.drop + (G.kill ? GOL.set - GOL.drop : 0), y = G.leap ? 460 * (1 - part01(GOL.leap - G.n, 0, GOL.leap) ** 2) : 0, dx = (G.rx - o.rx) * G.f;
+    if (G.gs === 2 && G.on) P = golHands(P, dx, 36, G.on === 2 ? 1 : ease01(part01(G.gt, 14, 25)), 1);
+    else if (holds) P = golHands(P, dx, Math.max(22, golHang(G).cy), 1, 1 - part01(G.gt, 2, 10));
+    c.save(); c.translate(0, GROUND); c.lineCap = c.lineJoin = 'round';
+    if (!over) {
+      /* his shadow, and before he is there the dark that falls on them */
+      const sh = (x, r, a) => { c.fillStyle = `rgba(31,26,23,${a.toFixed(3)})`; c.beginPath(); c.ellipse(x, 4, r, r * 0.17, 0, 0, TAU); c.fill(); };
+      sh(G.rx, 112 * (1 - y / 700), 0.3);
+      if (G.gs <= 2) { const k = G.gs === 2 ? 1 : clamp(1 - G.n / 80, 0.1, 1); sh(o.rx, 24 + 92 * k, 0.1 + 0.22 * k); }
+      if (golDropped(o)) { const k = part01(G.gt, 0, 9); drawWeapon(c, weaponId(o), G.hwx ?? (G.hwx = o.rx - G.f * 34), mix(-64, -3, k * k), 1.1 * (1 - k), 1, now, INK); }
+      const back = G.gs === 5 ? 1 : -1;
+      golDraw(c, G.rx, G.f * back, P, now, { ph: G.ph, st: G.leg, y, noNear: holds, mood: G.gs === 4 && G.gt > 8 ? 1 : G.gs === 3 && G.gt > 16 ? 2 : 0 });
+      if (G.gs === 4 && G.gt > 14 && G.gt < 54) { const k = Math.min(1, (G.gt - 14) / 5); c.save(); c.globalAlpha = k; c.font = `italic 900 54px ${HEAD}`; c.textAlign = 'center'; c.lineWidth = 8; c.strokeStyle = PAPER_LIGHT; c.strokeText('?', G.rx - G.f * 168, -318 - k * 4); c.fillStyle = INK; c.fillText('?', G.rx - G.f * 168, -318 - k * 4); c.restore(); }
+    } else {
+      if (holds) golDraw(c, G.rx, -G.f, P, now, { over: 1, ph: G.ph, st: G.leg });
+      if (p.st === ST.GRAB && p.gp === GP.GOL) golShots(c, p, o, G, now);
+    }
+    c.restore();
+  }
+}
+/* his arms while Goliath holds them: the front hand points, the other whirls the sling over his head */
+const GOL_FLY = 5;
+function golThrow(t) {
+  /* the throw that is being wound up or has just gone: [0 to 1 wound up, steps since it left] */
+  for (const s of GOL.stones) { const go = s - GOL_FLY; if (t < go) return { k: part01(t, go - (s === GOL.stones[2] ? 13 : 11), go), n: -1, last: s === GOL.stones[2], go }; if (t < go + 4) return { k: 1, n: t - go, last: s === GOL.stones[2], go }; }
+  return { k: 0, n: 99 };
+}
+function golSlinger(p) {
+  const t = p.gt, T = golThrow(t), u = T.n >= 0 && T.n < 4 ? 1 : 0, q = t < GOL.stones[0] - 18 ? 0 : 1;
+  const hop = t < 18 && p.gol && Math.abs((p.gol.px ?? p.x) - p.x) > 8;
+  if (T.n === 99) return { m: [14, 24, 1.2], o: [6, 30, 1.2], lean: -0.06, scn: { away: true, aim: null, nock: false } };
+  return { m: q ? [32, -14, 0] : [20, 10, 0.4], o: u ? [34, -6, 0] : q ? [-4 + T.k * 2, -33, 0] : [4, 4, 0], lean: u ? 0.34 : q ? -0.1 - 0.12 * T.k : 0.02,
+    ff: u ? [24, 0] : hop ? [12, -8] : [16, 0], fb: u ? [-18, -3] : [-15, 0], cr: u ? 6 : 2, scn: { away: true, aim: null, nock: false } };
+}
+function golShots(c, p, o, G, now) {
+  const t = G.gt, T = golThrow(t), pose = computePose(p, now), x = p.rx + p.f * pose.oh.x * golDav, y = p.ry - GROUND + pose.oh.y * golDav;
+  c.save(); c.translate(x, y); c.scale(p.f * golDav, golDav);
+  if (T.n === 99) drawSling(c, 0, 0, 1.5, 0, { empty: true, len: 24 });
+  else if (T.n >= 0) drawSling(c, 0, 0, -0.2, 0, { empty: true });
+  else if (t < GOL.stones[0] - 18) drawSling(c, 0, 0, 1.45, 0, { len: 24 });
+  else drawSling(c, 0, 0, -0.1, 0.01 + (t - T.go) * 0.95 + 40 * TAU, { flat: 0.42, len: 41, blur: 0.5 + 0.5 * T.k });
+  c.restore();
+  for (const s of GOL.stones) if (t >= s - GOL_FLY && t < s) {
+    const k = (t - s + GOL_FLY + 0.5) / GOL_FLY, tx = o.rx - G.f * 6, ty = -GOL.up + (s === GOL.stones[2] ? 110 : 84), X = q => mix(x + p.f * 26, tx, q), Y = q => mix(y - 4, ty, q);
+    const b = Math.max(0, k - 0.34);
+    strokeLine(c, X(b), Y(b), X(k), Y(k), 'rgba(31,26,23,0.4)', 9); strokeLine(c, X(b), Y(b), X(k), Y(k), '#fff6dc', 5);
+    drawStone(c, X(k), Y(k), 7);
+  }
+}
+/* JUMP: the word over their head, an arrow that hops, and a ring that closes on their feet. It is there only while it is true */
+function drawGolTell(c, g, p) {
+  const G = p.gol, o = g.players[1 - p.idx];
+  if (!o || G.gs !== 2 || G.on !== 1 || o.st === ST.HELD) return;
+  const k = clamp((G.gt + 1) / GOL.tell, 0, 1), x = clamp(o.rx, 84, W - 84), s = 1 + 0.35 * (1 - Math.min(1, k * 5)), hop = Math.abs(Math.sin(k * 9)) * 8;
+  c.save(); c.lineCap = c.lineJoin = 'round';
+  const r = mix(112, 30, k);
+  c.beginPath(); c.ellipse(o.rx, GROUND + 3, r, r * 0.27, 0, 0, TAU); c.lineWidth = 9; c.strokeStyle = INK; c.stroke(); c.lineWidth = 5; c.strokeStyle = RED_HOT; c.stroke();
+  c.translate(x, GROUND - 178);
+  for (const i of [0, 1]) shape(c, [[0, 18 - hop - 12 + i * 13], [17, 34 - hop - 12 + i * 13], [8, 34 - hop - 12 + i * 13], [0, 27 - hop - 12 + i * 13], [-8, 34 - hop - 12 + i * 13], [-17, 34 - hop - 12 + i * 13]], '#fff6e0', 3);
+  c.translate(0, -22); c.scale(s, s); c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.font = `italic 900 50px ${HEAD}`; c.lineWidth = 12; c.strokeStyle = INK; c.strokeText('JUMP', 0, 0); c.lineWidth = 5; c.strokeStyle = RED_HOT; c.strokeText('JUMP', 0, 0); c.fillStyle = '#fff6e0'; c.fillText('JUMP', 0, 0);
+  if (p.idx !== g.me && !g.trailer && (easyHelp() || newTo('goliath'))) { c.font = `800 16px ${HEAD}`; c.lineWidth = 5; c.strokeStyle = INK; c.strokeText('DASHING DOES NOT HELP', 0, -36); c.fillText('DASHING DOES NOT HELP', 0, -36); }
+  c.restore();
+}
+
+
 /* ----------------------------- calls to the crowd -----------------------------
  * A ring on the sand shows where it lands: amber arrows can be blocked, the red one is a stone from a catapult. An inner ring
  * grows until it fills the outer one, and then it is there. Everything is drawn from the mark and the steps left. */
@@ -16278,6 +16775,7 @@ function renderAll(now, k) {
       if (g.mode === 'client') G.rx += (G.x - G.rx) * al; else G.rx = Math.abs(j) < 40 ? G.x - j * (1 - clamp(acc / SIM_MS, 0, 1)) : G.x;
       G.wp += Math.abs(G.vx) * 0.09 * k;
     }
+    if (p.gol) trackGol(g, p, k);
     p.hpLag += (p.hp - p.hpLag) * Math.min(1, 0.06 * k);
     if (p.hpLag < p.hp) p.hpLag = p.hp;
     const fast = p.st === ST.DASH || (p.st === ST.ATK && Math.abs(p.vx) > 6.5);
@@ -16342,6 +16840,7 @@ function renderAll(now, k) {
     drawFighter(ctx, p, now, scr.sx, scr.sy, (0.1 + i * 0.05) * smokeAlpha(g, p));
   });
 
+  if (!xs && !wall) drawGols(ctx, g, now, false);
   if (g.items) for (const it of g.items) drawItem(ctx, it, now);
   if (!xs) for (const p of g.players) if (p.gho) drawLiveGhost(ctx, p.gho, now);
 
@@ -16414,6 +16913,7 @@ function renderAll(now, k) {
   if (xs) drawScene(ctx, xs, true, now);
   for (const p of g.players) if (p.st === ST.GRAB && p.gp === GP.SHADOW && g.players.length === 2) drawShades(ctx, p, now);
   if (g.players.length === 2) for (const p of g.players) if (p.c === 'matador' && p.st === ST.GRAB) drawVeil(ctx, p, g.players[1 - p.idx], now);
+  if (!xs && !wall) drawGols(ctx, g, now, true);
   if (!g.menu) drawParryWord(ctx, g, k);
   if (g.projs) for (const a of g.projs) { if (CALL[a.kind]) continue; if (a.kind === 'jar') drawJar(ctx, a); else if (a.kind === 'puck') drawPuck(ctx, a); else if (a.owner.c === 'calavera') drawDart(ctx, a); else if (a.owner.c === 'huangzhong') slingShot(ctx, a); else drawArrow(ctx, a); }
 
@@ -16486,6 +16986,7 @@ function renderAll(now, k) {
   if (g.mode !== 'story') for (const p of order) if (p.af >= 0 && p.st === ST.ATK && !unseen(p) && smokeAlpha(g, p)) drawTell(ctx, p);
   if (!xs) for (const p of g.players) if (p.gho) { drawGhostBar(ctx, p); if (p.gho.gs === 2) drawTell(ctx, p.gho); }
   if (g.mode !== 'story') drawCallsAbove(ctx, g);
+  for (const p of g.players) if (p.gol && !xs) drawGolTell(ctx, g, p);
 
   ctx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * ox, dpr * oy);
   /* a scene: the intro trailer, or a story dialogue before or after the fight (wide black bars, no HUD) */
@@ -16646,6 +17147,7 @@ const WHY = [
   ['open', n => `Hit ${n} times without blocking.`, 'Hold away to block.'],
   ['flip', n => `Hit by the flip ${n} times.`, 'Block the other way.'],
   ['parried', n => `Parried ${n} times.`, 'Attack less often, or grab.'],
+  ['gol', n => `Grabbed by Goliath ${n} times.`, 'Jump when it says JUMP.'],
 ];
 const whyOf = (g, i) => (g.why || (g.why = [0, 1].map(() => ({ open: 'x', n: {}, d: {} }))))[i];
 function tallyAdd(Y, why, dmg) { Y.open = why; Y.n[why] = (Y.n[why] | 0) + 1; Y.d[why] = (Y.d[why] || 0) + dmg; }
@@ -16661,6 +17163,7 @@ function tallyHit(att, def, h, dmg, dmv) {
 function whyHit(att, def, h, dmv) {
   const amv = att.af >= 0 ? moveOf(att) : null, lv = h.mix || h.lv || 'm', front = def.f === (att.x >= def.x ? 1 : -1);
   if (h.cape) return 'cape';
+  if (h.gol) return 'gol';
   if (att.mv === 'ag' && !h.proj) return 'air';
   if (h.ub || h.call === 'stone' || (!h.proj && att.mv === 's' && amv && amv.red && att.af >= amv.flash)) return 'red';
   if (h.an != null) return 'ghost';
@@ -16682,7 +17185,7 @@ function whyTip(g, i) {
   if (!Y) return null;
   const by = Object.keys(Y.d).sort((a, b) => Y.d[b] - Y.d[a]), top = by[0], sum = by.reduce((s, w) => s + Y.d[w], 0);
   const at = WHY.findIndex(w => w[0] === top), n = Y.n[top] | 0;
-  if (at < 0 || n < (top === 'special' ? 2 : 3) || Y.d[top] < sum * 0.25 || (by[1] && Y.d[top] < Y.d[by[1]] * 1.2)) return null;
+  if (at < 0 || n < (top === 'special' || top === 'gol' ? 2 : 3) || Y.d[top] < sum * 0.25 || (by[1] && Y.d[top] < Y.d[by[1]] * 1.2)) return null;
   return [at, Math.min(n, 99)];
 }
 /* this player's own tip, as two short lines */
@@ -17246,7 +17749,7 @@ function trainStep(g) {
     const heavy = me.af >= 0 ? HEAVY_MOVES.has(me.mv) || me.mv === 's' || moveOf(me).hits.some(h => h.hv) : g.projs.some(a => a.owner === me && !a.light);
     d.hp = heavy ? 1 : TRAIN_LOW;
   }
-  if (trainSet.gauge === 'full' && !me.gho && !me.sm) me.mp = METER_MAX;
+  if (trainSet.gauge === 'full' && !me.gho && !me.sm && !me.gol) me.mp = METER_MAX;
   if (job === 'fight') { updateAI(g.ai, d, me, inp); return; }
   d.mp = 0;
 
@@ -17716,7 +18219,7 @@ const GUIDE = {
   },
   huangzhong: {
     play: 'Kick them away, then sling a stone.',
-    sp: 'Three arrows in a row',
+    sp: 'Goliath grabs them from behind. Only a jump saves them',
     sig: 'Land 3 aimed stones',
     tips: ['{A} {A} {A} kicks them away and slings a stone after them.', 'AWAY and {S} only from far away.'],
   },
