@@ -7389,6 +7389,7 @@ const Sound = {
   },
   tone(f0, f1, dur, type, gain) {
     if (!this.ok()) return;
+    if (Math.max(f0, f1) >= 1400) { f0 /= 2; f1 /= 2; } /* higher than this screeches on laptop speakers: an octave down */
     const c = this.ctx, t = c.currentTime + this.at;
     const o = c.createOscillator(); o.type = type;
     o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
@@ -7396,7 +7397,7 @@ const Sound = {
     o.connect(g).connect(this.mix.fx);
     o.start(t); o.stop(t + dur + 0.02);
   },
-  swing(heavy) { this.noise(heavy ? 0.28 : 0.13, heavy ? 600 : 1200, heavy ? 2400 : 4200, 0.9, heavy ? 0.35 : 0.22); },
+  swing(heavy) { this.noise(heavy ? 0.2 : 0.12, heavy ? 500 : 1000, heavy ? 1400 : 2600, 0.9, heavy ? 0.24 : 0.16); },
   hit(heavy) {
     this.noise(heavy ? 0.22 : 0.12, heavy ? 900 : 1800, 300, 1.2, heavy ? 1.3 : 0.6); /* the crack is what small speakers play of a heavy hit */
     this.tone(heavy ? 120 : 190, 40, heavy ? 0.28 : 0.16, 'sine', 0.55);
@@ -7771,7 +7772,7 @@ const Music = {
       this.decks = this.decks.filter(d => !d.gone);
       this.stings = this.stings.filter(s => { if (now < s.end) { this.fillSting(m, s, now + 0.25); return true; } s.ch.cut(); return false; });
 
-      Crowd.tick(m, now, !!g && !card, talk || over);
+      Crowd.tick(m, now, over, true);
       if (starts) Crowd.cheer(0.4);
       if (g && !g.trailer && g.phase === PHASE.FIGHT) {
         /* the crowd holds its breath the first time a fighter is down to the last hit */
@@ -7946,6 +7947,7 @@ const Crowd = {
   react(size, rest, make) {
     const m = Music.live();
     if (!m || !Sound.ok()) return false;
+    if (game && !game.trailer && game.phase !== PHASE.WIN) return false; /* during a fight it sounded like static: the stands wait for the end of the match */
     try {
       const t = m.c.currentTime, N = this.now;
       if (N && t < N.free && size < N.size + 0.149) return false;
