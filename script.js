@@ -2247,6 +2247,7 @@ function computePose(p, now) {
   }
 
   let ole = null; /* the Matador who has just let this fighter run past */
+  const HJ = highPose(p, now);
   let bob = 0, crouch = 0, LP = null; /* LP: pose of the loser in an execution */
   switch (p.st) {
     case ST.WALK: bob = -Math.abs(Math.sin(p.wp)) * 3; lean += 0.07 * Math.sign(p.vx * p.f); break;
@@ -2272,7 +2273,10 @@ function computePose(p, now) {
       else { lean = hp && hp.tag === 'gut' ? 0.5 : -0.25; m = [10, 28, 1.1]; o = [-14, 22, 0.3]; }
       break;
     }
-    case ST.AIR: lean += 0.05; break;
+    case ST.AIR:
+      lean += 0.05;
+      if (HJ) { const k = p.hk, q = (a, b) => [mix(a[0], b[0], k), mix(a[1], b[1], k), mix(a[2] || 0, nearAngle(b[2] || 0, a[2] || 0), k)]; m = q(m, HJ.m); o = q(o, HJ.o); lean = mix(lean, HJ.lean, k); }
+      break;
     case ST.GUARD: crouch = 5; if (Math.abs(p.vx) > 0.6) bob = -Math.abs(Math.sin(p.wp)) * 2; break;
     case ST.BLOCK: crouch = 7; break;
   }
@@ -2302,7 +2306,7 @@ function computePose(p, now) {
     if (Math.sin(w) * wd.rest > room) w = Math.asin(clamp(room / wd.rest, -1, 1));
   }
   let offArm, ow;
-  if (wd.grip2 !== null && p.st !== ST.HIT && p.st !== ST.KO && p.st !== ST.DOWN && p.st !== ST.HELD && !(A && A.offPunch) && !((p.st === ST.GRAB || VP) && !(GA && GA.two))) {
+  if (wd.grip2 !== null && !(HJ && (HJ.one || p.c === 'enforcer')) && p.st !== ST.HIT && p.st !== ST.KO && p.st !== ST.DOWN && p.st !== ST.HELD && !(A && A.offPunch) && !((p.st === ST.GRAB || VP) && !(GA && GA.two))) {
     ow = w;
     const g2 = grip > 0 ? -14 : wd.grip2, fr = IM && IM.I.free ? IM.rw : 0;
     offArm = ik(sh.x, sh.y, mix(mainArm.hx + Math.cos(w) * g2, sh.x + o[0], fr), mix(mainArm.hy + Math.sin(w) * g2, sh.y + o[1], fr), SK.upper, SK.fore, 1);
@@ -2315,6 +2319,7 @@ function computePose(p, now) {
   if (!p.g) {
     const tuck = clamp(-p.vy * 0.6, -6, 10);
     ff = [12, hip.y + 40 - tuck]; fb = [-10, hip.y + 48 - tuck * 0.5];
+    if (HJ) { ff = [mix(ff[0], HJ.ff[0], p.hk), mix(ff[1], hip.y + HJ.ff[1], p.hk)]; fb = [mix(fb[0], HJ.fb[0], p.hk), mix(fb[1], hip.y + HJ.fb[1], p.hk)]; }
   } else if (p.st === ST.WALK || (A && A.walk && Math.abs(p.vx) > 0.6) || (p.st === ST.GUARD && Math.abs(p.vx) > 0.6)) {
     const s = Math.sin(p.wp), c = Math.cos(p.wp), q = p.wp * 0.42 / TAU;
     if (p.c === 'enforcer') { const d = p.vx * p.f < 0 ? -1 : 1; ff = skateFoot(q, d); fb = skateFoot(q + 0.5, d); }
@@ -2467,7 +2472,7 @@ function resetPlayer(p) {
   p.ad = false; p.bj = p.ba = p.bd = p.bsp = p.bu = 0; p.prevSeg = null; p.trails = {}; p.trailAf = -1; p.ghosts.length = 0;
   p.mount = null; p.lootWep = null; p.jTap = 0; p.mountHit = null; p.mountTip = 0;
   p.drunk = 0; p.drunkRage = 0; p.bnc = 0; p.spin = 0;
-  p.gp = 0; p.gt = 0; p.bg = 0; p.cr = 0; p.fin = 0; p.rag = null; p.lau = 0; p.jg = 0; p.ch = 0; p.gch = 0; p.lcn = 0; p.ex = 0; p.rg = 0; p.lk = 0; p.ox = p.x; p.oy = p.y;
+  p.gp = 0; p.gt = 0; p.bg = 0; p.cr = 0; p.fin = 0; p.rag = p.fall = null; p.hk = 0; p.lau = 0; p.jg = 0; p.ch = 0; p.gch = 0; p.lcn = 0; p.ex = 0; p.rg = 0; p.lk = 0; p.ox = p.x; p.oy = p.y;
   /* bad, bud: arrow of the saved A and S press. bkH, bkT: away still held since the last block, and for how long that counts.
    * airT: steps off the ground. offT: steps since away was last held. pw: parry window of the current tap, pf: free tap after block stun.
    * tl: tail of a back dash. tc, cl, clT: this move touched, hit cleanly, and how long ago. */
@@ -7797,7 +7802,7 @@ function gpRumble(ms, strong, weak) {
 /* Recorded effects live in sfx/ (sources and licences: sfx/CREDITS.md). Here: how many takes of each there are, and its volume.
  * They are fetched after the first click. Until then, or when a file is missing, every sound below falls back to the synth. */
 const SFX = {
-  hit: [4, 0.85], heavy: [3, 1.25], cut: [3, 0.75], stab: [2, 0.9], swing: [3, 0.16], whoosh: [3, 0.17], block: [3, 0.42], parry: [2, 0.8],
+  hit: [4, 0.4], heavy: [3, 0.52], cut: [3, 0.3], stab: [2, 0.36], swing: [3, 0.12], whoosh: [3, 0.13], block: [3, 0.22], parry: [2, 0.45],
   cloth: [3, 0.14], sand: [3, 0.17], grab: [2, 0.55], fall: [2, 0.65], bow: [2, 0.35], arrow: [1, 0.45], shatter: [2, 0.4], wall: [1, 1.1], boom: [1, 0.9], break: [1, 0.75],
   click: [2, 0.2], ko: [1, 1.1], people: [1, 1], applause: [1, 1],
 };
@@ -7920,8 +7925,8 @@ const Sound = {
   hit(heavy, kind) {
     if (kind ? this.play(kind, { gain: heavy ? 0.9 : 1 }) : !heavy && this.play('hit')) { if (heavy) this.play('heavy', { gain: 0.8 }); return; }
     if (heavy && this.play('heavy')) return;
-    this.noise(heavy ? 0.22 : 0.12, heavy ? 900 : 1800, 300, 1.2, heavy ? 1.3 : 0.6); /* the crack is what small speakers play of a heavy hit */
-    this.tone(heavy ? 120 : 190, 40, heavy ? 0.28 : 0.16, 'sine', 0.55);
+    this.noise(heavy ? 0.22 : 0.12, heavy ? 900 : 1800, 300, 1.2, heavy ? 0.6 : 0.28); /* the crack is what small speakers play of a heavy hit */
+    this.tone(heavy ? 120 : 190, 40, heavy ? 0.28 : 0.16, 'sine', 0.26);
   },
   dash() { this.noise(0.16, 500, 2000, 0.7, this.play('cloth') ? 0.09 : 0.18); this.play('sand'); },
   /* a body lands on the sand */
@@ -13396,7 +13401,7 @@ function drawCape(c, p, pose, now) {
   const t = now * 0.008 + p.idx;
   const len = 62;
   /* it stops at the sand, and the rest lies along the ground towards the hips */
-  const rag = p.st === ST.KO && p.rag, side = pose.hip.x < sh.x ? -1 : 1;
+  const rag = (p.st === ST.KO && p.rag) || p.fall, side = pose.hip.x < sh.x ? -1 : 1;
   const floor = rag ? GROUND + 3 : Math.abs(p.spin || 0) < 0.3 && p.ry != null ? GROUND - p.ry + 3 : 1e9;
   const front = [], rear = [];
   for (let i = 0; i <= 5; i++) {
@@ -13689,7 +13694,7 @@ function ragSolve(rag, all) {
   }
 }
 
-function makeRag(p, vx, vy) {
+function makeRag(p, vx, vy, soft) {
   const pose = p.lp && p.lp.hip ? p.lp : computePose(p, performance.now());
   const spin = p.lps || 0, piv = p.lpv || 0, c = Math.cos(-spin), s = Math.sin(-spin);
   const pts = {};
@@ -13697,9 +13702,11 @@ function makeRag(p, vx, vy) {
     const lx = pose[k].x, ly = pose[k].y + piv;
     pts[k] = { x: p.rx + p.f * (lx * c - ly * s), y: p.ry + lx * s + ly * c - piv, r: k === 'hd' ? SK.headR : 2.5 };
   }
+  if (!soft && p.fall) for (const k of RAG_KEYS) { pts[k].x = p.fall.pts[k].x; pts[k].y = p.fall.pts[k].y; } /* finished off while already falling */
   let wep = null;
   const wid = weaponId(p), xs = fx.xs && fx.xs.q === p ? fx.xs : null;
-  if (xs) {
+  if (soft) { /* only knocked down: the weapon stays in the hand */ }
+  else if (xs) {
     /* executed: their weapon has been lying on the sand since the scene began */
     if (!WEAPONS[wid].nodrop) { const [x, y] = xs.S.laid || LAID, a = { x: xs.wx(x), y: GROUND + y, r: 3, vx: 0, vy: 0 }; wep = { a, b: { ...a, x: a.x + xs.dir * 44 }, len: 44, id: wid }; }
   } else if (wid !== 'bow' && wid !== 'longbow' && !WEAPONS[wid].nodrop) {
@@ -13711,7 +13718,7 @@ function makeRag(p, vx, vy) {
     b.vx = vx * 0.55 - uy * wv; b.vy = vy * 0.6 - 5 + ux * wv;
     wep = { a, b, len: 44, id: wid };
   }
-  const rag = { pts, wep, thud: 0, bare: !!xs, gone: !!(xs && xs.S.gone) }; /* gone: carried away, nobody falls back down */
+  const rag = { pts, wep, thud: soft ? 1e6 : 0, bare: !!xs, gone: !!(xs && xs.S.gone) }; /* gone: carried away, nobody falls back down */
   const all = RAG_KEYS.map(k => pts[k]);
   if (wep) all.push(wep.a, wep.b);
   for (let i = 0; i < 8; i++) ragSolve(rag, all);
@@ -13755,15 +13762,62 @@ function stepRag(rag, dt) {
   }
 }
 
+/* ----------------------------- knocked down in the middle of a fight -----------------------------
+ * The same loose body, on a lead: it falls, flops and slides by itself, but its hips stay with the fighter the rules know about, so what you see is
+ * where they are. For the last GETUP steps on the ground it pulls itself onto a knee and up. Only for the eye: every screen works out its own */
+const GETUP = 16;
+function trackFall(p, dt) {
+  if (!(p.st === ST.DOWN || (p.st === ST.HIT && p.lau && !p.rid))) { p.fall = null; return; }
+  let F = p.fall;
+  if (!F) {
+    if (p.st === ST.DOWN && p.g && p.kt > 0) { p.lp = null; p.lps = 1.42; p.lpv = 0; } /* put there lying down (training) */
+    F = p.fall = makeRag(p, p.vx, p.vy, true);
+    F.t = 0; F.hp = p.hp;
+  }
+  if (dt <= 0.2) return;
+  F.t += dt;
+  const P = F.pts, all = RAG_KEYS.map(k => P[k]), up = p.st === ST.DOWN && p.g ? part01(p.kt, DOWN_FRAMES - GETUP, DOWN_FRAMES - 1) : 0;
+  if (!up) {
+    if (p.hp < F.hp) { for (const k of ['hd', 'sh', 'me', 'mh', 'oe', 'oh']) { P[k].vx += p.vx * 0.5; P[k].vy -= 2 + Math.random() * 3; } for (const k of ['ff', 'fb']) P[k].vx -= p.vx * 0.5; } /* struck again in the air: it folds round the blow */
+    F.hp = p.hp;
+    stepRag(F, dt);
+    /* the lead. High up the hips ride at standing height, near the sand the whole body has to lie on it */
+    const hgt = GROUND - p.ry, off = 6 + (SK.hip - 6) * Math.max(Math.min(1, hgt / 90), p.st === ST.DOWN ? 1 - F.t / 12 : 1), e = 1 - Math.pow(0.72, dt);
+    const dx = (p.rx - P.hip.x) * e, dy = p.g ? 0 : (p.ry - off - P.hip.y) * e;
+    for (const q of all) { q.x += dx; q.y = Math.min(GROUND - q.r, q.y + dy); if (!p.g) { q.vx += (p.vx - P.hip.vx) * 0.12 * dt; q.vy += (p.vy - P.hip.vy) * 0.12 * dt; } }
+    return;
+  }
+  /* onto one knee with a hand in the sand, then up. The bones keep their length, so every body finds its own way there */
+  const stand = computePose(Object.assign(Object.create(p), { st: ST.IDLE, kt: 0, iw: 0, rw: 0 }), performance.now());
+  const knee = { hip: [-6, -27], sh: [12, -61], hd: [20, -76], me: [26, -44], mh: [32, -24], oe: [10, -36], oh: [20, -3], kf: [18, -26], ff: [20, -2], kb: [-8, -2], fb: [-34, -2] };
+  const k2 = ease01(part01(up, 0.42, 1)), e = 1 - Math.pow(1 - (0.16 + 0.5 * up), dt);
+  for (const k of RAG_KEYS) {
+    const q = P[k], gx = mix(knee[k][0], stand[k].x, k2), gy = mix(knee[k][1], stand[k].y, k2);
+    q.x += (p.rx + p.f * gx - q.x) * e; q.y += (p.ry + gy - q.y) * e; q.vx = q.vy = 0;
+  }
+  if (up < 0.9) for (let i = 0; i < 4; i++) ragSolve(F, all);
+  F.w = stand.w; F.ow = stand.ow; F.k = k2;
+}
+
 /* the ragdoll's joints in the shape drawFighter expects (it mirrors x by the facing direction) */
-function ragPose(p) {
-  if (p.rag.pose) return p.rag.pose;
-  const P = p.rag.pts, o = {};
+function ragPose(p, rag = p.rag) {
+  if (rag.pose) return rag.pose;
+  const P = rag.pts, o = {};
   for (const k of RAG_KEYS) o[k] = { x: P[k].x * p.f, y: P[k].y };
   o.lean = Math.atan2((P.hd.x - P.sh.x) * p.f, -(P.hd.y - P.sh.y));
   o.w = Math.atan2(P.mh.y - P.me.y, (P.mh.x - P.me.x) * p.f);
   o.ow = Math.atan2(P.oh.y - P.oe.y, (P.oh.x - P.oe.x) * p.f);
   o.grip = 0;
+  if (rag === p.fall) {
+    /* they keep hold of the weapon, and it lies on the sand, not in it */
+    const wd = WEAPONS[weaponId(p)];
+    if (!wd.fist) for (const [w, h] of [['w', 'mh'], ['ow', 'oh']]) {
+      const len = Math.max(wd.to, 20), room = GROUND - 2 - P[h].y, side = Math.cos(o[w]) < 0 ? -1 : 1;
+      if (Math.sin(o[w]) * len > room) { const a = Math.asin(clamp(room / len, -1, 1)); o[w] = side > 0 ? a : Math.PI - a; }
+      if (wd.from < -8 && -Math.sin(o[w]) * -wd.from > room) { const a = Math.asin(clamp(room / wd.from, -1, 1)); o[w] = side > 0 ? a : Math.PI - a; }
+      if (rag.k) { const to = w === 'w' ? rag.w : rag.ow; o[w] += (nearAngle(to || 0, o[w]) - o[w]) * rag.k; }
+    }
+  }
   return o;
 }
 
@@ -13813,11 +13867,58 @@ function drawPrompt(c, x, y, key, text, col, now, timer) {
   c.restore();
 }
 
+/* ----------------------------- high jumps -----------------------------
+ * Only the Skirmishers turn somersaults. A jump held to its full height (p.hk: 0 to 1, worked out from speed and height on every screen) has a pose of its own for everybody.
+ * m, o: hands from the shoulder [x, y, angle], ff, fb: feet from the hip, one: the second hand lets go of the weapon. A function gets p and the time */
+const FLIPS = { liubei: 1, zhaoyun: 1 };
+const HIGH = {
+  liubei: { m: [16, 14, 0.4], o: [12, 16, 0.4], lean: 0.5, ff: [16, 22], fb: [10, 24] },
+  zhaoyun: { m: [30, -14, -0.5], o: [-30, -10, 0], lean: 0.1, ff: [24, 24], fb: [-26, 30] },
+  /* one hand for the axe, one to keep the kilt down */
+  guanyu: { one: 1, m: [14, -32, -1.2], o: [8, 34, 1.2], lean: 0.12, ff: [7, 44], fb: [-3, 46] },
+  /* both axes up, knees back, roaring */
+  zhangfei: { m: [12, -38, -1.3], o: [-16, -36, -1.9], lean: -0.26, ff: [-4, 38], fb: [-24, 30] },
+  /* swims for it */
+  drunkfei: (p, t) => ({ m: [26 * Math.cos(t * 0.011), -10 + 28 * Math.sin(t * 0.011), 0], o: [-26 * Math.cos(t * 0.011), -10 - 28 * Math.sin(t * 0.011), 0], lean: 0.5 + 0.1 * Math.sin(t * 0.011), ff: [-6 + 13 * Math.sin(t * 0.02), 44], fb: [-14 - 13 * Math.sin(t * 0.02), 42] }),
+  /* at attention, under his cape */
+  caocao: { m: [18, 18, -1.2], o: [-10, -38, 0], lean: 0, ff: [5, 51], fb: [-4, 51] },
+  /* the skeleton has her under the arms: legs dangling, arms out */
+  calavera: (p, t) => ({ m: [34, -12 + 5 * Math.sin(t * 0.008), -0.5], o: [28, -26 + 5 * Math.sin(t * 0.008), -0.8], lean: 0.1 + 0.05 * Math.sin(t * 0.005), ff: [9 + 9 * Math.sin(t * 0.009), 47], fb: [-5 + 9 * Math.sin(t * 0.009 + 1.5), 47] }),
+  /* a figure skater's spin */
+  enforcer: { m: [10, 14, -1.1], o: [5, 12, 0], lean: 0, ff: [5, 52], fb: [-4, 46] },
+  /* stands on nothing, as if for a portrait */
+  matador: { m: [8, 22, 1.2], o: [-22, -34, 0], lean: -0.16, ff: [3, 52], fb: [14, 30] },
+};
+const highPose = (p, now) => { const H = p.hk > 0 && p.st === ST.AIR && !p.g && p.af < 0 && HIGH[p.c]; return typeof H === 'function' ? H(p, now) : H || null; };
+function trackHigh(p, k) {
+  const v0 = JUMP_V * CHAR[p.c].jump, on = p.st === ST.AIR && !p.g && p.af < 0;
+  if (on && !p.hj && GROUND - p.ry > 70 && GROUND - p.ry + p.vy * p.vy / (2 * GRAVITY) > v0 * v0 / (2 * GRAVITY) * 1.25) p.hj = 1;
+  if (p.g || !on) p.hj = 0;
+  const go = p.hj && !(p.vy > 0 && GROUND - p.ry < 64);
+  p.hk = on ? clamp((p.hk || 0) + (go ? 0.11 : -0.16) * k, 0, 1) : 0;
+}
 function airFlip(p) {
-  if (p.st !== ST.AIR || p.g || Math.abs(p.vx) < 2.5 || CHAR[p.c].soldier) return 0;
-  const v0 = JUMP_V * CHAR[p.c].jump;
-  const t = clamp((p.vy + v0) / (2 * v0), 0, 1);
-  return Math.sign(p.vx * p.f) * TAU * t * t * (3 - 2 * t);
+  if (p.st !== ST.AIR || p.g || !FLIPS[p.c]) return 0;
+  const v0 = JUMP_V * CHAR[p.c].jump, t = clamp((p.vy + v0) / (2 * v0), 0, 1), run = Math.abs(p.vx) >= 2.5;
+  const turns = run ? 1 + (p.hj ? 1 : 0) * (p.hk || 0) : p.hj ? 1 : 0;
+  return (run ? Math.sign(p.vx * p.f) : 1) * TAU * turns * t * t * (3 - 2 * t);
+}
+/* what carries them: the Centurion's cape, the Calavera's skeleton. Drawn behind the fighter */
+function drawLift(c, p, x, y, now, alpha) {
+  const a = (p.hk || 0) * alpha;
+  if (a <= 0 || p.st !== ST.AIR) return;
+  if (p.c === 'calavera') {
+    const G = Object.assign(Object.create(p), { st: ST.IDLE, g: true, af: -1, hk: 0, hj: 0, gho: null, ghost: 1, vx: 0 });
+    c.save(); c.globalAlpha = a; drawGhost(c, G, now, x, y, 1, 1, 'lift'); c.restore();
+  } else if (p.c === 'caocao') {
+    const w = dressed(p), col = (w.wear && w.wear.cape) || '#b22222', f = Math.sin(now * 0.02) * 2, R = 46 * a;
+    c.save(); c.translate(x, y - 100); c.lineJoin = 'round'; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(-R, -18 + f); c.quadraticCurveTo(-R * 0.8, -62 * a - 10, 0, -64 * a - 8); c.quadraticCurveTo(R * 0.8, -62 * a - 10, R, -18 - f);
+    c.quadraticCurveTo(R * 0.75, -32, R * 0.5, -20); c.quadraticCurveTo(R * 0.25, -33, 0, -20); c.quadraticCurveTo(-R * 0.25, -33, -R * 0.5, -20); c.quadraticCurveTo(-R * 0.75, -32, -R, -18 + f);
+    c.fillStyle = col; c.fill(); c.strokeStyle = INK; c.lineWidth = 2.4; c.stroke();
+    for (const q of [-1, -0.5, 0.5, 1]) strokeLine(c, R * q, -19, q * 5, 8, INK, 1.4);
+    c.restore();
+  }
 }
 
 /* ----------------------------- flags, clothes and armour ----------------------------- */
@@ -14087,7 +14188,7 @@ function drawOffGear(c, ch, p, pose, now, ink, amv, gone) {
   const { oh } = pose, vic = pose.vic, V = VICTORY[ch.id], S = p.st === ST.GRAB ? sceneOf(p) : null, t = p.gt;
   if (gone) return;
   if (ch.id === 'matador') {
-    const rag = p.st === ST.KO && p.rag, floor = rag ? GROUND + 2 : p.ry != null && p.ry > 200 ? GROUND - p.ry + 1 : p.ry != null ? 1 - p.ry : 1;
+    const rag = (p.st === ST.KO && p.rag) || p.fall, floor = rag ? GROUND + 2 : p.ry != null && p.ry > 200 ? GROUND - p.ry + 1 : p.ry != null ? 1 - p.ry : 1;
     if (S && S.veil && inSpan(S.veil, t)) return;
     if (!vic || game.pt < V.cloak) { drawMuleta(c, p, oh.x, oh.y, pose.ow, ch.wear, now, ink, floor, rag ? 0 : capeSpread(p, pose)); return; }
     /* a rose comes down from the stands into his hand */
@@ -14186,7 +14287,12 @@ function drawGhost(c, p, now, x, y, alpha = 1, rise = 1, act) {
     const { hip } = pose, sh = { x: hip.x + Math.sin(A[4]) * SK.torso, y: hip.y - Math.cos(A[4]) * SK.torso }, m = ik(sh.x, sh.y, sh.x + A[0], sh.y + A[1], SK.upper, SK.fore, 1), o = ik(sh.x, sh.y, sh.x + A[2], sh.y + A[3], SK.upper, SK.fore, 1);
     Object.assign(pose, { sh, hd: { x: sh.x + Math.sin(A[4] * 1.1) * 16, y: sh.y - Math.cos(A[4] * 1.1) * 16 }, me: { x: m.ex, y: m.ey }, mh: { x: m.hx, y: m.hy }, oe: { x: o.ex, y: o.ey }, oh: { x: o.hx, y: o.hy } });
   }
-  else {
+  else if (act === 'lift') {
+    /* flying, with somebody held under the arms */
+    const q = Math.sin(now * 0.012) * 5, L = { sh: [-18, -102], hd: [-19, -120], hip: [-36, -67], kf: [-57, -48], ff: [-80, -34 + q], kb: [-61, -55], fb: [-86, -47 - q], me: [-8, -82], mh: [12, -84], oe: [-12, -80], oh: [6, -78] };
+    for (const k in L) pose[k] = { x: L[k][0], y: L[k][1] };
+    pose.lean = 0.2;
+  } else {
     /* it has no dart-thrower: the free hand hangs loose, unless the blow takes both. In the win scene both hands do */
     const low = (e, h, x) => { const r = ik(pose.sh.x, pose.sh.y, pose.sh.x + x, pose.sh.y + 28, SK.upper, SK.fore, 1); pose[e] = { x: r.ex, y: r.ey }; pose[h] = { x: r.hx, y: r.hy }; };
     if (act === 'bow2' || !(p.af >= 0 && (p.mv === 'c3' || p.mv === 'n3'))) low('oe', 'oh', -14);
@@ -14210,7 +14316,7 @@ function drawGhost(c, p, now, x, y, alpha = 1, rise = 1, act) {
     for (const [col, w] of [[EDGE, 4], [BONE, 2]]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); for (const [ry, rw] of [[5, 8], [11, 8.6], [17, 7.6], [23, 5.6]]) { c.moveTo(-rw, ry + 2.6); c.quadraticCurveTo(0, ry - 4, rw, ry + 2.6); } c.stroke(); }
     for (const [col, w] of [[EDGE, 4], [BONE, 2.2]]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(-8.4, 31.5); c.quadraticCurveTo(-10, 39, -4.6, 40.6); c.quadraticCurveTo(0, 37, 4.6, 40.6); c.quadraticCurveTo(10, 39, 8.4, 31.5); c.stroke(); }
   });
-  if (!A && act !== 'bow2') drawWeapon(c, 'macana', pose.mh.x, pose.mh.y, pose.w, 1, now, EDGE, 0);
+  if (!A && act !== 'bow2' && act !== 'lift') drawWeapon(c, 'macana', pose.mh.x, pose.mh.y, pose.w, 1, now, EDGE, 0);
   if (act === 'bread') { blob(c, pose.mh.x + 4, pose.mh.y - 5, 9, 5.4, '#d99a4e', 1.4); strokeLine(c, pose.mh.x - 1, pose.mh.y - 7, pose.mh.x + 9, pose.mh.y - 4, '#f6d9a0', 2); }
   if (act === 'guitar') at(c, sh.x + 8, sh.y + 22, -0.5, () => { strokeLine(c, 8, 0, 34, 0, INK, 5); strokeLine(c, 8, 0, 34, 0, '#7a4a26', 3); blob(c, -3, 0, 10, 8.4, '#d08a3c', 1.5); blob(c, 8, 0, 7, 6, '#d08a3c', 1.5); blob(c, 4, 0, 5, 5.4, '#d08a3c', 0); blob(c, 4, 0, 2.6, 2.6, INK, 0); strokeLine(c, -8, 0, 32, 0, '#fff0b8', 0.8); });
   bone(sh, pose.me); bone(pose.me, pose.mh);
@@ -14470,16 +14576,17 @@ function drawFighter(c, p, now, ox, oy, alpha) {
   const ch = dressed(p);
   const rag = p.st === ST.KO && p.rag ? p.rag : null;
   trackIdle(p, now);
-  const pose = rag ? ragPose(p) : computePose(p, now);
+  const fall = !rag && p.fall && game && game.players[p.idx] === p ? p.fall : null, loose = rag || fall;
+  const pose = loose ? ragPose(p, loose) : computePose(p, now);
   if (rag && rag.gone) return pose;
   const flash = p.fl > 0 && p.fl % 4 < 2;
   const ink = flash ? '#c0392b' : INK;
   const softInk = flash ? '#d0574b' : '#4a423b';
 
   c.save();
-  c.translate(rag ? 0 : ox, rag ? 0 : oy);
+  c.translate(loose ? 0 : ox, loose ? 0 : oy);
   c.scale(p.f, 1);
-  if (!rag) {
+  if (!loose) {
     let sp = 0, pv = 0;
     if (p.st === ST.KO || p.st === ST.DOWN || p.st === ST.HELD || (p.st === ST.HIT && (p.lau || p.rid))) {
       pv = p.piv || 0; sp = p.st === ST.KO ? (p.spin || Math.min(1, p.kt / 22) * 1.42) : (p.spin || 0);
@@ -14495,6 +14602,7 @@ function drawFighter(c, p, now, ox, oy, alpha) {
     alpha *= 1 - 0.8 * Math.min(part01(t, 2, 12), 1 - part01(t, 50, 62));
   }
   if (amv && amv.turn) { const q = Math.cos(TAU * ease01(part01(p.af, amv.turn[0], amv.turn[1]))); c.scale(Math.abs(q) < 0.14 ? (q < 0 ? -0.14 : 0.14) : q, 1); } /* a full turn on the spot */
+  if (p.c === 'enforcer' && highPose(p, now)) { const q = Math.cos(now * 0.021 * Math.min(1, p.hk * 2)); c.scale(Math.abs(q) < 0.3 ? (q < 0 ? -0.3 : 0.3) : q, 1); }
   const flip = airFlip(p);
   if (flip) { c.translate(0, -SK.hip); c.rotate(flip); c.translate(0, SK.hip); }
   c.globalAlpha = alpha * (p.inv && p.st === ST.DASH ? 0.7 : 1);
@@ -15886,6 +15994,8 @@ function renderAll(now, k) {
       else { p.spin = s0 + (nearAngle(1.42, s0) - s0) * Math.min(1, 0.3 * k); p.piv = pv * Math.pow(0.7, k); }
     } else { p.spin = 0; p.piv = 0; }
     p.lrx = p.rx; p.lry = p.ry;
+    if (g.players.length === 2 && g.mode !== 'story') trackFall(p, g.hitstop > 0 ? 0 : Math.min(3, k * GAME_SPEED));
+    trackHigh(p, k);
   }
   {
     /* ragdolls: frozen for the impact, then half speed during the slow-motion finish */
@@ -15916,7 +16026,7 @@ function renderAll(now, k) {
   for (const p of g.players) {
     if (unseen(p) || !smokeAlpha(g, p)) continue;
     const gz = groundSy(p.rz || 0);
-    const rg = p.st === ST.KO && p.rag ? p.rag.pts.hip : null;
+    const rg = p.st === ST.KO && p.rag ? p.rag.pts.hip : p.fall ? p.fall.pts.hip : null;
     const hgt = rg ? Math.max(0, gz - rg.y - 30) : Math.max(0, gz - toScreen(p.rx, p.ry, p.rz || 0).sy), sc = clamp(1 - hgt / 320, 0.3, 1);
     const scx = rg ? rg.x : toScreen(p.rx, GROUND, p.rz || 0).sx;
     const mounted = !!p.mount;
@@ -15944,6 +16054,7 @@ function renderAll(now, k) {
     if (p.sm > 0) smokeTrail(p);
     if (!smokeAlpha(g, p)) continue;
     const scr = toScreen(p.rx, p.ry, p.rz || 0);
+    drawLift(ctx, p, scr.sx, scr.sy, now, 1);
     drawTrail(ctx, p);
     const fade = g.mode === 'story' && p !== meP && p.st === ST.KO ? clamp(1 - (p.kt - 40) / 30, 0, 1) : 1;
     const rmv = g.mode !== 'story' && p.af >= 0 && p.st === ST.ATK ? moveOf(p) : null, hot = !!rmv && redSeen(p), glow = hot || (!!rmv && !!rmv.ub && p.af < rmv.red);
