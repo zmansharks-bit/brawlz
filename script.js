@@ -14030,7 +14030,7 @@ function drawLift(c, p, x, y, now, alpha) {
     const G = Object.assign(Object.create(p), { st: ST.IDLE, g: true, af: -1, hk: 0, hj: 0, gho: null, ghost: 1, vx: 0 });
     c.save(); c.globalAlpha = a; drawGhost(c, G, now, x, y, 1, 1, 'lift'); c.restore();
   } else if (p.c === 'huangzhong') {
-    c.save(); c.globalAlpha = a; drawSling(c, x + p.f * 4, y - 133, 0, (now * 0.034) % TAU + 0.01, { flat: 0.24, len: 40, blur: 1 }); c.restore();
+    c.save(); c.globalAlpha = a; drawSling(c, x + p.f * 3, y - 133 * SMALL.huangzhong, 0, (now * 0.034) % TAU + 0.01, { flat: 0.24, len: 36, blur: 1 }); c.restore();
   } else if (p.c === 'caocao') {
     const w = dressed(p), col = (w.wear && w.wear.cape) || '#b22222', f = Math.sin(now * 0.02) * 2, R = 46 * a;
     c.save(); c.translate(x, y - 100); c.lineJoin = 'round'; c.lineCap = 'round';
@@ -14692,6 +14692,9 @@ function drawStuck(c, p, pose, now, ink, alpha) {
   if (second) blade(sh.x, sh.y + 10, up + Math.PI / 2 + 0.72, 27);
   c.restore();
 }
+/* David is drawn smaller than the others. Only drawn: his reach and the box that gets hit are everybody's, so a high still hits him */
+const SMALL = { huangzhong: 0.84 };
+const sizeOf = p => SMALL[p.c] || 1;
 function drawFighter(c, p, now, ox, oy, alpha) {
   const ch = dressed(p);
   const rag = p.st === ST.KO && p.rag ? p.rag : null;
@@ -14704,6 +14707,11 @@ function drawFighter(c, p, now, ox, oy, alpha) {
   const softInk = flash ? '#d0574b' : '#4a423b';
 
   c.save();
+  const size = sizeOf(p);
+  if (size !== 1) { /* shrunk towards the feet, a loose body towards the sand under it */
+    const hip = loose && loose.pts && loose.pts.hip, x = hip ? hip.x : ox, y = hip ? Math.min(GROUND, hip.y + SK.hip) : oy;
+    c.translate(x, y); c.scale(size, size); c.translate(-x, -y);
+  }
   c.translate(loose ? 0 : ox, loose ? 0 : oy);
   c.scale(p.f, 1);
   if (!loose) {
@@ -15559,7 +15567,8 @@ function updateTrails(p, now) {
     q.iw = mix(iw, p.iw, s / steps); q.rw = mix(rw, p.rw, s / steps); /* the idle fades out evenly along the trail */
     const pose = computePose(q, now);
     for (const arm of arms) {
-      const sg = bladeSeg(q, pose, arm, p.rx, p.ry);
+      const sg = bladeSeg(q, pose, arm, p.rx, p.ry), z = sizeOf(p);
+      if (z !== 1) for (const e of ['a', 'b']) { sg[e + 'x'] = p.rx + (sg[e + 'x'] - p.rx) * z; sg[e + 'y'] = p.ry + (sg[e + 'y'] - p.ry) * z; }
       const t = p.trails[arm] || (p.trails[arm] = []);
       t.push([sg.ax + (sg.bx - sg.ax) * 0.3, sg.ay + (sg.by - sg.ay) * 0.3, sg.bx, sg.by]);
       if (t.length > 16) t.shift();
@@ -15834,7 +15843,8 @@ const LAID = [72, -3]; /* where the loser's weapon lies */
 function bodyPoint(p, pose, k) {
   if (p.rag) return p.rag.pts[k];
   const turned = p.st === ST.HELD, a = turned ? -(p.spin || 0) : 0, piv = turned ? p.piv || 0 : 0, x = pose[k].x, y = pose[k].y + piv;
-  return { x: p.rx + p.f * (x * Math.cos(a) - y * Math.sin(a)), y: p.ry + x * Math.sin(a) + y * Math.cos(a) - piv };
+  const z = sizeOf(p);
+  return { x: p.rx + p.f * (x * Math.cos(a) - y * Math.sin(a)) * z, y: p.ry + (x * Math.sin(a) + y * Math.cos(a) - piv) * z };
 }
 
 function trackScene(g, now) {
