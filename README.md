@@ -86,7 +86,7 @@ On phones and tablets a touch pad appears: a floating stick on the left and atta
 | Halberdier | Switzerland | Halberd | Heavy Hitters | Guard breaker |
 | Enforcer | Canada | Hockey Stick | Heavy Hitters | Rough and tough |
 | Berserker | Norway | Twin Hand Axes | Grapplers | Axes and grabs |
-| Reveler | Greece | Cestus (bound fists) | Grapplers | Wildcard |
+| Reveler | Greece | Cestus (bound fists) | Grapplers | Drunk bar fighter |
 | Centurion | Italy | Gladius | Ranged | Tactician |
 | Deadeye | England | Longbow | Ranged | Sharpshooter |
 | Calavera | Mexico | Darts and Club | Ranged | Ghost caller |

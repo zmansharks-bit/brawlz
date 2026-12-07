@@ -16,7 +16,7 @@ const TICK_MS = 1000 / 60;
 const GAME_SPEED = 0.8, SIM_MS = TICK_MS / GAME_SPEED;
 const PEER_PREFIX = 'brawlz-duel-v7-';
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const BASE_HP = 100;
+const BASE_HP = 150;
 const GRAVITY = 0.8, MOVE_SPEED = 4.6, JUMP_V = 15.5;
 /* Jump held: from step 5 in the air it keeps pushing until the jump will be twice as high, or reach the top of the screen. A tap is over before that */
 const JUMP_HOLD = [5, 16], JUMP_PUSH = 1.5, JUMP_TOP = 300;
@@ -179,7 +179,7 @@ const CHARACTERS = [
   },
   {
     id: 'drunkfei', name: 'Reveler', weapon: 'cestus', weaponName: 'Cestus (bound fists)',
-    desc: 'Bound fists, shortest reach · steps in with every punch · hits harder as the Revelry meter fills',
+    desc: 'Bound fists, shortest reach · fights like a drunk thrown out of a tavern · the drunker he gets, the harder he hits',
     drunk: true, storyOf: 'zhangfei',
     hp: 1.04, speed: 0.92, jump: 0.92, body: '#f2ede0', accent: '#2a5db0', fx: '#8e44ad',
     stats: { HP: 3, Speed: 2, Power: 4, 'Atk Spd': 3, Reach: 1 },
@@ -798,7 +798,7 @@ const KITS = {
   liubei:     { style: 'Rushdown', chain: ['n', 'n2', 'c3', 'c4'], sta: 0.75 },
   guanyu:     { style: 'Bruiser', chain: ['n', 'n2', 'c3'] },
   zhangfei:   { style: 'Axes and grabs', chain: ['n', 'n2', 'c3'] },
-  drunkfei:   { style: 'Wildcard', chain: ['n', 'n2', 'c3'] },
+  drunkfei:   { style: 'Drunk bar fighter', chain: ['n', 'n2', 'c3'] },
   caocao:     { style: 'Tactician', chain: ['n', 'n2', 'c3'] },
   zhaoyun:    { style: 'Hit and run', chain: ['n', 'n2', 'c3'], freeDash: true },
   lubu:       { style: 'Guard breaker', chain: ['n', 'n2', 'c3'], crush: 1.3 },
@@ -13123,6 +13123,14 @@ function drawHead(c, ch, p, pose, now, ink) {
     const blush = 0.28 + lv * 0.45 + (p.drunkRage > 0 ? 0.12 : 0);
     c.fillStyle = `rgba(196, 60, 48, ${blush.toFixed(2)})`;
     c.beginPath(); c.ellipse(6.5, 3.5, 3.2 + lv, 2.2 + lv * 0.6, 0, 0, TAU); c.fill();
+    /* a plaster from the last tavern, and a hiccup every few seconds */
+    c.save(); c.translate(2.5, 7.6); c.rotate(-0.5); c.fillStyle = '#e8c08a'; c.strokeStyle = ink; c.lineWidth = 0.9; c.beginPath(); c.rect(-4, -1.6, 8, 3.2); c.fill(); c.stroke(); c.restore();
+    const hic = (now + p.idx * 1700) % (4200 - lv * 2000) / 800;
+    if (hic < 1 && p.st !== ST.KO && p.st !== ST.HELD) {
+      c.save(); c.translate(R + 15 + hic * 4, -13 - hic * 13); c.scale(p.f < 0 ? -1 : 1, 1); c.globalAlpha *= Math.min(1, (1 - hic) * 2.5);
+      c.font = `italic 800 15px ${HEAD}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = 3.5; c.strokeStyle = INK; c.strokeText('HIC', 0, 0); c.fillStyle = '#f6ecd0'; c.fillText('HIC', 0, 0);
+      c.restore();
+    }
     if (lv > 0.35 || p.drunkRage > 0) {
       c.strokeStyle = `rgba(142, 68, 173, ${(0.25 + lv * 0.4).toFixed(2)})`;
       c.lineWidth = 1.4;
@@ -14378,7 +14386,7 @@ function drawPlayerBar(c, p, left, isMe) {
     strip(dy, 5, df, 2); c.fillStyle = p.drunkRage > 0 || df > 0.7 ? '#b3261e' : '#ecdcae'; c.fill();
     c.font = `700 13px ${HEAD}`; c.fillStyle = '#f6ecd0';
     c.textAlign = left ? 'left' : 'right';
-    c.fillText(df >= 1 ? 'FRENZY' : 'REVELRY', left ? bx : bx + bw, dy + 16);
+    c.fillText(df >= 1 ? 'HAMMERED' : df > 0.5 ? 'DRUNK' : 'TIPSY', left ? bx : bx + bw, dy + 16);
     extraY += 18;
   }
   if (p.mount) {
@@ -16619,7 +16627,6 @@ function buildMenu() {
   $('talk').addEventListener('click', () => talkNext());
   $('resultNext').addEventListener('click', () => { const S = game.saga; leaveGame('saga'); startSaga(S.hero, S.i + 1); });
   $('resultRetry').addEventListener('click', () => { const S = game.saga, lv = game.ai.lvl; leaveGame('saga'); startSaga(S.hero, S.i, lv); });
-  $('resultEasy').addEventListener('click', () => { const S = game.saga; leaveGame('saga'); startSaga(S.hero, S.i, 'easy'); });
   $('resultMenu').addEventListener('click', () => leaveGame('saga'));
   /* win screen: a rematch is asked of whoever runs the fight (the host, when playing a friend) */
   $('winAgain').addEventListener('click', () => {
@@ -16710,10 +16717,10 @@ const GUIDE = {
     tips: ['AWAY and {S} hooks them in. Then press {D}.', '{D} in the air catches a jumper.'],
   },
   drunkfei: {
-    play: 'Stumble in, punch, throw.',
+    play: 'Drunk bar fighter. Stumble in, punch, throw.',
     sp: 'Whirling fists, then a red roar that dazes',
     sig: 'Knock them down 3 times',
-    tips: ['You hit harder as the Revelry meter fills.', '{D} in the air catches a jumper.'],
+    tips: ['The drunker you get, the harder you hit. Fighting makes you drunker.', '{D} in the air catches a jumper.'],
   },
   caocao: {
     play: 'Call the crowd, then walk in.',
@@ -17737,7 +17744,6 @@ function showSagaResult(g, won, mw) {
   $('resultColour').classList.toggle('hidden', !fresh);
   $('resultNext').classList.toggle('hidden', !won || last);
   $('resultRetry').classList.toggle('hidden', won);
-  $('resultEasy').classList.toggle('hidden', won || g.ai.lvl === 'easy');
   $('storyResult').classList.toggle('champion', won && last);
   S.champ = won && last ? performance.now() : 0;
   $('storyResult').classList.remove('hidden');
