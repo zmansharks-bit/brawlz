@@ -97,7 +97,7 @@ On phones and tablets a touch pad appears: a floating stick on the left, Light, 
 - **Launcher:** `↓` + `S` pops the opponent into the air. Keep pressing `A` to juggle: they float at first and fall faster with every hit. It is the only attack that launches, and it recovers slowly, so a launcher that misses or is blocked can be punished.
 - **Special:** one a round, and only with 30% of your health or less. The gauge under your health shows how close you are. It opens with a close-up and does about a third of a health bar. Pressed right after `S` or toward + `S` lands, it connects.
 - **Execution:** win a round with a heavy attack and the loser is left open for a finisher with `D` or `↓` + `D`. Every hero has two of their own. The second one opens when you win chapter III of that hero's story; Training always has both.
-- **Bare hands:** win a round with a grab and it becomes a finisher of its own, the same two for every hero. `D` or a throw forward is Nailed Down, a throw back is Laundry Day. Next to the wall a throw still sends them over it. To practise them, switch Executions on in Training.
+- **Bare hands:** win a round with a grab and it becomes a finisher of its own. Every place has one, the same for every hero: a snowman in the north, a boat funeral in Norway, a fondue in Switzerland. The Colosseum has two: `D` or a throw forward is Nailed Down, a throw back is Laundry Day. Next to the wall a throw still sends them over it. To practise them, switch Executions on in Training.
 - **Win screen:** when a match ends, the winner does their own victory move and you choose Rematch, Change hero or Main menu. Nothing restarts by itself.
 
 ## Heroes
