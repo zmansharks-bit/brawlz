@@ -132,149 +132,6 @@ button:disabled {
   max-height: 46vh;
 }
 
-.card {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  border: 2px solid var(--ink-soft);
-  border-radius: 12px;
-  background: rgba(243, 234, 210, 0.7);
-  overflow: hidden;
-  cursor: pointer;
-  transition: transform 0.12s, border-color 0.12s;
-}
-
-.card canvas {
-  flex: 1;
-  width: 100%;
-  min-height: 0;
-  display: block;
-}
-
-.card .label {
-  text-align: center;
-  font-family: var(--head);
-  font-weight: 900;
-  font-size: clamp(10px, min(3vh, 1.7vw), 16px);
-  line-height: 1.15;
-  min-height: 2.8em;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0.25em 0.2em;
-  border-top: 1px solid var(--ink-soft);
-  overflow: hidden;
-}
-
-/* English names are wider than the original Korean ones, so the card shows the name only (hanja stays in the info panel). */
-.card .label small {
-  display: none;
-  font-weight: 400;
-  color: var(--ink-soft);
-  margin-left: 0.25em;
-  font-size: 0.8em;
-}
-
-.card.selected {
-  border-color: var(--red);
-  border-width: 3px;
-  background: rgba(255, 248, 228, 0.95);
-  transform: translateY(-3px);
-  box-shadow: 0 4px 0 var(--red);
-}
-
-.card.selected .label {
-  background: var(--red);
-  color: var(--paper-light);
-}
-
-.card.selected .label small {
-  color: var(--paper-light);
-}
-
-/* 선택한 캐릭터마다 설명 길이가 달라도 높이가 변하지 않게 고정한다 (카드 크기가 같이 출렁이지 않도록) */
-#charInfo {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 3vw;
-  height: clamp(72px, 24vh, 104px);
-  overflow: hidden;
-  padding: 1vh 1.5vw;
-  border-left: 4px solid var(--red);
-  background: rgba(243, 234, 210, 0.6);
-}
-
-.info-main {
-  flex: 1;
-  min-width: 0;
-}
-
-#infoName {
-  font-family: var(--head);
-  font-weight: 900;
-  font-size: clamp(14px, 4.4vh, 22px);
-}
-
-#infoWeapon {
-  font-size: clamp(11px, 3.2vh, 15px);
-  color: var(--red);
-  font-weight: 700;
-}
-
-/* 글자 크기는 script.js의 fitInfoText()가 칸에 맞춰 줄인다. 줄 제한은 그래도 넘칠 때의 안전장치. */
-#infoDesc {
-  font-size: clamp(11px, 3vh, 14px);
-  line-height: 1.35;
-  color: var(--ink-soft);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-#infoSpecial {
-  font-size: clamp(11px, 3vh, 14px);
-  line-height: 1.35;
-  font-weight: 700;
-  color: #8a5a08;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-#infoSpecial.fitting {
-  display: block;
-  -webkit-line-clamp: unset;
-}
-
-#infoStats {
-  display: grid;
-  grid-template-columns: auto auto;
-  column-gap: 0.8em;
-  row-gap: 0.15em;
-  font-size: clamp(10px, 2.8vh, 13px);
-  align-items: center;
-  white-space: nowrap;
-}
-
-.pips {
-  display: flex;
-  gap: 3px;
-}
-
-.pip {
-  width: clamp(10px, 3vh, 16px);
-  height: clamp(6px, 1.7vh, 9px);
-  border: 1.5px solid var(--ink);
-  border-radius: 2px;
-}
-
-.pip.on {
-  background: var(--red);
-}
-
 .actions {
   display: flex;
   gap: 1.5vw;
@@ -285,22 +142,6 @@ button:disabled {
 .join {
   display: flex;
   gap: 0.6vw;
-}
-
-#codeInput {
-  width: 5.5em;
-  height: clamp(34px, 10vh, 52px);
-  font-size: clamp(14px, 4vh, 20px);
-  font-weight: 900;
-  text-transform: uppercase;
-  letter-spacing: 0.15em;
-  text-align: center;
-  border: 2px solid var(--ink);
-  border-radius: 10px;
-  background: #fffaf0;
-  color: var(--ink);
-  user-select: text;
-  -webkit-user-select: text;
 }
 
 .options {
@@ -338,60 +179,6 @@ button:disabled {
 }
 
 /* ---------- 대기실 ---------- */
-#lobby {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.lobby-card {
-  text-align: center;
-  padding: 4vh 6vw;
-  border: 3px solid var(--ink);
-  border-radius: 16px;
-  background: rgba(243, 234, 210, 0.92);
-  box-shadow: 0 6px 0 var(--ink);
-}
-
-.lobby-card h2 {
-  margin: 0;
-  font-family: var(--head);
-  font-size: clamp(16px, 5vh, 26px);
-}
-
-#roomCode {
-  font-family: ui-monospace, Menlo, monospace;
-  font-weight: 900;
-  font-size: clamp(40px, 20vh, 110px);
-  letter-spacing: 0.15em;
-  color: var(--red);
-  line-height: 1.15;
-}
-
-#netInfo {
-  margin: -1vh auto 2vh;
-  max-width: 70vw;
-  white-space: pre-line;
-  font-size: clamp(11px, 3vh, 14px);
-  color: var(--ink-soft);
-}
-
-#netInfo:empty {
-  display: none;
-}
-
-#lobbyMsg {
-  max-width: 70vw;
-  margin: 0 auto 2vh;
-  font-weight: 700;
-  font-size: clamp(12px, 3.6vh, 17px);
-}
-
-.lobby-actions {
-  display: flex;
-  gap: 2vw;
-  justify-content: center;
-}
 
 /* ---------- 가상 패드 ---------- */
 #pad {
@@ -1087,25 +874,6 @@ kbd {
 }
 
 /* ---------- fighter info button + panel, CPU difficulty ---------- */
-.card { position: relative; }
-.card .info-btn {
-  position: absolute;
-  top: 5px;
-  right: 5px;
-  width: 24px;
-  height: 24px;
-  min-width: 0;
-  padding: 0;
-  border-width: 1.5px;
-  border-radius: 50%;
-  box-shadow: none;
-  background: #fff8e4;
-  color: var(--red);
-  font: italic 900 14px Georgia, 'Times New Roman', serif;
-  line-height: 1;
-  z-index: 2;
-}
-.card .info-btn:hover { background: var(--red); color: var(--paper-light); }
 
 #charGuide {
   position: absolute;
@@ -1139,15 +907,6 @@ kbd {
 .lv.m { background: #6b6259; }
 .lv.l { background: #2e7d4f; }
 .lv.o { background: #c8281e; }
-
-.cpu-level { display: flex; gap: 4px; align-items: center; }
-.cpu-level button {
-  height: clamp(26px, 7vh, 36px);
-  padding: 0 0.7em;
-  font-size: clamp(11px, 3vh, 14px);
-  box-shadow: 0 2px 0 var(--ink);
-}
-.cpu-level button.on { background: var(--red); color: var(--paper-light); }
 
 /* =====================================================================
    Brawlz theme: Roman arena look (dark stone, parchment, crimson, gold)
@@ -1492,8 +1251,7 @@ body.touch:not(.nav) #mPlay:not(:active) { background: var(--cream); color: var(
 #options .cur[aria-checked="true"] b { color: var(--gold-hi); }
 body.touch #mHow,
 body.keys #optControls { display: none; }
-#menuMsg,
-#heroMsg {
+#menuMsg {
   margin: 0;
   min-height: 0;
   font: 600 18px/1.2 var(--head);
@@ -1529,129 +1287,17 @@ body.keys #optControls { display: none; }
   #menuMsg { left: auto; right: var(--side); }
 }
 
-/* ---------- hero select ---------- */
-#heroes,
 #saga {
   display: flex;
   flex-direction: column;
   gap: clamp(4px, 1.3vh, 12px);
 }
-#heroes > *,
 #saga > * { flex: 0 0 auto; }
-#heroes { padding-bottom: 0; }
-#heroMsg { margin-left: auto; text-align: right; }
-#heroes > #roster {
-  height: clamp(110px, 33vh, 340px);
-  display: flex;
-  gap: clamp(8px, 1.3vw, 14px);
-}
-.fac-group {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  flex: 2 1 6px; /* the basis is the gaps inside the group, so every card is the same width */
-}
-.fac-group.n3 { flex: 3 1 12px; }
-.fac-group.n1 { flex: 1 1 0; }
-.fac-name {
-  margin-bottom: 4px;
-  font: 700 14px/1.1 var(--head);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--gold);
-  white-space: nowrap;
-}
-.fac-cards {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  gap: 6px;
-}
-#roster .card {
-  position: relative;
-  flex: 1 1 0;
-  min-width: 0;
-  border: 2px solid var(--ink);
-  border-radius: 0;
-  background: var(--paper);
-  box-shadow: none;
-  transform: none;
-  transition: none;
-}
-#roster .card canvas {
-  flex: 1;
-  width: 100%;
-  min-height: 0;
-  display: block;
-}
-#roster .card .label {
-  min-height: 0;
-  padding: 0.32em 0.1em 0.3em;
-  border-top: 0;
-  background: var(--ink);
-  color: var(--cream);
-  font: italic 800 clamp(11px, min(3.2vh, 1.55vw), 20px)/1.1 var(--head);
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-#roster .card.selected { background: #fffaf0; }
-/* a 3px frame: the border plus a line drawn over the card, so choosing a hero moves nothing */
-#roster .card.selected { border-color: var(--gold); }
-#roster .card.selected::after,
-body.nav #roster .card.cur::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border: 1px solid var(--gold);
-  pointer-events: none;
-}
-#roster .card.selected .label { background: var(--gold); color: var(--ink); }
 img.flag {
   display: block;
   flex: none;
   border-radius: 0;
   box-shadow: 0 0 0 1px rgba(31, 26, 23, 0.55);
-}
-#roster .card img.flag {
-  position: absolute;
-  top: 5px;
-  left: 5px;
-  width: clamp(18px, 2.4vw, 27px);
-  height: auto;
-  aspect-ratio: 3 / 2;
-  pointer-events: none;
-}
-/* the sword on his shoulder fills that corner */
-#roster .card[data-id="guanyu"] img.flag { left: auto; right: 5px; }
-/* the hero suggested to a new player */
-#roster .card .start-here {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  padding: 3px 0;
-  text-align: center;
-  background: var(--gold);
-  color: var(--ink);
-  font: 800 clamp(11px, 1.3vw, 16px)/1.1 var(--head, "Barlow Condensed", "Arial Narrow", sans-serif);
-  text-transform: uppercase;
-  pointer-events: none;
-}
-/* no room for the strip, the flag and his helmet: the flag goes. On phones the strip is at the bottom */
-@media (min-height: 471px) {
-  #roster .card:has(.start-here:not(.hidden)) img.flag { display: none; }
-}
-
-#heroes > #charInfo {
-  flex: 1 1 0;
-  height: auto;
-  min-height: 0;
-  align-items: stretch;
-  gap: 24px;
-  padding: 0;
-  border: 0;
-  background: none;
 }
 .stage {
   position: relative;
@@ -1665,151 +1311,15 @@ img.flag {
   height: 100%;
   display: block;
 }
-#charInfo .stage {
-  flex: 0 0 35%;
-  background: #f0dfb4;
-  clip-path: polygon(0 0, 100% 0, calc(100% - 24px) 100%, 0 100%);
-}
-#charInfo .info-main {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 14px;
-  color: var(--cream);
-}
-#infoName {
-  font: italic 900 clamp(34px, min(11vh, 7vw), 92px)/0.9 var(--head);
-  text-transform: uppercase;
-  white-space: nowrap;
-  text-shadow: var(--slab);
-}
-.info-land { display: flex; align-items: center; gap: 10px; }
-#infoFlag { width: 30px; height: 20px; }
-#infoCountry {
-  font: 700 20px/1 var(--head);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--gold);
-}
-#infoDesc {
-  font: 600 22px/1.2 var(--head);
-  color: var(--cream);
-  white-space: normal;
-}
-.info-side {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 14px;
-}
-#infoStats {
-  display: grid;
-  grid-template-columns: 130px auto;
-  grid-auto-rows: 28px;
-  gap: 0;
-  align-items: center;
-  font: 700 18px/1 var(--head);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--gold);
-}
-.pips { display: flex; gap: 3px; transform: skewX(-12deg); }
-.pip {
-  width: 26px;
-  height: 10px;
-  border: 0;
-  border-radius: 0;
-  background: rgba(246, 236, 208, 0.16);
-}
-.pip.on { background: var(--gold); }
-#heroes[data-mode="browse"] #movesBtn { display: none; }
-
-/* the bottom bar: what you can do with the hero you picked */
-.act {
-  display: none;
-  align-items: center;
-  gap: 14px;
-  width: 100%;
-  height: 100%;
-}
-#heroes:is([data-mode="friend"], [data-mode="party"]) .act-friend,
-#heroes[data-mode="cpu"] .act-cpu,
-#heroes[data-mode="tutorial"] .act-tutorial,
-#heroes[data-mode="training"] .act-training,
-#heroes[data-mode="browse"] .act-browse { display: flex; }
-/* on the night bar a plain plate needs a lighter fill to show */
-.act > button,
-.cpu-level,
-.stepper { background: rgba(246, 236, 208, 0.1); }
-.act > button.primary { background: var(--cream); }
-.act > button:active { background: var(--crimson); }
-#codeInput {
-  width: 180px;
-  height: 44px;
-  padding: 0 0 0 0.25em;
-  border: 0;
-  border-bottom: 3px solid var(--gold);
-  border-radius: 0;
-  background: rgba(246, 236, 208, 0.1);
-  color: var(--cream);
-  caret-color: var(--gold-hi);
-  font: 800 34px/1 var(--head);
-  letter-spacing: 0.25em;
-  text-align: center;
-}
-.cpu-level,
-.stepper { display: flex; align-items: center; gap: 0; height: 44px; }
-.cpu-level button,
-.cpu-level button.on,
-.stepper button {
-  height: 100%;
-  padding: 0 18px;
-  clip-path: none;
-  background: none;
-  color: var(--dim);
-  box-shadow: none;
-}
-.cpu-level button.on { color: var(--gold-hi); box-shadow: inset 0 -3px 0 var(--gold); }
-.stepper { width: 300px; padding-left: 14px; }
-.stepper #foeName, .stepper .val { flex: 1; min-width: 0; padding: 0; color: var(--gold-hi); }
-.stepper .tri { flex: none; width: 40px; padding: 0; color: var(--cream); }
-.cpu-level button:active,
-.stepper button:active { background: var(--crimson); color: var(--cream); }
 
 @media (max-height: 470px) {
   button.back { height: 38px; font-size: 18px; }
-  #heroMsg { font-size: 14px; }
-  .fac-name { margin-bottom: 2px; font-size: 11px; }
-  .fac-cards { gap: 4px; }
-  /* small cards: a strip over the feet, so the face and the flag stay visible */
-  #roster .card .start-here { top: auto; bottom: 22px; left: 0; padding: 2px 0; text-align: center; }
-  #heroes > #charInfo { gap: 14px; }
-  #charInfo .stage { flex-basis: 24%; }
-  #charInfo .info-main { gap: 4px; }
-  #infoName { font-size: 38px; }
-  #infoFlag { width: 21px; height: 14px; }
-  #infoCountry { font-size: 14px; }
-  #infoDesc { font-size: 15px; }
-  .info-side { gap: 4px; }
-  #infoStats { grid-template-columns: 80px auto; grid-auto-rows: 16px; font-size: 12px; letter-spacing: 0.02em; }
-  .pip { width: 16px; height: 7px; }
-  #movesBtn { height: 40px; font-size: 18px; }
-  .act { gap: 8px; }
   .bar button { height: 40px; font-size: 18px; }
   .bar .go { width: 170px; height: 100%; font-size: 20px; }
   .bar .bar-label { font-size: 14px; }
-  .stepper .bar-label { display: none; }
-  #codeInput { width: 120px; height: 40px; font-size: 24px; }
-  .cpu-level,
-  .stepper { height: 40px; }
-  .cpu-level button { width: 60px; padding: 0; font-size: 16px; }
-  .stepper { width: 190px; padding-left: 0; }
 }
 /* very low phones: MOVES stands beside the stats, there is no room under them */
 @media (max-height: 350px) {
-  .info-side { flex-direction: row; align-items: center; gap: 14px; }
   #home #options.rows { margin-top: 4px; }
   #options button { height: 38px; }
 }
@@ -1818,12 +1328,7 @@ img.flag {
 }
 /* a narrow but tall window (split screen on a laptop) */
 @media (max-width: 900px) and (min-height: 471px) {
-  #infoName { font-size: max(34px, 5vw); }
-  #charInfo .stage { flex-basis: 26%; }
-  .stepper .bar-label { display: none; }
-  .stepper { width: 210px; padding-left: 0; }
   .bar .go { width: 170px; }
-  .cpu-level button { padding: 0 10px; }
 }
 
 /* ---------- hero moves sheet ---------- */
@@ -1947,64 +1452,12 @@ button.bare { padding-left: 0; background: none; color: var(--dim); }
 button.bare.sure,
 body.nav button.bare.cur { padding-left: 22px; }
 button.sure { background: var(--crimson); color: var(--cream); }
-@media (max-height: 470px) {
-}
-
-/* narrow screens: long rows may wrap, and the story rows tighten */
-@media (max-width: 760px) {
-}
 @media (max-width: 900px) and (min-height: 471px) {
   .ctl-top { --cap: 48px; }
   .mv-list .keys { flex-basis: 130px; }
   .mv-list b { font-size: 24px; }
 }
 
-/* ---------- lobby ---------- */
-#lobby {
-  flex-direction: column;
-  gap: 14px;
-  padding: 0;
-  background: rgba(14, 10, 8, 0.45);
-}
-#lobby .band {
-  padding: 30px 0 28px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-}
-#lobbyTitle {
-  margin: 0;
-  font: 700 22px/1 var(--head);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--gold);
-}
-#roomCode {
-  margin: 10px 0 24px;
-  padding-left: 0.1em; /* balances the spacing after the last letter */
-  font: italic 900 clamp(72px, 18vh, 140px)/0.9 var(--head);
-  letter-spacing: 0.1em;
-  color: var(--cream);
-  text-shadow: var(--slab);
-}
-#lobbyMsg { margin: 0; font: 600 22px/1.2 var(--head); }
-#lobbyWatch,
-#netInfo { margin: 4px 0 0; font: 600 18px/1.2 var(--head); color: var(--dim); }
-.lobby-actions { gap: 8px; margin-top: 22px; }
-.lobby-actions button { background: rgba(246, 236, 208, 0.1); }
-.lobby-actions .primary { background: var(--cream); }
-.lobby-actions button:active { background: var(--crimson); }
-@media (max-height: 470px) {
-  #lobby .band { padding: 14px 0; }
-  #roomCode { margin: 6px 0 14px; }
-  .lobby-actions { margin-top: 12px; }
-  #lobbyTitle { font-size: 14px; }
-  #lobbyMsg { font-size: 15px; }
-  #lobbyWatch,
-  #netInfo { margin: 0; font-size: 14px; }
-}
 
 /* ---------- loading screen before a match: under EXIT, over the touch pad ---------- */
 #matchCard {
@@ -2229,26 +1682,6 @@ body.touch #exitBtn { width: 88px; height: calc(38px + env(safe-area-inset-top))
 body.touch #winUi button { height: var(--row, 46px); font-size: 1em; }
 body.touch #winUi button:not(:active) { background: rgba(246, 236, 208, 0.1); }
 
-/* the bar holds two steppers against the CPU: they tighten before anything is pushed off screen */
-.stepper .val, #foeName { white-space: nowrap; }
-@media (max-width: 1180px) {
-  .stepper .bar-label { display: none; }
-  .stepper { width: 200px; padding-left: 0; }
-  .stepper .tri { width: 30px; }
-}
-@media (max-width: 900px), (max-height: 500px) {
-  .stepper { width: 172px; }
-  .stepper .tri { width: 28px; }
-  .stepper #foeName, .stepper .val { font-size: 15px; letter-spacing: 0; }
-}
-@media (max-width: 760px) {
-  .stepper { width: 142px; }
-  .stepper .tri { width: 24px; }
-  .stepper #foeName, .stepper .val { font-size: 14px; }
-  .act-cpu .cpu-level button { padding: 0 7px; }
-  .act-cpu .go { min-width: 0; width: 120px; }
-}
-
 /* ---------- training room: the SETTINGS button mirrors EXIT, the panel looks like the options ---------- */
 #trainBtn, #trainZap {
   position: absolute;
@@ -2301,135 +1734,26 @@ body.touch #trainUi h2 { margin-left: 22px; }
 @media (max-height: 365px) {
   body.touch #homeMenu button { height: calc((100vh - 90px) / 7); }
 }
-/* the only stepper without a screen full of others: it keeps its label on a phone */
-.act-training #dumStep { width: 250px; padding-left: 14px; }
-.act-training #dumStep .bar-label { display: block; }
 
-/* ---------- second colours: three swatches, the locked ones behind a padlock ---------- */
-#colourBtn { align-self: flex-start; height: 44px; gap: 10px; padding: 0 26px 0 14px; }
-#colourBtn .sw { position: relative; flex: none; width: 34px; height: 20px; transform: skewX(-12deg); box-shadow: 0 0 0 2px var(--night); }
-#colourBtn .sw.on { box-shadow: 0 0 0 2px var(--night), 0 0 0 4px var(--gold-hi); }
-#colourBtn small { font: 600 18px/1 var(--head); letter-spacing: 0; text-transform: none; color: var(--cream); }
-#colourBtn:disabled { opacity: 1; padding: 0; background: none; clip-path: none; pointer-events: none; }
-#colourBtn small:empty { display: none; }
-#colourBtn .sw.lock { box-shadow: 0 0 0 2px var(--night), inset 0 0 0 20px rgba(14, 10, 8, 0.55); }
-#colourBtn .sw.lock::before,
-#colourBtn .sw.lock::after { content: ""; position: absolute; left: 50%; transform: translateX(-50%) skewX(12deg); box-sizing: border-box; }
-#colourBtn .sw.lock::before { top: 3px; width: 8px; height: 9px; border: 2px solid #fff; border-radius: 4px 4px 0 0; }
-#colourBtn .sw.lock::after { top: 9px; width: 12px; height: 8px; background: #fff; }
 #resultColour { margin: -14px 0 24px; font: 700 22px/1.2 var(--head); color: var(--gold-hi); }
 #resultColour.hidden { display: none; }
 @media (max-height: 470px) {
-  #colourBtn { height: 40px; gap: 8px; }
-  #colourBtn small { font-size: 15px; }
-  #colourBtn .sw { width: 28px; }
   #resultColour { margin: -8px 0 12px; font-size: 15px; }
 }
-/* very low phones: the hero's one-line plan gives its place to the colours */
-@media (max-height: 350px) {
-  #charInfo .info-main { gap: 2px; }
-  #infoDesc { display: none; }
-  #colourBtn { height: 34px; }
-  #colourBtn:disabled .bar-label,
-  #colourBtn:disabled .sw.on { display: none; }
-  #colourBtn:disabled { margin-left: 4px; }
-  #colourBtn small { font-size: 14px; }
-}
 
-/* ---------- skins: an outfit row and a weapon row, what is missing is written beside each ---------- */
-#skinRows { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; align-items: center; }
-#skinRows .stepper { width: 316px; height: 42px; }
-#skinRows .bar-label { display: block; width: 74px; }
-#skinRows .val { color: var(--cream); letter-spacing: 0; font-size: 20px; }
-#skinRows .tri { width: 34px; }
-#skinRows .locked .val { color: var(--dim); }
-#skinRows small { font: 600 17px/1 var(--head); color: var(--dim); white-space: nowrap; }
-#skinRows small.locked { color: var(--gold-hi); }
 #resultSkin { margin: -14px 0 24px; font: 600 20px/1.2 var(--head); color: var(--dim); }
 #resultSkin.new { font-weight: 800; font-size: 24px; color: var(--gold-hi); }
 #resultSkin:empty { display: none; }
-@media (max-height: 640px) and (min-height: 471px) {
-  #charInfo .info-main { gap: 6px; }
-}
-/* no room beside the rows: the words go under them */
-@media (max-width: 1270px) and (min-height: 471px) {
-  #colourBtn:not(:disabled) small { display: none; }
-  #colourBtn small { font-size: 15px; }
-  #skinRows { grid-template-columns: minmax(0, 316px); gap: 4px; }
-  #skinRows .stepper { width: 100%; height: 38px; }
-  #skinRows .bar-label { flex: none; }
-  #skinRows small { font-size: 15px; min-height: 15px; }
-}
-@media (max-width: 1270px) and (max-height: 700px) and (min-height: 471px) {
-  #infoDesc { display: none; }
-  #colourBtn { height: 30px; }
-}
 @media (max-height: 470px) {
-  #charInfo .info-main { position: relative; gap: 2px; }
-  #infoDesc { display: none; }
-  #infoName { font-size: 32px; }
-  #skinRows { gap: 3px 8px; }
-  #skinRows .stepper { width: 222px; height: 34px; }
-  #skinRows .bar-label { width: 54px; padding-left: 4px; font-size: 13px; letter-spacing: 0.02em; }
-  #skinRows .val { font-size: 16px; }
-  #skinRows .tri { width: 34px; }
-  #skinRows small { font-size: 14px; }
-  #colourBtn { height: 30px; }
-  .info-land { position: absolute; top: 9px; left: 230px; }
   #resultSkin { margin: -8px 0 12px; font-size: 14px; }
   #resultSkin.new { font-size: 16px; }
 }
 
-/* small phones: the name of the look says enough without the label */
-@media (max-height: 470px) and (max-width: 780px) {
-  #skinRows .bar-label { display: none; }
-  #skinRows { gap: 3px 6px; }
-  #skinRows .stepper { width: 168px; }
-  #skinRows .tri { width: 30px; }
-  #skinRows small { font-size: 12px; }
-}
-@media (max-height: 350px) {
-  #infoStats { display: none; }
-  #skinRows .stepper { height: 30px; }
-  #colourBtn { height: 26px; }
-  #infoName { font-size: 26px; }
-}
-
-/* ---------- progress with a hero ---------- */
-#heroProg { width: 272px; font: 700 18px/1 var(--head); letter-spacing: 0.08em; text-transform: uppercase; color: var(--gold); }
-#heroProg .top { display: flex; justify-content: space-between; }
-#heroProg b { color: var(--cream); letter-spacing: 0; }
-#heroProg .line { height: 12px; margin: 8px 0 10px; transform: skewX(-12deg); background: rgba(246, 236, 208, 0.16); }
-#heroProg .line i { display: block; height: 100%; background: var(--gold); }
-#heroProg dl { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 24px; margin: 0; font-size: 16px; letter-spacing: 0.02em; }
-#heroProg dl div { display: flex; justify-content: space-between; }
-#heroProg dt { color: var(--cream); }
-#heroProg dd { margin: 0; color: var(--dim); }
-#heroProg .full dd { color: var(--gold-hi); }
-@media (max-height: 760px) and (min-height: 471px) {
-  .info-side { gap: 10px; }
-  #infoStats { grid-auto-rows: 22px; }
-}
-@media (max-height: 640px) and (min-height: 471px) {
-  #heroProg dl { gap: 4px 24px; }
-  #heroProg .line { margin: 5px 0 6px; }
-  #infoStats { grid-auto-rows: 18px; font-size: 15px; }
-}
-/* phones: the numbers say enough, and only the ones the rows beside them do not show */
-@media (max-height: 470px) {
-  #heroProg { width: 161px; font-size: 12px; letter-spacing: 0.02em; }
-  #heroProg .line { height: 6px; margin: 3px 0 4px; }
-  #heroProg dl { grid-template-columns: 1fr; gap: 2px; font-size: 12px; }
-  #heroProg dl div:nth-child(n + 2) { display: none; }
-  #infoStats { grid-auto-rows: 13px; }
-  #movesBtn { flex: none; }
-}
 
 /* ---------- the cursor (last, so it wins over every plate above) ---------- */
 body.nav .cur,
 body.nav .rows button.cur,
 body.nav #winUi button.cur:not(:active),
-body.nav #heroAction .cur,
 body.nav #sagaLadder li.cur {
   background: var(--crimson);
   color: var(--cream);
@@ -2437,11 +1761,6 @@ body.nav #sagaLadder li.cur {
   outline: none;
 }
 body.nav #sagaLadder li.cur span { color: var(--cream); }
-/* a hero card keeps its parchment: the name strip and the frame carry the cursor */
-body.nav #roster .card.cur { border-color: var(--gold-hi); background: var(--paper); box-shadow: none; }
-body.nav #roster .card.selected.cur { background: #fffaf0; }
-body.nav #roster .card.cur::after { border-color: var(--gold-hi); }
-body.nav #roster .card.cur .label,
 
 body.god #pad, body.god #exitBtn, body.god #trainBtn, body.god #trainZap, body.god #winUi { visibility: hidden; }
 
@@ -2450,8 +1769,7 @@ body.film #pad,
 body.film #exitBtn { visibility: hidden; }
 
 /* ---------- phones (body.phone, and body.tall while held upright): one thing at a time ----------
-   main menu   three ways to play and MORE
-   hero screen the heroes, the chosen one and the main button; DETAILS and the match settings are pages of their own */
+   main menu   three ways to play and MORE */
 .only-phone { display: none; }
 body.phone #rotate { display: none; }
 body.phone.tall.ingame:not(.film) #rotate { display: flex; }
@@ -2504,103 +1822,6 @@ body.phone.tall #home #options button { height: 52px; font-size: 26px; }
 body.phone.tall #home:not([data-sub=""]) { background: rgba(14, 10, 8, 0.86); }
 body.phone.tall #home:not([data-sub=""]) .logo-sub { margin-top: auto; font-size: 56px; }
 body.phone.tall #home:not([data-sub=""]) .rows { margin-top: 20px; }
-
-/* hero screen */
-body.phone #pInfo,
-body.phone #pMatch:not(.hidden) { display: inline-flex; background: rgba(246, 236, 208, 0.1); }
-body.phone #pMatch small { margin-left: 8px; font: inherit; color: var(--gold-hi); }
-body.phone #pMatch small:empty { display: none; }
-body.phone #pInfo:active,
-body.phone #pMatch:active { background: var(--crimson); }
-body.phone #heroes { display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 37fr) minmax(0, 63fr); gap: 8px 18px; }
-body.phone #heroes.hidden { display: none; }
-body.phone #heroes .h-head,
-body.phone #heroAction { grid-column: 1 / -1; }
-body.phone #heroes > #charInfo { grid-area: 2 / 1; flex-direction: column; gap: 8px; }
-body.phone #charInfo .stage { flex: 1 1 0; }
-body.phone #charInfo .info-main { flex: none; gap: 6px; }
-body.phone #infoName { font-size: 36px; }
-body.phone #infoDesc { display: block; font-size: 17px; line-height: 1.15; min-height: 2.3em; }
-body.phone #heroes:not([data-panel="info"]) :is(.info-land, #colourBtn, #skinRows, .info-side) { display: none; }
-/* two even rows of five */
-body.phone #heroes > #roster { grid-area: 2 / 2; height: auto; min-height: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 6px; padding-bottom: 8px; }
-body.phone :is(.fac-group, .fac-cards) { display: contents; }
-body.phone .fac-name,
-body.phone #roster .card img.flag,
-body.phone #roster .card .label { font-size: clamp(12px, 1.9vw, 16px); }
-body.phone #roster .card .start-here { top: auto; bottom: 22px; padding: 2px 0; font-size: 11px; }
-
-body.phone #heroAction { gap: 8px; }
-body.phone #heroes:is([data-mode="friend"], [data-mode="party"]):not([data-panel="match"]) .act-friend,
-body.phone #heroes[data-mode="cpu"]:not([data-panel="match"]) .act-cpu,
-body.phone #heroes[data-mode="tutorial"]:not([data-panel="match"]) .act-tutorial,
-body.phone #heroes[data-mode="training"]:not([data-panel="match"]) .act-training,
-body.phone #heroes[data-mode="browse"]:not([data-panel="match"]) .act-browse { display: contents; }
-body.phone #heroes:not([data-panel="match"]) .act > :not(.primary),
-body.phone #heroes[data-panel="info"] :is(#roster, #heroAction),
-body.phone #heroes[data-panel="match"] :is(#roster, #charInfo, #pInfo, #pMatch) { display: none; }
-body.phone #heroAction .primary { flex: none; width: 230px; height: 100%; margin-left: auto; padding: 0 22px 0 16px; font-style: italic; font-size: 26px; }
-
-/* DETAILS: everything about the chosen hero */
-body.phone #heroes[data-panel="info"] > #charInfo { grid-area: 2 / 1 / 4 / -1; flex-direction: row; gap: 18px; padding-bottom: 12px; overflow-y: auto; touch-action: pan-y; }
-body.phone:not(.tall) #heroes[data-panel="info"] .stage { flex: 0 0 27%; align-self: center; aspect-ratio: 1; }
-body.phone #heroes[data-panel="info"] .info-main { flex: 1; gap: 8px; }
-body.phone #heroes[data-panel="info"] .info-land { position: static; }
-body.phone #heroes[data-panel="info"] #infoDesc { min-height: 0; }
-body.phone #infoFac { display: inline; font: 700 14px/1 var(--head); letter-spacing: 0.04em; text-transform: uppercase; color: var(--dim); }
-body.phone #skinRows { grid-template-columns: minmax(0, 250px); gap: 4px; }
-body.phone #skinRows .stepper { width: 100%; height: 38px; }
-body.phone #skinRows .bar-label { display: block; width: 60px; }
-body.phone #skinRows small { font-size: 14px; }
-body.phone #colourBtn { height: 36px; }
-body.phone .info-side { flex-direction: column; align-items: stretch; gap: 10px; }
-body.phone #heroProg { width: 100%; }
-body.phone #heroProg dl div:nth-child(n) { display: flex; }
-body.phone #infoStats { display: grid; grid-auto-rows: 17px; }
-body.phone #heroes #movesBtn { display: inline-flex; height: 44px; font-size: 22px; background: var(--cream); color: var(--ink); }
-body.phone #heroes #movesBtn:active { background: var(--crimson); color: var(--cream); }
-
-/* the match page: one setting per row, then the main button */
-body.phone #heroes[data-panel="match"] #heroAction { grid-area: 2 / 1 / 4 / -1; height: auto; align-items: center; background: none; border: 0; }
-body.phone #heroes[data-panel="match"] .act { flex-flow: row wrap; align-content: center; gap: 12px 10px; width: 100%; max-width: 560px; height: auto; margin: 0 auto; }
-body.phone #heroes[data-panel="match"] .act > :is(.cpu-level, .stepper) { flex: 1 0 100%; width: auto; height: 48px; padding-left: 16px; }
-body.phone #heroes[data-panel="match"] .act > .cpu-level { padding: 0; }
-body.phone #heroes[data-panel="match"] .cpu-level button { flex: 1; width: auto; font-size: 20px; }
-body.phone #heroes[data-panel="match"] .stepper .bar-label { display: block; width: 90px; font-size: 16px; }
-body.phone #heroes[data-panel="match"] .stepper .tri { width: 52px; font-size: 22px; }
-body.phone #heroes[data-panel="match"] .stepper :is(#foeName, .val) { font-size: 20px; }
-body.phone #heroes[data-panel="match"] .act > button { flex: 1 0 100%; height: 52px; margin: 0; font-size: 24px; }
-body.phone #heroes[data-panel="match"] #codeInput { flex: 1; min-width: 0; width: 0; height: 52px; font-size: 30px; }
-body.phone #heroes[data-panel="match"] #joinBtn { flex: 0 0 110px; width: 110px; padding: 0 14px 0 10px; }
-
-/* held upright: the hero on top, the heroes under the thumb */
-body.phone.tall #heroes { grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr); gap: 12px; }
-body.phone.tall #heroes > #charInfo { grid-area: 2 / 1; gap: 12px; }
-body.phone.tall #heroes .h-head { flex-wrap: wrap; gap: 8px 20px; height: auto; min-height: var(--head-h); }
-body.phone.tall #heroMsg { flex: 0 0 100%; margin: 0; text-align: left; color: var(--gold-hi); }
-body.phone.tall #heroMsg:empty { display: none; }
-body.phone.tall #infoName { font-size: 52px; }
-body.phone.tall #infoDesc { font-size: 20px; min-height: 0; }
-body.phone.tall #heroes > #roster { grid-area: 3 / 1; height: 27vh; padding: 0; }
-body.phone.tall #roster .card .start-here { bottom: 18px; }
-body.phone.tall #roster .card .label { font-size: min(3.05vw, 13px); letter-spacing: 0; }
-body.phone.tall #heroAction { flex-wrap: wrap; align-content: center; height: auto; padding-top: 10px; padding-bottom: max(14px, env(safe-area-inset-bottom)); }
-body.phone.tall #heroAction > button { flex: 1; }
-body.phone.tall #heroAction .primary { order: 1; flex: 1 0 100%; width: 100%; height: 60px; font-size: 32px; }
-body.phone.tall #heroes[data-panel="info"] > #charInfo { grid-area: 2 / 1 / 5 / 1; flex-direction: column; gap: 14px; }
-body.phone.tall #heroes[data-panel="info"] .stage { flex: 1 0 120px; }
-body.phone.tall #heroes[data-panel="info"] .info-main { flex: none; }
-body.phone.tall #skinRows { grid-template-columns: minmax(0, 1fr); }
-body.phone.tall #heroProg { width: 100%; font-size: 15px; }
-body.phone.tall #heroProg dl { grid-template-columns: 1fr 1fr; gap: 5px 24px; font-size: 15px; }
-body.phone.tall #infoStats { grid-template-columns: 1fr auto; grid-auto-rows: 20px; font-size: 15px; }
-body.phone.tall #heroes #movesBtn { height: 56px; font-size: 28px; }
-body.phone.tall #heroes[data-panel="match"] #heroAction { grid-area: 2 / 1 / 5 / 1; }
-body.phone.tall #heroes[data-panel="match"] .act > button.primary:not(#joinBtn) { order: 0; }
-body.phone.tall #heroes[data-panel="match"] #joinBtn { order: 0; flex: 0 0 96px; width: 96px; height: 52px; font-size: 24px; }
-
-/* the other pages, held upright */
-body.phone.tall #lobbyTurn { display: block; margin: 12px 0 0; font: 600 18px/1.2 var(--head); color: var(--gold-hi); }
 body.phone.tall #charGuideBody { display: block; }
 body.phone.tall .mv-side { margin-bottom: 14px; font-size: 18px; }
 body.phone.tall .mv-side .stage { flex: none; height: 200px; }
@@ -2619,59 +1840,6 @@ body.phone.tall #installGuide li { font-size: 22px; padding: 0 30px 0 16px; }
 body.phone.tall #installGuide li::before { font-size: 64px; }
 body.phone.tall #sagaFight { flex: 1; width: auto; max-width: 70%; }
 
-/* ---------- how hard a hero is to play ---------- */
-.rank { padding: 3px 7px; font: 800 13px/1 var(--head); letter-spacing: 0.05em; text-transform: uppercase; color: #fff; background: #2c7a43; }
-.rank.medium { background: #9a6510; }
-.rank.hard { background: #a3221c; }
-.rank:empty { display: none; }
-#roster .rank { position: absolute; top: 6px; right: 6px; pointer-events: none; }
-#roster [data-id="guanyu"] .rank { right: auto; left: 6px; }
-#roster .card:has(.start-here:not(.hidden)) .rank { top: 30px; }
-@media (max-height: 470px) {
-  #roster .rank { top: 3px; right: 3px; padding: 2px 4px; font-size: 10px; letter-spacing: 0; }
-  #roster [data-id="guanyu"] .rank { left: 3px; }
-  #roster .card:has(.start-here:not(.hidden)) .rank { top: 3px; }
-}
-body.phone #roster .card[data-id] .rank { top: 3px; right: 3px; left: auto; padding: 2px 4px; font-size: 10px; letter-spacing: 0; }
-body.phone #roster .card:has(.start-here:not(.hidden)) .rank { top: 3px; }
-
-/* a random hero, and your name for a friend's screen */
-#randBtn { flex: none; display: none; height: 40px; margin-left: auto; font-size: 20px; background: rgba(246, 236, 208, 0.1); }
-#heroes:not([data-mode="party"]) #partyStep { display: none; }
-#partyStep .val { white-space: nowrap; }
-/* one control more than a duel: the rest moves closer together */
-body:not(.phone) #heroes[data-mode="party"] .act-friend .bar-label[for="codeInput"] { display: none; }
-body:not(.phone) #heroes[data-mode="party"] #nameInput { width: 124px; }
-body:not(.phone) #heroes[data-mode="party"] #codeInput { width: 112px; }
-body:not(.phone) #heroes[data-mode="party"] #hostBtn { width: 210px; }
-#heroes:is([data-mode="friend"], [data-mode="party"], [data-mode="cpu"]) #randBtn { display: inline-flex; }
-#heroes #randBtn.on { background: var(--gold); color: var(--ink); }
-#heroMsg:not(:empty) + #randBtn { margin-left: 0; }
-#heroes > #charInfo { position: relative; }
-#surprise { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; color: var(--cream); }
-#surprise.hidden,
-#heroes.lucky #charInfo > :not(#surprise) { display: none; }
-#surprise b { font: italic 900 clamp(70px, 20vh, 170px)/0.9 var(--head); color: var(--gold); }
-#surprise p { margin: 6px 0 0; font: italic 800 clamp(26px, 5vh, 46px)/1 var(--head); text-transform: uppercase; }
-#surprise small { margin-top: 8px; font: 600 clamp(16px, 2.6vh, 22px)/1.15 var(--head); color: var(--dim); }
-#nameInput {
-  width: 150px;
-  height: 44px;
-  padding: 0 10px;
-  border: 0;
-  border-bottom: 3px solid var(--gold);
-  border-radius: 0;
-  background: rgba(246, 236, 208, 0.1);
-  color: var(--cream);
-  caret-color: var(--gold-hi);
-  font: 700 24px/1 var(--head);
-}
-#nameInput::placeholder { color: var(--dim); opacity: 1; }
-@media (max-height: 470px) { #nameInput { width: 110px; height: 40px; font-size: 18px; } }
-body.phone #heroes[data-panel="match"] #nameInput { flex: 1 0 100%; height: 48px; font-size: 22px; }
-body.phone #heroes:not([data-panel=""]) #randBtn,
-body.phone #heroes.lucky #pInfo { display: none; }
-body.phone.tall #heroes #randBtn { margin-left: 0; }
 
 /* ---------- the Controls page: short lists under a heading, three columns ---------- */
 #controlsGuide { background: #17110e; }
@@ -2744,3 +1912,220 @@ body.phone.tall .sg-title { order: 0; }
 body.phone.tall #sagaNow { flex: 1 1 0 !important; justify-content: flex-start; width: 100%; padding-top: 10px; }
 body.phone.tall #sagaLadder { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 body.phone.tall #sagaLadder li { height: 56px; }
+
+/* ---------- the hero screen and the room: the fighters are drawn behind them (drawHeroes) ----------
+   .up          taller than wide: one thing under the other
+   data-panel   looks: colours, skins, progress and stats. map: the list of arenas
+   data-for     the modes a control belongs to */
+#heroes { display: flex; flex-direction: column; gap: 0; padding-bottom: 0; color: var(--cream); background: linear-gradient(180deg, rgba(14, 8, 6, 0.8) 0%, rgba(14, 8, 6, 0.15) 22%, rgba(14, 8, 6, 0) 50%, rgba(14, 8, 6, 0.9) 92%), linear-gradient(90deg, rgba(14, 8, 6, 0.72) 0%, rgba(14, 8, 6, 0) 40%); }
+#heroes.hidden { display: none; }
+#heroes > * { flex: none; }
+#heroes[data-mode="cpu"] [data-for]:not([data-for~="cpu"]),
+#heroes[data-mode="friend"] [data-for]:not([data-for~="friend"]),
+#heroes[data-mode="party"] [data-for]:not([data-for~="party"]),
+#heroes[data-mode="training"] [data-for]:not([data-for~="training"]),
+#heroes[data-mode="tutorial"] [data-for]:not([data-for~="tutorial"]),
+#heroes[data-mode="browse"] [data-for]:not([data-for~="browse"]) { display: none !important; }
+#heroMsg { flex: 1; min-width: 0; margin: 0; font: 700 clamp(15px, 2.6vh, 21px)/1.15 var(--head); text-align: right; color: var(--gold-hi); text-wrap: balance; }
+#heroes:not(.up):is([data-mode="cpu"], [data-mode="training"], [data-mode="friend"], [data-mode="party"], [data-panel="looks"]) #heroMsg { margin-right: calc(clamp(236px, 27vw, 360px) + 16px); } /* the top right corner is taken */
+.hs-mid { position: relative; flex: 1 1 0 !important; min-height: 0; }
+#heroStage { position: absolute; inset: 0; pointer-events: none; }
+
+/* left: the hero */
+#charInfo { position: absolute; z-index: 1; left: 0; top: clamp(4px, 3vh, 34px); width: 31vw; display: flex; flex-direction: column; align-items: flex-start; gap: clamp(6px, 1.7vh, 16px); text-shadow: 0 2px 0 #140a07, 0 0 12px #140a07; }
+#infoName { font: italic 900 clamp(32px, min(13vh, 6.1vw), 112px)/0.86 var(--head); text-transform: uppercase; white-space: nowrap; text-shadow: var(--slab); }
+.info-land { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font: 800 clamp(15px, 2.6vh, 22px)/1 var(--head); letter-spacing: 0.04em; text-transform: uppercase; }
+img.flag { display: block; flex: none; box-shadow: 0 0 0 1px rgba(31, 26, 23, 0.55); }
+#infoFlag { width: auto; height: 1.35em; aspect-ratio: 3 / 2; }
+#infoFac { color: var(--gold-hi); }
+.rank { padding: 0.24em 0.6em 0.28em 0.5em; font-size: 0.82em; color: #fff; text-shadow: none; background: #2c7a43; clip-path: polygon(0 0, 100% 0, calc(100% - 0.35em) 100%, 0 100%); }
+.rank.medium { background: #9a6510; }
+.rank.hard { background: #a3221c; }
+.rank:empty { display: none; }
+#infoDesc { max-width: 24em; font: 600 clamp(16px, 3vh, 26px)/1.15 var(--head); text-wrap: balance; }
+.hs-more { display: flex; gap: 6px; }
+.hs-more button { height: clamp(38px, 6vh, 48px); padding: 0 22px 0 16px; font-size: clamp(16px, 2.7vh, 22px); }
+#heroes :is(#looksBtn, #mapBtn).on:not(.cur) { background: var(--gold); color: var(--ink); }
+#heroes #mapBtn.on:not(.cur) * { color: var(--ink); }
+#heroes.lucky :is(.info-land, .hs-more) { visibility: hidden; }
+#heroes.lucky:not(.up) .info-land { display: none; }
+
+/* steppers, the level and the two fields */
+.stepper,
+.cpu-level { display: flex; align-items: center; height: clamp(40px, 6vh, 48px); background: var(--plate); clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%); cursor: pointer; }
+.stepper button,
+.cpu-level button { height: 100%; padding: 0; clip-path: none; background: none; color: inherit; }
+.stepper .bar-label { padding-left: 14px; }
+.stepper .val { flex: 1; min-width: 0; color: var(--cream); font-size: clamp(16px, 2.8vh, 22px); letter-spacing: 0.01em; }
+.stepper .tri { flex: none; width: 44px; font-size: 20px; color: var(--gold-hi); }
+.stepper button:active,
+.cpu-level button:active { background: var(--crimson); color: var(--cream); }
+.cpu-level button { flex: 1; font-size: clamp(15px, 2.6vh, 20px); color: #b9ab8a; }
+.cpu-level button.on,
+body.nav #heroes .cpu-level.cur button.on { background: var(--cream); color: var(--ink); }
+.cpu-level button.on:last-child { padding-right: 8px; }
+
+/* right: who they meet */
+#heroFoe { position: absolute; z-index: 1; right: 0; top: calc(6px - var(--head-h)); width: clamp(236px, 27vw, 360px); display: flex; flex-direction: column; gap: 6px; }
+.stepper.big { position: relative; height: clamp(46px, 8vh, 64px); }
+.stepper.big .val { font: italic 900 clamp(24px, 4.8vh, 40px)/1 var(--head); text-transform: uppercase; }
+.stepper.big .bar-label { display: none; }
+.hs-line { display: flex; align-items: center; height: clamp(40px, 6vh, 48px); background: var(--plate); clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%); }
+.hs-line .bar-label { width: 104px; padding-left: 14px; box-sizing: border-box; }
+.hs-line input { flex: 1; min-width: 0; width: 0; height: 100%; padding: 0 10px; border: 0; border-radius: 0; background: none; color: var(--cream); caret-color: var(--gold-hi); font: 800 clamp(18px, 3vh, 24px)/1 var(--head); }
+#codeInput { letter-spacing: 0.12em; text-transform: uppercase; }
+.hs-line input::placeholder { color: #b9ab8a; opacity: 1; letter-spacing: 0; text-transform: none; }
+.hs-line button { flex: none; height: 100%; padding: 0 24px 0 16px; font-size: clamp(16px, 2.8vh, 22px); clip-path: none; background: rgba(246, 236, 208, 0.14); }
+#joinBtn.primary { background: var(--cream); }
+#partyStep .bar-label { width: 70px; box-sizing: border-box; }
+#partyStep .tri { width: 34px; }
+
+/* looks and stats */
+#heroLooks,
+.info-side,
+#mapList { display: none; }
+#heroes[data-panel="looks"] #heroLooks { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; text-shadow: none; }
+#heroes[data-panel="looks"] .info-side { position: absolute; z-index: 1; right: 0; top: calc(6px - var(--head-h)); width: clamp(210px, 23vw, 320px); display: block; padding: 14px 24px 16px 16px; box-sizing: border-box; background: var(--plate); }
+#heroes[data-panel="looks"] #infoDesc,
+#heroes:not([data-panel=""]) #heroFoe { display: none; }
+#colourBtn { height: clamp(38px, 6vh, 46px); gap: 10px; padding: 0 22px 0 14px; }
+#colourBtn .bar-label { width: 62px; text-align: left; }
+#colourBtn .sw { position: relative; flex: none; width: 34px; height: 20px; transform: skewX(-12deg); box-shadow: 0 0 0 2px var(--night); }
+#colourBtn .sw.on { box-shadow: 0 0 0 2px var(--night), 0 0 0 4px var(--gold-hi); }
+#colourBtn:disabled { opacity: 1; pointer-events: none; }
+#colourBtn .sw.lock { box-shadow: 0 0 0 2px var(--night), inset 0 0 0 20px rgba(14, 10, 8, 0.55); }
+#colourBtn .sw.lock::before,
+#colourBtn .sw.lock::after { content: ""; position: absolute; left: 50%; transform: translateX(-50%) skewX(12deg); box-sizing: border-box; }
+#colourBtn .sw.lock::before { top: 3px; width: 8px; height: 9px; border: 2px solid #fff; border-radius: 4px 4px 0 0; }
+#colourBtn .sw.lock::after { top: 9px; width: 12px; height: 8px; background: #fff; }
+#skinRows { display: grid; gap: 4px; width: clamp(230px, 25vw, 340px); }
+#skinRows .bar-label { width: 76px; box-sizing: border-box; }
+#skinRows .tri { width: 34px; }
+#skinRows .locked .val { color: #b9ab8a; }
+#skinRows small,
+#colourNote { font: 600 clamp(14px, 2.2vh, 17px)/1.1 var(--head); color: var(--cream); text-shadow: 0 1px 0 #140a07, 0 0 8px #140a07; padding-left: 14px; }
+#skinRows small:empty,
+#colourNote:empty { display: none; }
+#skinRows small.locked { color: var(--gold-hi); }
+#heroProg,
+#infoStats { font: 700 clamp(14px, 2.4vh, 18px)/1 var(--head); letter-spacing: 0.04em; text-transform: uppercase; }
+#heroProg .top { display: flex; justify-content: space-between; color: var(--gold); }
+#heroProg b { color: var(--cream); }
+#heroProg .line { height: 8px; margin: 8px 0 10px; transform: skewX(-12deg); background: rgba(246, 236, 208, 0.16); }
+#heroProg .line i { display: block; height: 100%; background: var(--gold); }
+#heroProg dl { display: grid; gap: clamp(4px, 1vh, 8px); margin: 0; }
+#heroProg dl div { display: flex; justify-content: space-between; }
+#heroProg dd { margin: 0; color: #b9ab8a; }
+#heroProg .full dd { color: var(--gold-hi); }
+#infoStats { display: grid; grid-template-columns: 1fr auto; gap: clamp(5px, 1.2vh, 10px) 10px; align-items: center; margin-top: clamp(10px, 2.2vh, 20px); white-space: nowrap; }
+.pips { display: flex; gap: 3px; transform: skewX(-12deg); }
+.pip { width: clamp(11px, 1.4vw, 20px); height: 9px; background: rgba(246, 236, 208, 0.16); }
+.pip.on { background: var(--gold); }
+
+/* the arenas */
+#heroes[data-panel="map"] #mapList { position: absolute; z-index: 2; right: 0; bottom: clamp(6px, 2vh, 18px); width: 50%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+#mapList button { height: clamp(36px, 6vh, 48px); padding: 0 12px 0 8px; font-size: clamp(14px, min(2.5vh, 1.5vw), 20px); letter-spacing: 0; clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
+#mapList button.on { background: var(--gold); color: var(--ink); }
+
+/* the ten faces and a random one */
+#roster { display: flex; gap: 6px; }
+#roster > .card,
+#roster > #randBtn { position: relative; flex: 1 1 0; min-width: 0; height: clamp(62px, 13.5vh, 122px); padding: 0; display: flex; flex-direction: column; box-sizing: border-box; overflow: hidden; clip-path: none; border: 0; border-bottom: 4px solid transparent; background: rgba(240, 223, 180, 0.5); cursor: pointer; }
+#roster canvas { flex: 1; min-height: 0; width: 100%; display: block; }
+#roster .label { flex: none; width: 100%; padding: 0.3em 0 0.32em; text-align: center; font: 800 clamp(11px, min(2.5vh, 1.4vw), 19px)/1 var(--head); letter-spacing: 0; text-transform: uppercase; white-space: nowrap; color: var(--cream); background: var(--night); }
+#roster > #randBtn { background: rgba(23, 17, 14, 0.82); }
+#randBtn b { flex: 1; display: flex; align-items: center; font: italic 900 clamp(32px, 8vh, 72px)/0.8 var(--head); color: var(--gold-hi); }
+#roster > .card.selected { background: #f0dfb4; border-color: var(--gold-hi); }
+#roster > #randBtn.on { background: var(--crimson); border-color: var(--gold-hi); }
+#roster > :is(.selected, .on) .label { background: var(--crimson); }
+body.nav #roster > .cur { box-shadow: none; }
+body.nav #roster > .card.cur { background: #fff6dc; }
+body.nav #roster > .cur::after { content: ""; position: absolute; inset: 0; border: 3px solid var(--crimson); pointer-events: none; }
+body.nav #roster > #randBtn.cur::after { border-color: var(--gold-hi); }
+#roster .start-here { position: absolute; top: 0; left: 0; right: 0; padding: 3px 0; text-align: center; font: 800 clamp(11px, min(2.2vh, 1.25vw), 16px)/1 var(--head); text-transform: uppercase; white-space: nowrap; color: var(--ink); background: var(--gold-hi); pointer-events: none; }
+#roster .start-here.hidden { display: none; }
+
+#heroAction { gap: 6px; margin-top: clamp(6px, 1.4vh, 14px); background: none; border: 0; }
+#mapBtn { gap: 14px; padding-left: 14px; }
+#mapBtn b { font-weight: 800; }
+body.nav #heroes :is(.stepper, .cpu-level, .hs-line [data-nav], #heroAction button, .hs-more button, #colourBtn, #mapList button).cur { background: var(--crimson); color: var(--cream); box-shadow: inset 5px 0 0 var(--gold-hi); }
+
+/* the room: your hero waits, the code between the two */
+#lobby { display: flex; align-items: center; justify-content: center; padding: 0 var(--side); color: var(--cream); background: rgba(14, 8, 6, 0.28); }
+#lobby.hidden { display: none; }
+#lobby .band { width: auto; max-width: min(44vw, 480px); display: flex; flex-direction: column; align-items: center; border: 0; background: none; text-align: center; text-shadow: 0 2px 0 #140a07, 0 0 14px #140a07, 0 0 4px #140a07; text-wrap: balance; }
+#lobbyTitle { margin: 0; font: 800 clamp(16px, 2.8vh, 24px)/1 var(--head); letter-spacing: 0.06em; text-transform: uppercase; color: var(--gold-hi); }
+#roomCode { margin: clamp(4px, 1.4vh, 12px) 0 clamp(8px, 2.6vh, 24px); padding-left: 0.06em; font: italic 900 clamp(64px, min(20vh, 13vw), 170px)/0.86 var(--head); letter-spacing: 0.06em; text-shadow: var(--slab); }
+#lobbyMsg { margin: 0; font: 700 clamp(17px, 3vh, 26px)/1.2 var(--head); }
+#lobbyWatch,
+#netInfo { margin: 4px 0 0; font: 600 clamp(15px, 2.4vh, 20px)/1.2 var(--head); }
+#netInfo:empty { display: none; }
+.lobby-actions { display: flex; gap: 8px; margin-top: clamp(10px, 3vh, 26px); }
+#heroes.up ~ #lobby { align-items: flex-start; padding-top: 9vh; }
+#heroes.up ~ #lobby .band { max-width: 100%; }
+body.phone.tall #lobbyTurn { display: block; margin: 12px 0 0; font: 600 18px/1.2 var(--head); color: var(--gold-hi); }
+
+/* low screens: phones held sideways */
+@media (max-height: 470px) {
+  #heroes:not(.up) { --bar-h: 46px; }
+  #heroes:not(.up) #heroAction { margin-top: 4px; }
+  #heroes:not(.up) .bar .go { width: 190px; font-size: 24px; }
+  #heroes:not(.up) .hs-line .bar-label { width: 88px; padding-left: 10px; font-size: 14px; letter-spacing: 0.02em; }
+  #heroes:not(.up) .bar-label { letter-spacing: 0.02em; }
+  /* the looks and the arenas need the room of the faces */
+  #heroes:not(.up):not([data-panel=""]) #roster { display: none; }
+  #heroes:not(.up)[data-panel="looks"] .info-side { padding: 8px 18px 8px 12px; }
+  #heroes:not(.up)[data-panel="looks"] #heroProg dl { grid-template-columns: 1fr 1fr; gap: 4px 14px; letter-spacing: 0; font-size: 13px; }
+  #heroes:not(.up)[data-panel="looks"] .info-side { width: 250px; }
+  #heroes:not(.up)[data-panel="looks"] #charInfo { gap: 5px; }
+  #heroes:not(.up)[data-panel="looks"] #heroLooks { gap: 3px; }
+  #heroes:not(.up)[data-panel="looks"] #infoName { font-size: 32px; }
+  #skinRows { gap: 2px; }
+  #heroes:not(.up) .info-land { flex-wrap: nowrap; gap: 8px; font-size: 14px; white-space: nowrap; }
+}
+
+/* held upright */
+#heroes.up { background: linear-gradient(180deg, rgba(14, 8, 6, 0.88) 0%, rgba(14, 8, 6, 0.6) 24%, rgba(14, 8, 6, 0) 44%, rgba(14, 8, 6, 0.9) 80%); }
+#heroes.up .hs-mid { display: flex; flex-direction: column; gap: 10px; padding-top: 10px; }
+#heroes.up :is(#charInfo, #heroFoe) { position: static; width: 100%; gap: 8px; }
+#heroes.up #heroFoe { gap: 5px; margin-bottom: 8px; }
+#heroes.up #infoName { font-size: min(15vw, 110px); }
+#heroes.up #heroStage { position: static; flex: 1 1 0; min-height: 0; }
+#heroes.up #roster { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
+#heroes.up[data-mode="cpu"] #roster,
+#heroes.up[data-mode="friend"] #roster,
+#heroes.up[data-mode="party"] #roster { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+#heroes.up #randBtn { grid-area: 1 / 6 / 3 / 7; height: auto; }
+#heroes.up .card { height: clamp(58px, 8.4vh, 110px); }
+#heroes.up #roster .label { font-size: clamp(11px, 2.1vw, 19px); }
+#heroes.up #heroAction { height: auto; padding-top: 0; padding-bottom: max(14px, env(safe-area-inset-bottom)); }
+#heroes.up #heroAction button { flex: 1 1 0; min-width: 0; height: 60px; padding: 0 12px 0 6px; font-size: clamp(17px, 4.6vw, 24px); }
+#heroes.up #heroAction #mapBtn { flex-direction: column; gap: 5px; font-size: clamp(16px, 4.2vw, 22px); }
+#heroes.up #heroAction .go { flex-grow: 1.7; width: auto; margin: 0; font-size: 30px; }
+#heroes.up .info-land { flex-wrap: nowrap; gap: 8px; font-size: clamp(15px, 4vw, 24px); letter-spacing: 0; white-space: nowrap; }
+/* one row for whoever they meet */
+#heroes.up #heroFoe { flex-flow: row wrap; }
+#heroes.up #heroFoe > :is(#foeStep, #cpuLevel) { flex: 1 1 0; height: 48px; }
+#heroes.up #dumStep,
+#heroes.up #partyStep { flex: 1 0 100%; }
+#heroes.up #heroFoe #foeName { font-size: clamp(19px, 5vw, 32px); }
+#heroes.up #foeStep .tri { width: 30px; }
+#heroes.up #cpuLevel button { padding: 0 4px; font-size: clamp(14px, 3.7vw, 20px); letter-spacing: 0; }
+#heroes.up .hs-line { flex: 1 1 0; min-width: 0; height: 46px; }
+#heroes.up .hs-line:has(#codeInput) { flex-grow: 1.4; }
+#heroes.up .hs-line .bar-label { display: none; }
+#heroes.up[data-panel="looks"] #infoName { font-size: min(12vw, 90px); }
+#heroes.up[data-panel="looks"] #skinRows { width: min(60vw, 420px); }
+#heroes.up[data-panel="looks"] .info-side { position: static; width: 100%; margin-bottom: 10px; }
+#heroes.up #heroProg dl { grid-template-columns: 1fr 1fr; gap: 6px 24px; }
+#heroes.up .pip { width: 24px; }
+#heroes.up:not([data-panel=""]) #roster,
+#heroes.up[data-panel="map"] :is(#charInfo, #heroStage) { display: none; }
+#heroes.up[data-panel="map"] #mapList { position: static; width: 100%; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: auto 0 10px; }
+#heroes.up #mapList button { height: 48px; font-size: clamp(15px, 2.4vw, 20px); }
+body.touch #heroes.up:has(input:focus) #roster { display: none; } /* room for the keyboard */
+#heroes.up .h-head { flex-wrap: wrap; gap: 4px 14px; height: auto; min-height: 40px; }
+#heroes.up .h-head h2 { font-size: clamp(26px, 7.4vw, 44px); }
+#heroes.up #heroMsg { flex: 0 0 100%; text-align: left; }
+#heroes.up #heroMsg:empty { display: none; }
+#heroes.up[data-panel="looks"] .info-side { margin-top: auto; }
