@@ -370,31 +370,52 @@ const SKIN_WEAPON = {
       Z.halo(20, 70, '120,220,255', 10); Z.glow(80, -12, 22, '150,230,255', 1); skStick(Z.m('ice'), Z.m('gold'), 4.6); for (const x of [-20, 22, 44, 62]) { Z.f(`M${x}-3.4L${x + 3}-8L${x + 6}-3.4Z`, '#dff8ff', 1); Z.b(x, 0, x + 5, 0, '#eab52e', 5, 1.4); } Z.l(4, 0, 17, 0, '#c8102e', 5);
       Z.f('M68 3L75-1L83-4L81-8L88-10L85-14L90-18L84-20L80-25L77-20L68-3Z', Z.m('ice', 1), 1.4); Z.s('M73-3L82-20M77-10L84-11', '#fff', 1.4); Z.shine(-14, 66, 3); Z.star(86, -17, 9, 0); Z.star(30, -5, 6, 2); } }],
   matador: [null,
-    { n: 'Toledo', d() { skGrip(-9, 0, '#2a2028', '#e8c15a', 3.4); Z.s('M0 5Q-9 10-11 1', Z.ink, 3.8); Z.s('M0 5Q-9 10-11 1', '#dbe2ea', 2.2); Z.b(0.5, -6.4, 0.5, 6.4, '#dbe2ea', 2.8); Z.f('M2-2.8L42-1.8L51 1.6L42 2L2 2.8Z', Z.m('blue'), 1.2); Z.l(6, 0, 36, 0, '#f4d878', 1.2); } },
-    { n: 'Rose Hilt', d() {
-      skGrip(-9, 0, '#2f7a3c', '#bfe0a0', 3.6); Z.s('M0 5Q-10 12-12 1', Z.ink, 4); Z.s('M0 5Q-10 12-12 1', '#4f9a48', 2.4); Z.f('M-7 8L-12 11L-6 12Z', '#4f9a48', 0.9); Z.f('M3-3.2L42-2L51 1.6L42 2.4L3 3.2Z', Z.m('silver'), 1.2); Z.s('M12 0Q16-2 20 0T28 0T36 0', '#d0307e', 1.2);
-      for (const [x, y, r, q] of [[1, 0, 6.2, '#c81e50'], [0, -1, 4.2, '#ee5a86'], [1, 0, 2, '#ffc0d2']]) Z.o(x, y, r, q, r > 5 ? 1.2 : 0.7); } },
-    { n: 'Bull Horn', d() {
-      skGrip(-10, 0, '#5c1a1a', '#f0d38a', 4); Z.o(-11.5, 0, 3, Z.m('gold'), 1); Z.f('M3-4L22-5.4L36-4L51 1.6L38 2.6L22 2L3 4Z', Z.m('bone'), 1.4); Z.f('M36-4L51 1.6L38 2.6Z', '#2a2024', 1); Z.l(8, -1.6, 32, -2.4, '#fff', 1.4);
-      Z.f('M4-3L3 3Q0 6-2 4L-2-4Q0-6 4-3Z', '#3a2422', 1.1); Z.f('M1-4Q0-12 9-14Q6-8 4-4ZM1 4Q0 12 9 14Q6 8 4 4Z', Z.m('gold'), 1.1); } },
-    { n: 'Sevilla Gold', d() {
-      Z.halo(8, 46, '255,190,90', 10); skGrip(-11, 0, '#6a2a8a', '#ffe08a', 4); Z.gem(-13, 0, 3, '#e0508e');
-      Z.f('M2-4L14-3L17-4.6L40-2.6L51 1.6L40 3L17 4L14 3L2 4Z', Z.m('sun'), 1.3); Z.l(8, 0, 42, 0.6, '#fff', 1.5);
-      for (const d of [-1, 1]) for (const [x, y] of [[-7, 9], [-1, 12], [5, 9]]) { Z.l(0, 0, x, d * y, Z.ink, 4); Z.l(0, 0, x, d * y, '#ffd548', 2.2); Z.o(x, d * y, 2, '#e0508e', 0.9); }
-      Z.o(0, 0, 4.4, Z.m('gold'), 1.2); Z.gem(0, 0, 2.4, '#e0508e'); Z.shine(8, 46, 3);
-      if (!skFxOff.on) for (let i = 0; i < 4; i++) { const q = (Z.now * 0.0006 + i / 4) % 1, c = Z.c, a = c.globalAlpha; c.globalAlpha = a * (1 - q); c.save(); c.translate(44 - q * 46, Math.sin(q * 7 + i) * 8 - 4); c.rotate(q * 8 + i); c.beginPath(); c.ellipse(0, 0, 2.9, 1.7, 0, 0, TAU); c.fillStyle = i % 2 ? '#f0709c' : '#ffd0dc'; c.fill(); c.restore(); c.globalAlpha = a; } } }],
+    /* the workshop he ran errands for: a needle as long as a sword, still threaded */
+    { n: 'Long Needle', d() {
+      const s = Math.sin(Z.now * 0.004) * 2.4; Z.tail(11, 0, 4, 14 + s, -8, 11 + s * 0.6, '#f0b83a', 1.5); Z.tail(-8, 11 + s * 0.6, -18, 9, -22, 16 + s, '#f0b83a', 1.5);
+      Z.f('M3-1.6Q9-5 18-2.8L43-1.5L51 1.6L43 1.9L18 2.8Q9 5 3 1.6Z', Z.m('silver'), 1.3); Z.f('M7.5 0Q11-2 17 0Q11 2 7.5 0Z', Z.ink, 0); Z.l(20, -0.8, 42, -0.2, '#ffffff', 1.2); Z.l(11, 0.4, 11.4, 4, '#f0b83a', 1.5);
+      Z.f('M-8-3.4L0-3.4L0 3.4L-8 3.4Z', '#2f6fb8', 1.1); Z.s('M-6-3L-5 3M-4-3L-3 3M-2-3L-1 3', '#9cc8f0', 0.9); for (const x of [-10.4, 0]) Z.f(x ? 'M-10.6-5L-7.8-5L-7.8 5L-10.6 5Z' : 'M-0.4-6L2.8-6L2.8 6L-0.4 6Z', '#d09a58', 1.2); } },
+    /* what the front row threw, with a sword left in it */
+    { n: 'Bouquet', d() {
+      const s = Math.sin(Z.now * 0.004) * 2; for (const [y, k] of [[6, 1], [-4, 0.4]]) Z.tail(-5, 0, -12, y + s, -19 * (0.8 + k * 0.2), y * 2 + s, '#8fd0f0', 2.4);
+      Z.s('M-14-5L-2 0M-15 0L-2 0M-14 5L-2 0', Z.ink, 4); Z.s('M-14-5L-2 0M-15 0L-2 0M-14 5L-2 0', '#4f9a48', 2); Z.f('M4-3L42-1.8L51 1.6L42 2.2L4 3Z', Z.m('silver'), 1.2); Z.s('M10-2Q15 5 20-0.6T30 0T39 0.6', Z.ink, 3); Z.s('M10-2Q15 5 20-0.6T30 0T39 0.6', '#4f9a48', 1.6); Z.f('M18 1L21 6L24 1ZM28-1L31-6L34-1Z', '#6fc05a', 0.9);
+      Z.f('M-7-2L3-11L7-7L5 0L7 7L3 11L-7 2Z', '#fff6e4', 1.2); Z.s('M-5 0L3-7M-5 0L3 7', '#d8c8a8', 1); Z.b(-6.4, -2.2, -6.4, 2.2, '#8fd0f0', 2.6);
+      skMatadorRose(5, -7.4, 4, '#f07aa8', '#ffd0e0'); skMatadorRose(5, 7.4, 4, '#ffd24a', '#fff3b0'); skMatadorRose(8.4, 0, 4.4, '#d81e44', '#ff8aa4'); skMatadorRose(2, 0.4, 3.6, '#ffffff', '#f0dcc4'); } },
+    /* a horn from the bull that burns */
+    { n: 'Hot Horn', d() {
+      const b = skinHand && skinHand.look === 1, F = b ? ['rgba(60,150,255,0.85)', 'rgba(224,250,255,0.95)'] : ['rgba(255,146,20,0.88)', 'rgba(255,240,150,0.96)'];
+      Z.halo(16, 46, b ? '120,200,255' : '255,180,60', 8); Z.fire(14, 48, -3, 13, F, 6); Z.f('M2-4.8Q20-6.4 34-4L51 1.6Q36 4.4 22 3.6Q10 4 2 4.8Z', Z.m('bone'), 1.4); Z.f('M30-4.6L34-4L51 1.6Q40 4.4 30 4Q34 0 30-4.6Z', '#3a2420', 1); Z.s('M36-1.4L46 1.4M33 1.6L41 2.4', b ? '#9fe0ff' : '#ffb52e', 1.5); Z.s('M8-5Q10 0 8 4.4M12-5.2Q14 0 12 4', '#a8925f', 1.2); Z.s('M15-3Q23-4 29-2.6', '#ffffff', 1.5);
+      skGrip(-10, 0, '#8a5a2c', '#f0d890', 4); Z.f('M-1-7.4Q4-8 4-5L4 5Q4 8-1 7.4Q1 0-1-7.4Z', '#e3bf62', 1.2); Z.s('M0-4.6L3.6-4M0.6-1.4L3.8-1M0.6 1.6L3.8 2M0 4.6L3.4 5', '#8a5a2c', 1); Z.f('M-10-2L-17-6L-14-1L-18 1L-14 2.6L-16 7L-10 2Z', '#e3bf62', 1); } },
+    /* it fell, he caught it */
+    { n: 'Shooting Star', d() {
+      Z.halo(8, 46, '150,200,255', 9); Z.glow(46, 1, 17, '255,240,170', 0.9);
+      if (skMatadorFx()) { const c = Z.c, a = c.globalAlpha; for (let i = 0; i < 7; i++) { const q = (Z.now * 0.0011 + i / 7) % 1; c.globalAlpha = a * (1 - q); Z.o(44 - q * 60, Math.sin(i * 2.6) * (3 + q * 10), 2.1 * (1 - q * 0.6), i % 2 ? '#fff3b0' : '#a8dcff', 0); } c.globalAlpha = a; }
+      skGrip(-10, 0, '#1d2a6b', '#ffe08a', 3.8); Z.f('M-15 0L-12-1.4L-11-5L-10-1.4L-7 0L-10 1.4L-11 5L-12 1.4Z', Z.m('gold'), 1);
+      Z.f('M3-4Q22-3.4 38-2.6L51 1.6L38 3Q22 3 3 4Z', Z.m('ice'), 1.3); Z.l(8, 0, 44, 0.8, '#ffffff', 1.9); Z.f('M2-13L4-3.6L13 0L4 3.6L2 13L0 3.6L-5 0L0-3.6Z', Z.m('sun', 1), 1.3); Z.o(2, 0, 2, '#ffffff', 0); Z.shine(10, 44, 3, 1500); Z.star(48, 1.6, 8, 0); Z.star(24, -3, 5, 2); } }],
   calavera: [null,
-    { n: 'Painted Club', d() { Z.b(-9, 0, 5, 0, '#2a8f8a', 3.6); for (const q of [-1, 1]) for (let x = 9.5; x < 32; x += 6.3) Z.f(`M${x} ${q * 4}L${x + 0.6} ${q * 9}L${x + 5.6} ${q * 9}L${x + 6.2} ${q * 4}Z`, '#1b1d26', 0.6); Z.f('M4-2.4L8-4.8L36-4.8L36 4.8L8 4.8L4 2.4Z', '#d8402f', 1.3); Z.s('M10 2.4L14-2.4L18 2.4L22-2.4L26 2.4L30-2.4L34 2.4', '#ffd24a', 1.8); } },
-    { n: 'Jade Teeth', d() {
-      skGrip(-10, 5, '#6b3d1e', '#f1e6cf', 4); Z.o(-11, 0, 3, Z.m('jade'), 1); for (const q of [-1, 1]) for (let x = 8; x < 33; x += 7) Z.f(`M${x} ${q * 4}L${x + 3.5} ${q * 10}L${x + 7} ${q * 4}Z`, Z.m('jade'), 1);
-      Z.f('M4-3L8-5L36-5Q39 0 36 5L8 5L4 3Z', '#e6cf9a', 1.4); Z.s('M12-2L16-2L16 2L20 2L20-2L24-2L24 2L28 2L28-2L32-2', '#14603f', 1.6); } },
-    { n: 'Night Jaguar', d() {
-      skGrip(-10, 4, '#e0912c', '#2a1c14', 4.2); for (const q of [-1, 1]) for (let x = 7; x < 30; x += 5.6) Z.f(`M${x} ${q * 4.6}L${x + 2} ${q * 10}L${x + 5.6} ${q * 8.6}L${x + 5.6} ${q * 4.6}Z`, Z.m('glass'), 1);
-      Z.f('M3-3.4L8-5.6L26-6L30-10L32-5.6L38-3L37 2L32 6L8 5.6L3 3.4Z', '#eba43c', 1.4); for (const [x, y] of [[10, -2], [14, 2.4], [18, -2.4], [22, 2.2], [26, -2.6]]) { Z.o(x, y, 1.7, '#3a2014', 0); Z.o(x, y, 0.7, '#eba43c', 0); } Z.o(32, -2, 1.5, '#4fe0a0', 0.8); Z.f('M38 0L33 1.4L34 4L36.6 2Z', '#fff', 0.7); } },
-    { n: 'Marigold Fire', d() {
-      Z.halo(8, 34, '255,170,40', 14); Z.fire(6, 37, -7, 13, ['rgba(255,140,24,0.8)', 'rgba(255,236,140,0.95)'], 5); skGrip(-11, 4, '#1d7a80', '#ffd24a', 4.4); Z.gem(-12.5, 0, 3.2, '#35c8b8');
-      for (const q of [-1, 1]) for (let x = 7; x < 32; x += 6) Z.f(`M${x} ${q * 4.6}L${x + 3} ${q * 10.6}L${x + 6} ${q * 4.6}Z`, Z.m('violet'), 1);
-      Z.f('M3-3.4L8-6L36-6Q40 0 36 6L8 6L3 3.4Z', Z.m('sun'), 1.4); drawMarigold(Z.c, 31, 0, 4.6, '#f39a1e', Z.ink); Z.o(14, 0, 4, '#fffdf6', 1); Z.o(12.8, -1, 1, '#17131a', 0); Z.o(15.4, -1, 1, '#17131a', 0); Z.s('M12 2L16 2', '#17131a', 0.9); Z.gem(22, 0, 2.4, '#35c8b8'); Z.star(26, -6, 7, 1); } }],
+    /* a cob nobody managed to chew */
+    { n: 'Hard Corn', d() {
+      for (const q of [-1, 1]) for (let i = 0; i < 5; i++) Z.o(13 + i * 5, q * (i > 3 ? 5 : 6.6), 3.3, i === (q > 0 ? 1 : 3) ? '#5a48a8' : '#f8b62c', 1.1);
+      Z.f('M8-5Q24-7 33-4.6Q41 0 33 4.6Q24 7 8 5Z', '#f8b62c', 1.1); for (const [y, x0] of [[-2.7, 12], [2.7, 14.4]]) for (let i = 0; i < 5; i++) Z.o(x0 + i * 4.9, y, 2.5, i === (y > 0 ? 3 : 1) ? '#5a48a8' : '#ffdc62', 0.8);
+      skGrip(-10, 3, '#8fae4a', '#4f7a2c', 4); Z.f('M2-3Q14-5 20-11Q4-14-3-4ZM2 3Q14 5 20 11Q4 14-3 4Z', '#8fc04a', 1.2); Z.f('M0-3Q10-3 18 0Q10 3 0 3Q-3 0 0-3Z', '#b8dc6a', 1.1); Z.s('M1-5Q10-7 15-10M1 5Q10 7 15 10M2 0L14 0', '#4f8a30', 1); } },
+    /* every tooth a boiled sweet */
+    { n: 'Sweet Tooth', d() {
+      const s = Math.sin(Z.now * 0.005) * 2; Z.tail(-9, 0, -16, 6 + s, -21, 2 + s * 2, '#ffd24a', 2.4); Z.tail(-9, 0, -14, -6 + s, -20, -8 + s, '#35b8a0', 2.4);
+      for (const q of [-1, 1]) for (let i = 0; i < 4; i++) { const x = 7.5 + i * 7, col = ['#ff6aa0', '#ffb52e', '#5fd08a', '#7ab8ff'][(i + (q > 0 ? 2 : 0)) % 4]; Z.f(q < 0 ? ['M7.5-4L9-10.4L13-9L14-4Z', 'M14.5-4L16-10.4L20-9L21-4Z', 'M21.5-4L23-10.4L27-9L28-4Z', 'M28.5-4L30-10.4L34-9L35-4Z'][i] : ['M7.5 4L9 10.4L13 9L14 4Z', 'M14.5 4L16 10.4L20 9L21 4Z', 'M21.5 4L23 10.4L27 9L28 4Z', 'M28.5 4L30 10.4L34 9L35 4Z'][i], col, 1); Z.l(x + 2.2, q * 6, x + 2.6, q * 8.6, '#ffffff', 1.2); }
+      skGrip(-10, 5, '#f0408a', '#ffffff', 3.8); Z.f('M4-2.6L8-5L36-5Q39 0 36 5L8 5L4 2.6Z', '#fffaf0', 1.4); Z.f('M9-4.4L14-4.4L10 4.4L6.6 4.4ZM19-4.4L24-4.4L20 4.4L15 4.4ZM29-4.4L34-4.4L30 4.4L25 4.4Z', '#f0408a', 0); } },
+    /* the old goddess with knives for wings */
+    { n: 'Glass Butterfly', d() {
+      const b = skinHand && skinHand.look === 1, q = b ? '#8fd8f4' : '#ff9a24'; 
+      for (const d of ['M5-2Q6-10 13-11L15-9L19-11L21-7L22-3ZM21-3L24-8.6L28-8L30-9.4L35-4L34-2Z', 'M5 2Q6 10 13 11L15 9L19 11L21 7L22 3ZM21 3L24 8.6L28 8L30 9.4L35 4L34 2Z']) Z.f(d, '#1b1722', 1.3);
+      Z.f('M8-3.4Q9-8 13-8.6L13.6-3.4ZM15.2-3.4L15.6-7L18-8L19-3.4ZM24-3.4L25.4-6.4L28-6L28-3.4ZM29.6-3.4L30-6.4L32.6-3.4ZM8 3.4Q9 8 13 8.6L13.6 3.4ZM15.2 3.4L15.6 7L18 8L19 3.4ZM24 3.4L25.4 6.4L28 6L28 3.4ZM29.6 3.4L30 6.4L32.6 3.4Z', q, 0); Z.s('M6.6-7.6Q9-10 13-10M24.6-7.6L28-7M6.6 7.6Q9 10 13 10', '#c8d4ee', 1);
+      skGrip(-11, 5, '#2a1c18', q, 4); Z.f('M4-2.6Q20-5 33-3Q36 0 33 3Q20 5 4 2.6Z', '#241a20', 1.3); for (let x = 9; x < 30; x += 4) Z.o(x, 0, 1.2, '#fffaf0', 0); Z.o(34, 0, 3.4, '#fffdf6', 1.1); Z.o(34.6, -1.2, 0.9, '#17131a', 0); Z.o(34.6, 1.2, 0.9, '#17131a', 0); Z.shine(8, 34, 8, 2300); } },
+    /* the one at the end of the table that nobody had lit */
+    { n: 'Last Candle', d() {
+      const b = skinHand && skinHand.look === 1; Z.halo(10, 30, b ? '170,190,255' : '255,190,70', 12); Z.glow(35, 0, 20, b ? '170,210,255' : '255,210,90', 1);
+      if (skMatadorFx()) { const c = Z.c, f = Math.sin(Z.now * 0.02) * 1.2; for (const [k, col] of [[1, b ? '#5f9aff' : '#ffa01f'], [0.55, '#fff9d8']]) { c.fillStyle = col; c.beginPath(); c.moveTo(31, -4 * k); c.quadraticCurveTo(35, -5.4 * k, 31 + 11 * k, f * k); c.quadraticCurveTo(35, 5.4 * k, 31, 4 * k); c.fill(); } }
+      for (const q of ['M7-4L9-10.4L13.6-4ZM14-4L16-10.4L20.6-4ZM21-4L23-10.4L27.6-4Z', 'M7 4L9 10.4L13.6 4ZM14 4L16 10.4L20.6 4ZM21 4L23 10.4L27.6 4Z']) Z.f(q, Z.m('glass', 1), 1);
+      Z.f('M4-5L28-5Q33-5 31-2L32 0L31 3Q32 5 27 5L4 5Z', '#fff6dc', 1.4); Z.f('M30-4.4Q22-5-0.4 -4.4L20-1.6Q22-0.4 24-2L30-2ZM31 1.4L23 1Q20 2.6 15 1.8Q14 4 18 4L30 4Z', '#f0d8a0', 0); Z.l(30, 0, 33, 0, Z.ink, 1.4); drawMarigold(Z.c, 10, 0, 4, b ? '#a35cf0' : MARIGOLD, Z.ink);
+      Z.s('M-3 2Q-5 10 2 8', Z.ink, 3.8); Z.s('M-3 2Q-5 10 2 8', '#eab52e', 1.9); skGrip(-11, 3, b ? '#4a3a8a' : '#7a2350', '#ffd24a', 4.2); Z.f('M2-9Q5-9 5-6L5 6Q5 9 2 9Q3 0 2-9Z', Z.m('gold', 1), 1.2); Z.gem(-12, 0, 2.8, '#35c8b8'); } }],
 };
 
 /* ----------------------------- outfits ----------------------------- */
@@ -522,6 +543,78 @@ const skGuanyuGlen = () => skLiubeiBack(c => {
   skLiubeiSmoke(-32, -5, -8, -17, 4, 2.2, '#fffdf6', 3000); Z.f('M-42 12L-42 4L-29 4L-29 12Z', '#f3ead2', 1.2); Z.f('M-45 5L-40-3L-31-3L-26 5Z', '#b5813c', 1.2); Z.glow(-36, 8, 9, '255,200,80', 0.8); Z.f('M-38 6L-34 6L-34 10L-38 10Z', '#ffd548', 0.8);
 });
 
+/* ---- the Matador's and the Calavera's looks ---- */
+/* sweets, sparks and steam: never in an outline */
+const skMatadorFx = () => !skFxOff.on && !skinFlat;
+/* drawn onto the cape as it hangs or flies in this frame. at(u, v): across and down, 0 to 1. Only from arm() with the far hand: that comes after the cape and before the body */
+const skMatadorCape = (hand, draw) => {
+  const L = Z.p.clo, N = CAPE.n, M = CAPE.m;
+  if (hand !== Z.pose.oh || !L || L.now !== Z.now) return;
+  draw((u, v) => {
+    const a = u * (N - 1), b = v * (M - 1), i = Math.min(N - 2, a | 0), m = Math.min(M - 2, b | 0), p = a - i, q = b - m, P = (n, k) => L.pt[k * N + n];
+    const A = P(i, m), B = P(i + 1, m), C = P(i, m + 1), D = P(i + 1, m + 1);
+    return [mix(mix(A.x, B.x, p), mix(C.x, D.x, p), q), mix(mix(A.y, B.y, p), mix(C.y, D.y, p), q)];
+  });
+};
+/* a piece sewn onto it, corners in cape space */
+const skMatadorPatch = (at, pts, col, thread) => {
+  const c = Z.c; c.beginPath(); for (const [u, v] of pts) c.lineTo(...at(u, v)); c.closePath(); c.fillStyle = col; c.fill();
+  c.strokeStyle = thread; c.lineWidth = 1.5; c.setLineDash([2.4, 2.6]); c.stroke(); c.setLineDash([]);
+};
+/* one flame on a wick, always upright in the space it is drawn in */
+const skMatadorFlame = (x, y, r, cols, at = 0) => {
+  if (!skMatadorFx()) return;
+  const c = Z.c, t = Z.now * 0.011 + at, s = Math.sin(t) * r * 0.35 - Z.drag * r * 0.12, h = r * (2.5 + 0.5 * Math.sin(t * 1.7));
+  for (const [k, col] of [[1, cols[0]], [0.56, cols[1]]]) { const w = r * k; c.fillStyle = col; c.beginPath(); c.moveTo(x - w, y); c.quadraticCurveTo(x - w * 1.1, y - h * k * 0.5, x + s * k, y - h * k); c.quadraticCurveTo(x + w * 1.2, y - h * k * 0.5, x + w, y); c.quadraticCurveTo(x, y + w * 1.3, x - w, y); c.fill(); }
+};
+const skMatadorRose = (x, y, r, col, lit) => { Z.o(x, y, r, col, 1); Z.o(x - r * 0.1, y - r * 0.1, r * 0.56, lit, 0); Z.o(x + r * 0.05, y, r * 0.24, col, 0); };
+/* the hen somebody threw. She has settled in, and flaps when he goes down */
+const skMatadorHen = () => {
+  const c = Z.c, t = Z.now * 0.001, up = Z.ko || !Z.p.g || Z.p.st === ST.HIT, w = up ? Math.sin(Z.now * 0.04) * 0.9 - 0.5 : 0, look = Math.sin(t * 1.1) > 0.82 ? -1 : 1, h = Z.w.look ? '#8a5230' : '#fffaf0', d = Z.w.look ? '#5c321c' : '#d9cdb4';
+  Z.f('M-9 1Q-18-5-17-14Q-10-12-5-8Q1-7 4-12Q11-10 10-2Q7 5-9 1Z', h, 1.4); Z.s('M-15-11L-9-5M-16-7L-10-3', d, 1.3);
+  c.save(); c.translate(6, -12); c.scale(look, 1); Z.f('M-2.6-4Q-2-8 0-6.4Q1.4-9 2.6-6Q4.6-7 4-3.6Z', '#e0402e', 0.9); Z.o(0.6, -1, 4.3, h, 1.3); Z.f('M4-2L9.4-0.4L4 1.4Z', '#f4a92c', 0.9); Z.o(3.6, 3.2, 1.6, '#e0402e', 0.6); Z.o(2, -1.8, 1, '#17131a', 0); c.restore();
+  c.save(); c.translate(-1, -5); c.rotate(w); Z.f('M2-2Q-4-5-12-2Q-9 4-2 4Q3 3 2-2Z', h, 1.2); Z.s('M-8-0.6L-2 1', d, 1.2); c.restore();
+};
+/* rows of cut paper along a limb, from a to b */
+const skCalaveraFringe = (a, b, cols, w, from = 0, to = 1) => {
+  const c = Z.c, L = Math.hypot(b.x - a.x, b.y - a.y) || 1, n = 3, s = L * (to - from) / n;
+  c.save(); c.translate(a.x, a.y); c.rotate(Math.atan2(b.y - a.y, b.x - a.x));
+  for (let i = n - 1; i >= 0; i--) { const x = L * from + s * i, e = x + s + 2.6; c.beginPath(); c.moveTo(x, -w * 0.7); for (const [q, k] of [[-1.15, 1], [-0.55, 0.62], [0, 1], [0.55, 0.62], [1.15, 1]]) c.lineTo(mix(x, e, k), q * w); c.lineTo(x, w * 0.7); c.closePath(); c.fillStyle = cols[i % cols.length]; c.fill(); c.strokeStyle = Z.ink; c.lineWidth = 1; c.stroke(); }
+  c.restore();
+};
+const skCalaveraPaper = () => (Z.w.look ? ['#3f7fe0', '#ffffff', '#7a4fd0', '#8fe0e8'] : ['#f0408a', '#ffd24a', '#ff8a2a', '#35b8a0']);
+const skCalaveraSweet = (x, y, a, col) => { const c = Z.c; c.save(); c.translate(x, y); c.rotate(a); Z.f('M-2-0.5L-6-3L-6 3L-2 0.5ZM2-0.5L6-3L6 3L2 0.5Z', col, 0.8); Z.o(0, 0, 3, col, 0.9); Z.s('M-1.4-1.8Q1 0-1 2', '#fff', 1); c.restore(); };
+/* the space of the torso, for things on his back: (0, 0) is the shoulder, 40 down to the hip, +x forward. When he lies on them they stand up instead, and nothing goes into the sand */
+const skCalaveraBack = draw => {
+  const c = Z.c, { sh, hip } = Z.pose, a = Math.atan2(sh.x - hip.x, hip.y - sh.y), rag = (Z.ko && Z.p.rag) || Z.p.fall;
+  c.save(); if (rag) { c.beginPath(); c.rect(sh.x - 400, GROUND - 600, 800, 612); c.clip(); }
+  c.translate(sh.x, sh.y); c.rotate(a); if (rag && hip.y > GROUND - 22 && Math.sin(a) < -0.5) c.scale(-1, 1);
+  draw(c); c.restore();
+};
+const skCalaveraWing = (cols, spot) => {
+  Z.f('M0 8Q-18 10-30 18Q-41 28-36 38Q-29 46-19 38Q-6 28 0 12Z', cols[1], 1.6); Z.f('M-3 12Q-18 14-27 22Q-33 29-29 34Q-23 37-17 31Q-7 23-3 12Z', cols[0], 0); Z.s('M-3 12L-30 29M-3 12L-22 36M-3 12L-13 33', cols[1], 1.7);
+  Z.f('M0 8Q-4-12-26-32Q-44-46-55-42Q-61-34-54-18Q-46 2-30 12Q-14 18 0 12Z', cols[1], 1.6); Z.f('M-3 7Q-8-9-26-25Q-40-35-47-33Q-50-26-45-15Q-38 1-26 7Q-12 12-3 7Z', cols[0], 0); Z.s('M-3 7L-49-35M-3 7L-49-20M-3 7L-40-3M-3 7L-29-30', cols[1], 1.9);
+  for (const [x, y, r] of [[-53, -37, 1.7], [-55.4, -30, 1.5], [-53, -22, 1.6], [-49.6, -14, 1.4], [-45, -6, 1.6], [-38, 3.4, 1.4], [-47, -39, 1.4], [-40, -37.6, 1.3], [-34.6, 26, 1.3], [-36, 33, 1.4], [-32, 39, 1.4], [-24, 39, 1.3]]) Z.o(x, y, r, spot, 0);
+};
+/* the flowers of the altar's arch, painted once: 96 by 72, four times as sharp */
+const skCalaveraArches = {};
+const skCalaveraArch = () => {
+  const b = Z.w.look, k = b + Z.ink; let g = skCalaveraArches[k]; if (g) return g;
+  g = skCalaveraArches[k] = document.createElement('canvas'); g.width = 384; g.height = 288; const c = g.getContext('2d'); c.scale(4, 4); c.lineJoin = 'round';
+  for (let i = 0; i < 13; i++) { const a = -3.5 + i * 0.293; drawMarigold(c, 48 + Math.cos(a) * 40, 50 + Math.sin(a) * 42, i % 2 ? 5 : 6.4, i % 4 === 2 ? (b ? '#4fb0d8' : '#d83a86') : b ? '#a35cf0' : MARIGOLD, Z.ink); }
+  return g;
+};
+/* one of the small ones that come back every year */
+const skCalaveraFly = (x, y, s, cols, i) => { const c = Z.c, k = 0.35 + 0.65 * Math.abs(Math.sin(Z.now * 0.009 + i * 2)); for (const d of [-1, 1]) { c.save(); c.translate(x, y); c.rotate(d * 0.3); c.scale(d * k * s, s); Z.f('M0 0Q2-8 8-8Q10-2 4 1Q8 4 5 7Q1 6 0 1Z', cols[0], 1.3); c.restore(); } Z.l(x, y - 3 * s, x, y + 4 * s, Z.ink, 1.8); };
+/* a head of the family, looking over his shoulder. hat: 0 Grandmother's bun, 1 sombrero, 2 straw hat */
+const skCalaveraKin = (x, y, s, hat, down) => {
+  const c = Z.c, ink = Z.w.look ? '#4a3a8a' : '#a8560f', b = Z.w.look ? '#e6f4ff' : '#fff0b8', t = Z.w.look ? '#9a7af0' : '#ffb52e';
+  Z.glow(x, y, 17 * s, Z.w.look ? '170,200,255' : '255,200,80', 0.8); c.save(); c.translate(x, y); c.rotate(down ? 0.5 : Math.sin(Z.now * 0.003 + hat * 2) * 0.14); c.scale(s, s); const was = Z.ink; Z.ink = ink;
+  if (!hat) Z.o(-6, -8, 4.6, t, 1.3); Z.f('M-8-1Q-8-9 0-9Q8-9 8-1Q8 4 5 5L4 9L-3 9L-4 5Q-8 4-8-1Z', b, 1.5); Z.o(-1.6, -1, 2.3, ink, 0); Z.o(4.2, -1, 2, ink, 0); Z.s('M-2 6L4 6M1 4.6L1 8', ink, 1);
+  if (hat) Z.f(hat < 2 ? 'M-17-9Q-12-4-6-6Q-5-18 0-18Q6-18 7-7Q12-5 17-11Q14-1 0-3Q-13-1-17-9Z' : 'M-12-6L-6-7L-5-13L5-13L6-7L12-6L11-3L-11-3Z', t, 1.4);
+  Z.ink = was; c.restore();
+};
+/* ---- end ---- */
 const SKIN_OUTFIT = {
   liubei: [null,
     /* dressed as his own straw double: now nobody knows which one to hit */
@@ -862,44 +955,120 @@ const SKIN_OUTFIT = {
       hat() { Z.f('M12-4Q11-15 0-14Q-14-13-13 2L-9 8L-3 6L-2-3.6Z', Z.w.look ? '#eaf8ff' : '#dff6ff', 1.5); Z.s('M-12-5Q0-13 12-7', '#eab52e', 3.4); for (const [x, y] of [[-7, -8.4], [0, -10], [7, -9]]) Z.gem(x, y, 1.9, '#3f9ae0'); Z.f('M-1.6-3L14-4L15 3L-0.6 3Z', 'rgba(110,205,245,0.7)', 1.1); Z.f('M-5 7L10 6L9 12L6 18L4 13L1 21L-1 13L-4 15Z', '#f4fcff', 1.2); },
       over() { Z.plate(Z.w.m); Z.f('M0 6L4 12L2 16L5 22L0 28L-5 22L-2 16L-4 12Z', Z.m('ice', 1), 1.2); Z.f('M-12 5L-18-13L-9-5L-5-15L0-5L7-14L8-3L15-8L11 6Z', Z.m('ice', 1), 1.4); Z.fur('#ffffff', '#a8d0e4'); Z.belt('#eab52e', '#3f9ae0'); }, arm: skArm('ice', '#ffffff'), leg: skLeg('ice', '#eab52e') }],
   matador: [null,
-    { n: 'Emerald', a: ['#1a7a52', '#f0c850', '#d8382a'], b: ['#1c1a24', '#f4f4f8', '#e8409a'],
-      over() { Z.s('M-4 4Q0 7-3 10T-3 17M-5 21Q-2 18 1 21', Z.w.t, 1.6); for (const [x, y] of [[-3, 5], [-1, 12], [-4, 18]]) Z.o(x, y, 1.5, Z.w.t, 0.5); Z.s('M-6 1L5 0', Z.w.t, 2.4); }, hatB() { Z.o(-13, 2, 4.8, Z.w.x, 1.2); Z.o(-13, 2, 2, '#ffd0dc', 0); } },
-    { n: 'Cavalier', a: ['#2a4a9a', '#f4e2b0', '#d02f20'], b: ['#26222c', '#f090c0', '#f04aa0'],
-      back() { Z.cloak(Z.w.m, 'rgba(0,0,0,0.3)', { len: 38, hem: Z.w.t, wide: 12, flare: 16 }); },
-      hatB() { const s = Z.fl; const c = Z.c; c.save(); c.rotate(s * 0.02); Z.f('M0-14Q-14-34-34-24Q-40-18-36-10Q-30-18-22-16Q-10-14-4-10Z', '#ffffff', 1.4); c.restore(); Z.s('M-4-13Q-18-26-32-18', '#b8b0a4', 1.2); },
-      hat() { Z.f('M-9-6Q-9-19 1-19Q11-19 10-8Z', '#2a1c22', 1.4); Z.f('M-21-9Q-10-3 1-5Q13-7 22-13Q20-3 10-2Q-12 1-21-9Z', '#2a1c22', 1.4); Z.s('M-9-7Q0-5 10-9', Z.w.x, 3); Z.gem(6, -9, 2.2, '#ffd548'); Z.s('M5 4.6Q9 2.6 12 4.4M6 8L7 11', '#2a1c22', 1.6); },
-      over() { Z.f('M-8-4Q0-7 8-3L7 4L3 2L0 6L-3 2L-7 5Z', '#ffffff', 1.2); } },
-    { n: 'Black Bull', a: ['#7a1f1c', '#e0a83c', '#e03a24'], b: ['#17151c', '#dbe2ea', '#f04aa0'],
-      hatB() { Z.f('M-6-10Q-22-8-24-26Q-14-18-3-17Z', Z.m('bone', 1), 1.5); Z.f('M-24-26L-22-17L-19-20Z', '#2a2024', 0); },
-      hat() { const h = Z.w.look ? '#f1ece4' : '#2a2226'; Z.f('M-12 5Q-15-13-2-16Q9-17 13-8L21 1Q23 8 17 9Q11 12 6 8Q-2 13-12 5Z', h, 1.6); Z.f('M2-13Q8-16 14-30Q22-16 9-9Z', Z.m('bone', 1), 1.5); Z.f('M14-30L17.6-21L12-23Z', '#2a2024', 0); Z.f('M-9-9L-19-6L-11-3Z', h, 1.3); Z.eye(9, -4, '#ffd548', '255,200,60'); Z.o(18, 3.6, 1.2, '#8a5a5a', 0); Z.s('M17 8Q20 13 22 8', '#ffd548', 2); Z.s('M-4-14Q1-10 5-13', Z.w.t, 2); }, noEye: 1,
-      over() { Z.plate(Z.w.m); Z.s('M-5 6L5 12M-5 13L5 19M-5 20L5 26M5 6L-5 12M5 13L-5 19M5 20L-5 26', Z.w.t, 1.4); Z.b(-5.6, 32, 5.6, 31.6, Z.w.x, 5); Z.pauldron('#2a2226', Z.w.t, 1.15); }, arm: skArm(['t'], '#2a2226'), leg: skLeg(['t'], '#2a2226') },
-    { n: 'Suit of Lights', a: ['#f0b42c', '#fff6cc', '#e02a2a'], b: ['#1a1820', '#ffe08a', '#ff4aa8'],
-      aura() { Z.glow(0, -68, 76, '255,200,90', 0.5); if (skFxOff.on) return; const c = Z.c, a = c.globalAlpha; for (let i = 0; i < 12; i++) { const q = (Z.now * 0.00034 + i * 0.381) % 1; c.globalAlpha = a * Math.min(1, q * 6, (1 - q) * 3); c.save(); c.translate(Math.sin(i * 2.4 + q * 5) * (18 + i % 3 * 9), -150 + q * 148); c.rotate(i + q * 7); c.beginPath(); c.ellipse(0, 0, 3.8, 2.2, 0, 0, TAU); c.fillStyle = i % 3 ? '#f2608e' : '#ffd0dc'; c.fill(); c.restore(); } c.globalAlpha = a; },
-      hatB() { const c = Z.c; c.save(); c.translate(-2, -8); Z.rays(13, 10, 31, '#ffd548', -2.9, -0.5); for (let i = 0; i < 7; i++) { const a = -2.9 + i * 0.4; Z.gem(Math.cos(a) * 20, Math.sin(a) * 20, 2.2, i % 2 ? '#e0508e' : '#fff3b0'); } c.restore(); },
-      hat() { Z.f('M-12-3Q-21-6-15-13Q-11-17-5-14Q0-17 5-14Q11-18 16-13Q19-8 11-5Q0-8-12-3Z', Z.m('sun', 1), 1.5); Z.f('M-11-5L-3-5L-4 5Q-9 4-10 1Z', '#1b171c', 0); for (const x of [-9, -3, 3, 9]) Z.gem(x, -10.6, 1.6, '#e0508e'); Z.o(-13, 3, 4.6, '#d01f48', 1.2); Z.o(-13, 3, 1.9, '#ffb0c8', 0); },
-      over() { Z.star(-3, 8, 5, 0); Z.s('M-5 4Q-1 8-4 12T-4 20M-6 22L2 24', Z.w.t, 2); for (const [x, y, q] of [[-3, 6, '#e0508e'], [-2, 13, '#3f9ae8'], [-4, 19, '#e0508e']]) Z.gem(x, y, 1.8, q); Z.star(4, 20, 6, 2.4); Z.pauldron(Z.m('sun', 1), '#fff6cc', 1.2); } }],
+    /* half sewn and already worn: chalk, tacking thread, a pincushion for a hat, the cape mended twice */
+    { n: 'Last Fitting', a: ['#f3e6c8', '#3f74b8', '#c8202a'], b: ['#2b3a68', '#f6f6fa', '#d0307e'],
+      back() { skCalaveraBack(c => { c.translate(-7, 2); c.rotate(-0.62); for (const x of [-12.6, 0.6]) { c.lineWidth = 6; c.strokeStyle = Z.ink; c.beginPath(); c.ellipse(x, -19, 5, 7, x < -8 ? -0.35 : 0.35, 0, TAU); c.stroke(); c.lineWidth = 3; c.strokeStyle = '#aab4c0'; c.stroke(); } Z.b(-10, -12, -3, 10, '#aab4c0', 3.4); Z.b(-2, -12, -9, 10, '#aab4c0', 3.4); Z.o(-6, -2, 1.8, '#ffd94a', 0.9); }); },
+      hat() {
+        const h = Z.w.look ? ['#e8a92c', '#b87a14'] : ['#e04a34', '#a82c20'];
+        for (const [x, y, a, b, q] of [[-9, -14, -17, -31, '#ffd24a'], [-3, -15, -5, -34, '#5fc0e8'], [4, -15, 7, -30, '#ffffff'], [10, -14, 19, -26, '#7ad08a']]) { Z.b(x, y, a, b, '#dbe2ea', 1.5, 1.6); Z.o(a, b, 3.1, q, 1.2); }
+        Z.f('M-11-5L-3-5L-4 5Q-9 4-10 1Z', '#1b171c', 0); Z.o(-12.4, 2, 3.2, '#1b171c', 0); Z.f('M-12-3Q-22-7-16-15Q-10-19-4-15Q0-18 5-15Q12-19 18-14Q21-7 12-4Q0-8-12-3Z', h[0], 1.5); Z.s('M-13-5Q-14-12-9-16M-2-7Q-3-12 0-16M9-6Q12-12 9-16', h[1], 1.5); Z.f('M0-17L-7-19L-3-14L-5-11L0-13L5-11L4-15L8-18Z', '#4f9a48', 1);
+        Z.s('M2-3.9L8.4-4.7', Z.ink, 1.5); },
+      over() { const c = Z.c, d = Z.drag, s = Z.fl; c.setLineDash([2.6, 2.4]); Z.s('M-4 1L-3 24M0 2L0.6 25M-6 12L2 12', Z.w.t, 1.4); c.setLineDash([]);
+        Z.tail(-5, -1, -15 - d, 8 + s, -22 - d * 2.4, 25 + s * 2, '#ffd94a', 4.2); Z.tail(5, 0, 9, 13, 7 - d * 0.6, 30 + s, '#ffd94a', 4.2); Z.b(-5, -1, 5, 0, '#ffd94a', 4.2); Z.s('M5.6 8L9.4 7M6.2 13L10 12.4M6.2 18L10 18M5.8 23L9.6 23.4', Z.ink, 1); },
+      arm(q, a, b) {
+        skMatadorCape(b, at => { skMatadorPatch(at, [[0.12, 0.5], [0.5, 0.46], [0.54, 0.68], [0.14, 0.72]], Z.w.look ? '#f0c030' : '#3f74b8', '#fff6dc'); skMatadorPatch(at, [[0.58, 0.18], [0.9, 0.2], [0.86, 0.36], [0.6, 0.34]], '#e8b93a', '#5b2a6e'); });
+        if (b !== Z.pose.mh) return; const x = mix(a.x, b.x, 0.6), y = mix(a.y, b.y, 0.6); for (const [u, v, k] of [[-4, -8, '#ffd24a'], [1, -9.4, '#5fc0e8'], [5, -7, '#ffffff']]) { Z.b(x, y, x + u, y + v, '#dbe2ea', 1, 1.3); Z.o(x + u, y + v, 1.7, k, 0.8); } Z.o(x, y, 4.6, Z.w.look ? '#e8a92c' : '#e04a34', 1.2); } },
+    /* the front row took their hats off and threw them. Somebody threw a hen */
+    { n: 'Hats Off', a: ['#1a7a52', '#f0c850', '#c8202a'], b: ['#f7eedb', '#e0408e', '#d0307e'],
+      hat() {
+        const c = Z.c, b = Z.w.look, sw = Math.sin(Z.now * 0.004), lean = i => { c.translate(-Z.drag * 0.55 + sw * 0.9, 0); c.rotate(-Z.drag * 0.012 + sw * 0.03 * i); };
+        Z.f('M-11-5L-3-5L-4 5Q-9 4-10 1Z', '#1b171c', 0); Z.o(-12.4, 2, 3.2, '#1b171c', 0); Z.s('M2-3.9L8.4-4.7', Z.ink, 1.5);
+        Z.f('M-11.6-4Q-20-7-15-12Q-11-16-5-14Q0-17 5-14Q11-17 16-13Q19-8 11-5Q0-8-11.6-4Z', '#1b171c', 1.2); Z.s('M-10-5.4Q0-9 10-6.4', Z.w.t, 1.8);
+        c.save(); c.translate(0, -15); lean(1); Z.f('M-9-2L-8-10L9-10L10-2Z', b ? '#7a4fb0' : '#8a4a26', 1.4); Z.f('M-23-3Q0-6 23-3Q24 1 21 1Q0 3-21 1Q-24 1-23-3Z', b ? '#7a4fb0' : '#8a4a26', 1.5); Z.s('M-8.6-5Q0-7 9.6-5', b ? '#ffd24a' : '#f4e2b0', 2.6);
+        c.translate(-2, -10); lean(2); Z.f('M9-5Q17-18 25-13Q24-5 12-2Z', b ? '#5fc0e8' : '#ffffff', 1.2); Z.f('M-10 0Q-12-8 0-9Q12-8 11 0Z', b ? '#2f9a8a' : '#3f74b8', 1.4); Z.f('M-15 0Q0-4 16 0Q15 4 0 3Q-14 4-15 0Z', b ? '#2f9a8a' : '#3f74b8', 1.4); Z.s('M-10-2.4Q0-5 11-2.4', '#ffd24a', 2);
+        c.translate(1, -8); lean(3); c.save(); c.translate(1, -6); skMatadorHen(); c.restore(); Z.f('M-18-8Q0-3 18-9Q17-4 11-3Q9 3 0 3Q-9 3-11-2Q-17-3-18-8Z', '#ecca70', 1.5); Z.s('M-13-4.6Q0-0.6 13-5M-8-1Q0 1.4 8-1', '#b98a34', 1.2); c.restore(); },
+      over() { Z.s('M-6 0Q-2 18 6 24', Z.ink, 4.4); Z.s('M-6 0Q-2 18 6 24', '#4f9a48', 2.6); for (const [x, y, q, l] of [[-5, 4, '#d81e44', '#ff8aa4'], [-2.6, 12, '#ffd24a', '#fff3b0'], [1.4, 18.6, '#f07aa8', '#ffd0e0'], [6, 24, '#ffffff', '#f0dcc4']]) skMatadorRose(x, y, 3.8, q, l);
+        const c = Z.c; c.save(); c.translate(-5, 33); c.rotate(-0.5 + Z.fl * 0.02); Z.f('M0 0L-24-5Q-25-14-18-19Q-11-24-3-23Z', Z.w.look ? '#2f9a8a' : '#ffd24a', 1.4); Z.s('M0 0L-23-10M0 0L-19-18M0 0L-11-22', Z.ink, 1.1); Z.s('M-22.6-6Q-23-13-17-17.6Q-11-22-4-21.4', '#ffffff', 2); c.restore(); },
+      arm(q, a, b) { skMatadorCape(b, at => { for (const [u, v, k, l] of [[0.22, 0.42, '#ffd0e0', '#ffffff'], [0.62, 0.3, '#ffd24a', '#fff3b0'], [0.42, 0.7, '#ffffff', '#f0dcc4']]) { const [x, y] = at(u, v); Z.b(x, y, x - 3, y + 9, '#4f9a48', 1.4, 1.4); skMatadorRose(x, y, 3.6, k, l); } }); } },
+    /* the festival bull: a frame of straw and wicker with burning horns, run through the streets at night. His own darts are in its back */
+    { n: 'Fire Bull', a: ['#3a2824', '#ffb52e', '#c8202a'], b: ['#f0ead8', '#4aa0e0', '#d0307e'],
+      aura() { if (!skMatadorFx()) return; Z.glow(0, -104, 62, Z.w.look ? '120,200,255' : '255,180,60', 0.4); Z.rise(9, Z.w.look ? ['#8fd8ff', '#d8f4ff'] : ['#ffb52e', '#ffe08a'], 2, 30, 168); },
+      back() {
+        const F = Z.w.look ? ['#4a9cff', '#e0f8ff'] : ['#ff9a1e', '#fff0a0'], h = Z.w.look ? '#f7f2e4' : '#4a322a', { hip } = Z.pose, rag = Z.ko && Z.p.rag, x = hip.x - 43 - Z.drag * 1.6, y = rag ? Math.min(hip.y - 4, GROUND - 4) : hip.y - 20 + Z.fl * 2;
+        Z.tail(hip.x - 2, hip.y - 3, hip.x - 34, hip.y + (rag ? 0 : 10), x, y, h, 3.4); if (!Z.ko) skMatadorFlame(x, y, 5, F, 4); else Z.o(x, y, 3.6, '#3a2824', 1);
+        skCalaveraBack(() => {
+          for (const [a, b, q] of [[-31, -19, '#ffd24a'], [-35, -6, '#f0509a'], [-34, 7, '#4fc0a0']]) { Z.b(-14, 6, a, b, '#f4ecd8', 2.6); Z.l(-18 + (a + 35) * 0.3, mix(6, b, 0.3), mix(-14, a, 0.86), mix(6, b, 0.86), q, 5); }
+          Z.f('M3-7Q-12-15-21-5Q-27 8-18 22L-5 25Z', h, 1.6); Z.s('M-4-9Q-10 6-6 22M-12-10Q-18 6-13 22M-22 2Q-12 6-2 2M-23 10Q-12 14-2 10', Z.w.look ? '#c8b890' : '#8a5f44', 1.4); }); },
+      hatB() { const F = Z.w.look ? ['#4a9cff', '#e0f8ff'] : ['#ff9a1e', '#fff0a0']; Z.f('M-2-15Q-22-13-27-33Q-16-25-2-24Z', Z.m('bone', 1), 1.5); if (!Z.ko) { Z.glow(-27, -37, 15, Z.w.look ? '120,200,255' : '255,190,70', 0.9); skMatadorFlame(-27, -33, 5, F, 1); } Z.o(-26.6, -32, 3.6, '#3a2824', 1.1); },
+      hat() {
+        const b = Z.w.look, h = b ? '#f7f2e4' : '#4a322a', l = b ? '#c8b890' : '#8a5f44', F = b ? ['#4a9cff', '#e0f8ff'] : ['#ff9a1e', '#fff0a0'];
+        Z.f('M-9-4L-3-5L-4 5L-9 4Z', '#1b171c', 0); Z.s('M2-2.9L8.4-3.7', Z.ink, 1.5);
+        Z.f('M-13 13Q-20-9-10-18Q0-27 12-20L29-11Q33-4 27-1Q20 0 14-4Q4-8-4-5Q-7-1-6 5L-5 13L-9 10Z', h, 1.6); Z.s('M-14-6Q-4-14 10-19M-15 2Q-10-5-5-8M-9-17Q-8-8-13 4M-2-21Q0-13-4-6M6-22Q10-13 8-7M15-18Q18-10 16-4', l, 1.3); Z.f('M-12-9L-24-9L-19-3L-11-3Z', h, 1.3);
+        Z.f('M2-20Q18-20 21-38Q31-20 13-14Z', Z.m('bone', 1), 1.5); if (!Z.ko) { Z.glow(22, -42, 15, b ? '120,200,255' : '255,190,70', 0.9); skMatadorFlame(22, -38, 5, F, 2.4); } Z.o(21.6, -37, 3.6, '#3a2824', 1.1);
+        Z.f('M12-15.4L19-12.6L17-9L11-11Z', '#17131a', 1); if (!Z.ko) Z.o(15, -12.2, 1.6, F[1], 0); Z.o(27.6, -6.6, 1.4, '#17131a', 0); Z.s('M26-1Q30 6 32-2', '#eab52e', 2); Z.f('M-14 8L-19 13L-13 14L-14 19L-8 15L-3 18L-4 11Z', '#e3bf62', 1.1); },
+      over() { Z.s('M-6 3L4 5M-6 9L2 10M-6 15L2 16M-6 21L2 22', Z.w.look ? '#c8b890' : '#8a5f44', 1.4); Z.f('M-8-3L9-2L7 4L4 1L2 6L-1 1L-4 6L-6 1L-9 4Z', '#e3bf62', 1.1); },
+      leg(q, a, b) { Z.guard(a, b, '#e3bf62', Z.w.look ? '#4aa0e0' : '#8a5a2c', 6, 0.2, 0.8); const c = Z.c; c.save(); c.translate(b.x, b.y); c.rotate(Math.atan2(b.y - a.y, b.x - a.x) - Math.PI / 2); Z.f('M-4-6L4-6L8 2L0.6 2L0-1L-1 2L-5 2Z', '#1b171c', 1); c.restore(); } },
+    /* the suit of lights, made of real ones. The only bull he ever met is the one in the sky: it has the moon for horns */
+    { n: 'Suit of Stars', a: ['#1b2766', '#ffe08a', '#c8202a'], b: ['#f6f1ff', '#8a62e8', '#d0307e'],
+      aura() { Z.glow(0, -92, 84, Z.w.look ? '214,190,255' : '130,170,255', 0.55); for (let i = 0; i < 8; i++) Z.star(Math.sin(i * 2.4) * (30 + i % 3 * 9), -24 - i * 17, 4.6, i * 1.7, i % 2 ? '#ffffff' : '#ffe9a0'); },
+      back() { /* a piece of the Milky Way for a scarf */
+        const c = Z.c, { sh } = Z.pose, d = Z.drag, s = Z.fl, b = Z.w.look, x0 = sh.x - 2, y0 = sh.y - 2, low = (Z.ko && Z.p.rag) || Z.p.fall ? GROUND - 16 : 1e9, x1 = x0 - 26 - d * 2, y1 = Math.min(low, y0 - 12 + s * 2), x2 = x0 - 54 - d * 3, y2 = Math.min(low, y0 + 12 + s * 3);
+        for (const [dx, dy, w, col] of [[14, 15, 6, b ? '#d8c8ff' : '#6f9af4'], [0, 0, 9, b ? '#a884f0' : '#3350c0']]) { c.beginPath(); c.moveTo(x0, y0 - 3); c.quadraticCurveTo(x1 + dx * 0.5, y1 + dy - w, x2 + dx - w * 0.7, y2 + dy - w * 0.8); c.lineTo(x2 + dx + 6, y2 + dy - 3); c.lineTo(x2 + dx + w * 0.6, y2 + dy + w * 0.8); c.quadraticCurveTo(x1 + dx * 0.5 + 3, y1 + dy + w, x0, y0 + 4); c.closePath(); c.fillStyle = col; c.fill(); c.strokeStyle = Z.ink; c.lineWidth = 1.5; c.stroke(); }
+        for (let i = 1; i < 14; i++) { const q = 0.16 + i / 18, u = 1 - q; Z.o(u * u * x0 + 2 * u * q * x1 + q * q * x2, u * u * y0 + 2 * u * q * y1 + q * q * y2 + Math.sin(i * 2.6) * 6 * q, i % 4 ? 0.9 : 1.8, i % 3 ? '#ffffff' : '#ffe9a0', 0); } },
+      hatB() { const b = Z.w.look, s = Math.sin(Z.now * 0.002) * 1.5;
+        Z.glow(0, -38, 34, b ? '220,200,255' : '255,230,150', Z.ko ? 0.3 : 0.9); Z.f('M-27-49Q-41-5 0-4Q41-5 27-49Q28-18 0-17Q-28-18-27-49Z', b ? '#e9e0ff' : '#ffe9a0', 1.7); Z.s('M-28-36Q-30-10-4-8', '#ffffff', 2.2); Z.s('M30-33Q29-12 7-8.4', b ? '#b49cf0' : '#e8b440', 2); Z.o(-22, -18, 2, b ? '#cbb8f4' : '#f4cc62', 0); Z.o(21, -20, 2.6, b ? '#cbb8f4' : '#f4cc62', 0);
+        const c = Z.c, y = -16 - Z.drag * 1.5 + s * 2; c.strokeStyle = b ? '#8a62e8' : '#e8b440'; c.lineWidth = 1.3; c.beginPath(); c.moveTo(-27, -48); c.quadraticCurveTo(-Z.drag * 2, y, 27, -48); c.stroke(); /* hung with lights, the way they do it for a fair */
+        for (let i = 1; i < 6; i++) { const q = i / 6, u = 1 - q, X = -27 * u * u - Z.drag * 4 * u * q + 27 * q * q, Y = -48 * (u * u + q * q) + 2 * u * q * y + 3; Z.glow(X, Y, 10, b ? '220,200,255' : '255,230,140', Z.ko ? 0 : 0.8); Z.o(X, Y, 3, i % 2 ? '#ffffff' : b ? '#d8b8ff' : '#ffd548', 1.1); if (!Z.ko) Z.star(X, Y, 8, i * 1.3, '#ffffff'); } },
+      hat() { const b = Z.w.look; Z.f('M-11-5L-3-5L-4 5Q-9 4-10 1Z', '#1b171c', 0); Z.o(-12.4, 2, 3.2, '#1b171c', 0); Z.s('M2-3.9L8.4-4.7', Z.ink, 1.5);
+        Z.f('M-12-3.6Q-21-7-16-13Q-11-17-5-14.4Q0-17 5-14.4Q11-18 16.4-13.4Q20-8 11.6-5Q0-8-12-3.6Z', b ? '#5a3fb8' : '#1b2766', 1.5); Z.s('M-11-5Q0-9 11-6', Z.w.look ? '#e9e0ff' : '#ffe08a', 2); for (const [x, y] of [[-12, -10.6], [-6, -12], [5, -11.6], [12, -11]]) Z.o(x, y, 1.2, '#ffffff', 0); },
+      over() { Z.s('M-4 4L0 9L-4 15L1 21', Z.w.t, 1.1); for (const [x, y] of [[-4, 4], [0, 9], [-4, 15], [1, 21]]) Z.o(x, y, 1.7, Z.w.look ? '#8a62e8' : '#ffffff', 0); Z.star(-1, 12, 6, 1); },
+      arm(q, a, b) {
+        skMatadorCape(b, at => { /* Taurus, in gold thread */
+          const c = Z.c, S = [[0.14, 0.2], [0.13, 0.4], [0.35, 0.5], [0.5, 0.8], [0.65, 0.5], [0.87, 0.4], [0.86, 0.2]].map(([u, v]) => at(u, v)); c.strokeStyle = '#ffe9a0'; c.lineWidth = 1.5; c.beginPath(); for (const [x, y] of S) c.lineTo(x, y); c.stroke();
+          S.forEach(([x, y], i) => { Z.o(x, y, i === 3 ? 2.4 : 1.7, '#fffbe0', 0); Z.star(x, y, 5.4, i * 1.9); }); });
+        if (b !== Z.pose.mh) return; const c = Z.c, { sh } = Z.pose; c.save(); c.translate(mix(sh.x, a.x, 0.16), mix(sh.y, a.y, 0.16) + 3); Z.f('M0-9L2.2-3L9-4L4.4 1L8 7L1.4 5L-2 11L-3.4 4.4L-10 4L-5 0L-8-6L-2.2-3.4Z', Z.w.look ? '#e9e0ff' : '#ffe08a', 1.3); Z.o(-0.4, 0.8, 2.2, '#ffffff', 0); c.restore(); },
+      leg(q, a, b) { Z.guard(a, b, Z.w.m, Z.w.t, 5.4, 0.12, 0.84); Z.o(mix(a.x, b.x, 0.4), mix(a.y, b.y, 0.4), 1.2, Z.w.look ? '#8a62e8' : '#ffffff', 0); Z.o(mix(a.x, b.x, 0.6), mix(a.y, b.y, 0.6), 0.9, Z.w.look ? '#8a62e8' : '#ffffff', 0); } }],
   calavera: [null,
-    { n: 'Music Man', a: ['#22242c', '#dbe2ea', '#d8402f'], b: ['#f4ead6', '#8a4fc0', '#2a8f8a'],
-      hat() { paintSkull(Z.c, Z.ink, Z.w.t === '#dbe2ea' ? '#d8402f' : Z.w.t, Z.ko); Z.f('M-8-7Q-6-27 1-27Q8-27 9-9Z', Z.w.m, 1.4); Z.f('M-27-15Q-20-3 0-5Q20-7 27-19Q27-7 14-3Q-16 4-27-15Z', Z.w.m, 1.5); Z.s('M-25-12Q-16-1 0-2Q18-4 25-14', Z.w.t, 2); Z.s('M-7-10Q0-8 8-12', Z.w.x, 3); Z.s('M-2-22L0-15L3-22', Z.w.t, 1.6); },
-      over() { Z.f('M1 0L7-1L8 6L5 4L3 7Z', Z.w.x, 1.1); for (const y of [9, 14, 19]) Z.o(2.4, y, 1.5, Z.w.t, 0.7); } },
-    { n: 'Jaguar', a: ['#c8782a', '#ffd24a', '#1f8a80'], b: ['#f6f0e4', '#7a4fb0', '#7a4fb0'],
-      back() { Z.cloak(Z.w.look ? '#f1ecf6' : '#e8a43c', Z.w.look ? '#b8a8cc' : '#a8641c', { len: 52, cut: 1, dots: '#2f1c14', many: 1, r: 2, wide: 12, flare: 14 }); },
-      hat() { paintSkull(Z.c, Z.ink, Z.w.t, Z.ko); const a = Z.w.look ? '#f1ecf6' : '#eba43c'; Z.f('M-14 10Q-19-6-12-14Q-15-23-7-20L-2-17L4-18Q9-24 11-16L20-12L23-7L18-5L7-7Q-5-7-6 4L-8 11Z', a, 1.5); for (const [x, y] of [[-11, -4], [-8, -12], [-12, 4], [-1, -12], [4, -14]]) Z.o(x, y, 1.6, '#2f1c14', 0); Z.o(12, -12, 1.5, '#35c880', 0.8); Z.o(21, -8.6, 1.9, Z.ink, 0); Z.f('M9-6.6L11-1.6L13-6.4L16-2L18-5.6Z', '#fff', 0.9); Z.f('M-5 9L9 9L8 14L-3 14Z', a, 1.2); Z.f('M1 9.4L3 6L5 9.4L7 6.6L8.4 9.4Z', '#fff', 0.7); },
-      over() { Z.s('M-7 1Q0 11 7 1', Z.ink, 4.4); Z.s('M-7 1Q0 11 7 1', Z.w.x, 2.6); for (const [x, y] of [[-4, 5], [0, 7], [4, 5]]) Z.f(`M${x - 1.6} ${y}L${x} ${y + 5}L${x + 1.6} ${y}Z`, '#fff', 0.8); } },
-    { n: 'Eagle', a: ['#2a5fa8', '#f4c040', '#f4efe2'], b: ['#fbf4e4', '#9a5ae0', '#7a3fc0'],
-      back() { const c = Z.c, { sh, hip } = Z.pose; c.save(); c.translate(sh.x, sh.y); c.rotate(Math.atan2(sh.x - hip.x, hip.y - sh.y)); Z.wing(6, 48, Z.w.look ? ['#f4efe2', '#9a5ae0'] : ['#7a4a26', '#f4efe2'], -2.5, -4.1, 6, -3, 6); c.restore(); },
-      hatB() { for (const [a, b] of [[-26, -18], [-24, -28], [-16, -35]]) Z.f(`M-4-8Q${a + 4} ${b - 4} ${a} ${b}Q${a + 8} ${b + 10}-8-2Z`, Z.w.look ? '#c8a4f0' : '#d8402f', 1.2); },
-      hat() { paintSkull(Z.c, Z.ink, Z.w.t, Z.ko); Z.f('M-13 8Q-17-12-2-18Q10-20 17-12L27-8Q28-1 23 2Q24-4 17-5L6-7Q-5-6-6 5L-8 10Z', '#f7f3e8', 1.5); Z.f('M15-12L27-8Q28-1 23 2Q24-4 15-5Z', Z.m('gold', 1), 1.3); Z.o(10, -11.4, 2.3, '#ffd548', 0.9); Z.o(10.6, -11.4, 1.1, '#17131a', 0); Z.s('M-10-2L-12 6M-8-8L-11-3M-3-12L-7-9', '#a89c88', 1.4); Z.f('M-5 9L11 8L8 14L-3 14Z', Z.m('gold', 1), 1.2); },
-      over() { Z.strips(17, Z.w.m, Z.w.t); skScales(Z.w.m, Z.w.t); Z.belt(Z.w.x, '#35c8b8'); Z.f('M-10-3Q0-7 9-3Q9 8 0 10Q-10 8-10-3Z', Z.m('gold', 1), 1.3); Z.gem(0.6, 3.4, 2.8, '#35c8b8'); }, arm: skArm('gold', '#35c8b8'), leg: skLeg('gold', '#35c8b8') },
-    { n: 'Feather King', a: ['#127a70', '#ffd24a', '#e0407e'], b: ['#fffaf0', '#a35cf0', '#a35cf0'],
-      aura() { Z.glow(0, -72, 82, '255,176,60', 0.55); Z.rise(13, ['#ffb030', '#ffd24a', '#ff8a30'], 3, 34, 150); },
-      back() { Z.cloak(Z.w.look ? '#7a3fc8' : '#e0407e', 'rgba(0,0,0,0.25)', { len: 62, cut: 1, hem: '#ffd24a', hemW: 5, dots: '#ffd24a', r: 2.4, wide: 15, flare: 18 }); },
-      hatB() {
-        const c = Z.c, cols = Z.w.look ? ['#a35cf0', '#e0c8ff', '#7a3fc8'] : ['#1fae7a', '#37d49a', '#1590a0'], sw = Math.sin(Z.now * 0.004) * 0.03 - Z.drag * 0.012;
-        for (let i = 0; i < 11; i++) { const a = -3.5 + i * 0.28 + sw, l = 34 + 12 * Math.sin(i / 10 * Math.PI); c.save(); c.rotate(a); Z.f(`M8-2Q${l - 8}-7 ${l} 0Q${l - 8} 7 8 2Z`.replace(/(\d+\.\d{2})\d+/g, '$1'), cols[i % 3], 1.2); Z.o(l - 6, 0, 2.5, '#ffd24a', 0.8); Z.o(l - 6, 0, 1.1, '#d8402f', 0); c.restore(); }
-      },
-      hat() { paintSkull(Z.c, Z.ink, Z.w.look ? '#a35cf0' : '#f39a1e', Z.ko); Z.f('M-13 2Q-15-12-8-14L-4-18L0-14L4-19L8-14Q13-12 13-5Q0-10-8-5L-9 4Z', Z.m('sun', 1), 1.5); for (const [x, y, q] of [[-8, -8, '#35c8b8'], [0, -11, '#e0407e'], [8, -9, '#35c8b8']]) Z.gem(x, y, 2.3, q); Z.o(-10, 5, 4, Z.m('gold', 1), 1.1); Z.gem(-10, 5, 1.9, '#35c8b8'); },
-      over() { Z.strips(18, Z.w.m, '#ffd24a'); skScales(Z.m('gold', 1), '#127a70'); Z.belt(Z.w.x, '#35c8b8'); Z.f('M-12-3Q0-8 11-3Q12 12 0 15Q-13 12-12-3Z', Z.m('sun', 1), 1.4); Z.s('M-9 1Q0 13 8 1', '#35c8b8', 3); Z.o(0, 4, 3.6, '#fffdf6', 1); Z.o(-1.2, 3.4, 0.9, '#17131a', 0); Z.o(1.3, 3.4, 0.9, '#17131a', 0); }, arm: skArm('gold', '#e0407e'), leg: skLeg('gold', '#e0407e') }],
+    /* supper goes to the table the old way: on his head, lid rattling. He has the tablecloth on already */
+    { n: 'Supper Time', a: ['#1f7f7a', '#e0402e', '#f7eed8'], b: ['#e88a24', '#ffd24a', '#35408f'],
+      hat() {
+        const c = Z.c, b = Z.w.look, s = Math.sin(Z.now * 0.004), hop = Z.ko ? 0 : Math.abs(Math.sin(Z.now * 0.012)) * 2.4, p = b ? '#3f78b8' : '#c8643a', d = b ? '#f7eed8' : '#ffd98a';
+        paintSkull(c, Z.ink, b ? '#35408f' : '#e0402e', Z.ko); flowerCrown(c, MARIGOLD, Z.ink, '#1b171c');
+        c.save(); c.translate(-Z.drag * 0.4, -14); c.rotate(s * 0.03 - Z.drag * 0.014); c.scale(0.86, 0.86);
+        if (skMatadorFx() && !Z.ko) { const a = c.globalAlpha; for (let i = 0; i < 3; i++) { const q = (Z.now * 0.0006 + i / 3) % 1; c.globalAlpha = a * 0.8 * Math.sin(q * Math.PI); const x = -10 + i * 8 - Z.drag * q * 2, y = -32 - q * 10; c.strokeStyle = '#ffffff'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(x, y); c.bezierCurveTo(x - 5, y - 5, x + 5, y - 8, x, y - 13); c.stroke(); } c.globalAlpha = a; }
+        Z.b(10, -20, 22, -36, '#b98a50', 2.6); Z.o(23, -37, 2.6, '#b98a50', 1); for (const x of ['M-17-14Q-26-15-24-8Q-21-4-16-7', 'M18-14Q27-15 25-8Q22-4 17-7']) { Z.s(x, Z.ink, 5); Z.s(x, p, 2.8); }
+        Z.f('M-10 0Q-25-12-14-23L15-23Q26-12 11 0Q0 3-10 0Z', p, 1.6); Z.s('M-18-13L-13-9L-8-13L-3-9L2-13L7-9L12-13L17-10', d, 2); Z.s('M-13-19L14-19', d, 1.4);
+        c.translate(0, -23 - hop); c.rotate(Math.sin(Z.now * 0.012) * 0.05); Z.f('M-16 0Q-14-8 0-9Q15-8 17 0Q0 3-16 0Z', p, 1.5); Z.o(0.4, -10, 2.8, d, 1.2); c.restore(); },
+      over() { /* the runner off the long table, one stripe, torn at the end */
+        const c = Z.c, d = Z.drag, s = Z.fl, x = -20 - d * 1.7; c.beginPath(); c.moveTo(-5, -3); c.lineTo(6, -2); c.quadraticCurveTo(12, 12, 13 - d * 0.4, 27 + s * 0.5); for (let i = 1; i < 8; i++) c.lineTo(mix(13 - d * 0.4, x, i / 8), mix(28, 29 - d, i / 8) + (i % 2 ? 4 : -1) + s * 0.6 * i / 8); c.lineTo(x, 28 - d + s); c.quadraticCurveTo(-13 - d * 0.5, 8, -5, -3); c.closePath(); c.fillStyle = Z.w.x; c.fill(); c.strokeStyle = Z.ink; c.lineWidth = 1.5; c.stroke();
+        c.save(); c.clip(); Z.tail(16, 17, 0, 23, x - 4, 17 - d + s, Z.w.t, 4.4); Z.s('M2 0L4 28M-4 2L-8 28', 'rgba(60,40,40,0.25)', 1.3); c.restore(); } },
+    /* dressed as the one thing at a party that everybody hits. Hit him, and sweets fall out */
+    { n: 'Piñata', a: ['#f0408a', '#ffd24a', '#ff8a2a'], b: ['#3f7fe0', '#ffffff', '#7a4fd0'],
+      back() {
+        if (!(Z.ko || Z.p.st === ST.HIT) || !skMatadorFx()) return;
+        const { hip } = Z.pose, C = ['#ff6aa0', '#ffb52e', '#5fd08a', '#7ab8ff'];
+        for (let i = 0; i < 9; i++) { if (Z.ko && Z.p.rag && hip.y > GROUND - 22) { skCalaveraSweet(hip.x + Math.sin(i * 2.4) * (24 + i * 5), GROUND + 2 + i % 3 * 4, i * 1.3, C[i % 4]); continue; } const q = (Z.now * 0.0016 + i / 9) % 1; skCalaveraSweet(hip.x + Math.sin(i * 2.4) * 46 * q, hip.y - 12 - Math.sin(q * 2.6) * 30 + q * q * 48, q * 9 + i, C[i % 4]); } },
+      hatB() { const c = Z.c, C = skCalaveraPaper(), s = Math.sin(Z.now * 0.005);
+        [-3.5, -2.75, -2, -1.25, -0.5].forEach((a, i) => { a += s * 0.02 * (i - 2); const x = Math.cos(a) * 38, y = Math.sin(a) * 38 - 2, k = -Z.drag * 1.2 + s * 1.6; for (const [e, q] of [[-2.6, 2], [0, 3], [2.6, 1]]) Z.tail(x, y, x + e + k * 0.5, y + 7, x + e * 1.5 + k, y + 13, C[(i + q) % 4], 1.8);
+          c.save(); c.translate(0, -2); c.rotate(a); Z.f('M6-9.6L38 0L6 9.6Z', C[i % 4], 1.5); Z.f('M14-7L20-5.4L20 5.4L14 7Z', C[(i + 1) % 4], 0); Z.f('M26-3.4L31-2L31 2L26 3.4Z', C[(i + 2) % 4], 0); Z.s('M6-9.6L38 0L6 9.6', Z.ink, 1.5); Z.o(38, 0, 2.6, C[(i + 1) % 4], 1); c.restore(); }); },
+      hat() { const C = skCalaveraPaper(); paintSkull(Z.c, Z.ink, C[0], Z.ko); Z.f('M-12 9L-15 6L-12 4L-16 0L-13-2L-16-7L-12-8L-12-13L-7-12L-4-17L0-13L5-16L7-12L12-12L11-7L14-4L11-4Q4-9-3-7Q-8-4-7 5Z', C[1], 1.4); Z.f('M-11 5L-12-2L-10-8L-5-11L1-12L7-10L10-6Q4-9-3-7.6Q-8-5-7.4 4Z', C[0], 1); },
+      over() { const C = skCalaveraPaper(); ['M-9 26L9 26L12 43L8 39L5 44L1 39L-2 44L-5 39L-9 44L-12 40Z', 'M-8 18L8 18L10 31L6 28L3 32L0 28L-3 32L-6 28L-10 31Z', 'M-7 9L7 9L9 22L5 19L2 23L-1 19L-4 23L-9 21Z', 'M-6-2L6-2L9 13L5 10L2 14L-1 10L-4 14L-9 12Z'].forEach((d, i) => Z.f(d, C[(i + 1) % 4], 1.2)); },
+      arm(q, a, b) { const C = skCalaveraPaper(); skCalaveraFringe(a, b, C, 4.6, 0, 0.72); if (b === Z.pose.mh) skCalaveraFringe(Z.pose.sh, a, [C[2], C[0], C[1]], 5.6, 0.06, 0.92); },
+      leg(q, a, b) { const C = skCalaveraPaper(); skCalaveraFringe(a, b, [C[1], C[0], C[3]], 5, 0.04, 0.8); } },
+    /* the orange butterflies come home to Mexico on the Day of the Dead. People say they are the souls */
+    { n: 'Monarch', a: ['#241a20', '#ff9a24', '#fff6e0'], b: ['#eef6fa', '#6a5ad0', '#8fd0ec'],
+      aura() { if (!skMatadorFx()) return; const C = Z.w.look ? ['#a8e0f8'] : ['#ff9a24']; for (let i = 0; i < 4; i++) { const t = Z.now * 0.0007 + i * 1.6; skCalaveraFly(Math.sin(t) * (36 + i * 5), -40 - i * 32 + Math.sin(t * 2.3) * 12, 0.62, C, i); } },
+      back() { const k = Z.ko ? 0.45 : Z.p.st === ST.DASH ? 0.7 : 0.9 + 0.14 * Math.sin(Z.now * (Z.p.g ? 0.003 : 0.02)), b = Z.w.look;
+        skCalaveraBack(c => { c.save(); c.translate(1, -3); c.rotate(0.3); c.scale(k * 0.92, 0.96); skCalaveraWing(b ? ['#7aa8d8', '#4a3f9a'] : ['#c8621a', '#241a20'], '#ffffff'); c.restore(); c.scale(k, 1); skCalaveraWing(b ? ['#c8ecfa', '#5a4ab8'] : ['#ff9a24', '#241a20'], '#ffffff'); }); },
+      hatB() { const s = Math.sin(Z.now * 0.005) * 2 - Z.drag * 0.6; for (const [x, y] of [[21, -32], [8, -37]]) { Z.tail(2, -10, x * 0.4 + 2, -30, x + s, y, Z.w.look ? '#5a4ab8' : '#3a2824', 1.8); Z.o(x + s, y, 3, Z.w.look ? '#8fd0ec' : '#ff9a24', 1.1); } },
+      hat() { const b = Z.w.look, q = b ? '#5a4ab8' : '#241a20'; paintSkull(Z.c, Z.ink, b ? '#6a5ad0' : '#ff9a24', Z.ko); Z.f('M-9 9Q-18-2-13-11Q-4-20 8-15Q14-11 12-4Q8-6 5-9Q2-5-2-8Q-5-3-7-3Q-5 3-9 9Z', q, 1.4); for (const [x, y] of [[-11, -2], [-11, -8], [-6, -13], [0, -14.4], [6, -13]]) Z.o(x, y, 1.3, '#ffffff', 0); drawMarigold(Z.c, -10, 1, 4.6, b ? '#a35cf0' : MARIGOLD, Z.ink); },
+      over() { const b = Z.w.look; Z.plate(b ? '#5a4ab8' : '#241a20'); Z.s('M-6 12Q0 15 6 12M-6.6 19Q0 22 6.4 19M-6 26Q0 29 6 26', b ? '#c8ecfa' : '#ff9a24', 2.6); Z.fur(b ? '#ffffff' : '#fff6e0', b ? '#a8b8e0' : '#c8a878'); Z.belt(Z.w.x, '#35c8b8'); } },
+    /* he lays a place for all his dead. This time they came to him, and one plate is his */
+    { n: 'Walking Altar', a: ['#4a2068', '#f39a1e', '#e0407e'], b: ['#fffaf0', '#9a5ae0', '#35a8c0'],
+      aura() { Z.glow(-8, -92, 88, Z.w.look ? '180,190,255' : '255,186,70', 0.55); if (!skMatadorFx()) return; const c = Z.c, a = c.globalAlpha; for (let i = 0; i < 12; i++) { const q = (Z.now * 0.00032 + i * 0.381) % 1; c.globalAlpha = a * Math.min(1, q * 6, (1 - q) * 3); c.save(); c.translate(Math.sin(i * 2.4 + q * 5) * (24 + i % 3 * 10), -q * 150); c.rotate(i + q * 7); c.beginPath(); c.ellipse(0, 0, 3.8, 2.1, 0, 0, TAU); c.fillStyle = Z.w.look ? (i % 3 ? '#a87af0' : '#e0d0ff') : i % 3 ? '#f39a1e' : '#ffd24a'; c.fill(); c.restore(); } c.globalAlpha = a; },
+      back() {
+        const b = Z.w.look, F = b ? ['#5f9aff', '#f0faff'] : ['#ffa01f', '#fff6c0'], bob = i => Math.sin(Z.now * 0.0026 + i * 2) * 2.4;
+        skCalaveraBack(c => {
+          if (Z.ko) c.scale(0.7, 0.8);
+          for (const [col, w] of [[Z.ink, 5], ['#8a5a30', 2.8]]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.ellipse(-6, -24, 40, 42, 0, -3.9, 0.12); c.stroke(); }
+          /* three steps with a cut paper cloth on each */
+          [[-18, -10, 16], [-31, 4, 16], [-44, 18, 18]].forEach(([x, y, h], i) => { c.beginPath(); c.rect(x, y, -x - 3, h); c.fillStyle = [b ? '#35a8c0' : '#e0407e', b ? '#ffffff' : '#ffd24a', b ? '#7a4fd0' : '#2a9f98'][i]; c.fill(); c.strokeStyle = Z.ink; c.lineWidth = 1.4; c.stroke(); for (let u = x + 5; u < -6; u += 8) Z.o(u, y + 8, 2, 'rgba(30,16,40,0.55)', 0); Z.b(x - 2, y, -3, y, '#8a5a30', 2.4); });
+          for (const [x, y, i] of [[-40, 17, 0], [-27, 3, 1]]) { Z.b(x, y, x, y - 8, '#fff6dc', 4); if (!Z.ko) { Z.glow(x, y - 13, 12, b ? '170,210,255' : '255,200,80', 0.9); skMatadorFlame(x, y - 10, 2.8, F, i * 2); } }
+          c.drawImage(skCalaveraArch(), -54, -74, 96, 72);
+          skCalaveraKin(-35, -54 + bob(0), 0.95, 1, Z.ko); skCalaveraKin(22, -58 + bob(1), 0.85, 2, Z.ko); skCalaveraKin(-46, -24 + bob(2), 0.9, 0, Z.ko); }); },
+      hatB() { const b = Z.w.look; Z.o(0, -3, 21, '#fffdf6', 1.6); const c = Z.c; c.strokeStyle = b ? '#9a5ae0' : '#2f6fa8'; c.lineWidth = 2.6; c.beginPath(); c.arc(0, -3, 17.4, 0, TAU); c.stroke(); },
+      hat() { const b = Z.w.look; paintSkull(Z.c, Z.ink, b ? '#9a5ae0' : '#f39a1e', Z.ko); flowerCrown(Z.c, b ? '#a35cf0' : MARIGOLD, Z.ink, '#1b171c'); },
+      over() { const b = Z.w.look; Z.strips(18, b ? '#9a5ae0' : '#e0407e', '#ffd24a'); Z.f('M-10-3Q0-7 10-3L12 8L9 6L7 12L4 8L1 14L-2 8L-5 12L-8 6L-12 8Z', b ? '#35a8c0' : '#ffd24a', 1.3); for (const [x, y] of [[-6, 2], [0, 4], [6, 2]]) Z.o(x, y, 1.6, b ? '#fffaf0' : '#4a2068', 0); Z.belt('#ffd24a', '#35c8b8'); }, arm: skArm('gold', '#e0407e'), leg: skLeg('gold', '#35c8b8') }],
 };
 
 /* ----------------------------- what script.js calls ----------------------------- */
