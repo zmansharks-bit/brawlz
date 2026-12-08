@@ -22295,14 +22295,10 @@ const SAGA = {
     ],
   },
   caocao: {
-    title: 'Glory of the Legion',
-    intro: [
-      'Once in a generation, the Arena of Nations opens its gates. For three games in a row, the Golden Laurel has not left Rome.',
-      'The Centurion has held it every time. This year the whole world has come to take it away, and the Centurion intends to send the whole world home.',
-    ],
+    title: 'Glory of the Legion', /* opened and closed by the films in story/caocao.js */
     fights: [
       { foe: 'huangzhong', name: 'The First Challenger', arena: 'dusk',
-        pre: [['', 'By ancient custom, the champion fights first. David of Judea, the youngest name on the list, picks a stone out of the Centurion\'s own sand and says thank you.'],
+        pre: [['', 'By ancient custom, the champion of the last three games fights first. David of Judea, the youngest name on the list, picks a stone out of the Centurion\'s own sand and says thank you.'],
           ['huangzhong', 'They say you have never taken a step back. My friend Goliath used to say that too.'],
           ['caocao', 'I am not your friend Goliath. Begin.']],
         post: [['caocao', 'Good arm, shepherd. But Rome does not tip over so easily.']] },
@@ -22322,19 +22318,14 @@ const SAGA = {
           ['caocao', '…I understood perhaps half of that. Defend yourself.']],
         post: [['caocao', 'Whatever land made you, it makes them hard. Find a map and show me.']] },
       { foe: 'drunkfei', name: 'The Thorn',
-        pre: [['', 'The semi-final. Every games, the Reveler of Greece turns up uninvited, insults Rome\'s poetry, and somehow reaches the late rounds.'],
-          ['drunkfei', 'Centurion! Still copying our statues? I brought you a real one. It is me.'],
-          ['caocao', 'Three games I have endured you. There will not be a fourth.']],
-        post: [['drunkfei', 'Same time next generation? …No? I will come anyway.']] },
+        pre: [['drunkfei', 'There you are, helmet straight. Shall we do the part where you lose your temper?'],
+          ['caocao', 'You knew. Three games, and you let me count them. Defend yourself.']],
+        post: [['drunkfei', 'Same time tomorrow? …No? I will come anyway.']] },
       { foe: 'guanyu', name: 'The Wall',
         pre: [['', 'The final. The Centurion\'s legions marched across the whole world and were stopped in one place: the Highlands. The one who stopped them stands across the sand, leaning on a claymore.'],
-          ['guanyu', 'Ye came all that way, took one look at us, and built a wall.'],
-          ['caocao', 'I laid some of those stones myself. I have had ten years to think about what I should have done instead.']],
-        post: [['guanyu', '…Aye. That\'s what ye should have done. The Laurel\'s yours. The glen\'s still ours.']] },
-    ],
-    end: [
-      'For the fourth time, the Golden Laurel stays in Rome. The crowd chants one name until the torches burn out.',
-      'The Centurion hangs the Laurel in the barracks, not the palace. It belongs, the Centurion says, to the legion.',
+          ['guanyu', 'Ye built a wall to keep us out. Ye stand in this ring like another one. What are ye guarding, man?'],
+          ['caocao', 'I have an order. I have kept it for a very long time. I no longer remember who gave it.']],
+        post: [['guanyu', '…Aye. The Laurel\'s yours. The glen\'s still ours. Now go and find out what it was for.']] },
     ],
   },
   zhaoyun: {
