@@ -8043,6 +8043,305 @@ PLACE_FIN.canada = northReach({ name: 'Fresh Ice', stay: 1, len: 184, ext: 200, 
 /* --- places C: japan, greece, scotland --- */
 
 /* --- places D: switzerland, england, spain, mexico --- */
+/* The round is won a moment after the blow in these four, so the banner does not cover it.
+ * A fist that closes round a prop, drawn over it */
+const swissFist = (c, h) => blob(c, h.x, h.y, 4.4, 5, INK, 0);
+const SWISS = { x: 94, top: -62, r: 40, cheese: '#f4c64c', dark: '#dda22c' };
+/* what is left after the bath: a point in the ribs goes at x, y. arms: 0 hanging, 1 up and out over the rim */
+function swissBones(c, x, y, rot, k, arms, t) {
+  const bone = (pts, w = 3.4) => { for (const [d, col] of [[2.8, INK], [0, '#f7efd8']]) { c.strokeStyle = col; c.lineWidth = w + d; c.beginPath(); pts.forEach(q => c.lineTo(q[0], q[1])); c.stroke(); } };
+  at(c, x, y, rot, () => {
+    c.scale(k, k);
+    const sw = Math.sin(t * 0.35) * 2 * (1 - arms);
+    for (const d of [-1, 1]) {
+      bone([[d * 4, 24], [d * 7 + sw, 45], [d * 6 + sw * 2, 66]]); bone([[d * 6 + sw * 2, 67], [d * 6 + 7 * d + sw * 2, 68]], 3);
+      bone(arms ? [[d * 9, -16], [d * 27, -14], [d * 41, -3], [d * 43, 5]] : [[d * 9, -16], [d * 15 + sw, 1], [d * 13 + sw * 2, 19]]);
+    }
+    bone([[0, -20], [0, 23]], 4); bone([[-8, 22], [8, 22]], 5); bone([[-10, -17], [10, -17]], 3);
+    for (const [q, w] of [[-10, 11], [-3, 11], [4, 9]]) bone([[-w, q - 2], [0, q + 1.5], [w, q - 2]], 2.4);
+    medSkull(c, 0, -34, Math.sin(t * 0.3) * 0.08 * (1 - arms) + 0.06);
+    /* the cheese that came along */
+    c.fillStyle = SWISS.cheese; c.strokeStyle = INK; c.lineWidth = 1.3;
+    c.beginPath(); c.moveTo(-10, -38); c.bezierCurveTo(-10, -50, 11, -50, 11, -38); c.lineTo(9, -33); c.lineTo(7, -39); c.lineTo(2, -39); c.lineTo(0, -35); c.lineTo(-3, -40); c.lineTo(-7, -38); c.lineTo(-8, -28); c.closePath(); c.fill(); c.stroke();
+    for (const [px, py, l] of [[-9, -17, 11], [8, -17, 8], [4, 5, 10], [-6, 22, 9]]) { c.beginPath(); c.moveTo(px - 4, py - 2); c.quadraticCurveTo(px, py - 5, px + 4, py - 2); c.quadraticCurveTo(px + 2, py + 2, px + 1.6, py + l); c.arc(px, py + l, 1.6, 0, Math.PI); c.quadraticCurveTo(px - 2, py + 2, px - 4, py - 2); c.fill(); c.stroke(); }
+  });
+}
+function swissPot(c, t) {
+  const { x, top, r } = SWISS;
+  for (const d of [-1, 1]) { strokeLine(c, x + d * 22, -22, x + d * 31, 2, INK, 6); strokeLine(c, x + d * 22, -22, x + d * 31, 1, '#5d5a58', 2.8); }
+  strokeLine(c, x - 27, -8, x + 27, -8, INK, 4);
+  /* the burner */
+  shape(c, [[x - 10, 2], [x + 10, 2], [x + 8, -7], [x - 8, -7]], '#c98f3a', 1.6);
+  const f = Math.sin(t * 1.1) * 2; shape(c, [[x - 6, -8], [x - 3 + f * 0.4, -18 - f], [x, -13], [x + 4 - f * 0.4, -19 + f], [x + 6, -8]], '#f08a24', 1.2);
+  /* red outside, a white cross, a shine */
+  c.beginPath(); c.moveTo(x - r, top); c.bezierCurveTo(x - r - 5, -20, x - 20, -19, x, -19); c.bezierCurveTo(x + 20, -19, x + r + 5, -20, x + r, top); c.closePath(); c.fillStyle = '#c8342c'; c.fill(); c.strokeStyle = INK; c.lineWidth = 2.6; c.stroke();
+  c.fillStyle = '#fff6e4'; c.fillRect(x - 3.2, -46, 6.4, 19); c.fillRect(x - 9.5, -39.7, 19, 6.4);
+  strokeLine(c, x - r + 6, top + 17, x - r + 12, top + 31, 'rgba(255,255,255,0.4)', 3);
+  blob(c, x, top, r + 2, 9, '#a3271f', 2.4); blob(c, x, top + 1, r - 4, 6.4, SWISS.cheese, 1.2);
+}
+/* a tomato or a cabbage in the air, and what it leaves on a face or a stone */
+function englandVeg(c, kind, x, y, rot) {
+  at(c, x, y, rot, () => {
+    if (kind) { blob(c, 0, 0, 11, 10, '#8fb65a', 1.8); c.strokeStyle = '#dcebb0'; c.lineWidth = 1.5; for (const d of [-6, 0, 6]) { c.beginPath(); c.moveTo(0, 9); c.quadraticCurveTo(d * 1.5, 0, d, -8); c.stroke(); } return; }
+    blob(c, 0, 0, 8, 7.2, '#d8392b', 1.8); blob(c, -2.6, -2.6, 2, 1.5, '#f6a08e', 0); shape(c, [[-4, -7], [0, -5], [4, -7], [1, -9], [0, -11], [-1, -9]], '#4f7d3a', 1);
+  });
+}
+function englandSplat(c, x, y, k, n) {
+  if (k <= 0) return;
+  at(c, x, y, n, () => { c.scale(k, k); c.beginPath(); for (let i = 0; i < 14; i++) { const a = i / 14 * TAU, r = i % 2 ? 5 : 9 + i * 5 % 4; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); } c.closePath(); c.fillStyle = '#d8392b'; c.fill(); c.strokeStyle = '#8e1c14'; c.lineWidth = 1.2; c.stroke(); for (const [a, b] of [[-2, -1], [2, 2], [1, -3]]) blob(c, a, b, 1.2, 0.8, '#f6d27a', 0); });
+}
+function englandStone(c, x, y, rot) {
+  at(c, x, y, rot, () => { shape(c, [[-21, 4], [-18, -12], [-6, -21], [10, -19], [20, -8], [21, 7], [12, 19], [-6, 20], [-17, 14]], '#a9a79d', 2.6); shape(c, [[-18, -12], [-6, -21], [10, -19], [4, -10], [-9, -7]], '#cbc9be', 0); c.strokeStyle = 'rgba(40,38,34,0.55)'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(5, -8); c.lineTo(1, 1); c.lineTo(7, 7); c.stroke(); });
+}
+const ENG_X = 152, ENG_HEAD = -97;
+/* Spain: the loser lies from the feet at 48 to the head at 160 */
+const SPAIN = { w: 112, hd: 161, taps: [64, 67, 70, 73, 76, 79, 82, 85, 88] };
+function spainRose(c, x, y, rot) {
+  at(c, x, y, rot, () => { strokeLine(c, 0, 0, 0, -25, INK, 3.4); strokeLine(c, 0, 0, 0, -25, '#4f7d3a', 1.8); shape(c, [[0, -11], [8, -16], [6, -9]], '#5f9444', 1.1); blob(c, 0, -29, 6.5, 6, '#c8202c', 1.7); c.strokeStyle = '#7c0f18'; c.lineWidth = 1.3; c.beginPath(); c.arc(0.5, -29, 3, 0.4, 4.6); c.stroke(); });
+}
+/* Mexico: the paper of the place, the rope, and sweets */
+const MEX_PAPER = ['#e0569a', '#3fb0ae', '#f2b83c', '#9a68c4', '#ee7c3a'], MEX = { x: 98, y: -178 };
+function mexicoSweet(c, x, y, rot, i) {
+  at(c, x, y, rot, () => { const col = MEX_PAPER[i % 5]; shape(c, [[-3, 0], [-9, -4], [-9, 4]], col, 1.2); shape(c, [[3, 0], [9, -4], [9, 4]], col, 1.2); blob(c, 0, 0, 5, 4, col, 1.4); strokeLine(c, -1.4, -2.4, 1.4, 2.4, '#fff6e4', 1.4); });
+}
+function mexicoBone(c, x, y, rot) {
+  at(c, x, y, rot, () => { for (const [d, col] of [[1.5, INK], [0, '#f7efd8']]) { strokeLine(c, -8, 0, 8, 0, col, 3.2 + d * 2); for (const e of [-9, 9]) for (const f of [-2, 2]) blob(c, e, f, 2.6 + d, 2.6 + d, col, 0); } });
+}
+/* the paper coat, in the hanging body's own space: feet at 0, 0 and the head downwards. k: how much of it is on */
+function mexicoCoat(c, k, t) {
+  const n = Math.ceil(k * 6), tas = Math.sin(t * 0.5) * 2;
+  if (k >= 1) for (const d of [-1, 1]) {
+    shape(c, [[d * 11, 57], [d * 34, 71], [d * 11, 85]], MEX_PAPER[d > 0 ? 0 : 1], 1.8); strokeLine(c, d * 19, 62, d * 19, 80, '#f3e6d4', 2.6);
+    for (const e of [-3, 0, 3]) strokeLine(c, d * 34, 71, d * 37 + e + tas, 85, MEX_PAPER[(e + 6) % 5], 2);
+  }
+  for (let i = 0; i < n; i++) {
+    const y = 46 + i * 8.4, w = [12, 16, 18, 18, 16, 12][i]; c.beginPath(); c.moveTo(-w, y); c.lineTo(w, y); c.lineTo(w + 1, y + 9);
+    for (let j = 0; j < 6; j++) { c.lineTo(w + 1 - (j + 0.5) * (w + 1) / 3, y + 13); c.lineTo(w + 1 - (j + 1) * (w + 1) / 3, y + 9); }
+    c.closePath(); c.fillStyle = MEX_PAPER[i % 5]; c.fill(); c.strokeStyle = INK; c.lineWidth = 1.5; c.stroke();
+  }
+}
+Object.assign(PLACE_FIN, {
+  /* a pot of cheese and a very long fork. In they go, round they go, and only the bones come out. The bones stay for a soak */
+  switzerland: { name: 'Fondue', stay: 1, len: 180, ext: 150, bk: -50, away: [1, 178], gone: 1, laid: [150, -3], cut: [[46, 'none']],
+    pace: [[66, 80, 0.36], [98, 112, 0.6], [116, 123, 0.3], [130, 142, 0.4]], hush: [112, 127],
+    m: [[6, 34, 4, 0], [18, 34, 4, 0], [27, 2, -40, 0], [33, 2, -42, 0], [37, -14, 8, 0], [43, -24, 6, 0], [46, 26, 14, 0], [50, 22, 14, 0], [64, 24, -32, 0], [80, 22, -35, 0], [87, 38, 6, 0], [93, 30, 8, 0], [98, 40, 4, 0], [103, 30, 8, 0], [108, 40, 4, 0], [113, 34, 6, 0], [120, 34, 6, 0], [130, 24, -32, 0], [143, 24, -32, 0], [152, 38, 0, 0], [156, 36, 0, 0], [162, 10, 30, 0]],
+    o: [[6, 38, -2, 0], [34, 38, -2, 0], [43, 34, 2, 0], [47, 8, 20, 0], [56, 14, 2, 0], [64, 8, -18, 0], [80, 8, -18, 0], [87, 22, 18, 0], [113, 18, 18, 0], [130, 8, -16, 0], [143, 8, -16, 0], [152, 8, 26, 0], [180, -6, 30, 0]],
+    lean: [[6, 0.1], [26, 0.04], [43, -0.2], [46, 0.36], [52, 0.24], [64, -0.1], [80, -0.08], [87, 0.36], [93, 0.24], [98, 0.38], [103, 0.24], [108, 0.38], [120, 0.3], [130, -0.1], [143, -0.04], [152, 0.28], [162, 0]],
+    ht: [[0, 0], [26, 0], [30, -0.3], [36, 0], [112, 0], [117, 0.2], [128, -0.1], [143, -0.1], [154, 0], [180, 0]], cr: [[0, 0], [43, 4], [46, 10], [64, 0], [87, 8], [113, 8], [130, 0], [180, 0]],
+    ff: [[0, 14, 0], [42, 14, 0], [46, 26, 0], [152, 24, 0], [162, 14, 0]], fb: [[0, -14, 0], [180, -14, 0]],
+    v: [STAND, [34, 40, 60, 0, 60], [44, 46, 60, 0, 60], [46, 48, 60, 0, 60]], tag: [[0, 'grab'], [19, 'look', 4], [36, 'shrug', 4], [43, 'gut', 3]],
+    hits: [[46, 0, 'stab', 0, 62], [85, 0, 'tap', 0, 62]], end: [142, 0, 0, 'soft', 130],
+    draw(c, s, over) {
+      const t = s.t, z = sizeOf(s.q), P = SWISS, X = P.x;
+      if (!over) { pool(c, 52, part01(t, 46, 60) * 0.5, 24); return; }
+      if (t >= 12) { const k = part01(t, 12, 19), y = mix(-470, 0, k * k) - Math.sin(part01(t, 19, 24) * Math.PI) * 7; at(c, 0, y, 0, () => swissPot(c, t)); }
+      const m = s.a('mh'), tip = sampleKeys([[46, 50, -62], [50, 54, -64], [66, X, -184], [80, X, -186], [88, X, 18], [93, X - 12, 18], [98, X + 14, 18], [103, X - 12, 18], [108, X + 14, 18], [113, X, 18], [120, X, 18], [130, X, -154], [143, X, -154], [152, X + 2, -63], [180, X + 2, -63]], t);
+      /* before the stab the fork falls out of the sky into his hand, and then points at them */
+      let fx0, fy0, a;
+      if (t < 46) { const k = part01(t, 24, 32); a = t < 33 ? -1.2 : mix(-1.2, 0, ease01(part01(t, 33, 40))); fx0 = m.x + Math.cos(a) * 44; fy0 = m.y + Math.sin(a) * 44 - 330 * (1 - k); } else { fx0 = tip[0]; fy0 = tip[1]; a = Math.atan2(fy0 - m.y, fx0 - m.x); }
+      const rest = part01(t, 152, 154) > 0, fork = () => at(c, rest ? X - 14 : fx0, rest ? -42 : fy0, rest ? 0.98 : a, () => {
+        strokeLine(c, -104, 0, 0, 0, INK, 5.4); strokeLine(c, -104, 0, 0, 0, '#c9ced2', 2.6); strokeLine(c, -106, 0, -82, 0, INK, 9); strokeLine(c, -105, 0, -83, 0, '#9c7048', 5.6);
+        c.strokeStyle = INK; c.lineWidth = 5; c.beginPath(); c.moveTo(16, -6); c.lineTo(3, -6); c.lineTo(0, 0); c.lineTo(3, 6); c.lineTo(16, 6); c.stroke(); c.strokeStyle = '#c9ced2'; c.lineWidth = 2.2; c.stroke();
+      });
+      /* what is under the cheese is not seen */
+      c.save(); if (t >= 78) { c.beginPath(); c.rect(-300, -700, 900, 700 + P.top + 1); c.ellipse(X, P.top + 1, P.r - 4, 6.4, 0, 0, TAU); c.clip(); }
+      if (t >= 24 && !rest) fork();
+      if (t >= 46 && t < 117) {
+        const kick = t < 88 ? Math.sin(t * 0.9) * 7 : 0, look = t >= 66 && t < 82;
+        drawPiece(c, s, 'all', fx0, fy0 + 58 * z, t < 66 ? 0.12 * Math.sin(part01(t, 46, 66) * Math.PI) : Math.sin(t * 0.3) * 0.05, { pose: t >= 80 ? [22, -36, -20, -36, 0, 0, 8 + kick, -8, -8 + kick, -5, 0] : [24 + kick * 0.4, look ? 8 : 22, -18 - kick * 0.4, look ? 10 : 24, 0.14, 0, 9 + kick, -6, -7 + kick, -3, look ? 0.7 : 0.2] });
+        for (const d of [-5, 5]) { strokeLine(c, fx0 - 1, fy0 + d, fx0 + 11, fy0 + d, INK, 4.4); strokeLine(c, fx0 + 1, fy0 + d, fx0 + 10, fy0 + d, '#c9ced2', 2); }
+        if (t < 80) { blob(c, fx0, fy0, 5, 7, BLOOD, 0); spurt(c, fx0 + 4, fy0, 1, t - 46, 0.7, 12); }
+      }
+      if (t >= 117 && !rest) {
+        swissBones(c, fx0, fy0, Math.sin(t * 0.25) * 0.05, z, 0, t);
+        /* it will not let go */
+        const up = part01(t, 121, 130), w = mix(7, 2.2, up) * (1 - part01(t, 146, 151));
+        if (up > 0 && w > 0.3) for (const [bx, by, e] of [[-13, 20, -24], [-6, 66, -10], [7, 66, 9], [13, 20, 25]]) { const y0 = fy0 + by * z, x0 = fx0 + bx * z; if (y0 < P.top - 4) for (const [d, col] of [[2.2, INK], [0, P.cheese]]) { c.strokeStyle = col; c.lineWidth = w + d; c.beginPath(); c.moveTo(x0, y0); c.quadraticCurveTo(mix(x0, X + e, 0.3), mix(y0, P.top, 0.75), X + e, P.top + 1); c.stroke(); } }
+      }
+      if (rest) fork();
+      c.restore();
+      if (rest) {
+        /* a nice long soak: arms over the rim */
+        c.save(); c.beginPath(); c.rect(X - 80, -300, 160, 300 + P.top + 5); c.rect(X - 80, -90, 80 - P.r + 2, 80); c.rect(X + P.r - 2, -90, 60, 80); c.clip();
+        swissBones(c, X + 3, -61, 0.05, 1, 1, t); c.restore();
+      }
+      if (t >= 24 && t < 154) swissFist(c, m);
+      /* one hand comes up for help, and goes down again */
+      const hand = Math.sin(part01(t, 94, 112) * Math.PI);
+      if (hand > 0.03) { const hx = X + 14 + Math.sin(t * 0.5) * 5, wave = Math.sin(t * 1.3) * 5, y = P.top + 2 - 27 * hand; strokeLine(c, hx, P.top + 2, hx + wave, y, INK, 6.4); for (const d of [-5, -1.6, 1.8, 5.4]) strokeLine(c, hx + wave, y, hx + wave + d, y - 7, INK, 2.6); blob(c, hx, P.top + 3, 8, 2.6, P.dark, 0); }
+      /* bubbles, and the splash */
+      if (t >= 22) for (let i = 0; i < 5; i++) { const n = (t * (t > 88 && t < 114 ? 1.6 : 0.7) + i * 7) % 20 / 20, r = 5 * Math.sin(n * Math.PI), bx = X - 26 + (i * 23 % 53); if (rest && Math.abs(bx - X - 3) < 15) continue; if (r > 0.8) blob(c, bx, P.top + 1 - r * 0.4, r, r * 0.9, '#fadb7c', 1.1); }
+      for (const t0 of [85, 123]) for (let i = 0; i < 11; i++) { const n = (t - t0) * 1.4; if (n < 0 || n > 22) continue; const q = tossed(X + (i - 5) * 4, P.top - 4, (i - 5) * 0.75, -5 - i * 7 % 5, n, 2); if (q[1] < -3) blob(c, q[0], q[1], 3.4, 4, P.cheese, 1.2); }
+      if (t >= 67 && t < 80) sceneText(c, s, '?', X + 36, -252, 28, INK, Math.min((t - 66) / 2, (80 - t) / 3));
+    },
+    cue: [[19, s => { knock(170); Sound.tone(220, 90, 0.4, 'triangle', 0.3); sand(s, 94, 14); fx.shake = 10; }], [32, () => { knock(1100); Sound.tone(1600, 1500, 0.25, 'sine', 0.08); }], [44, whoosh], [52, () => Sound.tone(120, 230, 0.35, 'sawtooth', 0.1)], [67, () => Sound.tone(420, 560, 0.2, 'sine', 0.14)], [81, whoosh],
+      [85, () => { Sound.noise(0.4, 700, 180, 0.8, 0.7); Sound.tone(190, 60, 0.3, 'sine', 0.4); fx.shake = 9; }], ...[91, 96, 101, 106, 111].map((t, i) => [t, () => { Sound.tone(150 + i * 14, 300 - i * 20, 0.14, 'sine', 0.24); Sound.noise(0.12, 500, 260, 0.8, 0.2); }]),
+      [123, () => { Sound.noise(0.35, 400, 1500, 1, 0.45); whoosh(); }], [127, () => { Crowd.cheer(1); fx.shake = 8; for (const [i, f] of [900, 760, 1020].entries()) Sound.tone(f, f * 0.8, 0.05 + i * 0.04, 'square', 0.07); }], [152, () => { Sound.noise(0.25, 600, 200, 0.8, 0.4); knock(700); }], [166, () => Sound.tone(260, 150, 0.6, 'sine', 0.16)]] },
+
+  /* the village pillory. A tomato, a cabbage, and then somebody in the stands hands him something from the castle */
+  england: { name: 'Village Justice', stay: 1, len: 184, ext: 262, bk: -110, away: [1, 182], gone: 1, laid: [-92, -3], cut: [[31, 'none']],
+    pace: [[33, 44, 0.42], [112, 122, 0.4], [136, 145, 0.2]], hush: [124, 151],
+    m: [[6, 32, 4, 0], [10, 14, 8, 0], [14, 42, 2, 0], [20, 34, 8, 0], [30, 10, 28, 0], [44, 12, 28, 0], [50, 26, -18, 0], [55, 26, -14, 0], [61, -26, -20, 0], [64, -28, -20, 0], [67, 42, -6, 0], [72, 26, 22, 0], [78, 26, -18, 0], [83, 26, -12, 0], [88, -26, -20, 0], [91, -28, -20, 0], [94, 42, -6, 0], [99, 26, 22, 0], [105, 30, 6, 0], [110, 30, 6, 0], [112, 24, 37, 0], [121, 24, 37, 0], [134, 10, -37, 0], [143, -8, -38, 0], [146, 36, -18, 0], [150, 34, 14, 0], [160, 8, 30, 0]],
+    o: [[6, 36, 0, 0], [10, 16, 4, 0], [14, 43, -2, 0], [20, 30, 10, 0], [30, -6, 30, 0], [55, -8, 28, 0], [64, 30, -8, 0], [67, -16, 18, 0], [83, -8, 28, 0], [91, 30, -8, 0], [94, -16, 18, 0], [103, 8, 24, 0], [110, 14, 14, 0], [112, 8, 41, 0], [121, 8, 41, 0], [134, -8, -38, 0], [143, -24, -32, 0], [146, 38, -10, 0], [150, 30, 18, 0], [160, -6, 30, 0]],
+    lean: [[6, 0.1], [10, -0.12], [14, 0.42], [22, 0.1], [30, 0], [55, 0], [64, -0.26], [67, 0.36], [74, 0.04], [83, 0], [91, -0.28], [94, 0.4], [101, 0.02], [110, 0], [112, 0.62], [121, 0.58], [134, -0.12], [143, -0.3], [146, 0.5], [152, 0.3], [162, 0]],
+    ht: [[0, 0], [46, 0], [50, -0.2], [56, 0], [105, 0], [112, 0.3], [121, 0], [184, 0]], cr: [[0, 0], [14, 4], [20, 0], [64, 4], [74, 0], [91, 4], [101, 0], [110, 0], [112, 28], [121, 24], [134, 2], [143, 8], [146, 8], [160, 0]],
+    ff: [[0, 14, 0], [10, 14, 0], [14, 26, 0], [24, 14, 0], [61, 14, 0], [64, 18, -10], [67, 28, 0], [75, 14, 0], [88, 14, 0], [91, 18, -10], [94, 28, 0], [102, 16, 0], [143, 16, 0], [146, 30, 0], [160, 14, 0]], fb: [[0, -14, 0], [184, -14, 0]],
+    v: [STAND, [10, 38, 60, 0, 60], [14, 50, 60, -0.05, 60], [26, ENG_X, 60, 0, 60], [31, ENG_X, 60, 0, 60]], vw: [14, 26], tag: [[0, 'grab'], [14, 'reel', 2], [26, 'dizzy', 3]],
+    hits: [[14, 0, 'tap', 0, 84], [31, 0, 'dust', 0, 90], [98, 0, 'bonk', 0, 97], [150, 0, 'bam', 1, 97]], end: [170, 0, 0, 'soft', 97],
+    draw(c, s, over) {
+      const t = s.t, z = sizeOf(s.q), X = ENG_X, Y = ENG_HEAD * (z < 1 ? 0.9 : 1), hit = t >= 150, k = part01(t, 26, 31), dy = mix(-470, 0, k * k);
+      const jolt = [[71, 5], [98, 7], [150, 13]].reduce((v, [a, n]) => v + (t >= a ? Math.sin((t - a) * 1.5) * n * 0.012 * Math.exp((a - t) * 0.16) : 0), 0) + (hit ? 0.09 * ease01(part01(t, 150, 152)) : 0);
+      if (!over) {
+        pool(c, X + 4, ease01(part01(t, 151, 172)), 42);
+        if (t < 26) return;
+        if (t >= 31) drawPiece(c, s, 'body', X + 3, 0, jolt, { pose: hit ? [24, -4, -24, -4, 0, 5, 16, 0, 4, 0, 0] : [24, -4, -24, -4, 0, 0, 10 + (t < 46 ? Math.sin(t) * 5 : 0), t < 46 ? -Math.max(0, Math.cos(t)) * 7 : 0, -8, 0, 0] });
+        at(c, X, dy + 2, jolt, () => {
+          shape(c, [[-5, 0], [5, 0], [5, Y + 14], [-5, Y + 14]], '#9a6f44', 2.2); shape(c, [[-18, 0], [18, 0], [14, -8], [-14, -8]], '#7c5634', 2.2);
+          shape(c, [[-46, Y - 17], [46, Y - 17], [46, Y + 17], [-46, Y + 17]], '#b98a58', 2.6); strokeLine(c, -46, Y, 46, Y, INK, 2);
+          for (const q of [-9, 9]) strokeLine(c, -40, Y + q, 40, Y + q, 'rgba(90,58,30,0.35)', 1.4);
+          for (const d of [-42, 42]) { strokeLine(c, d, Y - 14, d, Y + 14, '#4c4a48', 3.6); blob(c, d, Y, 3, 3, '#4c4a48', 1); }
+          for (const [q, r] of [[0, 13], [-29, 4], [29, 4]]) blob(c, q, Y, r, r, '#4a3018', 1.8);
+          if (hit) { c.strokeStyle = INK; c.lineWidth = 1.8; for (const p of [[[16, -8], [24, -11], [30, -17]], [[-17, 7], [-23, 10], [-25, 17]], [[14, 12], [17, 17]]]) { c.beginPath(); p.forEach(q => c.lineTo(q[0], Y + q[1])); c.stroke(); } }
+        });
+        if (t < 31) return;
+        at(c, X, 2, jolt, () => {
+          /* two hands that say it all */
+          for (const d of [-1, 1]) { const w = hit ? 0 : t < 48 || (t > 112 && t < 150) ? Math.sin(t * 1.4 + d) * 0.6 : Math.sin(t * 0.3 + d) * 0.12, a = hit ? Math.PI - d * 0.25 * Math.exp((150 - t) * 0.1) : w; at(c, d * 29, Y, a, () => { strokeLine(c, 0, 0, 0, -8, INK, 5); blob(c, 0, -9, 4.4, 4, INK, 0); for (const f of [-1.15, -0.45, 0.05, 0.55]) strokeLine(c, 0, -9, Math.sin(f) * 11, -9 - Math.cos(f) * 10, INK, 2.3); }); }
+          if (!hit) {
+            const no = t > 114 && t < 150 ? Math.floor(t / 4) % 2 : 0, back = [71, 98].reduce((v, a) => v + (t >= a ? Math.exp((a - t) * 0.22) : 0), 0);
+            drawPiece(c, s, 'head', back * 4, Y, back * 0.4, { f: no ? 1 : -1 });
+            englandSplat(c, -5 + back * 4, Y + 2, t >= 71 ? Math.min(1, (t - 70) / 2) * 0.8 : 0, 0.3);
+          } else { englandStone(c, 0, Y, 0.5); for (const [q, l] of [[-10, 18], [3, 30], [12, 14]]) strokeLine(c, q, Y + 18, q, Y + 18 + l * ease01(part01(t, 152, 170)), BLOOD, 3); englandSplat(c, -4, Y - 3, t >= 169 ? Math.min(1, (t - 168) / 2) : 0, 1); }
+          /* a leaf stays where the cabbage was */
+          if (t >= 98 && !hit) at(c, 5, Y - 12, 0.4, () => { c.beginPath(); c.moveTo(-10, 2); c.quadraticCurveTo(0, -12, 11, 1); c.quadraticCurveTo(0, 5, -10, 2); c.fillStyle = '#8fb65a'; c.fill(); c.strokeStyle = INK; c.lineWidth = 1.4; c.stroke(); });
+        });
+        /* the head leaves by the back door */
+        if (hit) { const q = tossed(X + 12, Y, 3.2, -5, (t - 150) * 1.5, 10), g = tossed(X + 12, Y, 3.2, -5, 99, 10); drawPiece(c, s, 'head', q[0], q[1], Math.min(q[2], g[2]) / g[2] * (TAU - 0.35), { f: -1 }); englandSplat(c, q[0] - 4, q[1] + 1, 0.6, 0.3); if (q[2] >= g[2]) pool(c, q[0] + 8, 0.3, 30); }
+        return;
+      }
+      const m = s.a('mh'), o = s.a('oh');
+      /* caught, thrown, splat */
+      for (const [kind, a, b, d, e] of [[0, 46, 53, 66, 71], [1, 74, 81, 93, 98]]) {
+        if (t >= a && t < b) { const q = part01(t, a, b); englandVeg(c, kind, mix(m.x - 120, m.x + 3, q), mix(-190, m.y - 6, q) - Math.sin(q * Math.PI) * 50, t * 0.5); }
+        else if (t >= b && t < d) { englandVeg(c, kind, m.x + 3, m.y - 7, 0); swissFist(c, m); }
+        else if (t >= d && t < e) { const q = part01(t, d, e); englandVeg(c, kind, mix(46, X - 10, q), mix(-100, Y, q) - Math.sin(q * Math.PI) * 10, t); }
+        for (let i = 0; i < 9; i++) { const n = (t - e) * 1.4; if (n < 0 || n > 24) continue; const p = tossed(X - 8, Y, -3 + i * 0.8, -2 - i * 5 % 6, n, 2); blob(c, p[0], p[1], kind ? 4 : 2.6, 2.4, kind ? '#8fb65a' : '#d8392b', 1, i + n * 0.2); }
+      }
+      if (t >= 104 && t < 112) { const q = part01(t, 104, 112); englandStone(c, 28, mix(-480, -56, q * q), q * 2); }
+      else if (t >= 112 && t < 146) { const x = (m.x + o.x) / 2 + (t < 124 ? 6 : 0), y = (m.y + o.y) / 2 - 16; englandStone(c, x, y + (t > 121 && t < 144 ? Math.sin(t * 2) * 0.8 : 0), 2 + part01(t, 121, 134) * 0.4); swissFist(c, m); swissFist(c, o); }
+      else if (t >= 146 && t < 150) { const q = part01(t, 146, 150); englandStone(c, mix(44, X - 4, q), mix(-122, Y, q), 2.4 + q * 2); }
+      if (t >= 150) { spurt(c, X + 12, Y, 0.9, (t - 150) * 1.2, 1.1, 18); spurt(c, X - 12, Y, -0.8, (t - 150) * 1.2, 0.8, 12); }
+      /* somebody was late */
+      if (t >= 160 && t < 169) { const q = part01(t, 160, 169); englandVeg(c, 0, mix(X - 190, X - 4, q), mix(-190, Y - 3, q) - Math.sin(q * Math.PI) * 46, t * 0.6); }
+      if (t >= 114 && t < 130) sceneText(c, s, '!', X, Y - 44, 32, '#b3261e', Math.min((t - 113) / 2, (130 - t) / 3));
+    },
+    cue: [[12, whoosh], [31, s => { knock(260); knock(150); sand(s, ENG_X, 14); fx.shake = 11; }], [53, () => knock(700)], [65, whoosh], [71, () => { Sound.noise(0.14, 1300, 300, 0.8, 0.6); Crowd.cheer(0.4); }], [81, () => knock(500)], [92, whoosh], [98, () => { Sound.noise(0.1, 2200, 600, 1, 0.5); Crowd.cheer(0.5); }],
+      [112, s => { Sound.tone(110, 40, 0.35, 'sine', 0.6); Sound.noise(0.2, 500, 130, 0.8, 0.5); sand(s, 10, 14); fx.shake = 14; }], [123, () => Sound.tone(110, 260, 0.7, 'sawtooth', 0.1)], [145, whoosh], [150, s => { Sound.noise(0.35, 900, 140, 0.8, 0.9); knock(200); Sound.tone(120, 40, 0.3, 'sine', 0.6); sand(s, ENG_X, 10); fx.shake = 22; Crowd.cheer(1.1); }], [159, () => knock(240)], [169, () => Sound.noise(0.14, 1300, 300, 0.8, 0.55)]] },
+
+  /* feet swept away, and then he dances on them: slowly, then not slowly, until they are a rug. The head gets the last step. Somebody throws a rose, and it is taken */
+  spain: { name: 'Flamenco', stay: 1, air: 1, len: 184, ext: 236, bk: -110, away: [1, 182], gone: 1, laid: [-96, -3], cut: [[22, 'none']], walk: [[148, 158]],
+    pace: [[30, 44, 0.45], [94, 108, 0.42], [108, 119, 0.28], [158, 174, 0.42]], hush: [92, 122],
+    m: [[6, 34, 4, 0], [12, 30, 12, 0], [17, 34, 20, 0], [24, 14, 20, 0], [31, 20, -20, 0], [34, 28, -24, 0], [36, 17, -22, 0], [39, 28, -24, 0], [41, 17, -22, 0], [46, 18, -36, 0], [52, 8, -40, 0], [56, 20, -36, 0], [62, 14, 18, 0], [90, 12, 16, 0], [97, 22, -8, 0], [104, 14, -39, 0], [118, 12, -40, 0], [122, 28, -30, 0], [142, 24, -34, 0], [150, 8, 30, 0]],
+    o: [[6, 38, 0, 0], [17, 10, 26, 0], [24, -14, 20, 0], [31, 12, -22, 0], [34, 4, -28, 0], [36, 14, -22, 0], [39, 4, -28, 0], [41, 14, -22, 0], [46, -14, 20, 0], [56, -14, 18, 0], [62, -14, 18, 0], [90, -14, 16, 0], [97, -26, -4, 0], [104, -14, -38, 0], [118, -10, -40, 0], [122, -32, -26, 0], [142, -28, -30, 0], [150, -8, 30, 0]],
+    lean: [[6, 0.1], [12, 0.02], [16, -0.2], [24, 0], [31, -0.06], [44, -0.1], [47, 0.06], [53, -0.14], [57, 0.06], [64, 0.1], [90, 0.1], [98, -0.12], [118, -0.18], [122, 0.04], [142, -0.12], [150, 0]],
+    ht: [[0, 0], [30, -0.1], [60, 0], [64, 0.2], [90, 0.2], [98, -0.2], [106, 0.2], [119, 0.2], [123, -0.3], [142, -0.3], [150, 0], [184, 0]],
+    cr: [[0, 0], [12, 6], [17, 12], [24, 0], [43, 0], [46, 8], [50, 0], [56, 8], [62, 7], [90, 7], [97, 0], [118, 0], [122, 9], [130, 2], [184, 0]],
+    ff: [[0, 14, 0], [12, 14, 0], [16, 44, -5], [19, 34, -8], [24, 12, 0], [42, 12, 0], [44, 14, -22], [46, 12, 0], [52, 12, 0], [54, 14, -24], [56, 12, 0], ...SPAIN.taps.flatMap((t, i) => (i % 2 ? [] : [[t - 2, 9, -12], [t, 9, 0]])), [108, 12, 0], [116, 30, -44], [119, 31, -46], [122, 33, 2], [142, 33, 4], [147, 14, 0]],
+    fb: [[0, -14, 0], [24, -9, 0], [62, -9, 0], ...SPAIN.taps.flatMap((t, i) => (i % 2 ? [[t - 2, -8, -12], [t, -8, 0]] : [])), [92, -9, 0], [184, -10, 0]],
+    ax: [[0, 0], [22, 0], [26, 38], [30, 70], [50, 70], [56, 92], [62, 94], [90, 128], [143, 128], [148, 150], [158, 206], [184, 206]],
+    ay: [[0, 0], [23, 0], [27, 26], [30, 10], [44, 10], [46, 4], [51, 4], [54, 12], [56, 9], [62, 9], [90, 4], [143, 4], [145, 10], [148, 0]],
+    v: [STAND, [13, 40, 60, 0, 60], [16, 42, 24, 0.5, 8], [21, 48, 10, 1.571, 8], [22, 48, 10, 1.571, 8], [94, 48, 10, 1.571, 8], [118, SPAIN.hd, 10, 1.571, 8]], tag: [[0, 'grab'], [15, 'flail', 3], [19, 'flat', 3]],
+    hits: [[16, 0, 'tap', 0, 8], [21, 0, 'dust', 0, 6], [46, 0, 'bonk', 0, 8], [56, 0, 'bonk', 0, 8], [122, 0, 'bam', 1, 8]], end: [136, 0, 0, 'soft', 8],
+    draw(c, s, over) {
+      const t = s.t, z = sizeOf(s.q), X = SPAIN.w, H = X + (SPAIN.hd - X) * z, lf = t < 46 ? 1 : 0.42, tf = t < 56 ? 1 : mix(0.8, 0.44, part01(t, 60, 90)), rug = part01(t, 60, 90), hf = part01(t, 122, 124), beat = SPAIN.taps.reduce((v, a) => (t >= a && t < a + 2 ? 1 : v), 0);
+      if (!over) {
+        if (t < 22) return;
+        pool(c, X - 20, ease01(part01(t, 46, 80)) * 0.8, 40); pool(c, X + 14, ease01(part01(t, 60, 96)), 46); pool(c, H + 4, ease01(part01(t, 122, 140)), 36);
+        const hurt = t >= 46 && t < 50 || t >= 56 && t < 60 || beat;
+        drawPiece(c, s, 'legs', X, 2 - 8 * lf, Math.PI / 2, { pose: t < 46 ? [0, 30, 0, 30, 0, 0, 5, 0, -4, 0, 0] : [0, 30, 0, 30, 0, 0, 22, -2, -22, -2, 0], kx: lf * 1.1, ky: t < 46 ? 1 : 1.1 });
+        /* the head is the last round thing about them, and it has a look */
+        const up = ease01(part01(t, 95, 102)) * (t < 122 ? 1 : 0);
+        c.save(); c.beginPath(); c.rect(X - 12, -60, 46 * z + 12, 80); c.clip();
+        drawPiece(c, s, 'body', X - 64 * z + (1 - z) * 10, 2 - 8 * tf, Math.PI / 2, { pose: hurt ? [-30, 6, 30, 6, 0, 0, 5, 0, -4, 0, 0] : [mix(-6, 30, rug), mix(41, 16, rug), mix(8, -30, rug), mix(40, 16, rug), 0, 0, 5, 0, -4, 0, 0], kx: tf * 1.1, ky: 1.04 }); c.restore();
+        if (t < 122) drawPiece(c, s, 'head', H - 3 * up, -10 * z - 9 * up, Math.PI / 2 - 0.75 * up, { f: -1 });
+        else drawPiece(c, s, 'head', H, -11 * z + 9 * hf, Math.PI / 2, { f: -1, kx: 1 - 0.56 * hf, ky: 1 + 0.5 * hf });
+        return;
+      }
+      for (const [a, x, p] of [[46, 74, 0.6], [56, 100, 0.8], [73, 112, 0.6], [85, 124, 0.7]]) spurt(c, x, -5, 0, (t - a) * 1.3, p, 10);
+      spurt(c, H - 8, -5, -0.9, (t - 122) * 1.2, 1.1, 16); spurt(c, H + 8, -5, 0.9, (t - 122) * 1.2, 1.1, 16);
+      for (const [a, w] of [[36, 'CLAP'], [41, 'CLAP']]) if (t >= a && t < a + 5) sceneText(c, s, w, a > 38 ? 122 : 104, -146, 20, INK, (a + 5 - t) / 2);
+      if (t >= 99 && t < 112) sceneText(c, s, '?', H + 18, -48, 28, INK, Math.min((t - 98) / 2, (112 - t) / 3));
+      if (t >= 124 && t < 142) sceneText(c, s, 'OLE', 128, -176, 38, '#b3261e', Math.min((t - 123) / 2, (142 - t) / 4));
+      /* the rose, and a flat arm that takes it */
+      const A = X + 20, up = ease01(part01(t, 164, 172));
+      if (t >= 146 && t < 164) { const q = part01(t, 146, 156); spainRose(c, mix(A - 110, A - 22, q), mix(-260, -3, q * q), mix(-5, Math.PI / 2, q)); }
+      if (t >= 160) { const a = mix(-1.5, -0.12, up) + Math.sin((t - 172) * 0.9) * 0.14 * (t > 172 ? Math.exp((172 - t) * 0.3) : 0), hx = A + Math.sin(a) * 34, hy = -3 - Math.cos(a) * 34; c.strokeStyle = INK; c.lineWidth = 6; c.beginPath(); c.moveTo(A, -3); c.quadraticCurveTo(A + Math.sin(a) * 12 + 7 * up, -3 - Math.cos(a) * 18, hx, hy); c.stroke(); blob(c, hx, hy, 6, 4, INK, 0, a); if (t >= 164) spainRose(c, hx, hy + 5, mix(Math.PI / 2, 0.1, up)); }
+    },
+    cue: [[14, whoosh], [21, s => { Sound.fall(); sand(s, 110, 14); }], ...[36, 41].map(t => [t, () => Sound.noise(0.05, 2600, 1200, 1.2, 0.6)]), ...[46, 56].map((t, i) => [t, s => { knock(300 - i * 40); hlSnapSound(260 + i * 60); sand(s, 74 + i * 26, 8); fx.shake = 10; }]),
+      ...SPAIN.taps.map((t, i) => [t, () => { knock(i % 2 ? 420 : 340); Sound.noise(0.07, 700, 220, 0.8, 0.35); fx.shake = 4 + i * 0.6; }]), [99, () => Sound.tone(420, 560, 0.2, 'sine', 0.14)], [119, whoosh], [122, s => { Sound.noise(0.3, 900, 160, 0.8, 0.8); knock(220); Sound.tone(130, 45, 0.25, 'sine', 0.55); sand(s, SPAIN.hd, 12); fx.shake = 22; Crowd.cheer(1.2); }], [156, () => Sound.noise(0.05, 1500, 700, 1, 0.2)], [165, () => Sound.tone(300, 520, 0.25, 'triangle', 0.12)]] },
+
+  /* strung up by the feet, spun until the paper sticks, and then everybody knows what to do. One sweet. Two sweets. Everything */
+  mexico: { name: 'Pinata', stay: 1, len: 184, ext: 190, bk: -60, away: [1, 182], gone: 1, laid: [164, -3], cut: [[28, 'none']], walk: [[84, 92], [104, 108]],
+    pace: [[64, 74, 0.4], [96, 104, 0.2], [109, 116, 0.35]], hush: [86, 108],
+    m: [[6, 34, 4, 0], [14, 34, 4, 0], [20, 26, -12, 0], [30, 12, 26, 0], [32, -4, 10, 0], [34, 40, 6, 0], [38, 22, 22, 0], [50, 12, 14, 0], [57, -18, 8, 0], [60, 43, -8, 0], [64, 20, 18, 0], [72, 14, 14, 0], [77, -22, 6, 0], [80, 43, -8, 0], [84, 16, 16, 0], [92, 10, 14, 0], [98, -30, 2, 0], [104, -34, 2, 0], [108, 44, 4, 0], [114, 40, -4, 0], [122, 10, 28, 0], [130, 26, -8, 0], [136, 30, -10, 0], [142, 18, -10, 0], [146, 20, -6, 0], [149, 18, -10, 0], [152, 20, -6, 0], [155, 18, -10, 0], [164, 8, 30, 0]],
+    o: [[6, 38, 0, 0], [14, 38, 0, 0], [24, 4, 22, 0], [50, 16, 8, 0], [60, -8, 14, 0], [72, 18, 6, 0], [80, -8, 14, 0], [92, 18, 4, 0], [104, 30, -6, 0], [108, -22, 12, 0], [120, -8, 28, 0], [184, -8, 30, 0]],
+    lean: [[6, 0.1], [20, -0.1], [30, 0], [34, 0.22], [40, 0], [57, -0.16], [60, 0.28], [66, 0.12], [70, 0.16], [77, -0.2], [80, 0.32], [86, 0], [98, -0.28], [104, -0.34], [108, 0.5], [114, 0.4], [122, 0], [184, 0]],
+    ht: [[0, 0], [16, 0], [22, -0.2], [32, 0], [64, 0], [68, 0.45], [73, 0.4], [76, 0], [122, 0], [126, -0.3], [134, 0], [184, 0]], cr: [[0, 0], [57, 4], [60, 6], [72, 0], [80, 7], [88, 0], [104, 12], [108, 8], [122, 0], [184, 0]],
+    ff: [[0, 14, 0], [57, 14, 0], [60, 24, 0], [72, 16, 0], [80, 24, 0], [98, 14, 0], [102, 18, -14], [105, 20, -10], [108, 30, 0], [116, 28, 0], [124, 14, 0]], fb: [[0, -14, 0], [184, -14, 0]],
+    ax: [[0, 0], [28, 0], [33, 26], [83, 26], [92, 2], [104, 0], [108, 28], [184, 28]],
+    v: [STAND, [16, 42, 60, 0, 60], [20, 60, 62, 1.1, 60], [28, MEX.x, 118, Math.PI, 60]], tag: [[0, 'grab'], [16, 'flail', 3]],
+    hits: [[18, 0, 'tap', 0, 20], [34, 0, 'tap', 0, 86], [60, 0, 'bonk', 0, 102], [80, 0, 'bonk', 0, 102], [108, 0, 'bam', 1, 92]], end: [124, 0, 0, 'soft', 92],
+    draw(c, s, over) {
+      const t = s.t, z = sizeOf(s.q), X = MEX.x, hit = t >= 108, Y = MEX.y * (z < 1 ? 0.94 : 1);
+      const sw = [[34, 0.04], [60, 0.2], [80, 0.28], [108, 0.4]].reduce((v, [a, n]) => v - (t >= a ? Math.sin((t - a) * 0.42) * n * Math.exp((a - t) * 0.07) * (1 - part01(t, a + 50, a + 70)) : 0), 0);
+      if (!over) {
+        pool(c, X, ease01(part01(t, 108, 130)), 58);
+        /* the rope goes for the feet first */
+        if (t >= 8 && t < 28) { const v = s.v('ff'), k = part01(t, 8, 17), ex = mix(X, v.x, ease01(k)), ey = t < 18 ? mix(-480, v.y - 4, k * k) : v.y; for (const [w, col] of [[5.4, INK], [2.8, '#d9b374']]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(X, -560); c.quadraticCurveTo(X, ey - 60, ex, ey); c.stroke(); } blob(c, ex, ey, 8, 4, '#d9b374', 1.6); }
+        if (t < 28) return;
+        /* the whole thing swings from far above */
+        at(c, X, Y - 130, sw * 0.62, () => {
+          c.translate(0, 130);
+          strokeLine(c, 0, -400, 0, 4, INK, 5.4); strokeLine(c, 0, -400, 0, 4, '#d9b374', 2.8);
+          const turn = t >= 34 && t < 50 ? Math.cos(ease01(part01(t, 34, 50)) * TAU * 3) : 1, coat = part01(t, 36, 49);
+          if (!hit) {
+            const f = t >= 86 && t < 108 ? Math.sin(t * 1.5) * 5 : Math.sin(t * 0.4) * 2, ow = t >= 60 && t < 64 || t >= 80 && t < 84 ? 16 : 0;
+            c.save(); c.scale(Math.abs(turn) < 0.2 ? 0.2 * (Math.sign(turn) || 1) : turn, 1);
+            drawPiece(c, s, 'all', 0, 0, Math.PI, { f: 1, pose: [16 + f + ow, -34 + ow, -14 + f - ow, -36 + ow, 0, 0, 3, 0, -3, 0, t >= 86 ? Math.sin(t * 0.9) * 0.3 : 0] });
+            c.scale(z, z); if (coat > 0) mexicoCoat(c, coat, t);
+            c.restore();
+          } else {
+            drawPiece(c, s, 'legs', 0, 62 * z, Math.PI, { f: 1, pose: [0, 30, 0, 30, 0, 0, 3, 0, -3, 0, 0] });
+            at(c, 0, 62 * z, Math.PI, () => stump(c, 0, 0, 0, 6));
+            for (let i = 0; i < 5; i++) strokeLine(c, -8 + i * 4, 56 * z, -10 + i * 5, (66 + i * 5 % 9) * z, MEX_PAPER[i], 3);
+            const n = t % 18; if (t > 130 && t < 180) blob(c, 0, 64 * z + n * n * 0.4, 1.8, 2.8, BLOOD, 0);
+          }
+          blob(c, 0, 0, 8, 4, '#d9b374', 1.6); strokeLine(c, -7, -3, 7, 3, INK, 1.2);
+        });
+        return;
+      }
+      /* paper flies while they spin */
+      if (t >= 34 && t < 58) for (let i = 0; i < 16; i++) { const n = t - 34 - i * 0.8; if (n < 0 || n > 16) continue; const a = i * 2.4, r = n * 4; at(c, X + Math.cos(a) * r, -92 + Math.sin(a) * r * 0.8 + n * n * 0.12, n * 0.5 + i, () => { c.fillStyle = MEX_PAPER[i % 5]; c.fillRect(-4, -2.5, 8, 5); }); }
+      /* one, then two */
+      for (const [t0, i, vx] of [[61, 0, 0.5], [81, 1, -0.9], [83, 2, 1.6]]) if (t >= t0) { const q = tossed(X - 2, -84, vx, -2, (t - t0) * 1.6, 4); mexicoSweet(c, q[0], q[1], q[2] * 0.4, i); }
+      if (hit) {
+        const n = (t - 108) * 1.3;
+        for (let i = 0; i < 34; i++) { const a = Math.sin(i * 2.4) * 1.25, v = 3 + i * 7 % 8, q = tossed(X, -92, Math.sin(a) * v * 0.78 + 0.5, -Math.cos(a) * v, n, 3 + (i % 4 === 0 ? 5 : 0)); if (i % 6 === 2) mexicoBone(c, q[0], q[1], q[2] * 0.3 + i); else mexicoSweet(c, q[0], q[1], q[2] * 0.3 + i, i); }
+        for (let i = 0; i < 20; i++) { const u = n - i % 4, a = i * 2.4; if (u > 0 && u < 34) at(c, X + Math.cos(a) * u * 3.4, -92 + Math.sin(a) * u * 2.6 + u * u * 0.07, u * 0.4 + i, () => { c.globalAlpha *= 1 - u / 34; c.fillStyle = MEX_PAPER[i % 5]; c.fillRect(-5, -3, 10, 6); }); }
+        spurt(c, X, -90, -0.8, n, 1.2, 18); spurt(c, X, -90, 0.8, n, 1.3, 20); spurt(c, X, -90, 0, n, 1.1, 14);
+        /* the surprise in the middle */
+        const q = tossed(X, -70, 1.5, -9, n, 12), g = tossed(X, -70, 1.5, -9, 99, 12); drawPiece(c, s, 'head', q[0], q[1], (1 - Math.min(1, q[2] / g[2])) * 9 - 0.2, { f: -1 });
+      }
+      /* a straggler lands in his hand, and he is not too proud */
+      const m = s.a('mh');
+      if (t >= 124 && t < 133) { const q = part01(t, 124, 133); mexicoSweet(c, mix(X - 10, m.x, q), mix(-300, m.y - 4, q * q), t * 0.5, 2); } else if (t >= 133 && t < 143) mexicoSweet(c, m.x + 2, m.y - 4, 0.3, 2);
+      if (t >= 50 && t < 58) sceneText(c, s, '?', X + 34, -62, 28, INK, Math.min((t - 49) / 2, (58 - t) / 3));
+      if (t >= 94 && t < 108) sceneText(c, s, '!', X + 34, -62, 32, '#b3261e', (t - 93) / 2);
+      if (t >= 144 && t < 158) sceneText(c, s, 'CRUNCH', 34, -152, 19, INK, (158 - t) / 4);
+    },
+    cue: [[10, whoosh], [18, () => { Sound.noise(0.12, 900, 400, 1, 0.4); Sound.tone(180, 620, 0.3, 'triangle', 0.2); }], [28, () => knock(240)], [34, () => { Sound.noise(0.08, 2600, 700, 0.8, 0.6); }], ...[37, 41, 45].map(t => [t, () => { Sound.swing(false); Sound.noise(0.15, 3200, 1800, 1, 0.2); }]), [51, () => Sound.tone(420, 560, 0.2, 'sine', 0.14)], [58, whoosh], [70, () => Sound.tone(1300, 1200, 0.12, 'sine', 0.16)], [78, whoosh], [90, () => Sound.tone(1300, 1200, 0.1, 'sine', 0.16)], [92, () => Sound.tone(1500, 1400, 0.1, 'sine', 0.16)], [106, whoosh],
+      [108, s => { Sound.noise(0.35, 1600, 200, 0.8, 0.9); Sound.tone(150, 45, 0.3, 'sine', 0.6); fx.shake = 22; Crowd.cheer(1.2); }], ...[118, 120, 122, 125].map((t, i) => [t, () => { Sound.tone(1100 + i * 170, 1000 + i * 150, 0.06, 'sine', 0.12); knock(500 + i * 90); }]), [133, () => knock(900)], ...[144, 149, 154].map(t => [t, () => Sound.noise(0.07, 2400, 900, 1.4, 0.4)])] },
+});
 
 const bareScene = back => PLACE_FIN[currentArena().place] || BARE[back ? 1 : 0];
 /* does this grab take the last health they have left in the round? n: what it does. Training counts it while executions are practised */
