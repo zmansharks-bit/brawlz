@@ -4,7 +4,7 @@ A real-time 1v1 stickman fighting game that runs in the browser. Ten heroes from
 
 There is nothing to install and no build step: the game is one HTML page, one stylesheet and one script. Every fighter, weapon, flag and arena is drawn in code on a canvas, and the music is made in code with Web Audio. The fight and crowd sounds are short public domain recordings, with sounds made in code behind them. The repository holds no image files.
 
-Play it: https://zmansharks-bit.github.io/stick_brawl/
+Play it: https://zmansharks-bit.github.io/brawlz/
 
 ## Modes
 
