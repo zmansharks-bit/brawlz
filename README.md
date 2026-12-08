@@ -72,6 +72,7 @@ On phones and tablets a touch pad appears: a floating stick on the left and atta
 - **The Reveler's party:** `W` without a full gauge is a drink from his jar. It takes half a second, any hit stops it, and the jar needs 3 to 4 seconds before the next one. Drinks and hits fill his wine bar. When it is full it is party time for 6 seconds: he glows, walks faster, hits a little harder and lunges further, light hits do not stop his heavies, and a dash at you rolls past and ends behind you. Hit him while he drinks. When he glows, keep away, and after a roll block the other way.
 - **The Calavera's ghost:** his special calls a ghost with 20 health that fights in front of him for 7 seconds. While it is out, every `A` or `S` from range is a dart from him and a blow from the ghost. It copies the arrow you hold, too. To get past it, jump over it and stay close to him, dash through it once it has been out for a second, or hit it until it is gone. A grab or a parry takes half its health.
 - **Charge:** toward + `S`. If it is blocked, you still move first.
+- **The Enforcer and the walls:** his shove (toward + `S`) and his Body Check send you sliding. If you hit a wall you bounce back to him, open for one light chain, once a combo. His puck comes back off the walls twice, and any swing of his that meets it on the way back sends it at you faster and harder, up to three times. Jump it, block it low from either side, or hit it away.
 - **David in the air:** he can jump a second time up there and sling up to three stones before he lands. If his air `A` touches you, he hops off you.
 - **Perfect parry:** tap away once, just before the hit. It stuns them just long enough for one light, not for a heavy or a grab.
 - **Combos:** if a light lands, the heavy or launcher after it lands too, twice a combo. `A` with each arrow fits in once. After a heavy you can dash at them once and go on. In the air up to 6 hits connect. Later hits do less damage.
@@ -93,7 +94,7 @@ On phones and tablets a touch pad appears: a floating stick on the left and atta
 | Hero | Country | Weapon | Faction | Style |
 | --- | --- | --- | --- | --- |
 | Highlander | Scotland | Claymore | Heavy Hitters | Bruiser |
-| Enforcer | Canada | Hockey Stick | Heavy Hitters | Rough and tough |
+| Enforcer | Canada | Hockey Stick | Heavy Hitters | Wall bully |
 | Berserker | Norway | Twin Hand Axes | Grapplers | Axes and grabs |
 | Reveler | Greece | Cestus (bound fists) | Grapplers | Drunk bar fighter |
 | Centurion | Italy | Gladius | Ranged | Tactician |

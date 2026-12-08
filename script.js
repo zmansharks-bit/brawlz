@@ -321,7 +321,7 @@ const CHARACTERS = [
   },
   {
     id: 'enforcer', name: 'Enforcer', weapon: 'stick', weaponName: 'Hockey Stick',
-    desc: 'Shoves, trips and body checks · slides a puck along the ground · throws you a long way',
+    desc: 'Shoves you into walls and hits you on the bounce · his puck comes back off the wall · hits it again, harder',
     hp: 1.04, speed: 0.95, jump: 0.98, body: '#c8102e', accent: '#f4f4f0', fx: '#e63946',
     stats: { HP: 3, Speed: 2, Power: 4, 'Atk Spd': 2, Reach: 3 },
     idle: { main: [16, 26, 1.0], off: [0, 0, 0], lean: 0.04 },
@@ -855,7 +855,7 @@ const KITS = {
   zhaoyun:    { style: 'Hit and run', freeDash: true },
   lubu:       { style: 'Guard breaker', crush: 1.3 },
   huangzhong: { style: 'Slinger' },
-  enforcer:   { style: 'Rough and tough' },
+  enforcer:   { style: 'Wall bully' },
 };
 /* Speed and damage of every duel move.
  *   t     the step its first hit comes out (the wind-up before it is what the opponent reacts to)
@@ -1747,6 +1747,36 @@ function skyStep(p, inp, dir, ctrl) {
     if (p.sto < SKY.stones) p.ak = false;
     emit({ k: 'hop2', x: r1(p.x), y: r1(p.y) });
   }
+}
+
+/* The Enforcer, duels only.
+ * The boards: a shove (toward + S) or a Body Check that lands sends them sliding (`glide`: what is left of their speed each step). If a wall stops them (p.wb) they take `dmg`,
+ * which never wins a round, and bounce back to him, helpless until he has his feet back and one light has landed, with `spare` steps left over: too short for a heavy. Once a combo (p.wbn).
+ * The puck comes back off a wall, `bounces` times, `slow` times as fast. He only has one. Any swing of his that meets it on the way back (`reach` from him) sends it at them again,
+ * up to `slaps` times, each `add` stronger and `quick` faster */
+const BOARDS = { glide: 0.93, dmg: 4, spare: 9, back: 6, hop: 7, at: 20, bounces: 2, slow: 0.85, life: 80, reach: 92, slaps: 3, add: 2, quick: 2.5 };
+function boardsStep(p, opp) {
+  if (p.st !== ST.HIT) { p.wb = p.wbn = 0; return; }
+  if (!p.wb || p.fin || (p.x > 25 && p.x < W - 25)) return;
+  const d = p.x < W / 2 ? 1 : -1, dmg = Math.min(BOARDS.dmg, Math.max(0, Math.ceil(p.hp) - 1));
+  p.wb = 0; p.wbn = 1; p.hp -= dmg; p.fl = 10;
+  p.vx = d * BOARDS.back; p.vy = -BOARDS.hop; p.g = false; p.hit = (opp.af >= 0 ? moveOf(opp).total - opp.af : 0) + firstActive(CHAR[opp.c].attack) + BOARDS.spare; opp.lnk = 1;
+  game.hitstop = Math.max(game.hitstop, 7);
+  emit({ k: 'boards', x: d > 0 ? 14 : W - 14, y: r1(p.y - 60), d: dmg, t: p.idx });
+}
+/* the puck and the walls, and his stick when it comes back */
+function puckStep(a) {
+  const p = a.owner, opp = game.players[1 - p.idx];
+  if ((a.x < BOARDS.at && a.vx < 0) || (a.x > W - BOARDS.at && a.vx > 0)) {
+    if ((a.bn | 0) >= BOARDS.bounces) { a.dead = true; return; }
+    a.bn = (a.bn | 0) + 1; a.vx *= -BOARDS.slow; a.life = BOARDS.life; a.x = clamp(a.x, BOARDS.at, W - BOARDS.at);
+    emit({ k: 'puckwall', x: r1(a.x) });
+  }
+  if (!a.bn || (a.sl | 0) >= BOARDS.slaps || p.af < 0 || p.st !== ST.ATK || !p.g || !activeCutSegs(p) || Math.abs(a.x - p.x) > BOARDS.reach) return;
+  const d = opp.x >= p.x ? 1 : -1;
+  a.sl = (a.sl | 0) + 1; a.bn = 0; a.dmg += BOARDS.add; a.life = BOARDS.life;
+  a.vx = d * (BACK_HEAVY.enforcer.puck.speed + BOARDS.quick * a.sl); a.x = p.x + d * 52;
+  emit({ k: 'puckfx', p: p.idx, x: r1(a.x), s: a.sl });
 }
 
 /* The Matador, duels only. What his cape catches in the air (a shot's damage) is added to his next cape cut: p.rev, up to `max`.
@@ -2828,6 +2858,7 @@ function resetPlayer(p) {
   p.mount = null; p.lootWep = null; p.jTap = 0; p.mountHit = null; p.mountTip = 0;
   p.drunk = 0; p.drunkRage = 0; p.bnc = 0; p.spin = 0;
   p.rev = p.fk = p.fkW = p.bull = 0; /* the Matador, see BULL */
+  p.wb = p.wbn = 0; /* the Enforcer's shove, see BOARDS */
   p.jmp2 = p.sto = p.goat = p.und = 0; /* David, see SKY and UNDER */
   p.tum = p.thru = p.swg = 0; /* the Reveler. tum: rolling, thru: and past them. swg: steps until the next swig */
   p.gp = 0; p.gt = 0; p.bg = 0; p.cr = 0; p.fin = 0; p.rag = p.fall = null; p.hk = p.ngb = 0; p.lau = 0; p.jg = 0; p.ch = 0; p.gch = 0; p.lcn = 0; p.ex = 0; p.rg = 0; p.lk = 0; p.ox = p.x; p.oy = p.y;
@@ -3567,7 +3598,7 @@ function updatePlayer(p, inp, opp, ctrl) {
   if (!(p.bu > 0) && !canFeint(p)) p.pl = 0;
   if (p.jTap > 0) p.jTap--;
 
-  if (p.st === ST.HIT || p.st === ST.KO || p.st === ST.BLOCK || p.st === ST.DOWN) { p.vx *= p.g ? 0.85 : 0.99; p.vz *= p.g ? 0.85 : 0.99; }
+  if (p.st === ST.HIT || p.st === ST.KO || p.st === ST.BLOCK || p.st === ST.DOWN) { p.vx *= p.g ? (p.wb ? BOARDS.glide : 0.85) : 0.99; p.vz *= p.g ? 0.85 : 0.99; }
   if (p.lau && p.st === ST.HIT && !p.g) {
     /* launched: up fast, then a slow drift down that gets quicker with every juggle hit (a spike at the end drops them at once) */
     p.vy += GRAVITY * (p.vy < 0 ? LAUNCH_RISE : LAUNCH_FLOAT);
@@ -3622,6 +3653,7 @@ function updatePlayer(p, inp, opp, ctrl) {
   p.airT = p.g ? 0 : p.airT + 1;
   if (p.x < 24) { p.x = 24; if (p.vx < 0) p.vx = 0; }
   if (p.x > W - 24) { p.x = W - 24; if (p.vx > 0) p.vx = 0; }
+  if (duel) boardsStep(p, opp);
   /* 말: 이동·대시 시 스태미나 소모 + 걸음 위상 */
   if (p.mount) {
     const spd = Math.hypot(p.vx, p.vz || 0) + (p.df > 0 ? 6 : 0);
@@ -3983,12 +4015,15 @@ function damage(att, def, h, pt) {
         if (h.pull && def.hp > 0) { def.hit = amv.total - att.af + firstActive(CHAR[att.c].attack) + 10; if (Math.abs(def.x - att.x) > h.pull) { def.tow = 10; def.towX = att.x + dir * h.pull; } }
       }
       if (h.stun) def.hit = Math.max(def.hit, h.stun);
+      /* shoved: they slide, and a wall throws them back */
+      def.wb = att.c === 'enforcer' && !h.proj && att.st === ST.ATK && (att.mv === 'fs' || att.mv === 's') && !def.wbn && !def.lau && def.hp > 0 ? 1 : 0;
+      if (def.wb) def.hit = Math.max(def.hit, att.mv === 's' ? 28 : 20);
     }
     def.g = def.vy >= 0 && def.g;
     def.st = ST.HIT;
     if (h.trip && def.hp > 0 && !def.lau) knockDown(def, dir * 4, -6);
   }
-  if (def.x <= 34 || def.x >= W - 34) att.vx -= dir * h.kb * 0.7;
+  if ((def.x <= 34 || def.x >= W - 34) && !def.wb) att.vx -= dir * h.kb * 0.7;
   const fin = att.af >= 0 && (moveOf(att).fin || att.mv === 's') ? 1 : 0;
   g.hitstop = Math.max(g.hitstop, def.grunt ? (fin ? 5 : 2) : fin ? 6 : dmg >= 18 ? 5 : 2);
   emit({ k: 'hit', x: r1(pt.x), y: r1(pt.y), d: dmg, t: def.idx, hv: dmg >= 18 ? 1 : 0, a: armored ? 1 : 0, w: h.weak ? 1 : 0, g: def.grunt ? 1 : 0, fin, c: att.c, m: armored && h.mix === 'x' ? 0 : h.mix || 0, pu: pun, hb, la: def.lau && def.jg === 0 && h.launch && !armored ? 1 : 0, sc: h.call ? (h.spc ? 1 : 0) : att.spc && att.af >= 0 ? 1 : 0 });
@@ -7781,6 +7816,14 @@ function updateAI(ai, me, opp, inp) {
       if (dist > 180 && o.st !== ST.DOWN && me.ccd <= 0 && !(game.frame < ai.call) && Math.random() < L.proj) { inp.b = false; aiPress(me, opp, inp, 'u', 'b'); ai.mode = 'approach'; ai.t = 80; ai.call = game.frame + (L.rest ? 288 : 0); }
     } else if (dist > (lob ? 270 : 210) && dist < (lob || me.c === 'calavera' ? 420 : 600) && Math.random() < L.proj * (me.c === 'calavera' ? 2 : 1)) { inp.b = false; aiPress(me, opp, inp, 'u', 'b'); }
   }
+  /* the Enforcer swings at his puck when it comes back, one roll a bounce, and shoves more often when there is a wall behind them */
+  if (me.c === 'enforcer' && me.af < 0 && me.g && me.df <= 0 && me.hit <= 0 && me.bs <= 0 && !opp.fin) {
+    const a = game.projs.find(q => q.kind === 'puck' && q.owner === me && q.bn && (me.x - q.x) * q.vx > 0);
+    if (a && a.try !== a.life + game.frame) { a.try = a.life + game.frame; a.go = Math.random() < L.proj * 12; }
+    const n = a ? (Math.abs(me.x - a.x) - 60) / Math.abs(a.vx) : 99;
+    if (a && a.go && n > 16 && n < 21) { a.go = false; inp.b = false; aiPress(me, opp, inp, 'a'); }
+    else if (!calm && !wary && !tired && level && dist < 130 && (dir > 0 ? o.x > W - 170 : o.x < 170) && Math.random() < L.tool[0]) aiPress(me, opp, inp, 'u', 'f');
+  }
   /* the Reveler drinks when there is room, and at a party he rolls past them now and then */
   if (CHAR[me.c].drunk && me.af < 0 && me.g && me.df <= 0 && me.hit <= 0 && me.bs <= 0 && !opp.fin) {
     if (!partying(me)) { if (me.mp < METER_MAX && me.swg <= 0 && !wary && (dist > 240 || (o.st === ST.DOWN && dist > 110)) && !game.projs.some(a => a.owner === opp) && Math.random() < L.proj * 1.5) inp.sc++; }
@@ -7967,7 +8010,7 @@ const HERO_STEPS = {
   zhaoyun: [{ k: 'tow', n: 1, d: 'Hold toward and press {S} to drag a blocker in close.' }, { k: 'away', n: 1, d: 'Hold away and press {S} to let a swing miss, then cut back.' }],
   lubu: [{ k: 'awayhit', n: 1, hop: 1, d: 'Hold away and press {S} to stop a jump.' }],
   huangzhong: [{ k: 'chain', n: 1, d: 'Press {A} {A} {A} for two long pokes and a stone.' }, { k: 'away', n: 1, d: 'Get far away and press {S} to sling a stone.' }, { k: 'air', t: 'From the sky', n: 1, d: 'Jump, press {S} to sling a stone down, then {^} to jump again.', dt: 'Jump, press {S} to sling a stone down, then {JUMP} to jump again.' }],
-  enforcer: [{ k: 'away', n: 1, d: 'Hold away and press {S} to shoot the puck. Only a low block stops it.' }, { k: 'tow', n: 1, d: 'Hold toward and press {S} to shove them away.' }],
+  enforcer: [{ k: 'away', n: 1, d: 'Hold away and press {S} to shoot the puck. Only a low block stops it.' }, { k: 'slap', t: 'One-timer', n: 1, d: 'Shoot the puck. When it comes back off the wall, hit it with {A}.' }, { k: 'boards', t: 'Into the boards', n: 1, d: 'Push the dummy to a wall. Hold toward and press {S} to bounce it off.' }],
   matador: [{ k: 'awayhit', n: 1, atk: 1, d: 'Hold away and press {S} for the cape. If they hit it, you cut them.' }],
   calavera: [{ k: 'ghost', n: 2, d: 'Press {F} to call your ghost. Then hold away and keep pressing {A}' }],
 };
@@ -8094,6 +8137,8 @@ function tutEvent(ev) {
     case 'chase': if (hit && !HEAVY_MOVES.has(mv) && g.players[1].cdu) tutCount(g); break;
     case 'chain': if (hit && mv === CHAR[g.players[0].c].chainSeq[CHAR[g.players[0].c].chainSeq.length - 1]) tutCount(g); break;
     case 'awayhit': if (hit && mv === 'bh') tutCount(g); break;
+    case 'boards': if (ev.k === 'boards' && ev.t === 1) tutCount(g); break;
+    case 'slap': if (ev.k === 'puckfx' && ev.p === 0 && ev.s) tutCount(g); break;
     case 'stand': if (ev.k === 'stand' && ev.p === 0) tutCount(g); break;
     case 'airg': if (ev.k === 'grab' && ev.p === 0 && ev.m === 3) tutCount(g); break;
     case 'exec': if (ev.k === 'ko' && ev.t === 1) { T.c = 1; T.fin = 1; } break;
@@ -8153,6 +8198,11 @@ function tutorialStep(g) {
     case 'airg': /* it hops on the spot */
       if (idle && T.cd <= 0) { inp.jc++; T.cd = 40; }
       break;
+    case 'slap': { /* the dummy hops over the puck, both ways, and never stops it */
+      const a = g.projs.find(q => q.kind === 'puck');
+      if (a) { d.inv = Math.max(d.inv, 2); if (d.g && (d.x - a.x) * a.vx > 0 && Math.abs(d.x - a.x) < 190) inp.jc++; }
+      break;
+    }
     case 'awayhit': case 'stand': case 'sig':
       if (S.hop && idle && T.cd <= 0) { inp.jc++; T.cd = 40; }
       if (S.atk && idle && close(90) && T.cd <= 0 && ready) { startMove(d, S.slow ? 'la' : 'n3'); emit({ k: 'sw', p: 1, c: d.c, kick: 0 }); T.cd = 110; }
@@ -8978,6 +9028,7 @@ function landCall(a, t) {
 /* the Enforcer's slapshot: a puck that slides along the ground. It hits LOW, and a jump clears it. */
 function slapPuck(p, o) {
   if (!game.projs) return;
+  if (!game.story) for (const a of game.projs) if (a.kind === 'puck' && a.owner === p) a.dead = true; /* there is only one */
   game.projs.push({ kind: 'puck', x: p.x + p.f * 52, y: p.y - 5, z: p.z || 0, vx: p.f * o.speed, vy: 0, owner: p, dmg: o.dmg, life: o.life, lv: 'l' });
   emit({ k: 'puckfx', p: p.idx, x: r1(p.x + p.f * 60) });
 }
@@ -9004,6 +9055,7 @@ function updateProjs() {
     if (a.kind === 'arrow' || a.kind === 'dart') a.vy += 0.03;
     if (a.kind === 'dart' && a.life <= DART_DROP) { a.vy += 1.1; if (a.y > GROUND) a.dead = true; continue; }
     if (a.kind === 'jar') a.vy += 0.36;
+    if (a.kind === 'puck' && !g.story) { puckStep(a); if (a.dead) continue; }
     const targets = over ? [] : g.players.filter(t => t !== a.owner && t.st !== ST.KO && !t.gone && isFoe(a.owner, t));
     for (const t of targets) {
       if (a.dead) break;
@@ -9041,7 +9093,7 @@ function updateProjs() {
       const h = { dmg: a.dmg, kb: a.kind === 'jar' ? 6 : a.kind === 'puck' ? 5 : 3, up: 2, proj: 1, stun: a.stun || 0, hv: !g.story && !a.light };
       if (a.an != null && a.owner.gho) ghostCount(t, h, a.an);
       const pt = { x: a.x, y: a.y };
-      const fromFront = t.f === (a.vx < 0 ? 1 : -1);
+      const fromFront = t.f === (a.vx < 0 ? 1 : -1) || (a.kind === 'puck' && !!a.bn); /* off the wall it comes from behind: a low block stops it all the same */
       const guarding = !t.noGuard && t.g && t.af < 0 && t.df <= 0 && t.hit <= 0 && !(t.tl > 0) && fromFront && (t.st === ST.BLOCK || t.backT > 0);
       if (guarding && a.kind === 'puck' && !t.cr) damage(a.owner, t, { ...h, mix: 'l' }, pt); /* the puck slides along the ground: block it crouching */
       else if (guarding && (a.kind === 'jar' || a.over) && t.cr) damage(a.owner, t, { ...h, mix: 'o' }, pt); /* a lobbed jar comes down from above: block it standing. So does an arrow shot from the air */
@@ -11362,6 +11414,20 @@ function handleEvent(ev) {
       Sound.noise(0.09, 2600, 900, 1.6, 0.5); Sound.tone(240, 90, 0.12, 'square', 0.14);
       for (let i = 0; i < 8; i++) fx.parts.push({ x: ev.x, y: GROUND - 3, vx: (Math.random() - 0.5) * 5, vy: -Math.random() * 2.4, r: 1.5 + Math.random() * 2.5, life: 20, max: 20, col: 'rgba(235,240,245,', g: 0.1 });
       break;
+    case 'puckwall':
+      Sound.noise(0.07, 1800, 500, 1.4, 0.4); Sound.tone(170, 80, 0.1, 'square', 0.12);
+      sparks(ev.x, GROUND - 6, 6, 'rgba(235,240,245,', 3);
+      break;
+    case 'boards': {
+      /* somebody meets the wall */
+      const d = ev.x < W / 2 ? 1 : -1;
+      Sound.slam();
+      fx.shake = Math.max(fx.shake, 8);
+      fx.rings.push({ x: ev.x, y: ev.y, r: 12, grow: 7, life: 12, max: 12, col: '255,246,220', w: 6 });
+      for (let i = 0; i < 16; i++) fx.parts.push({ x: ev.x, y: ev.y + (Math.random() - 0.5) * 100, vx: d * (1 + Math.random() * 5), vy: -Math.random() * 3, r: 3 + Math.random() * 5, life: 28, max: 28, col: 'rgba(214,196,160,', g: 0.12 });
+      if (ev.d) popText(clamp(ev.x, 60, W - 60), ev.y - 70, '-' + ev.d, 24, RED, 40);
+      break;
+    }
     case 'shatter':
       if (!Sound.play('shatter')) Sound.noise(0.18, 2600, 700, 1.4, 0.4);
       sparks(ev.x, ev.y, 12, 'rgba(181,101,47,', 4);
@@ -18888,7 +18954,8 @@ function drawPuck(c, a) {
   const d = a.vx >= 0 ? 1 : -1;
   c.save(); c.translate(a.x, a.y);
   /* speed lines on the sand behind it */
-  c.strokeStyle = 'rgba(31,26,23,0.3)'; c.lineWidth = 2; c.lineCap = 'round';
+  const hot = Math.abs(a.vx) > 13; /* hit again: faster, and it looks it */
+  c.strokeStyle = hot ? 'rgba(214,72,30,0.75)' : 'rgba(31,26,23,0.3)'; c.lineWidth = hot ? 3 : 2; c.lineCap = 'round';
   for (let i = 0; i < 3; i++) { c.beginPath(); c.moveTo(-d * (12 + i * 9), -2 + i * 2.5); c.lineTo(-d * (30 + i * 12), -2 + i * 2.5); c.stroke(); }
   c.fillStyle = '#17171a'; c.strokeStyle = '#f3ead2'; c.lineWidth = 1.2;
   c.beginPath(); c.ellipse(0, 0, 8, 3.6, 0, 0, TAU); c.fill(); c.stroke();
@@ -20700,10 +20767,10 @@ const GUIDE = {
     tips: ['{A} {A} {S} slides under their legs. They cannot block it, only jump or dash.', 'Jump twice and press {S} up there: up to 3 stones before you land.', 'On the ground {A} pokes from far, and {S} slings a stone if they are far away.'],
   },
   enforcer: {
-    play: 'Shove them away, then shoot the puck.',
+    play: 'Shove them into a wall, hit them on the bounce.',
     sp: 'Armoured charge, one big hit',
     sig: 'Hit them 3 times while they recover or are dazed',
-    tips: ['A standing block does not stop the puck.', 'TOWARD and {S} shoves them away.'],
+    tips: ['Near a wall, TOWARD and {S} bounces them off it. Then press {A}.', 'The puck comes back off the wall. Hit it with {A} and it goes faster and hurts more.', 'A standing block does not stop the puck.'],
   },
 };
 const LV_NAME = { g: 'Air grab', h: 'High', l: 'Low', o: 'Overhead', r: 'Unblockable', u: 'Launcher' };                /* mid is the normal case and is left blank */
@@ -21010,7 +21077,7 @@ const OWN_MOVES = {
   zhaoyun: [['{Toward}+{S}', 'Drag a blocker in close'], ['{Away}+{S}', 'Let a swing miss, then cut back'], ['{F}', 'Rush through attacks, then three cuts']],
   lubu: [['{Away}+{S}', 'Stop a jump or a charge'], ['{F}', 'Spin through their hits']],
   huangzhong: [['{A}×3', 'Two long pokes and a stone'], ['Jump, {S}', 'Sling from the air. Jump again up there'], ['{F}', 'Call Goliath. He grabs them from behind']],
-  enforcer: [['{Away}+{S}', 'Shoot the puck. Only a low block stops it'], ['{Toward}+{S}', 'Shove them away'], ['{F}', 'Charge through their hits, one big blow']],
+  enforcer: [['{Toward}+{S}', 'Shove. Off a wall they bounce back to you'], ['{Away}+{S}', 'Shoot the puck. Hit it again when it comes back'], ['{F}', 'Charge through their hits, one big blow']],
   matador: [['{Away}+{S}', 'Hold the cape. It catches blows and shots'], ['{S} then {D}', 'Fake. Fool them 3 times for bull rage'], ['{F}', 'Three spinning cuts']],
   calavera: [['{Away}+{S}', 'Throw a dart'], ['{F}', 'Call a ghost that fights for you'], ['{A} or {S}', 'Ghost out: you throw darts, the ghost strikes']],
 };
@@ -21023,7 +21090,7 @@ const BEAT_THEM = {
   zhaoyun: 'Crouch to block his third hit, then hit back.',
   lubu: 'Get in close.',
   huangzhong: 'Duck the stones and get close. Jump when it says JUMP.',
-  enforcer: 'Jump over the puck. Hit back after his slow swings.',
+  enforcer: 'Stay away from the walls. Jump the puck, it comes back.',
   matador: 'Never hit the cape. Grab him instead.',
   calavera: 'Jump over the ghost and stay close to him.',
 };
