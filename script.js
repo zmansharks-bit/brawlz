@@ -885,7 +885,7 @@ const FAC_MOVES = {
 };
 /* What the heavies do, by class and whatever the move itself says: Heavy Hitters most, then Grapplers, Brawlers, Skirmishers. The Ranged do their damage from far away, so up close they do the least */
 const HEAVY_DMG = {
-  guanyu: { n3: 26, fs: 15, la: 10, as: 15, rd: 28 }, enforcer: { n3: 23, fs: 13, la: 10, as: 14, rd: 25 },
+  guanyu: { n3: 26, fs: 15, la: 10, as: 15, rd: 28 }, enforcer: { n: 9, n2: 9, c3: 9, n3: 23, fs: 13, la: 10, as: 14, rd: 25 },
   zhangfei: { n3: 20, fs: 11, la: 8, as: 13, rd: 22 }, drunkfei: { n3: 19, fs: 11, la: 8, as: 13, rd: 22 },
   caocao: { n3: 17, fs: 10, la: 8, as: 12, rd: 16 }, matador: { n3: 17, fs: 10, la: 8, as: 12, rd: 16 },
   liubei: { n3: 15, fs: 9, la: 7, as: 10, rd: 14 }, zhaoyun: { n3: 15, fs: 9, la: 7, as: 10, rd: 14 },
