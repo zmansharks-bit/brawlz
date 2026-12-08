@@ -14,7 +14,7 @@ const W = 960, H = 540, GROUND = 462;
 const TICK_MS = 1000 / 60;
 /* the fight runs a little slower than the screen refresh so moves are easier to read and react to */
 const GAME_SPEED = 0.8, SIM_MS = TICK_MS / GAME_SPEED;
-const PEER_PREFIX = 'brawlz-duel-v24-';
+const PEER_PREFIX = 'brawlz-duel-v25-';
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const BASE_HP = 150;
 const GRAVITY = 0.8, MOVE_SPEED = 5, JUMP_V = 15.5;
@@ -848,7 +848,7 @@ const UNDER = { in: 32, out: 47, turn: 48, shot: 64, end: 78, miss: 84, past: 92
 /* Factions: a shared perk for each group of fighters. */
 const FACS = {
   heavy: { name: 'Heavy Hitters', fill: [1.1, 0.5], perk: 'Slow on their feet, slowest attacks, biggest hits. Near the end of a big swing, a hit will not stop them.' },
-  grappler: { name: 'Grapplers', fill: [2, 0.5], perk: 'Faster, stronger grabs that are harder to break. The only ones who grab in the air.' },
+  grappler: { name: 'Wreckers', fill: [2, 0.5], perk: 'Their heavies break a block twice as fast.' },
   ranged: { name: 'Ranged', fill: [1, 0.5], perk: 'Away + heavy reaches across the arena.' },
   skirmisher: { name: 'Skirmishers', fill: [0.9, 0.5], perk: 'Quickest attacks. Short reach. Dashes recharge fast.' },
   brawler: { name: 'Brawlers', fill: [1.5, 0.5], perk: 'Good at everything. They fight up close and have one attack from far away. After they block a hit, their next hit does more damage.' },
@@ -864,7 +864,7 @@ const NATION = {
 const SIG = {
   liubei: { on: 'chain', text: 'Land the last hit of your chain 3 times' },
   guanyu: { on: 'armor', text: 'Shrug off 3 hits during your armoured swings' },
-  zhangfei: { on: 'grab', text: 'Land 3 grabs' },
+  zhangfei: { on: 'down', text: 'Knock them off their feet 3 times' },
   drunkfei: { on: 'down', text: 'Knock them off their feet 3 times' },
   caocao: { on: 'shot', text: 'Hit them with the crowd 3 times' },
   zhaoyun: { on: 'dodge', text: 'Dash through 3 attacks' },
@@ -909,7 +909,7 @@ const AIR_L = new Set(['j', 'aj', 'dj', 'bl']), AIR_H = new Set(['as', 'au', 'ah
 /* TWELVE: the heroes with sixteen attacks. A and S, each with no arrow, toward, away or down, on the ground and in the air. The air lights belong to the class (AIR_LIGHTS),
  * every heavy to the hero. A light that lands runs on into any other light, each arrow once, and then into a heavy. Away + S on the ground is their trick
  * fly: { n, vx, vy } carries an air heavy for n steps from its first active one. skim: it swoops down to this height and goes on level. back: how fast he drifts off first After that it falls, and pays for it on the ground (land) */
-const TWELVE = new Set(['liubei', 'guanyu']);
+const TWELVE = new Set(['liubei', 'guanyu', 'zhangfei', 'drunkfei', 'caocao', 'zhaoyun', 'huangzhong', 'enforcer', 'matador', 'calavera']);
 const AIR_LIGHTS = {
   skirmisher: {
     /* a quick stab at arm's length */
@@ -1955,8 +1955,7 @@ function airChain(p, opp, ctrl) {
   opp.x = clamp(opp.x + clamp(p.x + p.f * AIRC.gap - opp.x, -9, 9), 24, W - 24); { const m = (p.y - opp.y) * 0.3; if (m > 0) p.y -= m; else opp.y += m; } /* the lower one comes up */
   opp.vx = 0; opp.vy = -GRAVITY * LAUNCH_RISE - 0.4; opp.hit = Math.max(opp.hit, 4);
   if (p.af >= 0 && !(p.cl && AIR_L.has(p.mv) && p.clT >= AIRC.next)) return true;
-  if (p.bg > 0 && isGrappler(p)) { startMove(p, 'ag'); p.bg = p.bgn = 0; p.ak = true; p.ach = 22; }
-  else if (p.bu > 0) {
+  if (p.bu > 0) {
     p.bu = 0; p.ak = true; p.ach = 16;
     if (flies(p)) { startMove(p, 'j'); p.ace = 2; } else { startMove(p, TWELVE.has(p.c) && p.bud === 'f' ? 'ah' : 'as'); p.af = firstActive(moveOf(p)) - 8; }
   } else if (p.ba > 0 && (p.ac < 2 || p.af < 0 || p.clT >= AIRC.next + 5)) { /* a moment more before the last one, so S or D can still take its place */ const last = p.ac >= 2 ? 1 : 0, way = TWELVE.has(p.c) ? p.bad : 'n'; startMove(p, AIR_WAY[way]); p.ace = last; p.ak = true; p.ach = AIRC.hang; }
@@ -2592,58 +2591,29 @@ const CHAINS = {
   liubei: [{ keys: 'AAA', name: 'Paper House', mv: ['n', 'n2', 'c3'] }],
   zhaoyun: [
     { keys: 'AAAA', name: 'Dawn to Dusk', mv: ['n', 'n2', 'c3', 'ba'] },
-    { keys: 'AAS', name: 'The Verdict', mv: ['n', 'n2', 'rd'] },
-    { keys: 'ASA', name: 'Mirror of Ra', mv: ['n', 'n3', 'fa'] },
-    { keys: 'SAA', name: 'Dust Devil', mv: ['n3', 'x1', 'ba'] },
   ],
   guanyu: [{ keys: 'AAA', name: 'Day\'s Work', mv: ['n', 'n2', 'c3'] }],
   zhangfei: [
     { keys: 'AAA', name: 'Chop Chop', mv: ['n', 'n2', 'c3'] },
-    { keys: 'AAS', name: 'Haul In', mv: ['n', 'n2', 'x2'] },
-    { keys: 'ASA', name: 'Timber', mv: ['n', 'n3', 'x1'] },
-    { keys: 'SAS', name: 'The Last Log', mv: ['n3', 'x1', 'rd'] },
-    { keys: 'SSAS', name: 'Man Overboard', mv: ['n3', 'x2', 'x1', 'rd'] },
   ],
   drunkfei: [
     { keys: 'AAA', name: 'Three Rounds', mv: ['n', 'n2', 'c3'] },
-    { keys: 'ASA', name: 'On the House', mv: ['n', 'n3', 'x1'] },
-    { keys: 'SSS', name: 'Bull of Crete', mv: ['n3', 'x2', 'rd'] },
-    { keys: 'SAAS', name: 'Closing Time', mv: ['n3', 'x1', 'n2', 'rd'] },
   ],
   caocao: [
     { keys: 'AAA', name: 'Three Ranks', mv: ['n', 'n2', 'c3'] },
-    { keys: 'AAS', name: 'Final Order', mv: ['n', 'n2', 'rd'] },
-    { keys: 'ASA', name: 'Court Martial', mv: ['n', 'n3', 'x1'] },
-    { keys: 'SA', name: 'Dismissed', mv: ['n3', 'x1'] },
-    { keys: 'SS', name: 'Call the Archers', mv: ['n3', 'bh'] },
   ],
   lubu: [{ keys: 'AAA', name: 'On the Hour', mv: ['n', 'n2', 'c3'] }],
   huangzhong: [
     { keys: 'AAA', name: 'Staff and Stone', mv: ['n', 'n2', 'c3'] },
-    { keys: 'AAS', name: 'Through the Gate', mv: ['n', 'n2', 'rd'] },
-    { keys: 'ASA', name: 'Count the Sheep', mv: ['n', 'n3', 'x1'] },
-    { keys: 'SS', name: 'Lion and Bear', mv: ['n3', 'fs'] },
-    { keys: 'SAA', name: 'Off the Hill', mv: ['n3', 'n2', 'c3'] },
   ],
   enforcer: [
     { keys: 'AAA', name: 'Roughing', mv: ['n', 'n2', 'c3'] },
-    { keys: 'ASA', name: 'Drop the Gloves', mv: ['n', 'n3', 'x1'] },
-    { keys: 'SAA', name: 'Line Brawl', mv: ['n3', 'x1', 'c3'] },
-    { keys: 'SS', name: 'Sudden Death', mv: ['n3', 'rd'] },
-    { keys: 'SAS', name: 'Extra Time', mv: ['n3', 'x1', 'rd'] },
   ],
   matador: [
     { keys: 'AAA', name: 'Good Night', mv: ['n', 'n2', 'c3'] },
-    { keys: 'AAS', name: 'Final Flourish', mv: ['n', 'n2', 'rd'] },
-    { keys: 'ASA', name: 'Heel and Toe', mv: ['n', 'n3', 'x1'] },
-    { keys: 'SAA', name: 'Second Act', mv: ['n3', 'n2', 'c3'] },
-    { keys: 'SS', name: 'Right of Way', mv: ['n3', 'fs'] },
   ],
   calavera: [
     { keys: 'AAA', name: 'Open the Door', mv: ['n', 'n2', 'c3'] },
-    { keys: 'AAS', name: 'The Long Road', mv: ['n', 'n2', 'rd'] },
-    { keys: 'ASA', name: 'Goodbye Petals', mv: ['n', 'n3', 'ba'] },
-    { keys: 'SAS', name: 'Last Dance', mv: ['n3', 'x1', 'bh'] },
   ],
 };
 /* every chain of a hero, for menus: which buttons, what it is called, and whether it ends in red */
@@ -2784,7 +2754,7 @@ for (const ch of [...CHARACTERS, ...SOLDIERS]) {
     const F = FAC_MOVES[FACTION_OF[ch.id]], own = { n: ch.attack, n2: COMBOS[ch.id][0], n3: COMBOS[ch.id][1], s: ch.special };
     for (const code of ['n', 'n2', 'c3', 'c4', 'lp', 'j', 'n3', 'la', 's', 'fa', 'ba', 'fs', 'bh', 'rd', 'as', 'x1', 'x2', 'aj', 'dj', 'au', 'ah', 'ab', 'bl']) {
       if (code === 'bh' && BACK_HEAVY[ch.id]) continue; /* their away + S is a projectile, built below */
-      const H = MOVESET[ch.id][code] || (TWELVE.has(ch.id) && (AIR_LIGHTS[FACTION_OF[ch.id]] || {})[code]) || (code === 'bh' && HERO_TOOL[ch.id]), red = code === 'rd' && RED_END.includes(ch.id);
+      const H = MOVESET[ch.id][code] || (TWELVE.has(ch.id) && ((AIR_LIGHTS[FACTION_OF[ch.id]] || AIR_LIGHTS.skirmisher)[code] || (['au', 'ah', 'ab'].includes(code) && MOVESET[ch.id].as))) || (code === 'bh' && HERO_TOOL[ch.id]), red = code === 'rd' && RED_END.includes(ch.id);
       if (!H && !own[code]) continue;
       const M = { ...F[code], ...H }, set = HEAVY_DMG[ch.id] && HEAVY_DMG[ch.id][code];
       if (set) M.dmg = set;
@@ -3580,7 +3550,7 @@ function makePlayer(idx, charId) {
     x: 0, y: GROUND, z: 0, vx: 0, vy: 0, vz: 0, f: 1, g: true,
     st: ST.IDLE, af: -1, an: 0, hm: {}, df: 0, dd: 1, dcd: 0, inv: 0, fl: 0, hit: 0, kt: 0,
     mv: 'n', mp: 0, gd: GUARD_MAX, bs: 0, dz: 0, backT: 0, cs: 0, cw: 0, ak: false,
-    wins: 0, als: 0, ad: false, ljc: 0, lac: 0, ldc: 0, lsc: 0, luc: 0, bj: 0, ba: 0, bd: 0, bsp: 0, bu: 0, prevSeg: null,
+    wins: 0, als: 0, gw: 0, gwT: 0, gwA: 0, mapf: 0, ad: false, ljc: 0, lac: 0, ldc: 0, lsc: 0, luc: 0, bj: 0, ba: 0, bd: 0, bsp: 0, bu: 0, prevSeg: null,
     rx: 0, ry: GROUND, rz: 0, wp: 0, hpLag: maxHp, trails: {}, trailAf: -1, ghosts: [],
     mount: null, lootWep: null, jTap: 0, mountHit: null, mountTip: 0, drunk: 0, drunkRage: 0,
     gp: 0, gt: 0, lgc: 0, bg: 0, cr: 0, fin: 0, ex: 0, rg: 0, lk: 0,
@@ -3613,7 +3583,7 @@ function resetPlayer(p) {
   p.rsh = p.str = p.hom = p.slm = 0; p.dfw = -99; /* lunges, see STRIDE */
   p.jmp2 = p.sto = p.goat = p.und = p.wk = 0; /* David, see SKY and UNDER, and NIMBLE */
   p.tum = p.thru = p.swg = 0; /* the Reveler. tum: rolling, thru: and past them. swg: steps until the next swig */
-  p.gp = 0; p.gt = 0; p.bg = 0; p.cr = 0; p.fin = 0; p.rag = p.fall = null; p.hk = p.ngb = 0; p.lau = 0; p.jg = 0; p.ch = 0; p.gch = 0; p.lcn = 0; p.ex = 0; p.rg = 0; p.lk = 0; p.ox = p.x; p.oy = p.y;
+  p.gp = 0; p.gt = 0; p.bg = 0; p.gw = p.gwT = p.gwA = p.mapf = 0; p.cr = 0; p.fin = 0; p.rag = p.fall = null; p.hk = p.ngb = 0; p.lau = 0; p.jg = 0; p.ch = 0; p.gch = 0; p.lcn = 0; p.ex = 0; p.rg = 0; p.lk = 0; p.ox = p.x; p.oy = p.y;
   /* bad, bud: arrow of the saved A and S press. bkH, bkT: away still held since the last block, and for how long that counts.
    * airT: steps off the ground. offT: steps since away was last held. pw: parry window of the current tap, pf: free tap after block stun.
    * tl: tail of a back dash. tc, cl, clT: this move touched, hit cleanly, and how long ago. */
@@ -3798,7 +3768,7 @@ function ultStep(g, p) {
 }
 function sigGain() { /* signature feats were removed: only health decides about the special */ }
 const isHeavy = p => CHAR[p.c].fac === 'heavy';
-const isGrappler = p => CHAR[p.c].fac === 'grappler';
+const isGrappler = p => CHAR[p.c].fac === 'grappler', isWrecker = isGrappler; /* they were the Grapplers once */
 const throwDmg = (p, d) => Math.round(d * (isGrappler(p) ? 1.3 : 1));
 /* help for new players: only against the Easy CPU and in the tutorial, never online */
 const easyHelp = () => !!game && game.mode === 'practice' && !game.trailer && (!!game.tut || game.ai.lvl === 'easy');
@@ -3935,9 +3905,9 @@ function clayGo(p, opp, code, af = 0) {
 }
 function clayStep(p, inp, opp, back, down, ctrl) {
   if (p.af < 0 || !p.g) return false;
-  const ask = p.bg > 0 ? 'g' : p.ba > 0 ? 'a' : '';
+  const ask = p.ba > 0 ? 'a' : '';
   if (p.mv === 'n3' || p.mv === 'fs') {
-    const first = (p.mv === 'n3' || p.ck === '') && p.af === CLAY.at && inp.u && ctrl, q = p.fq ? 'g' : ask;
+    const first = (p.mv === 'n3' || p.ck === '') && p.af === CLAY.at && inp.u && ctrl, q = ask;
     if (first) { clayGo(p, opp, 'hs', CLAY.mid); p.bg = p.bgn = p.ba = 0; p.clq = q; emit({ k: 'raise', p: p.idx, x: r1(p.x) }); }
     else if (p.tc && p.af === moveOf(p).lastHitEnd + CLAY.again && p.clh >= CLAY.held && ctrl && !opp.fin) { clayGo(p, opp, 'hs'); emit({ k: 'raise', p: p.idx, x: r1(p.x) }); }
     return false;
@@ -3947,7 +3917,6 @@ function clayStep(p, inp, opp, back, down, ctrl) {
   p.bj = p.bd = 0;
   if (ask && ctrl) { p.clq = ask; p.bg = p.bgn = p.ba = 0; }
   if (p.mv === 'hs' && p.af < CLAY.ready) return false;
-  if (p.clq === 'g') { p.clq = ''; startGrab(p, opp, false, 3); return true; }
   if (p.clq === 'a') { clayGo(p, opp, 'hk'); setChain(p, 'A'); emit({ k: 'sw', p: p.idx, c: p.c, kick: 1 }); return false; }
   if (p.mv === 'ho') return false;
   p.f = opp.x >= p.x ? 1 : -1;
@@ -4009,21 +3978,28 @@ function updatePlayer(p, inp, opp, ctrl) {
   }
   let low = false; /* down + A was pressed just now */
   if (inp.ac !== p.lac) { p.lac = inp.ac; if (ctrl) { p.ba = KEEP_PRESS; if (!game.story) { p.bad = readArrow(p, inp, inp.ah); low = p.bad === 'd'; } } }
-  if (inp.dc !== p.ldc) { p.ldc = inp.dc; if (ctrl) p.bd = 9; }
+  /* D: a dash or a dodge. Over a beaten opponent it is the execution, and in the wind-up of a trickster's heavy it calls the swing off */
+  if (inp.dc !== p.ldc) {
+    p.ldc = inp.dc;
+    if (ctrl && !game.story && opp.fin) { p.bg = 8; p.bgn = 1; p.mapf = 0; }
+    else if (ctrl && !game.story && ch.feints && (p.bu > 0 || canFeint(p))) { p.bg = 8; p.bgn = 1; }
+    else if (ctrl) p.bd = 9;
+  }
   if ((inp.sc | 0) !== p.lsc) {
     p.lsc = inp.sc | 0;
     if (ctrl) p.bsp = KEEP_PRESS;
+    if (ctrl && !game.story && opp.fin) { p.bsp = 0; p.bg = 8; p.bgn = 1; p.mapf = 1; } /* W over a beaten opponent: what this place does with them */
     /* the special key always answers: without a full gauge it says so, once a second at most */
     if (ctrl && p.gol && !opp.fin && !(game.frame < p.nfT)) { p.nfT = game.frame + 48; emit({ k: 'nofull', p: p.idx, x: r1(p.x), y: r1(p.y - 150), go: 1 }); }
     if (ctrl && !game.story && !ghostOn(p) && !ch.drunk && p.c !== 'liubei' && p.c !== 'matador' && p.c !== 'zhangfei' && p.c !== 'guanyu' && !wallOn(p) && p.mp < METER_MAX && !p.sm && !p.gol && !opp.fin && !p.fin && !(game.frame < p.nfT) && !(p.af >= 0 && p.mv === 's')) { p.nfT = game.frame + 48; emit({ k: 'nofull', p: p.idx, x: r1(p.x), y: r1(p.y - 150), u: p.ulted ? 1 : 0 }); }
   }
   if ((inp.uc | 0) !== p.luc) { p.luc = inp.uc | 0; if (ctrl) { p.bu = KEEP_PRESS; if (!game.story) p.bud = readArrow(p, inp, inp.uh); p.bg = p.bgn = p.pl = 0; } }
-  /* grab presses are counted, two at most: S, D, D typed fast is a feint and then a grab, even if both arrive in one step */
-  if ((inp.gc | 0) !== p.lgc) { const n = (inp.gc | 0) - p.lgc; p.lgc = inp.gc | 0; if (ctrl) { p.bgn = Math.min(2, (p.bg > 0 ? p.bgn : 0) + Math.max(1, n)); p.bg = 8; p.pl = 0; } }
+  p.lgc = inp.gc | 0; /* nobody grabs any more */
   p.clh = inp.u && ctrl ? (p.clh | 0) + 1 : 0; /* how long S has been down */
   if (low && ch.feints && (p.fq || (p.bgn > 0 && (p.bu > 0 || canFeint(p))))) { p.pl = 1; p.ba = 0; }
   if (!ctrl) p.bj = p.ba = p.bd = p.bsp = p.bu = p.bg = p.bgn = p.pl = 0;
   if (p.dcd > 0) p.dcd--;
+  if (p.gwT > 0) p.gwT--; else if (p.gw > 0) p.gw = Math.max(0, p.gw - GUARD_WEAR.rest);
   if (p.inv > 0) p.inv--;
   if (p.fl > 0) p.fl--;
   if (p.dz > 0) p.dz--;
@@ -4166,7 +4142,6 @@ function updatePlayer(p, inp, opp, ctrl) {
          * Too late for a feint, and the press is lost */
         if (canFeint(p)) {
           if (p.bgn > 0 && !p.fq) { p.fq = 1; p.bgn--; }
-          if (p.bgn > 0) p.fn = 'grab';
           if (p.pl) p.fn = 'low';
         }
         p.bg = p.bgn = p.pl = 0;
@@ -4177,7 +4152,6 @@ function updatePlayer(p, inp, opp, ctrl) {
           if (!opp.fin && !opp.dz && !opp.lau) opp.hit = Math.min(opp.hit, 2); /* a feint lets them go, or chain, feint, chain would never end */
           emit({ k: 'feint', p: p.idx, x: r1(p.x), y: r1(p.y - 128) });
           if (p.c === 'matador' && !raging(p)) p.fkW = BULL.see;
-          if (next === 'grab') { p.bg = 8; p.bgn = 1; }
           p.fn = next;
         }
       }
@@ -4195,7 +4169,6 @@ function updatePlayer(p, inp, opp, ctrl) {
     if (p.c === 'caocao' && duel) { wallStep(p, inp, opp, ctrl, toward); mv = moveOf(p); }
     /* the two doors after a feint */
     if (p.fw > 0 && duel && ctrl && p.af < 0 && p.g && p.df <= 0) {
-      if (p.bg > 0) { p.bg = p.bgn = 0; p.lk = p.fw = 0; p.fn = ''; p.f = toward; startGrab(p, opp, down, 1); return; }
       if (p.fn === 'low' || (p.ba > 0 && p.bad === 'd')) {
         p.lk = 0; p.f = toward;
         startMove(p, 'lp');
@@ -4231,8 +4204,8 @@ function updatePlayer(p, inp, opp, ctrl) {
     if (chase) { opp.cdu = 1; holdFor(p, opp, DASH_FRAMES + firstActive(ch.attack) + 14); p.af = -1; p.mv = 'n'; p.cs = -1; p.cw = 0; mv = ch.attack; p.dcd = 0; p.tl = p.lk = 0; p.f = toward; }
     const canDash = p.bd > 0 && p.dcd <= 0 && p.df <= 0 && (p.af < 0 || (!duel && p.af > mv.lastHitEnd)) && (p.g || !p.ad) && !(duel && (p.ex || p.lk > 0 || p.tl > 0));
     if (canDash) {
-      p.hom = chase ? 1 : 0; p.af = -1; p.mv = 'n'; p.df = DASH_FRAMES; p.dd = dir || (duel && inp.dx) || p.f; p.dbk = p.dd === -toward ? 1 : 0; p.dsl = 0;
-      p.inv = DASH_INV + (p.mount ? 5 : 0); p.dcd = ch.freeDash || (duel && ch.fac === 'skirmisher') ? 26 : DASH_CD; p.bd = 0;
+      p.hom = chase ? 1 : 0; p.af = -1; p.mv = 'n'; p.df = DASH_FRAMES; p.dd = dir || (duel ? inp.dx || (chase ? toward : 0) : p.f); p.dbk = p.dd === -toward ? 1 : 0; p.dsl = 0;
+      p.inv = DASH_INV + (p.mount ? 5 : 0) + (p.dd ? 0 : 3); /* with no arrow: a dodge on the spot, a little safer */ p.dcd = ch.freeDash || (duel && ch.fac === 'skirmisher') ? 26 : DASH_CD; p.bd = 0;
       if (duel && !ch.freeDash) spend(p, STA.dash);
       if (duel && moveOf(opp).red && (redOn(opp) || opp.af === moveOf(opp).flash - 1)) { p.rdz = opp.an; p.dsl = 1; } /* a dash after the flash slips this one red attack, whichever way it goes */
       const rock = duel && game.projs.find(a => a.kind === 'stone' && a.owner === opp);
@@ -4362,16 +4335,6 @@ function updatePlayer(p, inp, opp, ctrl) {
         }
       }
     }
-    /* D in the air: only Grapplers have a use for it, and for everybody else the press is gone. Close to the ground it waits for the landing */
-    if (duel && ctrl && p.bg > 0 && !p.g && !(isGrappler(p) && (landing || p.df > 0))) {
-      const go = free && isGrappler(p) && !p.ak && !(easyHelp() && p.idx === 1); /* the Easy CPU never air-grabs */
-      p.bg = p.bgn = 0;
-      if (go) {
-        p.ak = true; p.f = toward;
-        startMove(p, 'ag');
-        emit({ k: 'gtell', p: p.idx, x: r1(p.x), y: r1(p.y - 150), air: 1 });
-      }
-    }
     const amv = p.af >= 0 ? moveOf(p) : null;
     /* a leap carries the fighter until they land; after that their feet grip the sand again */
     if (p.df <= 0 && !(amv && ((amv.air && !p.g) || (amv.hop && !(p.g && p.af > amv.hop[0]))))) {
@@ -4411,7 +4374,7 @@ function updatePlayer(p, inp, opp, ctrl) {
     p.st = p.df > 0 || (p.tl > 0 && p.g) ? ST.DASH : p.af >= 0 ? ST.ATK : !p.g ? ST.AIR
       : back && near ? ST.GUARD : (Math.abs(p.vx) > 0.6 || Math.abs(p.vz) > 0.6) ? ST.WALK : ST.IDLE;
     p.cr = p.af >= 0 ? (moveOf(p).crouch ? 1 : 0) : (down && p.g && p.df <= 0 && !(p.tl > 0) ? 1 : 0);
-    if (duel && ctrl && p.bg > 0 && p.g && p.af < 0 && p.df <= 0 && !p.mount && !(p.lk > 0) && !(p.tl > 0)) { p.bg = p.bgn = 0; p.cs = -1; p.cw = 0; startGrab(p, opp, down); }
+    if (duel && ctrl && p.bg > 0 && opp.fin && p.g && p.af < 0 && p.df <= 0 && !p.mount && !(p.lk > 0) && !(p.tl > 0)) { p.bg = p.bgn = 0; p.cs = -1; p.cw = 0; startGrab(p, opp, down); }
   }
   /* a button pressed while a launcher that landed is still recovering is remembered until the fighter can move again */
   const keep = p.mv === 'la' && p.lcn && p.af >= 0;
@@ -4981,6 +4944,7 @@ function connectGrab(p, opp, down) {
   p.gt = 0; p.vx = 0;
   startScene(p);
   game.hitstop = 5;
+  if (fin && p.mapf) { bareFinish(p, opp, !!p.gdn); placeHeld(p, opp); return; }
   emit({ k: 'grab', p: p.idx, t: opp.idx, x: r1((p.x + opp.x) / 2), y: r1(p.y - 84), m: fin ? 2 : shadow ? 4 : dazed ? 1 : 0, c: p.c, dn: fin && down ? 1 : 0 });
   if ((p.gp === GP.PUNISH && grabWins(p, opp, 24)) || (p.gp === GP.SHADOW && !game.train && grabWins(p, opp, SMOKE.grab))) bareFinish(p, opp, down);
   placeHeld(p, opp);
@@ -9949,6 +9913,7 @@ function chipOf(att, h) {
   return att.mv === 's' && !h.call ? Math.round(h.dmg * 0.25) : h.chip ? h.chip : crush ? Math.max(1, Math.round(h.dmg * 0.22)) : 0;
 }
 /* a long charge or a rush that is blocked gives up the turn */
+const GUARD_WEAR = { light: 14, heavy: 26, warn: 55, wait: 60, rest: 0.9 }; /* after wait steps without a block, rest comes back every step */
 const stunOf = (att, h) => (h.adv != null && att.af >= 0 ? clamp(moveOf(att).total - att.af + h.adv - (att.str > 90 ? 9 : 0), 4, 40) : blockStun(h));
 function block(att, def, h, pt) {
   const dir = att.x <= def.x ? 1 : -1, chip = chipOf(att, h);
@@ -9963,14 +9928,19 @@ function block(att, def, h, pt) {
   if (att.mv !== 's') att.mp = Math.min(METER_MAX, att.mp + h.dmg * 0.3);
   if (def.x <= 34 || def.x >= W - 34) att.vx -= dir * h.kb * 0.6;
   game.hitstop = 2;
-  if (def.gd <= 0) {
-    def.gd = GUARD_MAX * 0.5; def.bs = 0; def.ex = 0;
+  /* a block wears out: so many blows in a row and it breaks. The Wreckers' heavies wear it down twice as fast */
+  if (!game.story && (h.proj || def.gwA !== att.an)) { /* once for every attack, however many hits it has */
+    def.gwA = h.proj ? 0 : att.an; def.gwT = GUARD_WEAR.wait;
+    def.gw = (def.gw || 0) + (h.hv ? GUARD_WEAR.heavy * (isWrecker(att) && !h.proj ? 2 : 1) : GUARD_WEAR.light);
+  }
+  if (game.story ? def.gd <= 0 : def.gw >= 100) {
+    def.gw = 0; def.gd = game.story ? GUARD_MAX * 0.5 : def.gd; def.bs = 0; def.ex = 0;
     def.st = ST.HIT; def.hit = 46; def.dz = 46; def.vx = dir * 3;
     game.hitstop = 8;
     emit({ k: 'gbreak', x: r1(def.x), y: r1(def.y - 130), t: def.idx });
     return;
   }
-  emit({ k: 'block', x: r1(pt.x), y: r1(pt.y), d: chip, t: def.idx });
+  emit({ k: 'block', x: r1(pt.x), y: r1(pt.y), d: chip, t: def.idx, w: !game.story && def.gw >= GUARD_WEAR.warn ? 1 : 0 });
 }
 
 /* A parry stuns only long enough for one light, never for a heavy or a grab (sl: 1 stunned, 2 the light has landed) */
@@ -10116,7 +10086,21 @@ function wallAI(ai, me, opp, inp, past, dist, dir) {
 /* The CPU sees like a person: what it knows about its opponent is a few steps old (L.see), so a feint or a low can fool it.
  * Where they stand is at most 8 steps old, or it would walk the wrong way. The red flash is seen after 10 steps and a grab after 6, at every level. */
 const aiSnap = p => ({ c: p.c, lootWep: null, x: p.x, y: p.y, g: p.g, st: p.st, af: p.af, an: p.an, mv: p.mv, cs: p.cs, gp: p.gp, far: p.far, stl: p.stl, gn: p.gn, dz: p.dz, airT: p.airT, fw: p.fw, df: p.df, vx: p.vx, cr: p.cr, gho: ghostSolid(p) ? { x: p.gho.x, af: p.gho.af, an: p.gho.an, age: p.gho.age, fu: p.gho.fuse, lv: p.gho.af >= 0 ? moveOf(p.gho).hits[0].lv : '' } : null });
+/* aiThink was written when there were grabs. Where it would have grabbed, it now executes a beaten opponent, calls off its own heavy, goes low under a standing block, or swings.
+ * Its dash needs an arrow */
 function updateAI(ai, me, opp, inp) {
+  const gc = inp.gc, dc = inp.dc;
+  aiThink(ai, me, opp, inp);
+  if (inp.dc !== dc && !inp.l && !inp.r) { if (opp.x > me.x) inp.r = true; else inp.l = true; }
+  if (game.story || inp.gc === gc) return;
+  inp.gc = gc;
+  if (opp.fin) { if (ai.exm == null) ai.exm = Math.random() < 0.4; if (ai.exm) inp.sc++; else inp.dc++; }
+  else if (me.af >= 0) { if (canFeint(me)) inp.dc++; }
+  else if (!me.g) aiPress(me, opp, inp, 'a', 'f');
+  else if (Math.abs(opp.x - me.x) < 110) { if ((opp.st === ST.GUARD || opp.st === ST.BLOCK) && !opp.cr) aiPress(me, opp, inp, Math.random() < 0.5 ? 'a' : 'u', Math.random() < 0.6 ? 'd' : 'f'); else aiPress(me, opp, inp, 'a', 'nfdb'[Math.random() * 4 | 0]); }
+  if (!opp.fin) ai.exm = null;
+}
+function aiThink(ai, me, opp, inp) {
   const L = AI_LEVELS[ai.lvl] || AI_LEVELS.normal;
   inp.l = inp.r = inp.f = inp.b = inp.a = inp.u = inp.s = false;
   if (game.phase !== PHASE.FIGHT || me.st === ST.KO) { ai.h = null; return; }
@@ -10637,7 +10621,7 @@ const AI_LEVELS = {
 
 /* ----------------------------- tutorial -----------------------------
  * Guided practice fights against a dummy, in short courses. Each step waits until the player has done the thing n times.
- * Keep every line short enough for one row of the panel. {A} {S} {D} {F} are the light, heavy, grab and special buttons (key names on a
+ * Keep every line short enough for one row of the panel. {A} {S} {D} {F} are the light, heavy, dash and special buttons (key names on a
  * keyboard, button names on a phone), {<} {>} {^} {v} the arrow keys; anything else in braces is written on the cap as it is. */
 const TUT_COURSES = {
   /* only what a new player needs for a first fight, which follows at once */
@@ -10646,23 +10630,19 @@ const TUT_COURSES = {
     { k: 'light', t: 'Light', n: 3, d: 'Get close. Press {A} and keep pressing.' },
     { k: 'heavy', t: 'Heavy', n: 1, d: '{S} is slow, but it hits hard.' },
     { k: 'block', t: 'Block', n: 2, d: 'Hold the arrow that points away from the dummy.', dt: 'Hold the stick away from the dummy.' },
-    { k: 'grab', t: 'Grab', n: 1, d: 'It blocks your hits. Get close and press {D}' },
-    { k: 'red', t: 'Dodge', n: 1, d: 'You cannot block red. When it says DODGE, press {^}', dt: 'You cannot block red. When it says DODGE, push the stick up.' },
+    { k: 'dash', t: 'Dash', n: 2, d: 'Hold {<} or {>} and press {D}. Attacks go right through you.', dt: 'Push the stick to a side and press {D}. Attacks go right through you.' },
+    { k: 'red', t: 'Dodge', n: 1, d: 'You cannot block red. When it says DODGE, press {D}', dt: 'You cannot block red. When it says DODGE, press {D}' },
     { k: 'sp', t: 'Special', n: 1, d: 'Under 30% health you get one special a round. Try it now: press {F}' },
   ] },
   /* Advanced: everything else every hero can do, in one go. It remembers the place, so it can be done in parts */
   all: { name: 'Advanced', steps: [
     { k: 'jump', t: 'High jump', n: 1, d: 'Tap {^} to jump. Hold it to jump twice as high.', dt: 'Push the stick up to jump. Hold it up to jump twice as high.' },
-    { k: 'dash', t: 'Dash', n: 1, d: 'Tap {<} or {>} twice.', dt: 'Flick the stick twice, left or right.' },
-    { k: 'throw', t: 'Throw', n: 1, d: 'Press {D} then {<} or {>} to pick the side.', dt: 'Press {D} then push the stick to one side.' },
-    { k: 'gstr', t: 'Grab strike', n: 1, d: 'Press {D} then {D} again to hit them while you hold them.' },
-    { k: 'tech', t: 'Break free', n: 1, d: 'A red ! means a grab. Let it hold you, then press {D}' },
     { k: 'arrow', t: 'Arrows change attacks', tt: 'The stick changes attacks', n: 1, d: 'Hold the arrow toward the dummy and press {A}', dt: 'Hold the stick toward the dummy and press {A}' },
     { k: 'back', t: 'Step-back hit', n: 1, d: 'Hold the arrow away from the dummy and press {A}', dt: 'Hold the stick away from the dummy and press {A}' },
     { k: 'lows', t: 'Low poke', n: 1, d: 'Hold {v} and press {A} to hit a standing blocker.', dt: 'Stick down and {A} to hit a standing blocker.' },
     { k: 'tow', t: 'Charge', n: 1, d: 'Hold toward and press {S} to get in, even if they block.' },
-    { k: 'air', t: 'Plunge', n: 1, d: 'Press {^} to jump, then {S} in the air.', dt: 'Push the stick up to jump, then press {S} in the air.' },
-    { k: 'duck', t: 'Duck', n: 2, d: 'Hold {v} and high attacks and grabs miss you.', dt: 'Hold the stick down. High attacks and grabs miss you.' },
+    { k: 'air', t: 'Air heavy', n: 1, d: 'Jump, then press {S}. Every arrow gives another move.', dt: 'Push the stick up to jump, then press {S} in the air.' },
+    { k: 'duck', t: 'Duck', n: 1, d: 'Hold {v} and high attacks miss you.', dt: 'Hold the stick down. High attacks miss you.' },
     { k: 'over', t: 'Overhead', n: 1, d: 'Watch the marker. STAND + BLOCK: let go of down.' },
     { k: 'low', t: 'Low', n: 1, d: 'Block LOW crouching: hold {v} and away.', dt: 'Block LOW crouching: hold the stick down and away.' },
     { k: 'combo', t: 'Combo', n: 1, d: 'If {A} lands, {S} lands too. Press {A} then {S}' },
@@ -10671,21 +10651,18 @@ const TUT_COURSES = {
     { k: 'parry', t: 'Parry', n: 1, d: 'Tap away once, just before the hit. Then hit back with one {A}' },
     { k: 'pheavy', t: 'Parry a heavy', n: 1, d: 'Same tap, slower swing. Then hit back with one {A}' },
     { k: 'feint', t: 'Feint', n: 1, d: 'Press {S} then {D} to fake a heavy.' },
-    { k: 'fgrab', t: 'Feint, then grab', n: 1, d: 'The dummy blocks. Press {S} {D} then {D} again.' },
-    { k: 'fin', t: 'Red finisher', n: 1, d: 'The dummy blocks. Beat it with {S} {S} {S}' },
     { k: 'spc', t: 'Special finish', n: 1, d: 'Land {S} then press {F} at once.' },
-    { k: 'exec', t: 'Execute', n: 1, d: 'Land {S} as the last hit. Then walk up and press {D}' },
+    { k: 'exec', t: 'Execute', n: 1, d: 'Land {S} as the last hit. Then press {D}, or {F} for what this place does.' },
   ] },
   /* only what this hero does differently: HERO_STEPS, their own special and their own way to fill the gauge */
   hero: { name: 'Hero tutorial' },
 };
-const AIR_GRAB_STEP = { k: 'airg', t: 'Air grab', n: 1, d: 'When the dummy jumps, press {^} then {D} in the air.', dt: 'When the dummy jumps, push the stick up, then press {D}' };
 /* atk: the dummy swings at the player. hop: it jumps on the spot */
 const HERO_STEPS = {
   liubei: [{ k: 'straw', t: 'Straw double', n: 1, d: 'Press {F} when the dummy comes. Let it hit the straw.' }, { k: 'chain', n: 1, d: 'Your chain has 3 hits and the third is LOW. Land them all with {A}' }, { k: 'away', n: 1, d: 'Hold away and press {S} to flip over them and cut from behind.' }],
-  guanyu: [{ k: 'clay', t: 'Sword up', n: 1, d: 'Hold {S} until the sword is up. Let go for a red swing.' }, { k: 'clayk', t: 'Kick and throw', n: 2, d: 'Keep holding {S} and press {A} to kick. Then again with {D} to throw.' }, { k: 'stand', n: 1, atk: 1, d: 'When it swings, hold away and press {S} to take the hit and hit back.' }, { k: 'gull', t: 'Morning Lark', n: 1, hop: 1, d: 'When the dummy jumps, get close and press {F} to swing up.' }],
-  zhangfei: [{ k: 'axe', t: 'Throw and fetch', n: 1, d: 'From far off hold away and press {S}. Then walk over the axe.' }, { k: 'away', n: 1, d: 'Closer, hold away and press {S} to hook them in. Then press {A}' }, { k: 'gull', t: 'Gull Catcher', n: 1, hop: 1, d: 'When the dummy jumps, press {F} to pull it down.' }, AIR_GRAB_STEP],
-  drunkfei: [{ k: 'swig', t: 'Drink', n: 1, d: 'Press {F} to drink. Drinking and hitting fill your wine bar.' }, { k: 'party', t: 'Party time', n: 1, d: 'The bar is full. Dash at the dummy to roll past it.' }, { k: 'away', n: 1, d: 'Hold away and press {S} to throw a wine jar.' }, AIR_GRAB_STEP],
+  guanyu: [{ k: 'clay', t: 'Sword up', n: 1, d: 'Hold {S} until the sword is up. Let go for a red swing.' }, { k: 'clayk', t: 'Kick', n: 1, d: 'Keep holding {S} and press {A} to kick.' }, { k: 'stand', n: 1, atk: 1, d: 'When it swings, hold away and press {S} to take the hit and hit back.' }, { k: 'gull', t: 'Morning Lark', n: 1, hop: 1, d: 'When the dummy jumps, get close and press {F} to swing up.' }],
+  zhangfei: [{ k: 'axe', t: 'Throw and fetch', n: 1, d: 'From far off hold away and press {S}. Then walk over the axe.' }, { k: 'away', n: 1, d: 'Closer, hold away and press {S} to hook them in. Then press {A}' }, { k: 'gull', t: 'Gull Catcher', n: 1, hop: 1, d: 'When the dummy jumps, press {F} to pull it down.' }],
+  drunkfei: [{ k: 'swig', t: 'Drink', n: 1, d: 'Press {F} to drink. Drinking and hitting fill your wine bar.' }, { k: 'party', t: 'Party time', n: 1, d: 'The bar is full. Dash at the dummy to roll past it.' }, { k: 'away', n: 1, d: 'Hold away and press {S} to throw a wine jar.' }],
   caocao: [{ k: 'wall', t: 'Shield and orders', n: 2, d: 'Hold {F} and let the dummy hit your shield. Then press {A}' }, { k: 'away', n: 1, d: 'Hold away and press {S} and arrows drop where they stand.' }, { k: 'chain', n: 1, d: 'Your chain goes high, mid, low by itself. Land it all with {A}' }],
   zhaoyun: [{ k: 'sund', t: 'Sun Dash', n: 1, d: 'Hit the dummy until it has three suns. Then dash at it.' }, { k: 'tow', n: 1, d: 'Hold toward and press {S} to drag a blocker in close.' }, { k: 'away', n: 1, d: 'Hold away and press {S} to let a swing miss, then cut back.' }],
   lubu: [{ k: 'awayhit', n: 1, hop: 1, d: 'Hold away and press {S} to stop a jump.' }],
@@ -10698,15 +10675,12 @@ const SIG_ATTACKED = ['armor', 'dodge', 'back', 'punish', 'parry']; /* these nee
 function heroSteps(id) {
   const ch = CHAR[id], own = HERO_STEPS[id].map(S => ({ t: S.k === 'chain' ? 'Chain' : S.k === 'tow' ? ch[MOVES.fs].name : S.k === 'ghost' ? ch.special.name : ch.backHeavy.name, ...S }));
   /* the tricks only some heroes have */
-  if (ch.feints) own.push({ k: 'feint', t: 'Feint', n: 1, d: 'Press {S} then {D} to fake a heavy.' }, { k: 'fgrab', t: 'Feint, then grab', n: 1, d: 'The dummy blocks. Press {S} {D} then {D} again.' });
-  const red = chainList(id).find(C => C.red), keys = red && [...red.keys].map(k => `{${k}}`).join(' ');
-  if (red) own.push({ k: 'fin', t: 'Red finisher', n: 1, d: `The dummy blocks. Beat it with ${keys}` });
-  if (red && red.long) own.push({ k: 'lgrab', t: 'Long grab', n: 1, d: `Press ${keys} and while you glow red press {D}` });
+  if (ch.feints) own.push({ k: 'feint', t: 'Feint', n: 1, d: 'Press {S} then {D} to fake a heavy.' });
   if (id !== 'calavera') own.push({ k: 'sp', t: ch.special.name, n: 1, d: `{F} ${GUIDE[id].sp}.` });
   return own;
 }
 /* some lessons need a hero who can do it: the others never see them */
-const TUT_NEEDS = { feint: ch => ch.feints, fgrab: ch => ch.feints, fin: ch => !!ch.finisher.ub && !TWELVE.has(ch.id), lgrab: ch => !!ch.finisher.long && !TWELVE.has(ch.id) };
+const TUT_NEEDS = { feint: ch => ch.feints };
 const tutAll = id => TUT_COURSES.all.steps.filter(S => !TUT_NEEDS[S.k] || TUT_NEEDS[S.k](CHAR[id]));
 const tutSteps = () => (game.tut.course === 'basics' ? TUT_COURSES.basics.steps : game.tut.course === 'all' ? game.tut.steps || (game.tut.steps = tutAll(game.players[0].c)) : game.tut.own || (game.tut.own = heroSteps(game.players[0].c)));
 /* What is kept: sb_basics once the basics are done, and sb_adv, the step Advanced goes on from.
@@ -10757,7 +10731,7 @@ function firstFightReady(g) { const p = g.players[1]; p.hp = p.hpLag = Math.roun
 /* a reminder of the keys along the bottom. A phone has them on its buttons */
 function drawFirstKeys(c) {
   c.fillStyle = 'rgba(23,17,14,0.9)'; c.fillRect(W / 2 - 250, H - 36, 500, 32);
-  drawKeyText(c, '{A} Light  {S} Heavy  {D} Grab  {W} Special  Hold away to block', W / 2 - 230, H - 20, 460);
+  drawKeyText(c, '{A} Light  {S} Heavy  {D} Dash  {W} Special  Hold away to block', W / 2 - 230, H - 20, 460);
 }
 const firstLine = won => (won ? 'You are ready. Learn the advanced moves?' : 'Go again, or learn the advanced moves?');
 function goAdvanced() { if (game) leaveGame('home'); tutCourse = 'all'; startTutorial(); }
@@ -12791,7 +12765,7 @@ let padRects = [];
 function pressCounter(k) {
   if (k === 'j') localInput.jc++;
   else if (k === 'a') { localInput.ac++; localInput.ah = arrowBits(localInput); }
-  else if (k === 'd') localInput.dc++;
+  else if (k === 'd') { localInput.dx = (localInput.r ? 1 : 0) - (localInput.l ? 1 : 0); localInput.dc++; }
   else if (k === 's') localInput.sc++;
   else if (k === 'u') { localInput.uc++; localInput.uh = arrowBits(localInput); }
   else if (k === 'g') localInput.gc++;
@@ -12907,28 +12881,6 @@ function applyStickTo(held) {
   held.b = y > Math.max(STICK_DEAD, ax * 0.5); /* a thumb pushing sideways drifts down a little: that is not a crouch */
 }
 
-/* Dash: two quick flicks to the same side, with or without lifting the thumb. Only far, level and short pushes count, so walking,
- * blocking and small steps never dash. dir: the push under way, at: when it began, last, lastAt: the flick before it. */
-const FLICK = { far: 0.62, back: 0.3, hold: 220, pair: 400 };
-const flick = { dir: 0, at: 0, ok: false, last: 0, lastAt: 0 };
-function stickFlick(t) { /* t: when the thumb moved, not when a slow phone got round to it */
-  const F = flick, x = stickAxis.x;
-  if (F.dir) {
-    if (stickHeld.j) F.ok = false;
-    if (x * F.dir > FLICK.back) return 0;
-    F.last = F.ok && t - F.at < FLICK.hold ? F.dir : 0;
-    F.lastAt = F.at; F.dir = 0;
-  }
-  if (Math.abs(x) < FLICK.far || stickHeld.j || stickAxis.y > Math.abs(x) * 0.5) return 0;
-  F.dir = Math.sign(x); F.at = t; F.ok = true;
-  if (F.last !== F.dir || t - F.lastAt > FLICK.pair) return 0;
-  F.last = 0; F.ok = false;
-  return F.dir;
-}
-function stickDash(dir) {
-  if (dir && game) { localInput.dx = dir; pressCounter('d'); }
-}
-
 function onPadTouch(e) {
   e.preventDefault();
   if (e.type === 'touchstart' && e.touches.length === 1) cachePadRects(); /* the phone may have been turned since */
@@ -12970,9 +12922,7 @@ function onPadTouch(e) {
   if (stickTouch) setStick(stickTouch.clientX, stickTouch.clientY, true, e.timeStamp);
   applyStickTo(now);
   for (const k of KEYS) padHeld[k] = now[k];
-  const dash = stickFlick(e.timeStamp);
   refreshInput();
-  stickDash(dash);
 }
 
 function setupPad() {
@@ -12985,13 +12935,11 @@ function setupPad() {
   }
   let mouseDown = false, mouseOnStick = false;
   const mouseUpdate = e => {
-    let dash = 0;
     for (const k of KEYS) mouseHeld[k] = false;
     if (mouseDown) {
       if (mouseOnStick) {
         setStick(e.clientX, e.clientY, true, e.timeStamp);
         applyStickTo(mouseHeld);
-        dash = stickFlick(e.timeStamp);
       } else {
         const k = hitButton(e.clientX, e.clientY);
         if (k) mouseHeld[k] = true;
@@ -13000,10 +12948,8 @@ function setupPad() {
       mouseOnStick = false;
       hideStick();
       applyStickTo(mouseHeld);
-      stickFlick(e.timeStamp);
     }
     refreshInput();
-    stickDash(dash);
   };
   pad.addEventListener('mousedown', e => {
     mouseDown = true;
@@ -13028,7 +12974,7 @@ const KEYMAP = {
   /* The four actions are on W A S D: A light, S heavy, D grab / feint, and W above them the special.
    * (F, the old special key, and the older Z X B V still work.) No modifier keys: on a Mac, Cmd/Ctrl/Option trigger system shortcuts.
    * Dash has no key: double-tap left or right. */
-  KeyW: 's', KeyA: 'a', KeyS: 'u', KeyD: 'g', KeyF: 's',
+  KeyW: 's', KeyA: 'a', KeyS: 'u', KeyD: 'd', KeyF: 's',
   KeyZ: 'a', KeyX: 'u', KeyB: 'g', KeyV: 's',
 };
 
@@ -13060,18 +13006,9 @@ window.addEventListener('keydown', e => {
   const k = KEYMAP[e.code];
   if (!k || !game) return;
   e.preventDefault();
-  /* dash: tap left or right twice quickly */
-  let dash = false;
-  if ((k === 'l' || k === 'r') && !e.repeat) {
-    const t = performance.now();
-    if (lastSideTap.k === k && t - lastSideTap.t < 270) { dash = true; lastSideTap.t = 0; }
-    else { lastSideTap.k = k; lastSideTap.t = t; }
-  }
   keyHeld[k] = true;
   refreshInput();
-  if (dash) { localInput.dx = k === 'l' ? -1 : 1; pressCounter('d'); }
 });
-const lastSideTap = { k: '', t: 0 };
 window.addEventListener('keyup', e => {
   /* a focused button would take Space as a press when the key comes up */
   if (e.code === 'Space' && navEl()) e.preventDefault();
@@ -13097,7 +13034,6 @@ const GP_QUIET = 450;              /* ms without menu presses when a match ends,
 const GP_IDLE = 20000;             /* a pad left alone this long does not rumble: the player is on the keyboard */
 let gpRumbleOn = true;             /* rumble switch */
 const gpPads = new Map();          /* slot -> { id, stick, lock, used }. lock: 1 = held since another screen, 2 = never seen at rest */
-const gpTap = { k: '', t: 0 };
 let gpWas = {}, gpCtx = '', gpQuiet = 0;
 
 function gpList() {
@@ -13171,7 +13107,7 @@ function pollGamepad() {
   gpWas = now;
   const hit = n => now[n] && !was[n], fight = ctx === 'fight';
 
-  const held = !fight ? {} : { l: now.left, r: now.right, b: now.down, j: now.up || now.ok, a: now.light, u: now.heavy, g: now.back, s: now.sp, d: now.dash };
+  const held = !fight ? {} : { l: now.left, r: now.right, b: now.down, j: now.up || now.ok, a: now.light, u: now.heavy, s: now.sp, d: now.dash || now.back };
   let changed = false;
   for (const k of KEYS) if (gpHeld[k] !== !!held[k]) { gpHeld[k] = !!held[k]; changed = true; }
   if (changed) refreshInput();
@@ -13179,27 +13115,12 @@ function pollGamepad() {
   if (ctx === 'matchCard') { if (GP_NAMES.some(n => !GP_ARROWS[n] && hit(n))) cardSkip(); return; }
   if (fight) {
     if (game && GP_NAMES.some(n => !GP_ARROWS[n] && hit(n))) introSkip();
-    if (game) gpDash(hit);
     if (hit('menu') && game && game.train) openTrain();
     else if (hit('view') && game && game.train) trainReset(game);
   } else if (ctx !== 'away' && performance.now() >= gpQuiet) {
     const dir = Object.keys(GP_ARROWS).find(n => hit(n) && step[n]);
     const code = hit('ok') ? 'Enter' : hit('back') || (hit('menu') && ctx === 'trainUi') ? 'Escape' : dir && GP_ARROWS[dir];
     if (code) gpMenuKey(ctx, code);
-  }
-}
-
-/* the dash button, and a direction tapped twice (same timing as the arrow keys) */
-function gpDash(hit) {
-  if (hit('dash')) {
-    const me = game.players[game.me], foe = game.players[1 - game.me];
-    localInput.dx = (localInput.r ? 1 : 0) - (localInput.l ? 1 : 0) || (me && foe && foe.x < me.x ? -1 : 1);
-  }
-  for (const k of ['left', 'right']) {
-    if (!hit(k)) continue;
-    const t = performance.now();
-    if (gpTap.k === k && t - gpTap.t < 270) { gpTap.t = 0; localInput.dx = k === 'left' ? -1 : 1; pressCounter('d'); }
-    else { gpTap.k = k; gpTap.t = t; }
   }
 }
 
@@ -14154,7 +14075,7 @@ function handleEvent(ev) {
     case 'block':
       whipLands(ev);
       Sound.block();
-      sparks(ev.x, ev.y, 10, 'rgba(225,230,238,', 4);
+      sparks(ev.x, ev.y, ev.w ? 22 : 10, ev.w ? 'rgba(214,58,40,' : 'rgba(225,230,238,', ev.w ? 6 : 4); /* red: the block is about to break */
       sparks(ev.x, ev.y, 4, 'rgba(232,197,71,', 3);
       if (ev.d) popText(ev.x, ev.y - 22, `-${ev.d}`, 18, INK, 36);
       fx.shake = Math.max(fx.shake, 2);
@@ -22860,11 +22781,10 @@ function renderAll(now, k) {
 
   if (g.mode !== 'story' && g.players.length === 2 && g.players[g.me] && !g.trailer && !g.menu) {
     /* duel prompts: break a grab, punish a dazed opponent, execute a beaten one */
-    const mine = g.players[g.me], foe = g.players[1 - g.me], key = FINE_POINTER ? 'D' : 'GRAB';
+    const mine = g.players[g.me], foe = g.players[1 - g.me], key = FINE_POINTER ? 'D' : 'DASH';
     for (const q of [mine, foe]) if (q.st === ST.GRAB && q.stl === 2 && q.gp >= GP.HOLD && game.players[1 - q.idx].st === ST.HELD) drawNoEscape(ctx, q === mine ? mine.rx : (mine.rx + foe.rx) / 2, GROUND - (q === mine ? 242 : 190)); /* caught with the cape out */
     if (mine.st === ST.HELD && foe.gp === GP.HOLD && foe.gt <= techWin(foe)) drawPrompt(ctx, mine.rx, GROUND - 178, key, 'BREAK FREE', '#d9ae3c', now, 1 - foe.gt / techWin(foe));
-    else if (foe.fin && foe.st === ST.HIT) drawPrompt(ctx, foe.rx, foe.ry - 160, key, 'EXECUTE', '#b3261e', now, foe.dz / FINISH_FRAMES);
-    else if (foe.dz > 0 && foe.st === ST.HIT && foe.g && g.phase === PHASE.FIGHT) drawPrompt(ctx, foe.rx, foe.ry - 160, key, 'PUNISH', '#d9ae3c', now);
+    else if (foe.fin && foe.st === ST.HIT) { drawPrompt(ctx, foe.rx, foe.ry - 196, key, 'EXECUTE', '#b3261e', now, foe.dz / FINISH_FRAMES); drawPrompt(ctx, foe.rx, foe.ry - 160, FINE_POINTER ? 'W' : 'SPECIAL', bareScene(false).name.toUpperCase(), '#d9ae3c', now); }
     if (mine.st === ST.GRAB && mine.gp === GP.HOLD && mine.stl !== 3) {
       /* holding them: choose a strike or a throw */
       drawPrompt(ctx, mine.rx, GROUND - 204, key, 'STRIKE', '#b3261e', now, 1 - mine.gt / HOLD_FRAMES);
@@ -23085,7 +23005,7 @@ function drawParryWord(c, g, k) {
 /* What can be said about a lost match: the count, then what to do. Sent by index: only ever append.
  * Only blows that the advice would really have stopped are counted under it */
 const WHY = [
-  ['grab', n => `Grabbed ${n} times.`, 'Duck it, or press {D} early to break free.'],
+  ['grab', n => `Grabbed ${n} times.`, 'Move more.'],
   ['low', n => `Hit low ${n} times.`, 'Hold down and away to block.'],
   ['over', n => `Hit by ${n} overheads.`, 'Block them standing up.'],
   ['red', n => `Hit by red ${n} times.`, 'Jump or dash when the red ring closes in.'],
@@ -23097,14 +23017,14 @@ const WHY = [
   ['late', n => `Hit ${n} times after your own attack.`, 'Attack less and block more.'],
   ['mid', n => `Hit ${n} times during your own attack.`, 'Let them swing first, then hit back.'],
   ['air', n => `Caught in the air ${n} times.`, 'Jump less.'],
-  ['cape', n => `You hit the cape ${n} times.`, 'Grab him, or wait for it to drop.'],
+  ['cape', n => `You hit the cape ${n} times.`, 'Wait for it to drop, then hit him.'],
   ['ghost', n => `Hit by the ghost and darts ${n} times.`, 'Hit the ghost until it is gone. Close to him, it shoves you back.'],
   ['special', n => `Hit by the special ${n} times.`, 'Hold away to block it.'],
   ['open', n => `Hit ${n} times without blocking.`, 'Hold away to block.'],
   ['flip', n => `Hit by the flip ${n} times.`, 'Block the other way.'],
-  ['parried', n => `Parried ${n} times.`, 'Attack less often, or grab.'],
+  ['parried', n => `Parried ${n} times.`, 'Attack less often.'],
   ['gol', n => `Grabbed by Goliath ${n} times.`, 'Jump when it says JUMP.'],
-  ['long', n => `Caught by the long grab ${n} times.`, 'Jump it, or press {D} early to break free.'],
+  ['long', n => `Caught by the long grab ${n} times.`, 'Jump it.'],
   ['toro', n => `Run over by the bull ${n} times.`, 'Jump over it, or hit it and it runs away.'],
 ];
 const whyOf = (g, i) => (g.why || (g.why = [0, 1].map(() => ({ open: 'x', n: {}, d: {} }))))[i];
@@ -24330,7 +24250,7 @@ function setupInstallGuide() {
 const GUIDE = {
   liubei: {
     play: 'Make them hit the straw and you stab them in the back.',
-    sp: 'Vanish. Land two stronger hits, or one grab that calls two more shinobi',
+    sp: 'Vanish. Land two stronger hits',
     sig: 'Land the last chain hit 3 times',
     tips: ['{F} leaves a straw double. If they hit it, even with a shot, you appear behind them and stab them for 15.', 'Press {F} again while it stands and you jump to it.', '{S} does something else with every arrow, on the ground and in the air. TOWARD and {S} puts the sword away, then cuts right through. AWAY and {S} flips over them.', 'In the air, {A} and {A} again flips you over them. Jump again at a wall to leap off it.'],
   },
@@ -24338,25 +24258,25 @@ const GUIDE = {
     play: 'Hold {S}, keep the sword up, make them guess.',
     sp: 'Armoured spin, then a cut down',
     sig: 'Take 3 hits during armoured swings',
-    tips: ['Hold {S} and the sword stays up: {A} kicks, {D} throws, let go for a red swing. Walk with it as long as you like. DOWN lowers it.', '{S} does something else with every arrow, on the ground and in the air. TOWARD and {S} is a full turn with the sword. In the air it is a flying headbutt.', 'AWAY and {S} takes one hit, then hits back harder.'],
+    tips: ['Hold {S} and the sword stays up: {A} kicks, let go for a red swing. Walk with it as long as you like. DOWN lowers it.', '{S} does something else with every arrow, on the ground and in the air. TOWARD and {S} is a full turn with the sword. In the air it is a flying headbutt.', 'AWAY and {S} takes one hit, then hits back harder.'],
   },
   zhangfei: {
     play: 'Get hurt, get angry, get faster.',
     sp: 'Red. Dazes anyone near who does not jump or dash',
-    sig: 'Land 3 grabs',
-    tips: ['The less health you have, the faster you swing.', 'AWAY and {S} hooks them in. From far off it throws an axe instead: walk over it to pick it up.', 'With one axe your hits do less. {D} in the air catches a jumper.'],
+    sig: 'Knock them down 3 times',
+    tips: ['The less health you have, the faster you swing.', 'AWAY and {S} hooks them in. From far off it throws an axe instead: walk over it to pick it up.', 'With one axe your hits do less.'],
   },
   drunkfei: {
     play: 'Drink, punch, start the party.',
     sp: 'Whirling fists, then a red roar that dazes',
     sig: 'Knock them down 3 times',
-    tips: ['{F} is a drink. Drinks and hits fill the wine bar.', 'A full bar is PARTY TIME: you are faster, and a dash at them rolls past them.', '{D} in the air catches a jumper.'],
+    tips: ['{F} is a drink. Drinks and hits fill the wine bar.', 'A full bar is PARTY TIME: you are faster, and a dash at them rolls past them.'],
   },
   caocao: {
     play: 'Stop their hits, then send the spears.',
     sp: 'Red. A catapult stone lands where they stand',
     sig: 'Hit them with the crowd 3 times',
-    tips: ['Hold {F} to raise your shield. Every hit it stops is an order, up to 3. They last 7 seconds.', '{A} behind the shield is a shove, and every order adds a spear. Lows, grabs and red attacks get past the shield, and your arm gets tired.', 'AWAY and {S} drops arrows where they stand. Your chain goes high, mid, low by itself.'],
+    tips: ['Hold {F} to raise your shield. Every hit it stops is an order, up to 3. They last 7 seconds.', '{A} behind the shield is a shove, and every order adds a spear. Lows and red attacks get past the shield, and your arm gets tired.', 'AWAY and {S} drops arrows where they stand. Your chain goes high, mid, low by itself.'],
   },
   zhaoyun: {
     play: 'Land three hits, then dash through them.',
@@ -24374,7 +24294,7 @@ const GUIDE = {
     play: 'Jump, sling, jump again. Poke on the ground.',
     sp: 'Goliath grabs them from behind. Only a jump saves them',
     sig: 'Land 3 aimed stones',
-    tips: ['{A} {A} {S} slides under their legs. They cannot block it, only jump or dash.', 'Jump twice and press {S} up there: up to 3 stones before you land.', 'On the ground {A} pokes from far, and {S} slings a stone if they are far away.'],
+    tips: ['Jump twice and press {S} up there: up to 3 stones before you land.', 'On the ground {A} pokes from far, and {S} slings a stone if they are far away.'],
   },
   enforcer: {
     play: 'Shove them into a wall, hit them on the bounce.',
@@ -24392,7 +24312,7 @@ Object.assign(GUIDE, {
     play: 'Fool them three times, then rage.',
     sp: 'Three spinning cuts, moving forward',
     sig: 'Hit back after a block, or cut them with the cape, 3 times',
-    tips: ['Every heavy that lands sticks a dart in their back. The third brings the bull by itself, and it turns round if they get past it.', '{F} calls a bull from behind you. It does 10 damage and stuns them. They can jump it, dash through it, or hit it to chase it off.', 'AWAY and {S} holds out the cape. If they hit it, you cut them. Shots it catches make that cut stronger.', 'Feint with {S} {D}. Fool them 3 times for bull rage: much faster attacks.', 'In the air, {A} and {A} again springs you back out of reach.'],
+    tips: ['Every heavy that lands sticks a dart in their back. The third brings the bull by itself, and it turns round if they get past it.', '{F} calls a bull from behind you. It does 10 damage and stuns them. They can jump it, dash through it, or hit it to chase it off.', 'AWAY and {S} holds out the cape. If they hit it, you cut them. Shots it catches make that cut stronger.', 'Fake a heavy with {S} then {D}. Fool them 3 times for bull rage: much faster attacks.', 'In the air, {A} and {A} again springs you back out of reach.'],
   },
   calavera: {
     play: 'Call your ghost, back up, shoot.',
@@ -24405,7 +24325,7 @@ LV_NAME.b = 'Bait';
 Object.assign(SHOT_LV, { calavera: 'h', matador: 'b' });
 
 /* {A} {S} {D} {F} in menu text: the key on a computer, the button's name on a phone. {F} is the special, on W */
-const keyWords = t => t.replace(/\{(\w)\}/g, (m, k) => (FINE_POINTER ? (k === 'F' ? 'W' : k) : { A: 'Light', S: 'Heavy', D: 'Grab', F: 'Special' }[k]));
+const keyWords = t => t.replace(/\{(\w)\}/g, (m, k) => (FINE_POINTER ? (k === 'F' ? 'W' : k) : { A: 'Light', S: 'Heavy', D: 'Dash', F: 'Special' }[k]));
 
 /* the hero's attacks, the chains, then one row for every arrow with light and with heavy. Grabs and defence are on the controls sheet */
 function showCharGuide(id) {
@@ -24984,10 +24904,10 @@ function drawMenuScene(now, k) {
  * ends it. Online the host counts and every state packet carries the number, so both screens change over together and nobody waits
  * for an answer. {H} is the heavy button held down, {W} the special; the rest is as in the tutorial. */
 const OWN_MOVES = {
-  liubei: [['{Toward}+{S}', 'Sword away, then one cut right through them'], ['Jump, {Toward}+{S}', 'Swoop at them, both blades first'], ['Jump, {Away}+{S}', 'Drop back, then roll through them'], ['{Away}+{S}', 'Flip over them and cut from behind'], ['Jump, {A} {A}', 'Hit, flip over, cut again. He can jump twice'], ['{F}', 'Leave a straw double. If they hit it, you stab them in the back for 15'], ['{F} again', 'Jump to the straw double'], ['{F} under 30% health', 'Vanish. Two stronger hits, or one big grab']],
-  guanyu: [['{Toward}+{S}', 'One whole turn with the sword out'], ['Jump, {Toward}+{S}', 'A flying headbutt'], ['Jump, {Away}+{S}', 'Spin, sword out on both sides'], ['{H} then {A}', 'Raise the sword, then kick'], ['{H} then {D}', 'Raise the sword, then throw them far'], ['{H} let go', 'Raise the sword, then a red swing'], ['{F}', 'Swing the sword up. It knocks a jumper away'], ['{F} under 30% health', 'Spin through their hits, then cut down']],
-  zhangfei: [['{Away}+{S}', 'Hook them in. From far off: throw an axe, then go and get it'], ['{F}', 'Throw an axe up. It slams a jumper down'], ['{Jump} then {D}', 'Catch them in the air. Ends an air combo too'], ['{F} under 30% health', 'A red war cry. It dazes anyone near']],
-  drunkfei: [['{Away}+{S}', 'Throw a wine jar'], ['{Jump} then {D}', 'Catch them in the air. Ends an air combo too'], ['{F}', 'Drink. Hits and drinks start the party'], ['{F} under 30% health', 'Whirling fists, then a red roar']],
+  liubei: [['{Toward}+{S}', 'Sword away, then one cut right through them'], ['Jump, {Toward}+{S}', 'Swoop at them, both blades first'], ['Jump, {Away}+{S}', 'Drop back, then roll through them'], ['{Away}+{S}', 'Flip over them and cut from behind'], ['Jump, {A} {A}', 'Hit, flip over, cut again. He can jump twice'], ['{F}', 'Leave a straw double. If they hit it, you stab them in the back for 15'], ['{F} again', 'Jump to the straw double'], ['{F} under 30% health', 'Vanish. Land two stronger hits']],
+  guanyu: [['{Toward}+{S}', 'One whole turn with the sword out'], ['Jump, {Toward}+{S}', 'A flying headbutt'], ['Jump, {Away}+{S}', 'Spin, sword out on both sides'], ['{H} then {A}', 'Raise the sword, then kick'], ['{H} let go', 'Raise the sword, then a red swing'], ['{F}', 'Swing the sword up. It knocks a jumper away'], ['{F} under 30% health', 'Spin through their hits, then cut down']],
+  zhangfei: [['{Away}+{S}', 'Hook them in. From far off: throw an axe, then go and get it'], ['{F}', 'Throw an axe up. It slams a jumper down'], ['{F} under 30% health', 'A red war cry. It dazes anyone near']],
+  drunkfei: [['{Away}+{S}', 'Throw a wine jar'], ['{F}', 'Drink. Hits and drinks start the party'], ['{F} under 30% health', 'Whirling fists, then a red roar']],
   caocao: [['{W}', 'Raise your shield. Each hit it stops is an order'], ['{W} then {A}', 'Shove. Every order adds a spear. If they jump, a spear goes up'], ['{Away}+{S}', 'Arrows drop where they stand'], ['{F} under 30% health', 'A red stone drops where they stand']],
   zhaoyun: [['Jump, {A} {A} {A}', 'Bounce on them. Three hits, three suns'], ['3 hits, dash', 'Dash through them and the suns burst'], ['{Toward}+{S}', 'Drag a blocker in close'], ['{F}', 'Rush through attacks, then three cuts']],
   lubu: [['{Away}+{S}', 'Stop a jump or a charge'], ['{F}', 'Spin through their hits']],
@@ -25001,12 +24921,12 @@ const BEAT_THEM = {
   guanyu: 'Sword held up? Hit him at once. He cannot block.',
   zhangfei: 'Duck the axe. The lower his health, the faster he swings.',
   drunkfei: 'Hit him while he drinks. When he glows, back off.',
-  caocao: 'Shield up? Grab him or hit him low. Step out of the ring on the sand.',
+  caocao: 'Shield up? Hit him low. Step out of the ring on the sand.',
   zhaoyun: 'Three suns on you? Block his dash, or jump it.',
   lubu: 'Get in close.',
   huangzhong: 'Duck the stones and get close. Jump when it says JUMP.',
   enforcer: 'Stay away from the walls. Jump the puck, it comes back.',
-  matador: 'Never hit the cape, grab him. Jump the bull, or hit it and it runs away.',
+  matador: 'Never hit the cape, wait for it to drop. Jump the bull, or hit it and it runs away.',
   calavera: 'Hit the ghost, or it shoves you off him. If it glows red, dash away.',
 };
 const cardPv = { cv: $('cardCanvas') };
@@ -25517,7 +25437,7 @@ const SAGA = {
 const LOSS_TIPS = {
   liubei: 'Walk past the straw double. When the Shinobi vanishes, watch the sand.',
   guanyu: 'When the Highlander keeps his sword up, hit him at once. He cannot block.',
-  zhangfei: 'Duck the thrown axe. When grabbed, press {D} at once.',
+  zhangfei: 'Duck the thrown axe. Do not keep blocking: his heavies break a block fast.',
   drunkfei: 'Hit the Reveler while he drinks. At party time, back off until it ends.',
   caocao: 'Do not hit the Centurion\'s shield. Grab him or go low. Step out of the ring.',
   zhaoyun: 'The third hit of his chain is low. Crouch and block it.',
