@@ -23249,7 +23249,7 @@ function renderAll(now, k) {
   const me = g.players[g.me];
   if (me && me.st !== ST.KO && !xs && !wall && !g.trailer && !g.menu && !(g.saga && g.saga.hold) && g.phase !== PHASE.WIN && !ult && me.st !== ST.GRAB && !inIntro1()) {
     const mscr = toScreen(me.rx, me.ry, me.rz || 0);
-    const yy = mscr.sy - 150 - hopOf(me).y + Math.sin(now * 0.006) * 3;
+    const yy = mscr.sy - (me.osk ? 174 : 150) - hopOf(me).y + Math.sin(now * 0.006) * 3;
     ctx.font = `800 13px ${HEAD}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
     ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.strokeText('YOU', mscr.sx, yy - 9); ctx.fillStyle = AMBER_WORD; ctx.fillText('YOU', mscr.sx, yy - 9);
     ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(mscr.sx - 7, yy); ctx.lineTo(mscr.sx + 7, yy); ctx.lineTo(mscr.sx, yy + 9); ctx.closePath(); ctx.stroke();
