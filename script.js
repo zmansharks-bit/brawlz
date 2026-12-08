@@ -7718,6 +7718,17 @@ const BARE = [
         [70, () => Sound.tone(900, 1300, 0.07, 'sine', 0.2)], ...[80, 88].map(t => [t, () => { Sound.noise(0.1, 3200, 800, 0.8, 0.7); whoosh(); fx.shake = 6; }]), [90, s => { knock(220); sand(s, 74, 8); }], [94, s => { knock(190); sand(s, 190, 8); }], [112, () => knock(900)], [118, () => knock(1000)], [129, () => Sound.tone(420, 560, 0.2, 'sine', 0.14)], [142, whoosh],
         [145, () => { fx.shake = 16; Sound.noise(0.12, 2800, 500, 0.8, 0.9); Sound.hit(true); Crowd.cheer(1); }], ...[149, 153, 158].map(t => [t, () => Sound.swing(false)]), [165, () => Sound.tone(300, 210, 0.5, 'triangle', 0.08)]] },
 ];
+/* Every place but the Colosseum has one of its own, whichever way they are thrown: PLACE_FIN[place id] */
+const PLACE_FIN = {};
+/* --- places A: harbour, forum, desert --- */
+
+/* --- places B: north, norway, canada --- */
+
+/* --- places C: japan, greece, scotland --- */
+
+/* --- places D: switzerland, england, spain, mexico --- */
+
+const bareScene = back => PLACE_FIN[currentArena().place] || BARE[back ? 1 : 0];
 /* does this grab take the last health they have left in the round? n: what it does. Training counts it while executions are practised */
 function grabWins(p, opp, n) {
   const g = game;
@@ -7735,7 +7746,7 @@ function bareFinish(p, opp, back) {
 
 function sceneOf(att) {
   if (!att || att.st !== ST.GRAB) return null;
-  if (att.gp === GP.BARE || att.gp === GP.BARE2) return BARE[att.gp === GP.BARE2 ? 1 : 0];
+  if (att.gp === GP.BARE || att.gp === GP.BARE2) return bareScene(att.gp === GP.BARE2);
   if (isExec(att)) return EXEC[att.c] ? EXEC[att.c][att.gp === GP.EXEC2 ? 1 : 0] : null;
   if (att.gp === GP.SHADOW) return SHADOWS;
   if (att.gp === GP.CABER) return CLAY_TOSS;
@@ -13026,7 +13037,7 @@ function handleEvent(ev) {
       fx.flash = Math.max(fx.flash, 0.55); fx.parts.length = 0;
       break;
     case 'bare': {
-      const name = BARE[ev.n ? 1 : 0].name.toUpperCase(), room = 70 + name.length * 12;
+      const name = bareScene(ev.n).name.toUpperCase(), room = 70 + name.length * 12;
       popText(clamp(ev.x, room, W - room), ev.y, name, 36, RED, 50); fx.cine = 200; Sound.special();
       break;
     }
@@ -18475,7 +18486,7 @@ function drawThrower(c, x, y, ang, ink, dart) {
 }
 /* 0 = worn on his shoulders, 1 = flung out and held open on its stick. Wide open on the ground in front of him always means the bait */
 function capeFlare(p, pose) {
-  if (p.st === ST.GRAB && BARE.includes(sceneOf(p))) return 0; /* both hands are busy */
+  if (p.st === ST.GRAB && (p.gp === GP.BARE || p.gp === GP.BARE2)) return 0; /* both hands are busy */
   if (pose.vic || (p.st === ST.GRAB && sceneOf(p))) return 1;
   if (p.st !== ST.ATK || p.af < 0) return 0;
   const mv = moveOf(p), C = mv.cape;
@@ -22557,7 +22568,7 @@ function syncProgress() {
 }
 
 /* how hard a hero is to play: easy, medium or hard. A hero without a rank shows no label */
-const RANK = { liubei: 'easy', caocao: 'medium', huangzhong: 'medium', guanyu: 'hard', matador: 'hard' };
+const RANK = { liubei: 'easy', caocao: 'medium', huangzhong: 'medium', guanyu: 'hard', matador: 'easy' };
 const FAC_ONE = { heavy: 'Heavy hitter', grappler: 'Grappler', ranged: 'Ranged', skirmisher: 'Skirmisher', brawler: 'Brawler' };
 /* the roster: one face per hero, those of a class side by side, and last a random one */
 function buildRoster() {
