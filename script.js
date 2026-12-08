@@ -14,7 +14,7 @@ const W = 960, H = 540, GROUND = 462;
 const TICK_MS = 1000 / 60;
 /* the fight runs a little slower than the screen refresh so moves are easier to read and react to */
 const GAME_SPEED = 0.8, SIM_MS = TICK_MS / GAME_SPEED;
-const PEER_PREFIX = 'brawlz-duel-v18-';
+const PEER_PREFIX = 'brawlz-duel-v19-';
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const BASE_HP = 150;
 const GRAVITY = 0.8, MOVE_SPEED = 5, JUMP_V = 15.5;
@@ -2420,6 +2420,7 @@ for (const ch of [...CHARACTERS, ...SOLDIERS]) {
       const H = MOVESET[ch.id][code] || (code === 'bh' && HERO_TOOL[ch.id]), red = code === 'rd' && RED_END.includes(ch.id);
       if (!H && !own[code]) continue;
       const M = { ...F[code], ...H };
+      if (code === 'n3' || code === 'fs' || code === 'x2') M.t = Math.round(M.t * 0.9); /* a heavy is on its way sooner */
       if (code === 'rd' && !red) { M.from = squeeze(M.from, M.t); delete M.from.ub; if (M.from.drive) M.from.drive[2] = 12; } /* not one of the big four: a normal blow that ends a chain */
       /* the swing of a Heavy Hitter's S or red finisher shrugs off hits for its last 10 steps */
       if ((code === 'n3' || code === 'rd') && F === FAC_MOVES.heavy) M.armor = 10;
@@ -3226,6 +3227,7 @@ function resetPlayer(p) {
   p.ord = p.ordT = p.ordF = p.orn = p.wls = p.wlq = p.wlk = p.wlt = 0; p.wla = -1;
   p.sun = p.sunT = p.sund = 0; p.sunA = -1; /* the Medjay, see SUN */
   p.wb = p.wbn = 0; /* the Enforcer's shove, see BOARDS */
+  p.rsh = p.far = p.hom = p.slm = 0; p.dfw = -99; /* lunges, see STRIDE */
   p.jmp2 = p.sto = p.goat = p.und = 0; /* David, see SKY and UNDER */
   p.tum = p.thru = p.swg = 0; /* the Reveler. tum: rolling, thru: and past them. swg: steps until the next swig */
   p.gp = 0; p.gt = 0; p.bg = 0; p.cr = 0; p.fin = 0; p.rag = p.fall = null; p.hk = p.ngb = 0; p.lau = 0; p.jg = 0; p.ch = 0; p.gch = 0; p.lcn = 0; p.ex = 0; p.rg = 0; p.lk = 0; p.ox = p.x; p.oy = p.y;
@@ -3414,7 +3416,14 @@ const throwDmg = (p, d) => Math.round(d * (isGrappler(p) ? 1.3 : 1));
 /* help for new players: only against the Easy CPU and in the tutorial, never online */
 const easyHelp = () => !!game && game.mode === 'practice' && !game.trailer && (!!game.tut || game.ai.lvl === 'easy');
 /* stl 2: grabbed the Matador with his cape out. No breaking free from that, not even with the Easy help */
-const STEP_IN = 45;
+const STEP_IN = 70;
+/* Lunges, duels only: in the last steps before the blow the fighter shoots forward, up to this far and never closer than he has to be.
+ * RUSH: the same two heavies out of a dash toward them go most of the way across the arena.
+ * SHOVE: how far a clean hit sends them. link: the chain goes on and the next blow follows them, light: the last light of a chain, then a heavy, the end of a chain and a rush */
+const STRIDE = { n3: 150, fs: 260, x2: 130, rd: 150, bh: 100, la: 60, fa: 110 }, RUSH = { n3: 340, fs: 420, at: 7, keep: 8 }, STRIDE_V = 30;
+const SHOVE = { link: 42, light: 130, heavy: 220, end: 330, rush: 330 };
+const strideOf = (p, mv) => (!game || game.story || !STRIDE[p.mv] || !plainBlow(mv) || mv.fire != null || mv.ub || mv.under ? 0 : (p.rsh && RUSH[p.mv]) || STRIDE[p.mv]);
+const shoveV = (p, far) => far / (Math.max(0, -2 * p.vy / GRAVITY) + 5.7); /* a hop in the air, then the sand brakes them */
 const techWin = p => (p.stl === 2 ? 0 : easyHelp() && p.idx === 1 ? 36 : p.stl ? (isGrappler(p) ? 14 : 18) : isGrappler(p) ? 16 : TECH_WINDOW);
 
 /* Combos. A light that landed cleanly runs on into
@@ -3444,6 +3453,7 @@ function startMove(p, kind) {
   const mv = CHAR[p.c][MOVES[kind]] || CHAR[p.c].attack;
   p.mv = kind; p.af = 0; p.an++; p.hm = {}; p.ba = 0; p.prevSeg = null; p.tc = p.cl = p.clT = p.chs = p.kk = p.lnk = 0;
   p.fq = p.fw = p.nfe = p.cfl = p.ffl = p.spc = p.abs = 0; p.fn = '';
+  p.rsh = RUSH[kind] && p.g && game && game.frame - (p.dfw ?? -99) <= RUSH.keep ? 1 : 0; p.far = 0;
   if (mv.inv) p.inv = Math.max(p.inv, mv.inv);
 }
 
@@ -3778,11 +3788,11 @@ function updatePlayer(p, inp, opp, ctrl) {
       }
       if (mv.red && p.af === mv.flash + (mv.flash ? 0 : 1) && p.mv !== 'n' && !(p.spc && opp.st === ST.HIT)) emit({ k: 'flash', p: p.idx });
       /* inside a combo the next blow closes the gap */
-      if (p.lnk && p.g && opp.st === ST.HIT && mv.hits.length && p.af <= mv.hits[0].to && !p.cl) { const gap = Math.abs(opp.x - p.x) - BODY_GAP - 4; if (gap > 0) p.x += p.f * Math.min(8, gap); }
+      if (p.lnk && p.g && opp.st === ST.HIT && mv.hits.length && p.af <= mv.hits[0].to && !p.cl) { const gap = Math.abs(opp.x - p.x) - BODY_GAP - 4; if (gap > 0) p.x += p.f * Math.min(16, gap); }
       /* out of a heavy the special closes the gap, and the Reveler goes straight from the last blow to the roar */
       if (p.spc && p.mv === 's') {
         const gap = Math.abs(opp.x - p.x) - 60, S1 = CHAR[p.c].special;
-        if (!S1.fire && !S1.call && !S1.gol && !(S1.roar && !S1.hits.length) && p.af <= (S1.hits.find(h => h.to >= p.af) ? S1.hits.find(h => h.to >= p.af).to : 0) && gap > 0) p.x += p.f * Math.min(7, gap);
+        if (!S1.fire && !S1.call && !S1.gol && !(S1.roar && !S1.hits.length) && p.af <= (S1.hits.find(h => h.to >= p.af) ? S1.hits.find(h => h.to >= p.af).to : 0) && gap > 0) p.x += p.f * Math.min(16, gap);
         if (S1.roar && S1.hits.length && p.af > S1.lastHitEnd && p.af < S1.roar.f - 1) p.af = S1.roar.f - 1;
       }
     }
@@ -3801,8 +3811,14 @@ function updatePlayer(p, inp, opp, ctrl) {
     if (p.df > 0) {
       p.df--;
       p.vx = p.dd * DASH_SPEED * (p.mount ? 1.28 : 1) * (0.45 + 0.55 * (p.df / (DASH_FRAMES + (p.mount ? 3 : 0))));
+      if (p.hom) p.vx = p.dd * Math.max(Math.abs(p.vx), Math.min(34, ((opp.x - p.x) * p.dd - BODY_GAP - 8) / (p.df + 1))); /* after somebody who is still sliding */
       if (!p.g) p.vy = Math.min(p.vy, 0.5);
+      if (duel && p.g && p.dd === toward && !p.tum && !p.sund) {
+        p.dfw = game.frame;
+        if (ctrl && p.bu > 0 && p.bud !== 'b' && p.bud !== 'd' && p.df <= RUSH.at && !p.hom) { p.df = 0; p.inv = 0; } /* S cuts the dash short and goes on as a rush */
+      }
       if (p.df === 0) {
+        p.hom = 0;
         p.vx *= 0.5;
         /* a back dash ends in a short skid, unless it slipped through an attack */
         if (duel && p.dbk && !p.dsl && !ch.freeDash) p.tl = 5;
@@ -3820,7 +3836,7 @@ function updatePlayer(p, inp, opp, ctrl) {
     if (chase) { opp.cdu = 1; holdFor(p, opp, DASH_FRAMES + firstActive(ch.attack) + 14); p.af = -1; p.mv = 'n'; p.cs = -1; p.cw = 0; mv = ch.attack; p.dcd = 0; p.tl = p.lk = 0; p.f = toward; }
     const canDash = p.bd > 0 && p.dcd <= 0 && p.df <= 0 && (p.af < 0 || (!duel && p.af > mv.lastHitEnd)) && (p.g || !p.ad) && !(duel && (p.ex || p.lk > 0 || p.tl > 0));
     if (canDash) {
-      p.af = -1; p.mv = 'n'; p.df = DASH_FRAMES; p.dd = dir || (duel && inp.dx) || p.f; p.dbk = p.dd === -toward ? 1 : 0; p.dsl = 0;
+      p.hom = chase ? 1 : 0; p.af = -1; p.mv = 'n'; p.df = DASH_FRAMES; p.dd = dir || (duel && inp.dx) || p.f; p.dbk = p.dd === -toward ? 1 : 0; p.dsl = 0;
       p.inv = DASH_INV + (p.mount ? 5 : 0); p.dcd = ch.freeDash || (duel && ch.fac === 'skirmisher') ? 26 : DASH_CD; p.bd = 0;
       if (duel && !ch.freeDash) spend(p, STA.dash);
       if (duel && moveOf(opp).red && (redOn(opp) || opp.af === moveOf(opp).flash - 1)) { p.rdz = opp.an; p.dsl = 1; } /* a dash after the flash slips this one red attack, whichever way it goes */
@@ -3969,6 +3985,16 @@ function updatePlayer(p, inp, opp, ctrl) {
     }
     mv = moveOf(p);
     if (p.af >= 0 && mv.drive && p.af >= mv.drive[0] && p.af <= mv.drive[1]) p.vx = p.f * (mv.chase ? clamp(((opp.x - p.x) * p.f - BODY_GAP - 4) / (mv.drive[1] - p.af + 1), 3, mv.drive[2]) : mv.drive[2]); /* chase: the stride is as long as it has to be, so backing away behind a block is no escape */
+    const far = p.af > 0 && p.g ? strideOf(p, mv) : 0;
+    if (far) {
+      const at = firstActive(mv), n = clamp(Math.ceil(far / STRIDE_V), 4, at - 2), room = (opp.x - p.x) * p.f - BODY_GAP - 6;
+      if (p.af >= at - n && p.af < at) {
+        const v = opp.g && room > -BODY_GAP ? Math.min(far / n, Math.max(0, room)) : far / n;
+        if (p.af === at - n && room > 60) emit({ k: 'lunge', p: p.idx, x: r1(p.x), f: p.f, b: far > 200 ? 1 : 0 });
+        p.far += v;
+        if (v > Math.abs(p.vx) || v === Math.max(0, room)) p.vx = p.f * v;
+      } else if (p.af === at) p.vx = p.f * Math.min(5, Math.abs(p.vx));
+    }
     if (duel && p.af >= 0 && mv.under) { goUnder(p, opp, mv.under); mv = moveOf(p); }
 
     const near = Math.hypot(opp.x - p.x, opp.z - p.z) < GUARD_RANGE;
@@ -4041,6 +4067,8 @@ function updatePlayer(p, inp, opp, ctrl) {
     p.g = false;
   }
   p.airT = p.g ? 0 : p.airT + 1;
+  if (p.slm && p.st !== ST.HIT) p.slm = 0;
+  if (p.slm && !p.wb && Math.abs(p.vx) > 6 && (p.x < 24 || p.x > W - 24)) { p.slm = 0; emit({ k: 'wslam', x: p.x < 24 ? 8 : W - 8, y: r1(p.y - 60) }); }
   if (p.x < 24) { p.x = 24; if (p.vx < 0) p.vx = 0; }
   if (p.x > W - 24) { p.x = W - 24; if (p.vx > 0) p.vx = 0; }
   if (duel) boardsStep(p, opp);
@@ -4378,7 +4406,7 @@ function damage(att, def, h, pt) {
     def.vx = dir * h.kb;
     def.vy = -(h.up ?? 3);
     if (duelHit) {
-      def.dz = 0;
+      def.dz = def.slm = 0;
       if (att.ffl && att.mv === 'lp' && def.ch === 1 && !h.proj) setChain(att, 'A'); /* a feinted low that lands first goes on into chain hit 2 */
       if (def.lau && !def.g) {
         /* juggle: a launched fighter who is hit again pops back up, a little lower each time */
@@ -4406,7 +4434,14 @@ function damage(att, def, h, pt) {
         if (h.adv != null) def.hit = Math.max(def.hit, amv.total - att.af + h.adv); /* a charge that lands is never worse than one that is blocked */
         def.hit = Math.max(def.hit, Math.min(need, 80));
         if (def.sl) { def.sl = 2; def.hit = Math.min(def.hit, Math.max(12, need)); } /* one light after a parry, then they can block again */
-        if (need > 0) def.vx = dir * Math.min(h.kb, 2); /* and they are not knocked out of reach */
+        const more = amv.hits.some(x => x.from > att.af), ends = att.cs >= 2 && !chainGoes(att);
+        if (need > 0) def.vx = dir * (more || !def.g || !h.kb || att.mv === 'j' ? Math.min(h.kb, 2) : shoveV(def, SHOVE.link)); /* and they are not knocked out of reach: the next blow follows them */
+        else if (def.y > GROUND - 60 && def.hp > 0 && !def.sl && att.mv !== 's' && !h.keepKb && !h.pull && !h.stun && !h.trip && (h.hv || ends)) {
+          /* sent sliding */
+          def.vx = dir * Math.max(h.kb, shoveV(def, !h.hv ? SHOVE.light : ends ? SHOVE.end : att.rsh ? SHOVE.rush : SHOVE.heavy));
+          def.hit = Math.max(def.hit, Math.min(def.hit + 5, amv.total - att.af + 4));
+          def.slm = 1;
+        }
         /* hauled in on the cord, and stunned for as long as it takes him to wind it in and land one light, with 10 steps to spare */
         if (h.pull && def.hp > 0) { def.hit = amv.total - att.af + firstActive(CHAR[att.c].attack) + 10; if (Math.abs(def.x - att.x) > h.pull) { def.tow = 10; def.towX = att.x + dir * h.pull; } }
       }
@@ -4423,8 +4458,8 @@ function damage(att, def, h, pt) {
   }
   if ((def.x <= 34 || def.x >= W - 34) && !def.wb && h.boom == null) att.vx -= dir * h.kb * 0.7;
   const fin = att.af >= 0 && (moveOf(att).fin || att.mv === 's') ? 1 : 0;
-  g.hitstop = Math.max(g.hitstop, def.grunt ? (fin ? 5 : 2) : fin ? 6 : dmg >= 18 ? 5 : 2);
-  emit({ k: 'hit', x: r1(pt.x), y: r1(pt.y), d: dmg, t: def.idx, hv: dmg >= 18 ? 1 : 0, a: armored ? 1 : 0, bm: h.boom == null ? 0 : 1, w: h.weak ? 1 : 0, g: def.grunt ? 1 : 0, fin, c: att.c, m: armored && h.mix === 'x' ? 0 : h.mix || 0, pu: pun, hb, la: def.lau && def.jg === 0 && h.launch && !armored ? 1 : 0, sc: h.call ? (h.spc ? 1 : 0) : att.spc && att.af >= 0 ? 1 : 0 });
+  g.hitstop = Math.max(g.hitstop, def.grunt ? (fin ? 5 : 2) : !duelHit ? (fin ? 6 : dmg >= 18 ? 5 : 2) : def.slm && att.cs >= 2 ? 9 : fin ? 6 : def.slm || dmg >= 18 ? 7 : def.ch > 2 ? 4 : 3); /* the bigger the blow, the longer the fight holds its breath */
+  emit({ k: 'hit', x: r1(pt.x), y: r1(pt.y), d: dmg, t: def.idx, sv: def.slm ? (att.cs >= 2 || att.rsh ? 2 : 1) : 0, hv: dmg >= 18 ? 1 : 0, a: armored ? 1 : 0, bm: h.boom == null ? 0 : 1, w: h.weak ? 1 : 0, g: def.grunt ? 1 : 0, fin, c: att.c, m: armored && h.mix === 'x' ? 0 : h.mix || 0, pu: pun, hb, la: def.lau && def.jg === 0 && h.launch && !armored ? 1 : 0, sc: h.call ? (h.spc ? 1 : 0) : att.spc && att.af >= 0 ? 1 : 0 });
   if (duelHit && att.af >= 0 && att.sgA !== att.an) {
     const ends = att.cs >= 2 && !!CHAR[att.c].chainMap && !chainGoes(att); /* the last hit of a chain of three or more */
     if (HEAVY_MOVES.has(att.mv) && att.mv !== 'la' && h.hv && !h.proj && !(ends && SIG[att.c].on === 'chain')) { att.sgA = att.an; sigGain(att, 'heavy'); }
@@ -7851,7 +7886,8 @@ function chipOf(att, h) {
   const crush = !game.story && CHAR[att.c] && CHAR[att.c].crush > 1;
   return att.mv === 's' && !h.call ? Math.round(h.dmg * 0.25) : h.chip ? h.chip : crush ? Math.max(1, Math.round(h.dmg * 0.22)) : 0;
 }
-const stunOf = (att, h) => (h.adv != null && att.af >= 0 ? clamp(moveOf(att).total - att.af + h.adv, 4, 40) : blockStun(h));
+/* a long charge or a rush that is blocked gives up the turn */
+const stunOf = (att, h) => (h.adv != null && att.af >= 0 ? clamp(moveOf(att).total - att.af + h.adv - (att.far > 90 ? 9 : 0), 4, 40) : blockStun(h));
 function block(att, def, h, pt) {
   const dir = att.x <= def.x ? 1 : -1, chip = chipOf(att, h);
   if (chip) def.hp = Math.max(1, def.hp - Math.max(1, Math.round(chip * (att.dmgMul || 1))));
@@ -8229,7 +8265,7 @@ function updateAI(ai, me, opp, inp) {
   if (ai.mode === 'approach' && dist > range * 0.7) mv = dir;
   else if (ai.mode === 'retreat') mv = -dir;
   if (ai.fb > 0) { ai.fb--; mv = -dir; } /* feinted to draw a swing: wait behind the guard */
-  else if (me.af < 0 && dist < 220) {
+  else if (me.af < 0 && dist < (opp.af >= 0 ? Math.max(220, strideOf(opp, moveOf(opp)) + 120) : 220)) {
     const olv = om ? (om.hits.length ? om.hits[0].lv : om.shotLv || null) : null;
     const stance = olv === 'l' ? ai.read : olv === 'o' ? !ai.read : ai.low; /* crouch-block lows, stand for overheads (when it reads them) */
     const gm = ai.keep > 0 ? 'hold' : ai.cg || ai.guard;
@@ -8278,6 +8314,7 @@ function updateAI(ai, me, opp, inp) {
       else if (r < L.mix[2] || dist > GRAB_RANGE + 6) aiPress(me, opp, inp, 'a', 'd');
       else aiPress(me, opp, inp, 'u', 'd');
     } else if (!L.rest && me.g && ai.mode === 'approach' && dist >= range && dist < range + 60 && Math.random() < L.atk * L.arrow * 0.25) aiPress(me, opp, inp, 'a', 'f'); /* just out of reach: step in */
+    else if (me.g && me.df <= 0 && ai.mode === 'approach' && dist > 150 && dist < 320 && o.st !== ST.DOWN && plainBlow(CHAR[me.c].fwdHeavy) && Math.random() < L.atk * (L.rest ? 0.04 : 0.12)) aiPress(me, opp, inp, 'u', 'f'); /* and from further off the long charge */
   }
   const myMv = me.af >= 0 ? moveOf(me) : null, seq = CHAR[me.c].chainSeq;
   if (myMv && myMv.cape && me.mv === 'bh' && ai.cmy !== me.an) { ai.cmy = me.an; ai.cgl = [0, ...(ai.cgl || [])].slice(0, 3); } /* its own last three capes: 1 = grabbed */
@@ -11021,8 +11058,10 @@ const Sound = {
     this.noise(heavy ? 0.2 : 0.12, heavy ? 500 : 1000, heavy ? 1400 : 2600, 0.9, (heavy ? 0.24 : 0.16) * k);
   },
   /* kind: 'cut' or 'stab' for a blade, nothing for a plain blow */
-  hit(heavy, kind) {
-    if (kind ? this.play(kind, { gain: heavy ? 0.9 : 1 }) : !heavy && this.play('hit')) { if (heavy) this.play('heavy', { gain: 0.8 }); return; }
+  /* under a blow that sends them flying */
+  thump(big) { this.tone(big ? 105 : 125, big ? 34 : 46, big ? 0.42 : 0.26, 'sine', big ? 0.55 : 0.38); this.noise(big ? 0.2 : 0.12, 420, 110, 0.8, big ? 0.4 : 0.24); },
+  hit(heavy, kind, rate = 1) {
+    if (kind ? this.play(kind, { gain: heavy ? 0.9 : 1, rate }) : !heavy && this.play('hit', { rate })) { if (heavy) this.play('heavy', { gain: 0.8 }); return; }
     if (heavy && this.play('heavy')) return;
     this.noise(heavy ? 0.22 : 0.12, heavy ? 900 : 1800, 300, 1.2, heavy ? 0.6 : 0.28); /* the crack is what small speakers play of a heavy hit */
     this.tone(heavy ? 120 : 190, 40, heavy ? 0.28 : 0.16, 'sine', 0.26);
@@ -11717,8 +11756,18 @@ function handleEvent(ev) {
       }
       break;
     }
+    case 'lunge':
+      Sound.swing(true); if (ev.b) Sound.dash();
+      for (let i = 0; i < (ev.b ? 16 : 8); i++) fx.parts.push({ x: ev.x - ev.f * Math.random() * 26, y: GROUND - 2, vx: -ev.f * (1 + Math.random() * 5), vy: -Math.random() * 2.6, r: 3 + Math.random() * 5, life: 26, max: 26, col: 'rgba(120,100,80,', g: -0.02 });
+      break;
+    case 'wslam':
+      Sound.slam(); fx.shake = Math.max(fx.shake, 13);
+      for (let i = 0; i < 20; i++) fx.parts.push({ x: ev.x, y: ev.y + (Math.random() - 0.5) * 110, vx: (ev.x < W / 2 ? 1 : -1) * (1 + Math.random() * 5), vy: -Math.random() * 3, r: 3 + Math.random() * 5, life: 30, max: 30, col: 'rgba(120,100,80,', g: 0.05 });
+      break;
     case 'hit': {
-      Sound.hit(ev.hv, Sound.kicks[1 - ev.t] ? '' : HIT_KIND[ev.c]);
+      Sound.hit(ev.hv, Sound.kicks[1 - ev.t] ? '' : HIT_KIND[ev.c], fx.combo && fx.combo.t === ev.t && !ev.hv ? 1 + 0.06 * Math.min(6, fx.combo.n) : 1);
+      if (ev.sv) Sound.thump(ev.sv > 1);
+      if (!ev.g && !ev.a) fx.jolt = { t: ev.t, n: ev.sv > 1 ? 13 : ev.sv || ev.hv ? 10 : 5, w: ev.sv > 1 ? 7 : ev.sv || ev.hv ? 5 : 2.5 };
       if (!ev.a) addStains(ev);
       if (game && game.mode !== 'story' && !ev.g) {
         const c0 = fx.combo;
@@ -11738,6 +11787,7 @@ function handleEvent(ev) {
       else if (ev.la) popText(ev.x, ev.y - 50, 'LAUNCH!', 26, '#c98a12', 50);
       else if (ev.m) popText(ev.x, ev.y - 50, ev.m === 'l' ? 'LOW!' : ev.m === 'x' ? 'STOPPED!' : 'OVERHEAD!', 20, RED, 46);
       else if (ev.pu) popText(ev.x, ev.y - 50, 'PUNISH!', 22, '#c98a12', 46);
+      if (ev.sv > 1) { fx.zoom = Math.max(fx.zoom, 0.07); fx.zx = ev.x; fx.zy = ev.y; fx.rings.push({ x: ev.x, y: ev.y, r: 14, grow: 11, life: 16, max: 16, col: '255,246,222', w: 6 }); }
       fx.shake = Math.max(fx.shake, ev.fin ? 10 : ev.g ? 3 : ev.hv ? 12 : 5);
       if (ev.hv && !ev.g) fx.flash = ev.bm ? 0.12 : 0.35; /* the ghost's blast has a warm flash of its own */
       if (game && !game.menu && ev.t === game.me && navigator.vibrate) { try { navigator.vibrate(ev.hv ? 60 : 25); } catch (e) { /* ignore */ } }
@@ -20171,6 +20221,7 @@ function renderAll(now, k) {
     const fast = p.st === ST.DASH || (p.st === ST.ATK && Math.abs(p.vx) > 6.5);
     if (fast && renderFrame % 2 === 0) { p.ghosts.push([p.rx, p.ry, p.rz]); if (p.ghosts.length > 5) p.ghosts.shift(); }
     else if (!fast && p.ghosts.length && renderFrame % 2 === 0) p.ghosts.shift();
+    if (p.st === ST.HIT && p.ry > GROUND - 4 && Math.abs(p.vx) > 4 && g.hitstop <= 0 && renderFrame % 2 === 0) fx.parts.push({ x: p.rx, y: GROUND - 2, vx: p.vx * 0.2, vy: -Math.random() * 2, r: 3 + Math.random() * 4, life: 22, max: 22, col: 'rgba(120,100,80,', g: -0.02 }); /* heels through the sand */
     updateTrails(p, now);
     /* knockout tumble: the body spins with the distance it travels, then settles flat on the ground */
     const held = p.st === ST.HELD && g.players.length === 2 ? heldPath(g.players[1 - p.idx]) : null;
@@ -20251,6 +20302,7 @@ function renderAll(now, k) {
     if (p.sm > 0) smokeTrail(p);
     if (!smokeAlpha(g, p)) continue;
     const scr = toScreen(p.rx, p.ry, p.rz || 0);
+    if (fx.jolt && fx.jolt.t === p.idx && g.mode !== 'story') { scr.sx += (renderFrame % 4 < 2 ? 1 : -1) * fx.jolt.w; fx.jolt.n -= k; if (fx.jolt.n <= 0 || p.st === ST.KO) fx.jolt = null; } /* a hit rattles them */
     skinHands(p); drawLift(ctx, p, scr.sx, scr.sy, now, 1); skinHands(null);
     drawTrail(ctx, p);
     const fade = g.mode === 'story' && p !== meP && p.st === ST.KO ? clamp(1 - (p.kt - 40) / 30, 0, 1) : 1;
