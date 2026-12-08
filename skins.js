@@ -1,4 +1,4 @@
-/* Skins: looks a player earns by finishing matches as a hero. They change the picture only, never reach, speed or damage.
+/* Skins: looks a player earns by finishing rounds as a hero. They change the picture only, never reach, speed or damage.
  * Loaded before script.js, so nothing in here may use the game's names until something is drawn.
  *   SKIN_WEAPON[hero][1..4]  { n: name, d(Z): the whole weapon in the weapon's own space, +x is the blade, same length as the plain one }
  *   SKIN_OUTFIT[hero][1..4]  { n: name, a, b: colours [cloth, trim, extra] in the hero's own and second colours, and any of
@@ -581,8 +581,8 @@ function skinWeapon(c, type, now, ink, tail) {
 const skinSling = (what, plain) => { const S = skinArm('sling'); return S ? S[what] : plain; };
 function skinStoneGlow(c, x, y, r) { const S = skinArm('sling'); if (S && S.light) { Z.c = c; Z.glow(x, y, r * 2.8, S.light, 0.9); } }
 
-/* ----------------------------- matches played, what is open, what is worn -----------------------------
- * Kept on this device as { hero: [matches, outfit, weapon] }. Anything odd in there counts as nothing */
+/* ----------------------------- rounds played, what is open, what is worn -----------------------------
+ * Kept on this device as { hero: [rounds, outfit, weapon] }. Anything odd in there counts as nothing */
 const SKIN_KEY = 'bz_skins_v1';
 let skinRec = {};
 const skinInt = (v, max) => (Number.isInteger(v) && v >= 0 && v <= max ? v : 0);
@@ -609,19 +609,19 @@ const skinCode = p => (p.osk | 0) * SKIN_MAX + (p.wsk | 0);
 /* two of the same hero: the second one always gets the other set of colours, on every screen */
 function skinMirror(g) { const [a, b] = g.players; if (a && b && a.c === b.c && (a.look | 0) === (b.look | 0)) b.look = a.look ? 0 : 1; }
 
-const skinMore = n => `${n} more match${n === 1 ? '' : 'es'}`;
-/* a finished match: counts it for the hero and leaves the line for the win screen in g.skin = [words, something new] */
+const skinMore = n => `${n} more round${n === 1 ? '' : 's'}`;
+/* a finished round, won or lost: counts it for the hero and leaves the line for the win screen in g.skin = [words, something new] */
 function skinPlayed(g, id) {
-  if (g.skinDone || !SKIN_WEAPON[id]) return;
-  g.skinDone = true;
+  if (g.skinR === g.round || !SKIN_WEAPON[id]) return;
+  g.skinR = g.round;
   skinLoad(); /* another tab may have counted too */
-  const R = skinOf(id), n = ++R[0], won = [];
+  const R = skinOf(id), n = ++R[0], won = g.skinWon || (g.skinWon = []);
   skinSave();
   for (const [kind, word] of [['o', 'outfit'], ['w', 'weapon']]) { const k = SKIN_AT[kind].indexOf(n); if (k > 0) won.push(`${word}: ${skinName(id, kind, k)}`); }
   const next = skinNext(id);
   g.skin = won.length ? [`New ${won.join(', ')}`, 1] : next ? [`${skinMore(next[0])} for a new ${next[1]}`, 0] : null;
 }
-/* [matches to go, what] */
+/* [rounds to go, what] */
 function skinNext(id) {
   const n = skinOf(id)[0], o = SKIN_AT.o.find(q => q > n), w = SKIN_AT.w.find(q => q > n);
   if (!o && !w) return null;

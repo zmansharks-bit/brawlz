@@ -64,19 +64,21 @@ On phones and tablets a touch pad appears: a floating stick on the left and atta
   - Medjay: cannot be hit while the air ripples, then cuts back in. Wait and block.
   - Highlander: takes one hit and answers with a bigger one. Grab him, or block.
   - Berserker: throws an axe on a cord, pulls you in and stuns you for one light. Duck, block or jump.
-  - Matador: holds out a cape. Hit it and he cuts you, grab him and he cannot break free, or wait until it drops.
+  - Matador: holds out a cape. Hit it and he cuts you, grab him and he cannot break free. It also catches shots, and their damage is added to his next cape cut.
+  - Fool somebody three times, with a feint or the cape, and the Matador goes into a bull rage: six seconds of much faster attacks.
   - Enforcer, Reveler, David, Calavera and Centurion: a puck, an amphora, a stone from a sling, a dart, and archers in the crowd.
 - **The Highlander's raised sword:** hold `S` and he keeps the claymore up behind his shoulder for up to a second and a half. He walks slowly and cannot block. `A` is a quick kick that staggers, `D` is a run into a long throw, and letting go of `S` is a red swing. Away or down lowers the sword. Holding `S` after a heavy that touched does the same. Against it: hit him at once. If you are late, duck or jump the throw, block the kick, and dash or jump the red swing.
 - **The Shinobi's smoke bomb:** his special makes him invisible to the other player for 6 seconds, even while he swings. Only a small trail of sand at his feet gives him away. Two attacks that land do extra damage and end it. Or he can grab: two more shinobi stab you and leave their swords in, which costs a little more health for 6 seconds. Duck or jump the grab, because you cannot break free of it. Any hit ends the smoke at once.
 - **The Reveler's party:** `W` without a full gauge is a drink from his jar. It takes half a second, any hit stops it, and the jar needs 3 to 4 seconds before the next one. Drinks and hits fill his wine bar. When it is full it is party time for 6 seconds: he glows, walks faster, hits a little harder and lunges further, light hits do not stop his heavies, and a dash at you rolls past and ends behind you. Hit him while he drinks. When he glows, keep away, and after a roll block the other way.
 - **The Calavera's ghost:** his special calls a ghost with 20 health that fights in front of him for 7 seconds. While it is out, every `A` or `S` from range is a dart from him and a blow from the ghost. It copies the arrow you hold, too. To get past it, jump over it and stay close to him, dash through it once it has been out for a second, or hit it until it is gone. A grab or a parry takes half its health.
 - **Charge:** toward + `S`. If it is blocked, you still move first.
+- **David in the air:** he can jump a second time up there and sling up to three stones before he lands. If his air `A` touches you, he hops off you.
 - **Perfect parry:** tap away once, just before the hit. It stuns them just long enough for one light, not for a heavy or a grab.
 - **Combos:** if a light lands, the heavy or launcher after it lands too, twice a combo. `A` with each arrow fits in once. After a heavy you can dash at them once and go on. In the air up to 6 hits connect. Later hits do less damage.
 - **Chains:** every hero has four or five of their own, made of plain `A` and `S` presses. `A`, `A`, `A` works for everybody. Some start with a heavy; those only go on if the last blow touched, hit or block. The Moves screen lists them.
 - **Feints:** only the Shinobi and the Matador have them. `D` during the wind-up of a heavy calls it off. Then `D` again grabs at once and `↓` + `A` goes low at once. A feinted low that lands can be followed with `A`.
-- **Red attacks** cannot be blocked or parried. The attacker glows, then flashes red while a ring closes in: jump or dash, you have half a second. The Highlander, the Berserker, the Reveler and the Enforcer end their heavy chains with one. The Berserker's and the Reveler's roars and the Centurion's catapult are red too.
-- **The long grab:** while one of those four glows red at the end of a chain, `D` drops the swing and he runs in to grab from far away. Blocking and crouching do not help. Jump it, or press `D` early to break free. If he misses, hit him.
+- **Red attacks** cannot be blocked or parried. The attacker glows, then flashes red while a ring closes in: jump or dash, you have half a second. The Highlander, the Berserker, the Reveler and the Enforcer end their heavy chains with one. David ends `A`, `A`, `S` with one: he runs in, slides under your legs and slings a stone into your back. The Berserker's and the Reveler's roars and the Centurion's catapult are red too.
+- **The long grab:** while one of the first four glows red at the end of a chain, `D` drops the swing and he runs in to grab from far away. Blocking and crouching do not help. Jump it, or press `D` early to break free. If he misses, hit him.
 - **Markers:** one dark arrow is a light attack, two amber arrows a heavy.
 - **Rings on the sand** show where the Centurion's arrows or catapult stone will land. Step out of an amber ring or block. Jump or dash out of a red one.
 - **Grabs** beat a standing block. They are high, so crouching ducks them. Press `D` early to break free. After a grab, press `D` to strike or hold `←` / `→` to throw. Grapplers can also catch a jumping opponent: `D` in the air.
@@ -131,7 +133,7 @@ Then open http://localhost:8000. To test an online match on one computer, open t
 index.html     page structure, screens, loading of PeerJS and the title font
 style.css      menus, hero roster, story screens, touch pad
 script.js      heroes, moves, drawing, physics, hit detection, CPU, story, intro trailer, network, sound
-skins.js       outfits and weapons that finished matches unlock: drawing, counting, choosing
+skins.js       outfits and weapons that finished rounds unlock: drawing, counting, choosing
 god.js         a hidden scene, drawn in 3D with WebGL
 sfx/           recorded sound effects, and CREDITS.md with their sources
 manifest.json  install-to-home-screen settings

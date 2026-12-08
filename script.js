@@ -14,7 +14,7 @@ const W = 960, H = 540, GROUND = 462;
 const TICK_MS = 1000 / 60;
 /* the fight runs a little slower than the screen refresh so moves are easier to read and react to */
 const GAME_SPEED = 0.8, SIM_MS = TICK_MS / GAME_SPEED;
-const PEER_PREFIX = 'brawlz-duel-v15-';
+const PEER_PREFIX = 'brawlz-duel-v16-';
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const BASE_HP = 150;
 const GRAVITY = 0.8, MOVE_SPEED = 5, JUMP_V = 15.5;
@@ -50,8 +50,8 @@ const ST = { IDLE: 0, WALK: 1, AIR: 2, ATK: 3, HIT: 4, DASH: 5, KO: 6, GUARD: 7,
 /* Duel moves: grab phases. REACH = trying to grab, HOLD = got them (can be broken), FWD/BACK = throws,
  * PUNISH = lift-and-slam on a dazed opponent, EXEC/EXEC2 = executions on a beaten opponent. */
 const GP = { REACH: 1, HOLD: 2, FWD: 3, BACK: 4, PUNISH: 5, EXEC: 6, EXEC2: 7, STRIKE: 8, SHADOW: 9, CABER: 10, GOL: 11 };
-/* a match is best of 5 (first to 3 rounds), online best of 3; a launched fighter can be juggled a few times before dropping */
-const WIN_ROUNDS = 3, ONLINE_ROUNDS = 2, MATCH_END_FRAMES = 150, JUGGLE_MAX = 6;
+/* every match is best of 3 (first to 2 rounds); a launched fighter can be juggled a few times before dropping */
+const WIN_ROUNDS = 2, ONLINE_ROUNDS = 2, MATCH_END_FRAMES = 150, JUGGLE_MAX = 6;
 /* Air combos. A launched fighter shoots up fast (LAUNCH_V, with LAUNCH_RISE times normal gravity), then drifts down
  * slowly: never faster than LAUNCH_FALL, plus JUGGLE_SINK for every juggle hit after the first, so long juggles end
  * by themselves. Each juggle hit pops them back up by JUGGLE_POP (a little less every time). While helpless in the
@@ -295,18 +295,18 @@ const CHARACTERS = [
   },
   {
     id: 'huangzhong', name: 'David', weapon: 'sling', weaponName: 'Sling',
-    desc: 'Slings stones from range (duck or block them) · kicks you away up close',
-    hp: 1.01, speed: 1.1, jump: 0.94, body: '#ead7a9', accent: '#2f5fb8', fx: '#3f72c8',
+    desc: 'Jumps twice and slings stones from the air · long staff pokes',
+    hp: 1.01, speed: 1.1, jump: 1.06, body: '#ead7a9', accent: '#2f5fb8', fx: '#3f72c8',
     stats: { HP: 3, Speed: 4, Power: 3, 'Atk Spd': 4, Reach: 5 },
     idle: { main: [20, 8, -1.1], off: [8, 14, 0], lean: 0 },
     guard: { main: [18, 2, -1.45], off: [8, 10, 0], lean: -0.1 },
     /* the crook of the staff in the face */
     attack: {
-      name: 'Shepherd\'s Crook', total: 34, noWeak: true, lunge: [12, 3], legBase: STANCE,
-      legs: [[6, 12, 0, -14, 0], [13, 12, -6, -18, 0], [17, 28, 0, -24, 0], [26, 26, 0, -22, 0]], dip: [[6, 2], [17, 8], [26, 6]],
-      main: [[6, 8, -8, -0.1], [13, -6, -10, -0.1], [17, 41, -12, -0.06], [21, 39, -10, -0.04], [27, 24, 0, -0.2]], off: [[6, 14, 8, 0], [17, -18, 8, 0], [27, -4, 12, 0]],
-      lean: [[6, -0.06], [13, -0.14], [17, 0.28], [26, 0.2]],
-      hits: [{ from: 17, to: 20, arm: 'main', dmg: 7, kb: 4, up: 2 }],
+      name: 'Shepherd\'s Crook', total: 30, noWeak: true, slow: 0.7, slide: 34, lunge: [8, 3], legBase: STANCE,
+      legs: [[4, 12, 0, -14, 0], [9, 12, -6, -18, 0], [13, 28, 0, -24, 0], [22, 26, 0, -22, 0]], dip: [[4, 2], [13, 8], [22, 6]],
+      main: [[4, 10, -8, -0.1], [8, -4, -10, -0.1], [13, 41, -12, -0.06], [17, 39, -10, -0.04], [23, 24, 0, -0.2]], off: [[4, 14, 8, 0], [13, -18, 8, 0], [23, -4, 12, 0]],
+      lean: [[4, -0.04], [9, -0.12], [13, 0.28], [22, 0.2]],
+      hits: [{ from: 13, to: 16, arm: 'main', dmg: 6, kb: 4, up: 2 }],
     },
     special: {
       /* two fingers in the mouth, a whistle, and an arm that shows where */
@@ -571,12 +571,12 @@ const COMBOS = {
   ],
   huangzhong: [
     {
-      /* a flat boot in the belly. It sends them off even in the middle of a chain */
-      name: 'Off My Flock', total: 40, noWeak: true, chase: true, drive: [7, 14, 6], legBase: STANCE,
-      legs: [[5, 20, 0, -16, 0], [9, 8, -14, -10, 0], [13, 14, -42, -8, 0], [17, 52, -52, -10, 0], [22, 50, -50, -10, 0], [28, 18, 0, -12, 0]], dip: [[5, 4], [13, 0], [17, 0], [28, 4]],
-      main: [[5, 18, 2, -0.3], [17, 8, -10, -0.5], [28, 18, 2, -0.3]], off: [[5, 8, 12, 0], [17, -26, -4, 0], [28, 0, 14, 0]],
-      lean: [[5, 0.1], [13, -0.1], [17, -0.38], [22, -0.34], [28, 0]],
-      hits: [{ from: 17, to: 21, arm: 'foot', dmg: 7, kb: 10, up: 2, keepKb: true }],
+      /* the other foot comes up and the staff goes out again, lower, at the belt */
+      name: 'Keep Off', total: 38, noWeak: true, slow: 0.7, slide: 36, lunge: [8, 4], legBase: STANCE,
+      legs: [[4, 20, 0, -16, 0], [8, 14, 0, -18, 0], [13, 32, 0, -26, 0], [22, 28, 0, -24, 0]], dip: [[4, 6], [8, 6], [13, 12], [22, 8]],
+      main: [[4, 20, -2, -0.12], [8, -2, 2, 0.02], [13, 42, 2, 0.04], [17, 40, 3, 0.05], [24, 24, 2, -0.2]], off: [[4, 6, 12, 0], [13, -20, 10, 0], [24, -4, 12, 0]],
+      lean: [[4, 0.14], [8, -0.06], [13, 0.34], [23, 0.2]],
+      hits: [{ from: 13, to: 16, arm: 'main', dmg: 6, kb: 5, up: 1 }],
     },
   ],
   enforcer: [
@@ -809,6 +809,10 @@ function retime(src, pre, post = 0) {
   if (mv.armor && !mv.call) mv.armor = [Math.max(ev(mv.armor[0]), firstActive(mv) - 10), mv.armor[1] + pre];
   return mv;
 }
+
+/* David's red ender, duels only. in: the slide starts, out: he stops `past` behind them, turn: he faces their back, shot: the stone, end: the move is over.
+ * Nobody caught: it jumps from `out` to `miss`, where he lies in the sand. How it catches: goUnder */
+const UNDER = { in: 32, out: 47, turn: 48, shot: 64, end: 78, miss: 84, past: 92, reach: 170 };
 
 /* Duel kits. Every fighter has their own light chain (the same key pressed again and again walks through `chain`),
  * their own heavy (n3), and a trait; some also have a back+heavy projectile. The numbers are in MOVESET. */
@@ -1410,18 +1414,18 @@ const MOVESET = {
   },
   /* lash: a stone in the sling, snapped at them like a whip. The shots are whirled up by slingState */
   huangzhong: {
-    n: { t: 16, dmg: 7 }, n2: { t: 16, dmg: 7, adv: -10 },
+    n: { t: 13, dmg: 6 }, n2: { t: 13, dmg: 6 },
     /* one turn of the sling and a stone goes after them. They are free by then: it can be ducked or blocked */
-    c3: { t: 24, from: {
-      name: 'Quick Stone', total: 46, shotLv: 'h', fire: 24, arrow: { dmg: 7, speed: 13, life: 60, vy: -0.15 }, legBase: STANCE,
-      legs: [[7, 18, 0, -20, 0], [24, 20, 0, -24, 0], [38, 18, 0, -20, 0]], dip: [[7, 4], [24, 8], [38, 4]],
-      main: [[7, 26, 0, 0], [13, 36, -6, 0], [24, 37, -6, 0], [30, 34, -2, 0]], off: [[5, -8, -30, 0], [8, -10, -37, 0], [21, -12, -38, 0], [24, 28, -24, 0], [27, 38, -4, 0], [38, 14, 12, 0]],
-      lean: [[7, -0.04], [14, -0.12], [21, -0.18], [24, 0.1], [30, 0.12]],
+    c3: { t: 20, from: {
+      name: 'Quick Stone', total: 36, slow: 0.5, shotLv: 'h', fire: 20, arrow: { dmg: 7, speed: 13, life: 60, vy: -0.15 }, legBase: STANCE,
+      legs: [[6, 18, 0, -20, 0], [20, 20, 0, -24, 0], [31, 18, 0, -20, 0]], dip: [[6, 4], [20, 8], [31, 4]],
+      main: [[6, 26, 0, 0], [11, 36, -6, 0], [20, 37, -6, 0], [26, 34, -2, 0]], off: [[4, -8, -30, 0], [7, -10, -37, 0], [17, -12, -38, 0], [20, 28, -24, 0], [23, 38, -4, 0], [31, 14, 12, 0]],
+      lean: [[6, -0.04], [12, -0.12], [17, -0.18], [20, 0.1], [26, 0.12]],
       hits: [],
     } },
     /* two quick steps and the sling cracks like a whip */
     fa: { from: {
-      name: 'Sling Snap', total: 40, noWeak: true, lash: true, drive: [6, 19, 2.8], legBase: STANCE,
+      name: 'Sling Snap', total: 40, noWeak: true, slow: 0.7, lash: true, drive: [6, 19, 2.8], legBase: STANCE,
       legs: [[5, 16, -10, -16, 0], [9, 26, 0, -22, 0], [13, 4, 0, -12, -8], [20, 36, 0, -32, 0], [29, 30, 0, -26, 0]], dip: [[5, 4], [9, 8], [13, 6], [20, 14], [29, 8]],
       main: [[5, 24, 4, -1.2], [14, 20, 6, -1.5], [20, -22, 4, -2.5], [28, -18, 6, -2.4]], off: [[5, -8, -18, -1.2], [10, -18, -4, 0.1], [16, -20, 2, 0], [20, 43, 2, 0.04], [24, 41, 4, 0.06], [30, 16, 10, 0.2]],
       lean: [[5, 0.1], [14, 0.06], [20, 0.4], [28, 0.28]],
@@ -1437,7 +1441,7 @@ const MOVESET = {
     } },
     /* the stone in the sling cracks down on their foot */
     lp: { from: {
-      name: 'Ankle Crack', total: 30, crouch: true, noWeak: true, lash: true, lunge: [11, 3], legBase: STANCE,
+      name: 'Ankle Crack', total: 30, crouch: true, noWeak: true, slow: 0.5, lash: true, lunge: [11, 3], legBase: STANCE,
       legs: [[6, 22, 0, -22, 0], [16, 30, 0, -26, 0], [26, 26, 0, -24, 0]], dip: [[6, 0], [16, 10], [26, 4]],
       main: [[6, 10, 4, -1.5], [16, -18, 6, -2.5], [26, 0, 6, -2.0]], off: [[6, 12, -28, 0.9], [12, 12, -34, 0.9], [16, 36, 20, 0.8], [20, 35, 21, 0.8], [24, 24, 6, 0.6]],
       lean: [[6, 0], [12, -0.06], [16, 0.4], [22, 0.3]],
@@ -1476,20 +1480,22 @@ const MOVESET = {
       hits: [{ from: 24, to: 28, arm: 'main', dmg: 8, kb: 1.6, up: 12, launch: true }],
     } },
     /* slings a stone down past his feet. He does not dive, the stone does */
-    as: { from: {
-      name: 'Hailstone', total: 58, air: true, fin: true, shotLv: 'o', fire: 16, arrow: { dmg: 12, speed: 16, life: 60, down: true }, land: 32, legBase: [12, -12, -10, -6],
-      legs: [[7, 2, -38, -14, -30], [16, -2, -40, -18, -32], [31, 10, -30, -14, -20], [33, 24, 0, -24, 0], [50, 20, 0, -20, 0]], dip: [[31, 0], [33, 24], [50, 14]],
-      main: [[6, 24, 10, 0.6], [10, 24, 30, 1.0], [16, 24, 30, 1.0], [22, 22, 26, 0.6], [33, 24, 4, 0]], off: [[6, -8, -34, 0], [10, -12, -38, 0], [14, -8, -40, 0], [16, 30, -12, 0], [20, 30, 24, 0], [33, 4, 12, 0]],
-      lean: [[6, 0.16], [10, 0.3], [16, 0.32], [24, 0.1], [33, 0.36], [50, 0.2]],
+    as: { t: 13, from: {
+      name: 'Hailstone', total: 46, air: true, fin: true, shotLv: 'o', fire: 13, arrow: { dmg: 8, speed: 17, life: 60, down: true }, land: 29, legBase: [12, -12, -10, -6],
+      legs: [[5, 2, -38, -14, -30], [13, -2, -40, -18, -32], [28, 10, -30, -14, -20], [30, 24, 0, -24, 0], [42, 20, 0, -20, 0]], dip: [[28, 0], [30, 20], [42, 8]],
+      main: [[5, 24, 10, 0.6], [8, 24, 30, 1.0], [13, 24, 30, 1.0], [19, 22, 26, 0.6], [30, 24, 4, 0]], off: [[5, -8, -34, 0], [8, -12, -38, 0], [11, -8, -40, 0], [13, 30, -12, 0], [17, 30, 24, 0], [30, 4, 12, 0]],
+      lean: [[5, 0.16], [8, 0.3], [13, 0.32], [21, 0.1], [30, 0.3], [42, 0.1]],
       hits: [],
     } },
-    /* feels in the bag for the smoothest stone, looks at it, and whirls it low at his side. It crosses in a blink, at belt height, so ducking does not help */
-    rd: { from: {
-      name: 'Smooth Stone', total: 82, fin: true, noWeak: true, ub: true, shoots: true, pick: [11, 24], legBase: STANCE,
-      legs: [[7, 10, 0, -14, 0], [21, 10, 0, -14, 0], [28, 28, 0, -30, 0], [70, 28, 0, -30, 0]], dip: [[7, 2], [21, 2], [28, 22], [70, 22]],
-      main: [[6, 18, 22, 0.1], [20, 18, 22, 0.1], [26, 35, 6, 0], [44, 36, 4, 0], [70, 34, 8, 0]], off: [[4, -4, 32, 0], [6, -7, 36, 0], [8, -3, 33, 0], [10, -7, 36, 0], [15, 26, -10, 0], [21, 26, -12, 0], [25, -22, 14, 0], [42, -27, 14, 0], [44, 10, 26, 0], [47, 38, 2, 0], [54, 36, -6, 0], [70, 14, 14, 0]],
-      lean: [[7, -0.08], [12, -0.1], [18, 0.06], [28, -0.1], [44, -0.18], [50, -0.02], [70, 0]],
-      hits: [{ from: 44, to: 48, arm: 'arrow', dmg: 22, kb: 10, up: 4 }],
+    /* a step back, a run, and down between their legs. Behind them he is up again and the stone goes in their back. Nothing to slide under: he ends up flat in the sand (see UNDER) */
+    rd: { t: 34, dmg: 22, from: {
+      name: 'Through the Gate', total: 118, fin: true, noWeak: true, ub: true, under: UNDER, lunge: [4, -7], chase: true, drive: [10, 31, 13], legBase: STANCE,
+      legs: [[5, 20, 0, -24, 0], [10, 30, 0, -22, -16], [14, -22, -16, 26, 0], [18, 32, 0, -24, -18], [22, -22, -16, 28, 0], [26, 34, 0, -24, -18], [30, 8, -10, -20, 0], [34, 52, -6, 14, 0], [47, 54, -4, 16, 0], [52, 26, 0, -24, 0], [78, 26, 0, -28, 0], [84, 52, -4, 16, 0], [98, 50, -4, 16, 0], [108, 18, 0, -20, 0]],
+      dip: [[5, 14], [10, 6], [18, 8], [26, 8], [30, 20], [34, 40], [47, 40], [52, 16], [78, 14], [84, 40], [98, 40], [108, 10]],
+      main: [[5, 14, 10, -0.6], [26, 16, 10, -0.5], [34, 10, 8, 0.1], [47, 10, 8, 0.1], [53, 35, 6, 0], [66, 36, 4, 0], [78, 30, 8, 0], [84, 10, 8, 0.1], [98, 12, 8, 0], [108, 22, 4, -0.6]],
+      off: [[5, -10, 20, 0], [12, 24, 6, 0], [18, -20, 14, 0], [24, 24, 6, 0], [34, -26, 10, 0], [47, -26, 10, 0], [53, -22, 14, 0], [62, -27, 14, 0], [64, 10, 26, 0], [67, 38, 2, 0], [78, 14, 14, 0], [84, -26, 12, 0], [98, -24, 12, 0], [108, -8, 14, 0]],
+      lean: [[5, -0.1], [10, 0.34], [27, 0.4], [34, -0.95], [47, -0.95], [52, -0.04], [64, -0.18], [70, 0.06], [78, 0], [84, -0.95], [98, -0.8], [108, 0.2]],
+      hits: [{ from: 34, to: 41, arm: 'under', dmg: 22, kb: 10, up: 4 }],
     } },
   },
   /* everything on skates: long glides, one knee always bent */
@@ -1703,7 +1709,7 @@ const BACK_HEAVY = {
     hits: [],
   },
   huangzhong: {
-    name: 'Aimed Stone', t: 30, post: 18, total: 34, fire: 22, arrow: { dmg: 12, speed: 12, life: 150, vy: -0.3 },
+    name: 'Aimed Stone', t: 23, post: 8, total: 34, slow: 0.5, fire: 22, arrow: { dmg: 9, speed: 13, life: 150, vy: -0.3 },
     main: [[4, 36, -10, 0], [19, 38, -12, 0], [22, 12, 10, 0], [26, 6, 14, 0]],
     off: [[4, -10, -38, 0], [19, -13, -38, 0], [22, 28, -24, 0], [26, 40, -2, 0], [30, 24, 14, 0]],
     lean: [[4, -0.1], [19, -0.2], [22, 0.14], [26, 0.2]],
@@ -1723,6 +1729,50 @@ const BACK_HEAVY = {
     hits: [],
   },
 };
+
+/* David in the air, duels only. Up again: a second jump (p.jmp2), worth `v` of the first one. Up to `stones` stones before he lands (p.sto), each free `rest` steps
+ * after it left. And a Goat Leap that lands, blocked or not, hops off them once (p.goat) and gives him his attack back */
+const SKY = { v: 0.82, stones: 3, rest: 6, goat: 11 };
+const flies = p => p.c === 'huangzhong' && !!game && !game.story;
+function skyStep(p, inp, dir, ctrl) {
+  if (p.g) { p.jmp2 = p.sto = p.goat = 0; return; }
+  if (!ctrl || p.st === ST.HIT || p.df > 0) return;
+  const mv = moveOf(p), shot = p.af >= 0 && p.mv === 'as' && p.af >= firstActive(mv) + SKY.rest;
+  if (p.mv === 'j' && p.af >= 0 && p.tc && !p.goat) {
+    p.goat = 1; p.af = -1; p.mv = 'n'; p.ak = false; p.vy = -SKY.goat; p.vx = p.f * 1.5;
+    emit({ k: 'hop2', x: r1(p.x), y: r1(p.y) });
+  } else if (shot && p.sto < SKY.stones && (p.bu > 0 || p.ba > 0 || p.bj > 0)) { p.af = -1; p.mv = 'n'; p.ak = false; }
+  if (p.bj > 0 && !p.jmp2 && p.af < 0 && p.airT > 5) {
+    p.bj = 0; p.jmp2 = 1; p.jh = 0; p.vy = -JUMP_V * CHAR[p.c].jump * SKY.v; if (dir) p.vx = dir * MOVE_SPEED * CHAR[p.c].speed;
+    if (p.sto < SKY.stones) p.ak = false;
+    emit({ k: 'hop2', x: r1(p.x), y: r1(p.y) });
+  }
+}
+
+/* The Matador, duels only. What his cape catches in the air (a shot's damage) is added to his next cape cut: p.rev, up to `max`.
+ * Fooling them `fakes` times starts the bull rage, p.bull steps long: a feint they fall for within `see` steps, or a blow into the cape. p.fk counts.
+ * In the rage everything before and after a blow goes twice as fast */
+const BULL = { fakes: 3, see: 30, len: 288, max: 24, near: 240 };
+const raging = p => p.bull > 0 && p.c === 'matador';
+function fooled(p) {
+  if (p.c !== 'matador' || game.story || raging(p)) return;
+  p.fkW = 0;
+  if (++p.fk >= BULL.fakes) { p.fk = 0; p.bull = BULL.len; }
+  emit({ k: 'fooled', p: p.idx, x: r1(p.x), y: r1(p.y - 150), n: p.bull ? 0 : p.fk });
+}
+function bullStep(p, opp, ctrl) {
+  if (p.bull > 0 && (--p.bull <= 0 || !ctrl)) p.bull = 0;
+  if (!(p.fkW > 0)) return;
+  /* did they fall for it? Blocking, ducking, jumping, dashing, swinging at him or being caught all count. The first steps are still the old blow */
+  if (--p.fkW < BULL.see - 4 && Math.abs(opp.x - p.x) < BULL.near && (opp.backT > 0 || opp.cr || !opp.g || opp.df > 0 || opp.af >= 0 || opp.st === ST.HIT || opp.st === ST.HELD)) fooled(p);
+}
+/* a shot goes into the cape and stays there */
+function capeKeep(p, dmg, x, y) {
+  p.rev = Math.min(BULL.max, Math.round((p.rev | 0) + dmg)); p.abs = 1;
+  emit({ k: 'sweep', x: r1(x), y: r1(y), n: p.rev });
+}
+/* may a raging swing jump over step n? Not if something happens on it */
+const bullSkip = (mv, n) => n % 2 === 1 && n + 1 < mv.total && !mv.hits.some(h => n === h.from || n === h.to || (n > h.from && n < h.to)) && !mv.lunges.some(l => l[0] === n) && !(mv.hop && mv.hop[0] === n) && !(mv.dive && mv.dive[0] === n);
 
 /* The Reveler, duels only. Drinking and fighting fill his wine bar (p.drunk). A full bar starts the party: p.drunkRage counts the steps left.
  *   sip, given, taken  what a swig, a point of damage done and a point of damage taken are worth (100 is full). rest: steps before the next swig
@@ -1934,8 +1984,9 @@ const ghostDart = (f, total, dmg, name) => ({
  * Chains that begin alike share their first moves, so the second press decides nothing the third cannot still change. Everybody has A, A, A.
  * A chain that starts with S only goes on if the last blow touched them, hit or block.
  * rd at the end of an S chain of the big four (RED_FOUR) is red: no block stops it, and D during its wind-up turns it into a long grab.
+ * David's is red too, at the end of A, A, S, and has no grab (RED_END is all five).
  * Skirmishers: long, start light. Heavy Hitters: short. Grapplers: pull you in. Ranged: send you away or shoot. */
-const RED_FOUR = ['guanyu', 'zhangfei', 'drunkfei', 'enforcer'];
+const RED_FOUR = ['guanyu', 'zhangfei', 'drunkfei', 'enforcer'], RED_END = [...RED_FOUR, 'huangzhong'];
 const CHAINS = {
   liubei: [
     { keys: 'AAAA', name: 'Paper House', mv: ['n', 'n2', 'c3', 'c4'] },
@@ -1977,8 +2028,8 @@ const CHAINS = {
   ],
   lubu: [{ keys: 'AAA', name: 'On the Hour', mv: ['n', 'n2', 'c3'] }],
   huangzhong: [
-    { keys: 'AAA', name: 'Boot and Stone', mv: ['n', 'n2', 'c3'] },
-    { keys: 'AAS', name: 'Smooth Stone', mv: ['n', 'n2', 'rd'] },
+    { keys: 'AAA', name: 'Staff and Stone', mv: ['n', 'n2', 'c3'] },
+    { keys: 'AAS', name: 'Through the Gate', mv: ['n', 'n2', 'rd'] },
     { keys: 'ASA', name: 'Count the Sheep', mv: ['n', 'n3', 'x1'] },
     { keys: 'SS', name: 'Lion and Bear', mv: ['n3', 'fs'] },
     { keys: 'SAA', name: 'Off the Hill', mv: ['n3', 'n2', 'c3'] },
@@ -2005,7 +2056,7 @@ const CHAINS = {
   ],
 };
 /* every chain of a hero, for menus: which buttons, what it is called, and whether it ends in red */
-const chainList = id => (CHAINS[id] || []).map(C => ({ keys: C.keys, name: C.name, red: RED_FOUR.includes(id) && C.mv[C.mv.length - 1] === 'rd' }));
+const chainList = id => (CHAINS[id] || []).map(C => ({ keys: C.keys, name: C.name, red: RED_END.includes(id) && C.mv[C.mv.length - 1] === 'rd', long: RED_FOUR.includes(id) }));
 /* the moves only chains bring out. x1 is on A, x2 on S. Full length, so every number is a real step */
 const CHAIN_HITS = {
   /* sinks down, then spins up with both blades out like a pinwheel */
@@ -2142,7 +2193,7 @@ for (const ch of [...CHARACTERS, ...SOLDIERS]) {
     const F = FAC_MOVES[FACTION_OF[ch.id]], own = { n: ch.attack, n2: COMBOS[ch.id][0], n3: COMBOS[ch.id][1], s: ch.special };
     for (const code of ['n', 'n2', 'c3', 'c4', 'lp', 'j', 'n3', 'la', 's', 'fa', 'ba', 'fs', 'bh', 'rd', 'as', 'x1', 'x2']) {
       if (code === 'bh' && BACK_HEAVY[ch.id]) continue; /* their away + S is a projectile, built below */
-      const H = MOVESET[ch.id][code] || (code === 'bh' && HERO_TOOL[ch.id]), red = code === 'rd' && RED_FOUR.includes(ch.id);
+      const H = MOVESET[ch.id][code] || (code === 'bh' && HERO_TOOL[ch.id]), red = code === 'rd' && RED_END.includes(ch.id);
       if (!H && !own[code]) continue;
       const M = { ...F[code], ...H };
       if (code === 'rd' && !red) { M.from = squeeze(M.from, M.t); delete M.from.ub; if (M.from.drive) M.from.drive[2] = 12; } /* not one of the big four: a normal blow that ends a chain */
@@ -2153,11 +2204,13 @@ for (const ch of [...CHARACTERS, ...SOLDIERS]) {
       if (code === 'j' || code === 'as') {
         /* an air attack cannot hit before this step of the jump, so a jump is always seen coming. Its dive waits for that too */
         mv.airMin = code === 'j' ? (big ? 20 : 18) : big ? 28 : 24;
+        if (ch.id === 'huangzhong') mv.airMin = 14; /* he is at home up there, see SKY */
         if (mv.dive) mv.dive[0] = firstActive(mv);
       }
       if (red) {
         /* nothing blocks it, so a miss has to cost: open for 34 steps */
-        mv.total = mv.hits[0].to + 34; mv.hits[0].ub = true;
+        mv.total = mv.under ? M.from.total : mv.hits[0].to + 34; mv.hits[0].ub = true;
+        if (mv.under) for (const k of MOVE_TRACKS) if (M.from[k]) mv[k] = M.from[k].map(a => [...a]); /* the long way round needs all its keys */
         for (const k of MOVE_TRACKS) if (mv[k]) mv[k] = mv[k].filter(a => a[0] < mv.total - 4);
       }
       if (code === 'bh') {
@@ -2200,7 +2253,7 @@ for (const ch of [...CHARACTERS, ...SOLDIERS]) {
     /* what blocking cannot stop: the finisher, and the roars. The bright flash comes RED_FLASH steps before the blow */
     for (const mv of [ch.finisher, ch.special]) if (mv && (mv.ub || mv.roar)) { mv.red = mv.ub ? firstActive(mv) : mv.roar.f; mv.flash = Math.max(0, mv.red - RED_FLASH); }
     /* D turns the red ender into the long grab until just after the flash */
-    if (ch.finisher.ub) ch.finisher.long = ch.finisher.flash + LONG_GRAB.late;
+    if (RED_FOUR.includes(ch.id)) ch.finisher.long = ch.finisher.flash + LONG_GRAB.late;
     /* a special out of a landed heavy starts this far in */
     ch.special.cancelAt = ch.fac === 'heavy' ? firstActive(ch.special) - 12 : { zhangfei: 10, drunkfei: 38, caocao: 36, huangzhong: 12 }[ch.id] || 0;
   }
@@ -2677,6 +2730,13 @@ function rotatePose(pose, a) {
 }
 
 /* 무기 날(blade) 구간을 월드 좌표 캡슐로 변환. 핸디캡 배율은 끝(사거리)만 늘려 근접 사각지대가 생기지 않게 한다 */
+/* David's pokes: the staff slides forward through his hand. How far out it is now */
+function staffSlide(p) {
+  const mv = p.af >= 0 && p.st === ST.ATK ? moveOf(p) : null;
+  if (!mv || !mv.slide) return 0;
+  const at = firstActive(mv);
+  return mv.slide * ease01(Math.min(part01(p.af, at - 5, at), 1 - part01(p.af, mv.lastHitEnd, mv.lastHitEnd + 9)));
+}
 function bladeSeg(p, pose, arm, ox = p.x, oy = p.y) {
   if (arm === 'foot') {
     return { ax: ox + p.f * pose.kf.x, ay: oy + pose.kf.y, bx: ox + p.f * pose.ff.x, by: oy + pose.ff.y, r: 9 * p.ws };
@@ -2698,6 +2758,7 @@ function bladeSeg(p, pose, arm, ox = p.x, oy = p.y) {
     const c = Math.cos(pose.ow), sn = Math.sin(pose.ow);
     return { ax: ox + p.f * pose.oh.x, ay: oy + pose.oh.y, bx: ox + p.f * (pose.oh.x + c * 27), by: oy + pose.oh.y + sn * 27, r: 7 * p.ws };
   }
+  if (arm === 'under') return { ax: ox - p.f * 6, ay: oy - 16, bx: ox + p.f * 52, by: oy - 10, r: 8 }; /* sliding, feet first */
   if (arm === 'arrow') return { ax: ox + p.f * (pose.mh.x + 10), ay: oy + pose.mh.y, bx: ox + p.f * (pose.mh.x + 230), by: oy + pose.mh.y, r: 6 };
   const wd = WEAPONS[weaponId(p)];
   const hand = arm === 'off' ? pose.oh : pose.mh;
@@ -2709,7 +2770,7 @@ function bladeSeg(p, pose, arm, ox = p.x, oy = p.y) {
     return { ax: ox + p.f * (hand.x + c * a0), ay: oy + hand.y + sn * a0, bx: ox + p.f * (hand.x + c * a1), by: oy + hand.y + sn * a1, r: 7 * s };
   }
   const px = -sn * wd.off * s, py = c * wd.off * s;
-  const from = wd.from - g, to = wd.to * s - g;
+  const from = wd.from - g, to = wd.to * s - g + (arm === 'main' ? staffSlide(p) : 0);
   const ax = hand.x + c * from + px, ay = hand.y + sn * from + py;
   const bx = hand.x + c * to + px, by = hand.y + sn * to + py;
   return { ax: ox + p.f * ax, ay: oy + ay, bx: ox + p.f * bx, by: oy + by, r: wd.r * s };
@@ -2766,6 +2827,8 @@ function resetPlayer(p) {
   p.ad = false; p.bj = p.ba = p.bd = p.bsp = p.bu = 0; p.prevSeg = null; p.trails = {}; p.trailAf = -1; p.ghosts.length = 0;
   p.mount = null; p.lootWep = null; p.jTap = 0; p.mountHit = null; p.mountTip = 0;
   p.drunk = 0; p.drunkRage = 0; p.bnc = 0; p.spin = 0;
+  p.rev = p.fk = p.fkW = p.bull = 0; /* the Matador, see BULL */
+  p.jmp2 = p.sto = p.goat = p.und = 0; /* David, see SKY and UNDER */
   p.tum = p.thru = p.swg = 0; /* the Reveler. tum: rolling, thru: and past them. swg: steps until the next swig */
   p.gp = 0; p.gt = 0; p.bg = 0; p.cr = 0; p.fin = 0; p.rag = p.fall = null; p.hk = p.ngb = 0; p.lau = 0; p.jg = 0; p.ch = 0; p.gch = 0; p.lcn = 0; p.ex = 0; p.rg = 0; p.lk = 0; p.ox = p.x; p.oy = p.y;
   /* bad, bud: arrow of the saved A and S press. bkH, bkT: away still held since the last block, and for how long that counts.
@@ -3039,6 +3102,7 @@ function pickLight(p, opp, chainOK) {
   return [d === 'f' && !chainOK ? 'fa' : 'n', 0];
 }
 /* from chain hit 2 on, toward counts as no arrow: A, A, S works while still walking in */
+const slingFar = (p, opp) => Math.abs(opp.x - p.x) > 200 && !opp.fin && !(opp.dz > 0);
 function pickHeavy(p, opp, chainOK) {
   const d = atStart(p.bud, opp);
   p.nck = '';
@@ -3049,6 +3113,7 @@ function pickHeavy(p, opp, chainOK) {
   if (arrow === 'd' || arrow === 'b') kind = arrow === 'd' ? 'la' : 'bh';
   else if (arrow === 'f' && at.length < 2) kind = 'fs';
   else if (at && CHAR[p.c].chainMap[at + 'S']) { p.nck = at + 'S'; kind = CHAR[p.c].chainMap[p.nck]; }
+  else if (!chainOK && p.c === 'huangzhong' && d === 'n' && slingFar(p, opp)) kind = 'bh'; /* the staff would not reach: a stone does */
   else if (!chainOK && (!at || at.length > 2)) { p.nck = 'S'; kind = 'n3'; }
   else if (at.length < 3 && !at.includes('S')) kind = 'n3'; /* A, S and A, A, S work for everybody */
   if (kind === 'bh' && p.ccd > 0 && CHAR[p.c].backHeavy.call) {
@@ -3162,6 +3227,7 @@ function updatePlayer(p, inp, opp, ctrl) {
   if (p.cw > 0) p.cw--;
   if (p.mountTip > 0) p.mountTip--;
   if (ch.drunk && !game.story) revelStep(p, opp, ctrl); else if (p.drunkRage > 0) p.drunkRage--;
+  if (p.c === 'matador' && !game.story) bullStep(p, opp, ctrl);
   if (p.lk > 0) p.lk--;
   if (p.ccd > 0) p.ccd--;
   if (p.hb > 0 && p.bs <= 0) p.hb--;
@@ -3222,6 +3288,8 @@ function updatePlayer(p, inp, opp, ctrl) {
     const hold = p.af >= 0 && mv.air && !p.g && ((mv.airMin && p.af + 1 >= firstActive(mv) && p.af < firstActive(mv) && p.airT + 1 < mv.airMin && !(opp.lau && !opp.g)) || (mv.land && p.af >= (p.ride ? mv.down : mv.land) - 1));
     if (p.af >= 0 && !hold) {
       p.af++;
+      if (raging(p) && p.mv !== 's' && mv.hits.length && bullSkip(mv, p.af)) p.af++;
+      if (p.abs && mv.cape && p.af > mv.cape.off && p.af < mv.cape.miss - 12) p.af += 2; /* his cape caught a shot: he is soon ready again */
       /* a launcher that landed recovers twice as fast, so the juggle can start */
       if (p.mv === 'la' && p.lcn && p.af > mv.lastHitEnd && p.af < mv.total - 1) p.af++;
       if (p.g) for (const [f, v] of mv.lunges) if (p.af === f) p.vx = p.f * v * ch.speed;
@@ -3294,6 +3362,7 @@ function updatePlayer(p, inp, opp, ctrl) {
           p.gd = Math.min(GUARD_MAX, p.gd + 6);
           if (!opp.fin && !opp.dz && !opp.lau) opp.hit = Math.min(opp.hit, 2); /* a feint lets them go, or chain, feint, chain would never end */
           emit({ k: 'feint', p: p.idx, x: r1(p.x), y: r1(p.y - 128) });
+          if (p.c === 'matador' && !raging(p)) p.fkW = BULL.see;
           if (next === 'grab') { p.bg = 8; p.bgn = 1; }
           p.fn = next;
         }
@@ -3365,6 +3434,7 @@ function updatePlayer(p, inp, opp, ctrl) {
       p.vy = -JUMP_V * ch.jump * (p.mount ? 1.2 : 1) * wobble;
       p.g = false; p.airT = 0; p.jh = 1;
     }
+    if (duel && flies(p)) { skyStep(p, inp, dir, ctrl); mv = moveOf(p); }
     /* about to land: the button waits for the ground */
     const landing = duel && !p.g && p.vy > 0 && p.y > GROUND - 26;
     const free = p.af < 0 && p.df <= 0 && !(p.lk > 0) && !(p.tl > 0) && !landing;
@@ -3411,6 +3481,7 @@ function updatePlayer(p, inp, opp, ctrl) {
         if (!kind && chainOK) p.bu = saved; /* not part of the chain: the press waits for the end of this move */
         if (kind) {
           if (kind === 'j' || kind === 'as') p.ak = true;
+          if (kind === 'as') p.sto = (p.sto | 0) + 1;
           if (kind === 'n3' && !duel) { p.cs = CHAR[p.c].combo.length - 1; p.cw = 0; }
           const chained = duel && p.g && (chainOK || p.cw > 0), nfe = p.fcd > 0 || (chained && p.cfl); /* no double bluff */
           const path = p.nck, ccl = path.length > 1 ? p.ccl + (p.cl ? 1 : 0) : 0, wait = [p.bg, p.bgn, p.pl], link = duel && p.g && chainOK && canLink(p, opp, kind);
@@ -3424,7 +3495,7 @@ function updatePlayer(p, inp, opp, ctrl) {
             const m = moveOf(p), at = firstActive(m);
             opp.cln = (opp.cln | 0) + 1; p.nfe = 1; p.f = toward; p.af = Math.max(0, at - LINK_AT);
             holdFor(p, opp, m.hits[0].to - p.af + 5);
-          } else if (chained && kind !== 'dh' && !opp.fin && !opp.dz && !opp.lau) opp.hit = Math.min(opp.hit, firstActive(moveOf(p)) - (moveOf(p).ub ? RED_FLASH : 8)); /* a red one: free when it flashes */
+          } else if (chained && kind !== 'dh' && !opp.fin && !opp.dz && !opp.lau) opp.hit = Math.min(opp.hit, Math.max(1, Math.floor(firstActive(moveOf(p)) * (raging(p) ? 0.5 : 1)) - (moveOf(p).ub ? RED_FLASH : 8))); /* a red one: free when it flashes */
           if (duel && moveOf(p).ub) emit({ k: 'ember', p: p.idx });
           emit({ k: 'sw', p: p.idx, c: p.c, kick: HEAVY_MOVES.has(kind) ? 0 : 1 });
         }
@@ -3461,7 +3532,7 @@ function updatePlayer(p, inp, opp, ctrl) {
       let target = dir * mspd;
       let zTarget = zdir * mspd * 0.92;
       if (partying(p)) target *= PARTY.pace;
-      if (p.af >= 0) { target *= p.mv === 'bh' || amv.air ? 0 : amv.slow || (amv.walk ? 0.55 : 0.3); zTarget *= 0.2; } /* a projectile is thrown with both feet planted */
+      if (p.af >= 0) { target *= (p.mv === 'bh' && !amv.slow) || amv.air ? 0 : amv.slow || (amv.walk ? 0.55 : 0.3); zTarget *= 0.2; } /* a projectile is thrown with both feet planted. David slings on the move */
       else if ((down && p.g) || p.tl > 0) target = 0;
       else if (back && p.g) target *= 0.55;
       const blend = p.g ? (p.af >= 0 ? 0.15 : 0.5) : 0.16;
@@ -3477,6 +3548,7 @@ function updatePlayer(p, inp, opp, ctrl) {
     }
     mv = moveOf(p);
     if (p.af >= 0 && mv.drive && p.af >= mv.drive[0] && p.af <= mv.drive[1]) p.vx = p.f * (mv.chase ? clamp(((opp.x - p.x) * p.f - BODY_GAP - 4) / (mv.drive[1] - p.af + 1), 3, mv.drive[2]) : mv.drive[2]); /* chase: the stride is as long as it has to be, so backing away behind a block is no escape */
+    if (duel && p.af >= 0 && mv.under) { goUnder(p, opp, mv.under); mv = moveOf(p); }
 
     const near = Math.hypot(opp.x - p.x, opp.z - p.z) < GUARD_RANGE;
     p.st = p.df > 0 || (p.tl > 0 && p.g) ? ST.DASH : p.af >= 0 ? ST.ATK : !p.g ? ST.AIR
@@ -3706,6 +3778,7 @@ function capeCatch(att, def) {
   att.tow = room || Math.abs(att.x - def.x) > 62 ? 10 : 0; att.towX = clamp(to, 24, W - 24); att.pas = room ? 1 : 0;
   def.af = C.ans; def.inv = Math.max(def.inv, C.cut - C.ans + 4); def.vx = 0;
   game.hitstop = Math.max(game.hitstop, 8);
+  fooled(def);
   emit({ k: 'ole', p: def.idx, x: r1(def.x), y: r1(def.y - 150), cx: r1(def.x + def.f * 60) });
 }
 /* he turns to wherever they ended up, and cuts. It cannot miss */
@@ -3714,14 +3787,45 @@ function capeCut(p, opp, C) {
   if (p.af !== C.cut || opp.st !== ST.HIT) return;
   p.f = opp.x >= p.x ? 1 : -1;
   sigGain(p, 'back');
-  damage(p, opp, { dmg: C.dmg, kb: 9, up: 3, hv: true, cape: 1, stun: 17 }, { x: opp.x - p.f * 10, y: opp.y - 78 });
+  if (p.rev) emit({ k: 'revenge', x: r1(opp.x), y: r1(opp.y - 150) });
+  const more = p.rev | 0; p.rev = 0;
+  damage(p, opp, { dmg: C.dmg + more, kb: 9, up: 3, hv: true, cape: 1, stun: 17 }, { x: opp.x - p.f * 10, y: opp.y - 78 });
+}
+
+/* David slides between their legs: they are too puzzled to move until the stone comes */
+function caughtUnder(att, def) {
+  if (def.st === ST.GRAB) dropGrab(def);
+  Object.assign(def, { af: -1, mv: 'n', st: ST.HIT, hit: UNDER.shot - att.af + 6, f: -att.f, vx: 0, vy: 0, df: 0, dz: 0, bs: 0, cr: 0, cw: 0, cs: -1, ch: 0, lau: 0, tl: 0, fw: 0, fq: 0, fn: '', spc: 0, inv: 0, prevSeg: null });
+  att.und = att.tc = att.cl = 1; att.clT = 0;
+  game.hitstop = Math.max(game.hitstop, 4);
+}
+function goUnder(p, opp, U) {
+  if (p.af < U.in) { p.und = 0; return; }
+  if (p.af <= U.out) {
+    const d = p.f, n = U.out - p.af + 1, near = p.und || Math.abs(opp.x - p.x) < U.reach;
+    p.pas = 1; /* bodies are not solid for this step */
+    if (p.af === U.in) emit({ k: 'land', x: r1(p.x), y: GROUND, z: 0, hv: 0 });
+    p.vx = near ? d * clamp((clamp(opp.x + d * U.past, 24, W - 24) - p.x) * d / n, 0, 18) : p.vx * 0.9;
+    /* a wall behind them: they are pushed out of the corner, so he always fits */
+    const over = (opp.x - (d > 0 ? W - 24 - U.past : 24 + U.past)) * d;
+    if (p.und && over > 0) opp.x -= d * over / n;
+  } else if (p.af < U.miss) {
+    if (!p.und) { p.af = U.miss; p.vx *= 0.4; return; }
+    p.vx = 0;
+    if (p.af >= U.turn) p.f = opp.x >= p.x ? 1 : -1;
+    if (p.af === U.shot) {
+      emit({ k: 'shoot', p: p.idx });
+      if (opp.st === ST.HIT && !opp.fin) damage(p, opp, { ...moveOf(p).hits[0], proj: 1 }, { x: opp.x - p.f * 12, y: opp.y - 84 });
+    }
+    if (p.af >= U.end) { p.af = -1; p.mv = 'n'; p.und = 0; p.st = ST.IDLE; }
+  } else p.vx *= 0.8;
 }
 
 function applyHit(att, def, h, i, pt) {
   /* the open cape answers every blow but a special. An axe on a cord or an arrow is only swept aside */
   if (!game.story && att.mv !== 's' && capeMeets(def, att.x)) {
     att.hm[def.idx] = (att.hm[def.idx] || 0) | (1 << i);
-    if (h.arm === 'cord' || h.arm === 'arrow') emit({ k: 'sweep', x: r1(pt.x + def.f * 40), y: r1(pt.y) });
+    if (h.arm === 'cord' || h.arm === 'arrow') capeKeep(def, h.dmg, pt.x + def.f * 40, pt.y);
     else capeCatch(att, def);
     return;
   }
@@ -3729,7 +3833,7 @@ function applyHit(att, def, h, i, pt) {
   if (h.ub && !game.story) {
     if (!def.g || def.rdz === att.an) return;
     att.hm[def.idx] = (att.hm[def.idx] || 0) | (1 << i);
-    damage(att, def, h, pt);
+    if (h.arm === 'under' && !def.fin) caughtUnder(att, def); else damage(att, def, h, pt);
     return;
   }
   att.hm[def.idx] = (att.hm[def.idx] || 0) | (1 << i);
@@ -4679,7 +4783,7 @@ const GOL_EXEC = [
       }
       if (has || t >= 117) golDraw(c, gx, -1, P, T, { over: 1 });
       const h = s.a('oh');
-      if (t > 30) drawSling(c, h.x, h.y, 1.5, 0, { len: 24 * golDav });
+      if (t > 30 && s.p.st === ST.GRAB) drawSling(c, h.x, h.y, 1.5, 0, { len: 24 * golDav }); /* afterwards he carries it himself */
       if (inSpan([18, 30], t)) { c.strokeStyle = INK; c.lineWidth = 2.4; const a = s.a('hd'), k = (t % 4) / 4; for (const q of [-0.5, 0, 0.5]) strokeLine(c, a.x + 18 + k * 6, a.y + q * 12, a.x + 28 + k * 8, a.y + q * 26, INK, 2.4); }
       if (t >= 125 && t < 130) { const k = (t - 125) / 5; for (let i = 0; i < 6; i++) { const a = i * TAU / 6; strokeLine(c, oh.x + 4 + Math.cos(a) * (8 + k * 8), oh.y + Math.sin(a) * (8 + k * 8), oh.x + 4 + Math.cos(a) * (13 + k * 14), oh.y + Math.sin(a) * (13 + k * 14), INK, 2.6); } }
       if (inSpan([123, 136], t)) sceneText(c, s, 'tink', oh.x + 4, oh.y - 34, 17, INK, (136 - t) / 4);
@@ -4729,7 +4833,8 @@ const GOL_EXEC = [
         const q = tossed(40, -60, -4.85, -10, t - 38.5, 3); shinobiToss(c, s, q[1] > -3.1 ? wx : q[0], q[1], q[1] > -3.1 ? 0 : -TAU * 2 * (1 - q[2] / 31.4));
       }
       if (t >= 26 && t < 32) { /* the whole swing goes under him */ const k = part01(t, 26, 28), a = 1 - part01(t, 28, 32); c.save(); c.globalAlpha *= a; c.strokeStyle = '#fffdf0'; c.lineWidth = 7; c.beginPath(); c.ellipse(62, -74, 100, 20, 0, 0.5, mix(0.5, Math.PI * 1.15, k)); c.stroke(); c.strokeStyle = INK; c.lineWidth = 1.6; c.stroke(); c.restore(); }
-      if (t > 12 && t < 28) drawSling(c, h.x, h.y, 1.5, 0, { len: 24 * golDav });
+      if (s.p.st !== ST.GRAB) { /* the scene is over and he carries it himself */ }
+      else if (t > 12 && t < 28) drawSling(c, h.x, h.y, 1.5, 0, { len: 24 * golDav });
       else if (t >= 28 && t < 36) { const k = part01(t, 27, 36); drawSling(c, h.x, h.y, -0.1, 0.01 + TAU * 20 - (1 - k) * 2.4 * TAU, { flat: 0.42, len: 41 * golDav, blur: 0.4 + 0.5 * k }); }
       else if (t >= 36 && t < 44) drawSling(c, h.x, h.y, 0.7, 0, { empty: true, len: 33 * golDav });
       else if (t >= 44) drawSling(c, h.x, h.y, 1.5, 0, { empty: true, len: 24 * golDav });
@@ -7689,6 +7794,8 @@ function updateAI(ai, me, opp, inp) {
     inp.l = dir > 0; inp.r = dir < 0; inp.b = false; inp.dc++;
   }
   if (!wary && (Math.random() < 0.006 || (o.y < me.y - 60 && Math.random() < 0.03))) inp.jc++;
+  /* David hops again and slings from up there */
+  if (me.c === 'huangzhong' && !me.g && me.st === ST.AIR && L.plunge && me.airT > 14 && Math.random() < L.plunge * 0.12) { if (!me.jmp2 && Math.random() < 0.4) inp.jc = (inp.jc | 0) + 1; else if (dist < 420 && me.y < GROUND - 60) inp.uc = (inp.uc | 0) + 1; }
   /* its own jump: sometimes ends in a plunge */
   if (me.g) ai.pg = null;
   else if (me.st === ST.AIR) {
@@ -7768,7 +7875,7 @@ function aiTool(me, o, dist, guarded, ai) {
     case 'zhaoyun': return dist < 130 && o.af >= 0;
     case 'guanyu': return dist < 120 && o.af >= 0;
     /* they are swinging. The Hard one stops holding it out once two of its last three capes were grabbed */
-    case 'matador': return dist < 120 && o.af >= 0 && o.mv !== 's' && moveOf(o).hits.length > 0 && !(AI_LEVELS[ai.lvl].habit && (ai.cgl || []).reduce((n, v) => n + v, 0) >= 2);
+    case 'matador': if (game.projs.some(a => a.owner !== me && !a.half && (me.x - a.x) * a.vx > 0 && Math.abs(me.x - a.x) / Math.abs(a.vx || 1) < 16)) return true; return dist < 120 && o.af >= 0 && o.mv !== 's' && moveOf(o).hits.length > 0 && !(AI_LEVELS[ai.lvl].habit && (ai.cgl || []).reduce((n, v) => n + v, 0) >= 2);
     case 'lubu': return dist > 80 && dist < 260 && o.st !== ST.HIT && o.st !== ST.DOWN && (!o.g || run);
     case 'zhangfei': return dist > 110 && dist < 235 && o.g && o.st !== ST.DOWN && o.st !== ST.HIT;
   }
@@ -7859,7 +7966,7 @@ const HERO_STEPS = {
   caocao: [{ k: 'away', n: 1, d: 'Hold away and press {S} and arrows drop where they stand.' }, { k: 'chain', n: 1, d: 'Your chain goes high, mid, low by itself. Land it all with {A}' }],
   zhaoyun: [{ k: 'tow', n: 1, d: 'Hold toward and press {S} to drag a blocker in close.' }, { k: 'away', n: 1, d: 'Hold away and press {S} to let a swing miss, then cut back.' }],
   lubu: [{ k: 'awayhit', n: 1, hop: 1, d: 'Hold away and press {S} to stop a jump.' }],
-  huangzhong: [{ k: 'chain', n: 1, d: 'Press {A} {A} {A} to kick them away and sling a stone after them.' }, { k: 'away', n: 1, d: 'Get far away. Hold away and press {S} to sling an aimed stone.' }],
+  huangzhong: [{ k: 'chain', n: 1, d: 'Press {A} {A} {A} for two long pokes and a stone.' }, { k: 'away', n: 1, d: 'Get far away and press {S} to sling a stone.' }, { k: 'air', t: 'From the sky', n: 1, d: 'Jump, press {S} to sling a stone down, then {^} to jump again.', dt: 'Jump, press {S} to sling a stone down, then {JUMP} to jump again.' }],
   enforcer: [{ k: 'away', n: 1, d: 'Hold away and press {S} to shoot the puck. Only a low block stops it.' }, { k: 'tow', n: 1, d: 'Hold toward and press {S} to shove them away.' }],
   matador: [{ k: 'awayhit', n: 1, atk: 1, d: 'Hold away and press {S} for the cape. If they hit it, you cut them.' }],
   calavera: [{ k: 'ghost', n: 2, d: 'Press {F} to call your ghost. Then hold away and keep pressing {A}' }],
@@ -7870,13 +7977,14 @@ function heroSteps(id) {
   /* the tricks only some heroes have */
   if (ch.feints) own.push({ k: 'feint', t: 'Feint', n: 1, d: 'Press {S} then {D} to fake a heavy.' }, { k: 'fgrab', t: 'Feint, then grab', n: 1, d: 'The dummy blocks. Press {S} {D} then {D} again.' });
   const red = chainList(id).find(C => C.red), keys = red && [...red.keys].map(k => `{${k}}`).join(' ');
-  if (red) own.push({ k: 'fin', t: 'Red finisher', n: 1, d: `The dummy blocks. Beat it with ${keys}` }, { k: 'lgrab', t: 'Long grab', n: 1, d: `Press ${keys} and while you glow red press {D}` });
+  if (red) own.push({ k: 'fin', t: 'Red finisher', n: 1, d: `The dummy blocks. Beat it with ${keys}` });
+  if (red && red.long) own.push({ k: 'lgrab', t: 'Long grab', n: 1, d: `Press ${keys} and while you glow red press {D}` });
   if (id !== 'calavera') own.push({ k: 'sp', t: ch.special.name, n: 1, d: `{F} ${GUIDE[id].sp}.` });
   own.push({ k: 'sig', t: 'Fill your gauge fast', n: 3, atk: SIG_ATTACKED.includes(SIG[id].on) ? 1 : 0, slow: SIG[id].on === 'punish', d: id === 'enforcer' ? 'Block its swing, then hit it with {A} before it recovers.' : GUIDE[id].sig + '.' }); /* the launcher recovers slowly, so there is time to hit back */
   return own;
 }
 /* some lessons need a hero who can do it: the others never see them */
-const TUT_NEEDS = { feint: ch => ch.feints, fgrab: ch => ch.feints, fin: ch => !!ch.finisher.ub, lgrab: ch => !!ch.finisher.ub };
+const TUT_NEEDS = { feint: ch => ch.feints, fgrab: ch => ch.feints, fin: ch => !!ch.finisher.ub, lgrab: ch => !!ch.finisher.long };
 const tutAll = id => TUT_COURSES.all.steps.filter(S => !TUT_NEEDS[S.k] || TUT_NEEDS[S.k](CHAR[id]));
 const tutSteps = () => (game.tut.course === 'basics' ? TUT_COURSES.basics.steps : game.tut.course === 'all' ? game.tut.steps || (game.tut.steps = tutAll(game.players[0].c)) : game.tut.own || (game.tut.own = heroSteps(game.players[0].c)));
 /* What is kept: sb_basics once the basics are done, and sb_adv, the step Advanced goes on from.
@@ -8859,6 +8967,7 @@ function landCall(a, t) {
   if (t.inv > 0) return;
   const pt = { x: t.x, y: t.y - 90 };
   if (a.cut) { emit({ k: 'deflect', x: r1(pt.x), y: r1(pt.y) }); return; }
+  if (!stone && capeOpen(t)) { capeKeep(t, a.dmg, pt.x, pt.y); return; }
   const h = { dmg: a.dmg, kb: stone ? 6 : 2, up: 2, proj: 1, hv: true, call: a.kind, spc: a.spc, trip: stone };
   /* arrows from above can be blocked whichever way the fighter looks, standing or crouching */
   if (!stone && !t.noGuard && t.g && t.af < 0 && t.df <= 0 && t.hit <= 0 && !(t.tl > 0) && (t.st === ST.BLOCK || t.backT > 0)) { block(a.owner, t, h, pt); return; }
@@ -8915,12 +9024,12 @@ function updateProjs() {
         if (a.kind === 'jar') emit({ k: 'shatter', x: r1(a.x), y: r1(a.y) });
         break;
       }
-      /* the open cape sweeps a shot from the front aside. It hangs an arm's length before him, so it meets it there */
+      /* the open cape swallows a shot from the front. It hangs an arm's length before him, so it meets it there */
       if (!g.story && !a.sp && capeOpen(t) && t.f === (a.vx < 0 ? 1 : -1)) {
         const hb = hurtbox(t), far = (a.x - t.x) * t.f;
         if (far > -22 && far < 70 && a.y > hb.y0 - 12 && a.y <= hb.y1) {
           a.dead = true;
-          emit({ k: 'sweep', x: r1(a.x), y: r1(a.y) });
+          capeKeep(t, a.dmg, a.x, a.y);
           if (a.kind === 'jar') emit({ k: 'shatter', x: r1(a.x), y: r1(a.y) });
           break;
         }
@@ -9560,13 +9669,13 @@ function startWatch(d) {
 function packPlayer(p) {
   return [r1(p.x), r1(p.y), r1(p.z || 0), r2(p.vx), r2(p.vy), r2(p.vz || 0), p.f, r1(p.hp), p.st, p.af, p.an, p.df, p.inv > 0 ? 1 : 0, p.fl, p.wins, p.g ? 1 : 0, p.kt,
     Math.max(0, MOVE_CODES.indexOf(p.mv)), Math.round(p.mp), Math.round(p.gd), p.dz,
-    Math.round(p.drunk || 0), (p.drunkRage > 0 ? 1 : 0) | (p.tum ? 2 : 0), p.gp | 0, p.gt | 0, p.cr ? 1 : 0, p.fin ? 1 : 0, p.ex ? 1 : 0, p.sig | 0, p.lau ? 1 : 0, p.stl | 0, p.abs | 0, p.hb > 0 ? 1 : 0, p.sm | 0, p.smn | 0, p.stk | 0];
+    Math.round(p.drunk || 0), (p.drunkRage > 0 ? 1 : 0) | (p.tum ? 2 : 0), p.gp | 0, p.gt | 0, p.cr ? 1 : 0, p.fin ? 1 : 0, p.ex ? 1 : 0, p.sig | 0, p.lau ? 1 : 0, p.stl | 0, p.abs | 0, p.hb > 0 ? 1 : 0, p.sm | 0, p.smn | 0, p.stk | 0, p.rev | 0, p.fk | 0, p.bull | 0];
 }
 
 function unpackPlayer(p, a) {
   let mv, drunkOn;
   [p.x, p.y, p.z, p.vx, p.vy, p.vz, p.f, p.hp, p.st, p.af, p.an, p.df, p.inv, p.fl, p.wins, p.g, p.kt, mv, p.mp, p.gd, p.dz, p.drunk, drunkOn, p.gp, p.gt, p.cr, p.fin, p.ex] = a;
-  p.sig = a[28] | 0; p.lau = a[29] | 0; p.stl = a[30] | 0; p.abs = a[31] | 0; p.hb = a[32] | 0; p.sm = a[33] | 0; p.smn = a[34] | 0; p.stk = a[35] | 0;
+  p.sig = a[28] | 0; p.lau = a[29] | 0; p.stl = a[30] | 0; p.abs = a[31] | 0; p.hb = a[32] | 0; p.sm = a[33] | 0; p.smn = a[34] | 0; p.stk = a[35] | 0; p.rev = a[36] | 0; p.fk = a[37] | 0; p.bull = a[38] | 0;
   p.ex = p.ex | 0; p.gp = p.gp | 0; p.gt = p.gt | 0; p.cr = p.cr | 0; p.fin = p.fin | 0;
   p.g = !!p.g;
   p.mv = MOVE_CODES[mv] || 'n';
@@ -11105,6 +11214,7 @@ function handleEvent(ev) {
       fx.slow = Math.round((18 + KO_SLOW * 2) / GAME_SPEED); fx.koT = ev.t; fx.cine = 0;
       /* duels: the loser's body becomes a ragdoll */
       const v = game && !game.story ? game.players[ev.t] : null;
+      if (game && !game.story && !game.trailer && !game.menu && !game.watch && !game.first && !game.tut && !game.train && game.players[game.me]) skinPlayed(game, game.players[game.me].c);
       if (game && ev.t === game.me) gpRumble(320, 0.6, 0.45);
       if (v) v.rag = makeRag(v, ev.vx ?? -v.f * 12, ev.vy ?? -12);
       break;
@@ -11165,7 +11275,23 @@ function handleEvent(ev) {
       /* the cape brushes a shot aside */
       Sound.noise(0.14, 700, 2200, 0.8, Sound.play('cloth', { gain: 1.6 }) ? 0.15 : 0.3);
       sparks(ev.x, ev.y, 7, 'rgba(200,32,42,', 4);
-      if (!ev.g) popText(ev.x, ev.y - 22, 'SWEPT ASIDE', 18, '#c98a12', 36); /* the ghost: its -14 says enough */
+      if (ev.n) popText(clamp(ev.x, 80, W - 80), ev.y - 22, `REVENGE +${ev.n}`, 22, '#c98a12', 46); /* the ghost: its -14 says enough */
+      break;
+    case 'hop2':
+      /* David jumps off nothing at all, or off somebody's head */
+      Sound.noise(0.12, 500, 1500, 0.8, 0.16);
+      fx.rings.push({ x: ev.x, y: ev.y, r: 6, grow: 3, life: 12, max: 12, col: '255,246,220', w: 4 });
+      break;
+    case 'revenge':
+      popText(clamp(ev.x, 90, W - 90), ev.y, 'REVENGE', 40, RED, 56);
+      fx.shake = Math.max(fx.shake, 6);
+      break;
+    case 'fooled':
+      if (ev.n) { popText(clamp(ev.x, 80, W - 80), ev.y, `FOOLED ${ev.n}/${BULL.fakes}`, 20, '#c98a12', 46); Sound.tone(330 + ev.n * 90, 420 + ev.n * 90, 0.12, 'triangle', 0.2); break; }
+      Sound.tone(95, 60, 0.55, 'sawtooth', 0.26); Sound.noise(0.45, 420, 160, 0.9, 0.35); /* a snort */
+      popText(clamp(ev.x, 130, W - 130), ev.y - 30, 'BULL RAGE', 44, RED, 72);
+      sand({ wx: x => ev.x + x }, 0, 12);
+      fx.shake = Math.max(fx.shake, 5);
       break;
     case 'smoke':
       smokeBurst(ev.x, ev.c ? 30 : 12);
@@ -11291,11 +11417,11 @@ function handleEvent(ev) {
       }, true);
       fx.combo = null;
       if (!game || game.trailer || game.watch) break;
-      if (!game.first) { matchDone(); if (!game.menu && game.players[game.me]) skinPlayed(game, game.players[game.me].c); }
+      if (!game.first) matchDone();
       if (game.mode === 'practice') cpuLosses = ev.w === 1 && game.ai.lvl !== 'easy' ? cpuLosses + 1 : 0;
       break;
     case 'again':
-      if (game) { game.skin = null; game.skinDone = false; }
+      if (game) { game.skin = game.skinWon = null; game.skinR = 0; }
       fx.flash = Math.max(fx.flash, 0.55); fx.parts.length = 0;
       break;
     case 'execd':
@@ -15803,9 +15929,10 @@ function slingStaff(c, tail, ink) {
 function slingState(p) {
   const mv = p.af >= 0 && p.st === ST.ATK ? moveOf(p) : null, S = p.st === ST.GRAB && !isExec(p) ? sceneOf(p) : null;
   if (S && S.sling) return { t: p.gt, from: S.sling[0], fire: S.sling[1], end: S.sling[2], in: S.sling[0], out: S.len };
-  if (!mv || (mv.fire == null && !mv.shoots)) return null;
-  const F = mv.shoots ? [mv.hits[0].from] : fireFrames(mv), i = Math.max(0, F.findIndex(f => p.af <= f)), last = p.af > F[F.length - 1], n = last ? F.length - 1 : i;
-  return { t: p.af, from: n ? F[n - 1] + 3 : mv.pick ? mv.pick[1] : Math.min(6, F[0] - 8), fire: F[n], end: F[n] + 16, in: 2, out: mv.total, low: !!mv.shoots };
+  if (mv && mv.under) { const U = mv.under; return p.af >= U.turn && p.af < U.end ? { t: p.af, from: U.turn + 4, fire: U.shot, end: U.shot + 14, in: U.turn - 4, out: U.end + 8, low: true } : null; }
+  if (!mv || mv.fire == null) return null;
+  const F = fireFrames(mv), i = Math.max(0, F.findIndex(f => p.af <= f)), last = p.af > F[F.length - 1], n = last ? F.length - 1 : i;
+  return { t: p.af, from: n ? F[n - 1] + 3 : Math.min(6, F[0] - 8), fire: F[n], end: F[n] + 16, in: 2, out: mv.total };
 }
 /* 0: the staff is in his hand. 1: it is on his back */
 const slingBack = (Z) => (Z ? ease01(Math.min(part01(Z.t, Z.in, Z.in + 5), 1 - part01(Z.t, Z.out - 8, Z.out - 2))) : 0);
@@ -15828,19 +15955,14 @@ function drawDavidStaff(c, p, pose, ink, now, behind) {
   if (k > 0) { tail = mix(tail, 42, k); w = mix(w, nearAngle(-2.0 + pose.lean, w), k); x = mix(x, (sh.x + hip.x) / 2 - 5, k); y = mix(y, (sh.y + hip.y) / 2, k); }
   /* low swings: the foot of the staff does not go into the sand */
   if (p.g && Math.sin(w) < -0.05) tail = Math.min(tail, Math.max(16, (y + 1) / Math.sin(w)));
-  c.save(); c.translate(x, y); c.rotate(w); c.translate(-grip, 0); slingStaff(c, tail - grip, ink); c.restore();
+  const out = staffSlide(p);
+  c.save(); c.translate(x, y); c.rotate(w); c.translate(out - grip, 0); slingStaff(c, Math.min(tail - grip, tail + 6), ink); c.restore();
 }
 /* what his other hand is doing: whirling, letting go, snapping the sling like a whip, or just carrying it */
 function drawDavidSling(c, p, pose, now) {
   const { oh } = pose, mv = p.af >= 0 && p.st === ST.ATK ? moveOf(p) : null, Z = slingState(p);
   if (pose.scn || (p.mv === 's' && mv && !Z)) return; /* executions and a special without a plain shot draw their own sling */
   const hang = Math.PI / 2 + clamp(p.vx * p.f, -6, 9) * 0.1 + Math.sin(now * 0.004 + p.idx) * 0.07 - (p.g ? 0 : clamp(p.vy, -9, 9) * 0.07);
-  if (Z && mv && mv.pick && Z.t < Z.from) {
-    /* the smooth one: out of the bag, up to the light */
-    drawSling(c, oh.x, oh.y, hang, 0, { empty: true, len: 24 });
-    if (Z.t > mv.pick[0]) { drawStone(c, oh.x + 1, oh.y - 7, 5.6); const q = part01(Z.t, mv.pick[0] + 4, mv.pick[1]); if (q > 0 && q < 1) drawGlint(c, oh.x + 4, oh.y - 10, 15 * Math.sin(Math.PI * q)); }
-    return;
-  }
   if (Z && Z.t >= Z.from && Z.t <= Z.fire) {
     const u = part01(Z.t, Z.from, Z.fire);
     drawSling(c, oh.x, oh.y, Z.low ? 0 : -0.1, slingPhase(Z), { flat: Z.low ? 1 : 0.42, len: Z.low ? 36 : 41, blur: 0.5 + 0.5 * u, dir: Z.low ? -1 : 1 });
@@ -17288,6 +17410,7 @@ function drawBody(c, p, now, ox, oy, alpha) {
   if (pose.twirl) { const q = Math.cos(TAU * ease01(pose.twirl)); c.scale(Math.abs(q) < 0.14 ? (q < 0 ? -0.14 : 0.14) : q, 1); }
   if (p.c === 'enforcer' && highPose(p, now)) { const q = Math.cos(now * 0.021 * Math.min(1, p.hk * 2)); c.scale(Math.abs(q) < 0.3 ? (q < 0 ? -0.3 : 0.3) : q, 1); }
   if (!loose && partying(p) && game && game.players[p.idx] === p) drawParty(c, p, now, alpha);
+  if (!loose && game && !game.story && game.players[p.idx] === p && raging(p)) drawRage(c, p, pose, now, alpha);
   if (p.tum && p.st === ST.DASH) { c.translate(0, -38); c.rotate(TAU * (1 - p.df / PARTY.roll)); c.translate(-(pose.hip.x + pose.hd.x) / 2, -(pose.hip.y + pose.hd.y) / 2); } /* head over heels */
   const flip = airFlip(p);
   if (flip) { c.translate(0, -SK.hip); c.rotate(flip); c.translate(0, SK.hip); }
@@ -17306,7 +17429,7 @@ function drawBody(c, p, now, ox, oy, alpha) {
 
   /* things about to be thrown or shot: the jar in the throwing hand, the puck waiting on the sand */
   if (amv && amv.toss && p.af < amv.toss.f) drawJar(c, { x: pose.oh.x, y: pose.oh.y - 8 }, 1, ch.wear);
-  if (amv && amv.shoots && p.af >= amv.hits[0].from && p.af <= amv.hits[0].from + 3) slingShot(c, { x: pose.mh.x + 60 + (p.af - amv.hits[0].from) * 56, y: pose.mh.y, vx: 1, vy: 0 });
+  if (amv && amv.under && p.af >= amv.under.shot && p.af <= amv.under.shot + 1) slingShot(c, { x: pose.mh.x + 16 + (p.af - amv.under.shot) * 24, y: pose.mh.y, vx: 1, vy: 0 });
   if (amv && amv.puck && p.af < amv.puck.f) { c.fillStyle = '#17171a'; c.beginPath(); c.ellipse(52, -5, 8, 3.6, 0, 0, TAU); c.fill(); }
 
   /* back arm (and the second sword of a twin-blade fighter) */
@@ -17674,7 +17797,7 @@ function drawPlayerBar(c, p, left, isMe) {
   const edge = (x, w) => (left ? x : x - w); /* left edge of something w wide that starts at x and runs towards the middle */
 
   /* night plate behind the bars, from the screen edge to a slanted inner end */
-  const top = 1, ph = 83 + (revel ? 22 : 0) + (p.mount ? 18 : p.lootWep ? 16 : 0), in0 = ax + dir * (bw + 14), out0 = left ? -600 : W + 600;
+  const bull = duel && p.c === 'matador', top = 1, ph = 83 + (revel || bull ? 22 : 0) + (p.mount ? 18 : p.lootWep ? 16 : 0), in0 = ax + dir * (bw + 14), out0 = left ? -600 : W + 600;
   c.fillStyle = 'rgba(23,17,14,0.86)';
   c.beginPath(); c.moveTo(out0, top); c.lineTo(in0, top); c.lineTo(in0 - dir * 16, top + ph); c.lineTo(out0, top + ph); c.closePath(); c.fill();
   c.fillStyle = '#d9ae3c'; c.fillRect(Math.min(out0, in0 - dir * 16), top + ph - 2, Math.abs(in0 - dir * 16 - out0), 2);
@@ -17748,6 +17871,15 @@ function drawPlayerBar(c, p, left, isMe) {
     c.font = `700 13px ${HEAD}`; c.fillStyle = on ? '#ff9ad2' : '#f6ecd0';
     c.textAlign = left ? 'left' : 'right';
     c.fillText(on ? 'PARTY TIME' : df > 0.75 ? 'WINE: HAMMERED' : df > 0.4 ? 'WINE: DRUNK' : 'WINE: TIPSY', left ? bx : bx + bw, dy + 16);
+    extraY += 18;
+  }
+  if (bull) {
+    /* three fakes fill it, and then it shows how long the rage lasts */
+    const on = p.bull > 0, dy = extraY;
+    strip(dy, 5, 1, 2); c.fillStyle = empty; c.fill();
+    strip(dy, 5, clamp(on ? p.bull / BULL.len : (p.fk | 0) / BULL.fakes, 0, 1), 2); c.fillStyle = on ? (renderFrame % 16 < 8 ? '#ff8a4c' : '#e0451f') : '#c98a12'; c.fill();
+    c.font = `700 13px ${HEAD}`; c.fillStyle = on ? '#ffb08a' : '#f6ecd0'; c.textAlign = left ? 'left' : 'right';
+    c.fillText((on ? 'BULL RAGE' : `FOOLED ${p.fk | 0}/${BULL.fakes}`) + (p.rev ? `   REVENGE +${p.rev}` : ''), left ? bx : bx + bw, dy + 16);
     extraY += 18;
   }
   if (p.mount) {
@@ -18212,6 +18344,20 @@ function drawAmphora(c, lw = 1.8, wear) {
   for (const q of [-1, 1]) { c.lineWidth = 3; c.beginPath(); c.moveTo(q * 6, -18); c.quadraticCurveTo(q * 20, -20, q * 15, -6); c.stroke(); }
 }
 
+/* the Matador in a rage: dust off his heels, and behind him the shoulders and horns of something much bigger */
+function drawRage(c, p, pose, now, alpha) {
+  const k = alpha * (p.bull < 48 && Math.sin(now * 0.03) < 0 ? 0.4 : 1), x = pose.hd.x - 6, y = pose.hd.y + 4, s = Math.sin(now * 0.012) * 2;
+  c.save(); c.globalAlpha = k * 0.36; c.lineJoin = 'round';
+  const body = c.createRadialGradient(x - 8, y + 30, 8, x - 8, y + 30, 74); body.addColorStop(0, 'rgba(60,16,10,0.95)'); body.addColorStop(0.6, 'rgba(96,24,12,0.55)'); body.addColorStop(1, 'rgba(120,30,14,0)');
+  c.fillStyle = body; c.beginPath(); c.ellipse(x - 8, y + 30, 62, 74, 0, 0, TAU); c.fill();
+  c.globalAlpha = k * 0.9;
+  for (const q of [-1, 1]) { c.fillStyle = '#f3e3bd'; c.strokeStyle = INK; c.lineWidth = 2; c.beginPath(); c.moveTo(x + q * 9, y - 12 + s); c.quadraticCurveTo(x + q * 37, y - 12 + s, x + q * 33, y - 46 + s); c.quadraticCurveTo(x + q * 24, y - 24 + s, x + q * 7, y - 23 + s); c.closePath(); c.fill(); c.stroke(); }
+  for (let i = 0; i < 5; i++) { const t = (now * 0.0018 + i / 5) % 1; c.globalAlpha = k * 0.7 * (1 - t); blob(c, -14 - t * 40, -4 - t * 16 - (i % 2) * 4, 4 + t * 7, 3 + t * 5, '#d8bd8c', 0); }
+  /* steam */
+  for (let i = 0; i < 2; i++) { const t = (now * 0.0016 + i / 2) % 1; c.globalAlpha = k * 0.8 * (1 - t); blob(c, pose.hd.x + 15 + t * 20, pose.hd.y + 6 + t * 5, 2.5 + t * 5, 2 + t * 4, '#fffdf4', 0); }
+  c.restore(); c.globalAlpha = alpha;
+}
+
 /* the Reveler's party, behind him: a wine-red glow and drops flying off him. The last second flickers */
 function drawParty(c, p, now, alpha) {
   const left = p.drunk / DRUNK_MAX * PARTY.len, k = left < 48 && Math.sin(now * 0.03) < 0 ? 0.35 : 1, R = 74 + Math.sin(now * 0.016) * 5;
@@ -18298,6 +18444,7 @@ function drawTell(c, p) {
   const mv = moveOf(p), first = firstActive(mv);
   if (p.idx === game.me) return; /* a warning is for whoever is about to be hit, never for your own swing */
   if (redSeen(p)) { drawDodge(c, p, mv); return; }
+  if (mv.cape) return; /* the cape is there to be read: no marker, no words, no timing */
   if (p.mv === 's' || p.mv === 'j' || p.mv === 'as' || p.mv === 'ag' || first > 900 || p.af >= (mv.cape ? 61 : mv.hits[0] && mv.hits[0].anti ? mv.lastHitEnd : first)) return;
   if (mv.ub) { /* a red finisher on its way: the word stands where DODGE will be */
     if (!tellWords()) return;
@@ -20547,10 +20694,10 @@ const GUIDE = {
     tips: ['Blocked hits still hurt them.', 'AWAY and {S} stops jumps and charges.'],
   },
   huangzhong: {
-    play: 'Kick them away, then sling a stone.',
+    play: 'Jump, sling, jump again. Poke on the ground.',
     sp: 'Goliath grabs them from behind. Only a jump saves them',
     sig: 'Land 3 aimed stones',
-    tips: ['{A} {A} {A} kicks them away and slings a stone after them.', 'AWAY and {S} only from far away.'],
+    tips: ['{A} {A} {S} slides under their legs. They cannot block it, only jump or dash.', 'Jump twice and press {S} up there: up to 3 stones before you land.', 'On the ground {A} pokes from far, and {S} slings a stone if they are far away.'],
   },
   enforcer: {
     play: 'Shove them away, then shoot the puck.',
@@ -20565,10 +20712,10 @@ const SHOT_LV = { huangzhong: 'h', drunkfei: 'o', enforcer: 'l' };           /* 
 /* the Matador and the Calavera */
 Object.assign(GUIDE, {
   matador: {
-    play: 'Hold out the cape. Hit back.',
+    play: 'Fool them three times, then rage.',
     sp: 'Three spinning cuts, moving forward',
     sig: 'Hit back after a block, or cut them with the cape, 3 times',
-    tips: ['AWAY and {S} holds out the cape. If they hit it, you cut them. A grab beats it.', 'After a block, your next hit does 3 more damage.'],
+    tips: ['AWAY and {S} holds out the cape. If they hit it, you cut them. Shots it catches make that cut stronger.', 'Feint with {S} {D}. Fool them 3 times for bull rage: much faster attacks.'],
   },
   calavera: {
     play: 'Call your ghost, back up, shoot.',
@@ -20594,7 +20741,7 @@ function showCharGuide(id) {
   let rows = '';
   /* every chain is one row: the buttons, its name, and how each hit lands */
   const cap = { A: kbd(K.a), S: kbd(K.s) }, list = CHAINS[id], hit = code => (code === 'bh' ? 'Shot' : LV_NAME[lvOf(ch[MOVES[code]])] || 'Mid');
-  chainList(id).forEach((C, i) => { rows += `<li class="chain"><span class="keys">${[...C.keys].map(k => cap[k]).join('')}</span><b>${C.name}${C.red ? `<small>${kbd(K.d)} while red: long grab</small>` : ''}</b><span class="lv ${C.red ? 'r' : ''}">${C.red ? LV_NAME.r : list[i].mv.map(hit).join(', ')}</span></li>`; });
+  chainList(id).forEach((C, i) => { rows += `<li class="chain"><span class="keys">${[...C.keys].map(k => cap[k]).join('')}</span><b>${C.name}${C.red && C.long ? `<small>${kbd(K.d)} while red: long grab</small>` : ''}</b><span class="lv ${C.red ? 'r' : ''}">${C.red ? LV_NAME.r : list[i].mv.map(hit).join(', ')}</span></li>`; });
   const add = (key, code, lv) => { rows += row(key, nameOf(code), lv || lvOf(ch[MOVES[code]])); };
   const arrows = (key, f, b, d, j) => {
     add(kbd('Toward') + '+' + key, f);
@@ -20862,9 +21009,9 @@ const OWN_MOVES = {
   caocao: [['{Away}+{S}', 'Arrows drop where they stand'], ['{A}×3', 'One high, one in the middle, one low'], ['{F}', 'A red stone drops where they stand']],
   zhaoyun: [['{Toward}+{S}', 'Drag a blocker in close'], ['{Away}+{S}', 'Let a swing miss, then cut back'], ['{F}', 'Rush through attacks, then three cuts']],
   lubu: [['{Away}+{S}', 'Stop a jump or a charge'], ['{F}', 'Spin through their hits']],
-  huangzhong: [['{A}×3', 'Kick them away and sling a stone'], ['{Away}+{S}', 'Sling an aimed stone from far away'], ['{F}', 'Call Goliath. He grabs them from behind']],
+  huangzhong: [['{A}×3', 'Two long pokes and a stone'], ['Jump, {S}', 'Sling from the air. Jump again up there'], ['{F}', 'Call Goliath. He grabs them from behind']],
   enforcer: [['{Away}+{S}', 'Shoot the puck. Only a low block stops it'], ['{Toward}+{S}', 'Shove them away'], ['{F}', 'Charge through their hits, one big blow']],
-  matador: [['{Away}+{S}', 'Hold the cape. If they hit it, you cut them'], ['Block, then {A}', 'This hit is stronger'], ['{F}', 'Three spinning cuts']],
+  matador: [['{Away}+{S}', 'Hold the cape. It catches blows and shots'], ['{S} then {D}', 'Fake. Fool them 3 times for bull rage'], ['{F}', 'Three spinning cuts']],
   calavera: [['{Away}+{S}', 'Throw a dart'], ['{F}', 'Call a ghost that fights for you'], ['{A} or {S}', 'Ghost out: you throw darts, the ghost strikes']],
 };
 const BEAT_THEM = {
@@ -20884,7 +21031,7 @@ const cardPv = { cv: $('cardCanvas') };
 /* `then` runs when it closes */
 function openCard(g, then) {
   const me = g.players[g.me] || g.players[0], foe = g.players[1 - me.idx], ch = CHAR[me.c], fo = CHAR[foe.c], chains = chainList(me.c), red = chains.find(C => C.red);
-  const rows = red ? [[[...red.keys].map(k => `{${k}}`).join(' '), 'Ends in red. Press {D} while it glows: a long grab'], ...OWN_MOVES[me.c]] : OWN_MOVES[me.c];
+  const rows = red ? [[[...red.keys].map(k => `{${k}}`).join(' '), red.long ? 'Ends in red. Press {D} while it glows: a long grab' : 'Slide under their legs. They cannot block it'], ...OWN_MOVES[me.c]] : OWN_MOVES[me.c];
   const online = g.mode !== 'practice', hold = FINE_POINTER ? 'Hold S' : 'Hold Heavy';
   const caps = t => t.replace(/\{(\w+)\}/g, (m, k) => `<kbd>${k === 'H' ? hold : k.length > 1 ? k : keyWords(m)}</kbd>`);
   g.card = CARD_STEPS; g.cardThen = then; g.cardAt = performance.now();
@@ -21492,7 +21639,7 @@ const LOSS_TIPS = {
   lubu: 'Get inside. Up close the first two chain hits are weak.',
   huangzhong: 'Duck the stones and get close. Block low when he kneels with the staff.',
   enforcer: 'Jump the puck. Punish the slow swings.',
-  matador: 'Never hit the cape. Grab him, or wait for it to drop.',
+  matador: 'Never hit the cape. Grab him.',
   calavera: 'Jump over the ghost and stay close to him. It only fights when he has room.',
 };
 
@@ -21577,7 +21724,7 @@ function startSaga(hero, i, lvl, again) {
   const S = SAGA[hero], f = S.fights[i], last = i === SAGA_LEN - 1;
   if (game) leaveGame('saga');
   createGame({
-    mode: 'practice', me: 0, chars: [hero, f.foe], cpu: lvl || SAGA_LEVELS[i], winRounds: last ? 3 : 2, arena: sagaArena(f, i),
+    mode: 'practice', me: 0, chars: [hero, f.foe], cpu: lvl || SAGA_LEVELS[i], winRounds: 2, arena: sagaArena(f, i),
     label: `Chapter ${ROMAN[i]}`,
   });
   const g = game;
@@ -21594,7 +21741,7 @@ function sagaMatchEnd(g, mw) {
   const S = g.saga;
   if (S.ended) return;
   S.ended = true; S.hold = true;
-  matchDone(); skinPlayed(g, S.hero);
+  matchDone();
   const D = SAGA[S.hero], f = D.fights[S.i], last = S.i === SAGA_LEN - 1;
   if (mw !== 0) { showSagaResult(g, false, mw); return; }
   S.exec = !execWon(S.hero);
