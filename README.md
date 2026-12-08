@@ -31,8 +31,8 @@ On every visit a short intro trailer plays after the loading screen. Skip it wit
 | Action | Keyboard |
 | --- | --- |
 | Move | `←` `→` |
-| Dash | `←` or `→` + `D` |
-| Dodge on the spot | `D` |
+| Dash | tap `←` or `→` twice |
+| Dodge on the spot (you flash, attacks go through you) | `D` |
 | Jump (hold for twice the height) | `↑` |
 | Crouch | `↓` |
 | Light attack | `A` (press again to continue the chain) |
@@ -50,7 +50,7 @@ On every visit a short intro trailer plays after the loading screen. Skip it wit
 | Drink (Reveler, while the special is not ready) | `W` |
 | Block | hold the arrow that points away from your opponent |
 
-On phones and tablets a touch pad appears: a floating stick on the left, Light, Heavy and Dash on the right, and Special on its own above them. Push the stick up to jump (hold it for a high jump). Fights are played in landscape; on phones the menus also work upright.
+On phones and tablets a touch pad appears: a floating stick on the left, Light, Heavy and Dodge on the right, and Special on its own above them. Push the stick up to jump (hold it for a high jump) and flick it twice to one side to dash. Fights are played in landscape; on phones the menus also work upright.
 
 ## How fights work
 
@@ -86,7 +86,7 @@ On phones and tablets a touch pad appears: a floating stick on the left, Light, 
 - **Double jump:** David and the Shinobi can jump again in the air, and hop off somebody they hit with an air `A`.
 - **Air chain:** an air `A` that hits somebody off the ground keeps you both up there. `A`, `A`, and the third `A` knocks them away. `S` slams them down at any point. After a launcher, `A` leaps up after them. The last hit always ends the juggle.
 - **Missed slams:** a heavy that comes down on the sand and hits nothing sticks there for a third of a second longer. Punish it.
-- **Red attacks** cannot be blocked or parried. The attacker glows, then flashes red while a ring closes in: jump or dash, you have half a second. The Highlander's raised sword, the Berserker's and the Reveler's roars and the Centurion's catapult are red too.
+- **Red attacks** cannot be blocked or parried. The attacker glows, then flashes red while a ring closes in: jump, dodge or dash, you have half a second. The Highlander's raised sword, the Berserker's and the Reveler's roars and the Centurion's catapult are red too.
 - **Markers:** one dark arrow is a light attack, two amber arrows a heavy.
 - **Rings on the sand** show where the Centurion's arrows or catapult stone will land. Step out of an amber ring or block. Jump or dash out of a red one.
 - **Blocks wear out.** About seven lights or four heavies in a row break a block, and a Wrecker needs two heavies. Red sparks mean it is about to go. A second without blocking and it starts to recover.
@@ -162,7 +162,7 @@ Changes made in this fork (2026):
 
 - Renamed to Brawlz and restyled as a Roman arena; all text in English.
 - Ten heroes representing ten countries, grouped into five factions, including three new fighters: the Enforcer, the Matador and the Calavera.
-- Duel mechanics: blocking heights, perfect parries, blocks that wear out, a dash on its own button, a launcher and air juggles, signature feats, special cut-ins, executions, a win screen with a victory move for every hero, best of five, no stamina bar.
+- Duel mechanics: blocking heights, perfect parries, blocks that wear out, a dodge on its own button, a launcher and air juggles, signature feats, special cut-ins, executions, a win screen with a victory move for every hero, best of five, no stamina bar.
 - A loading screen, an intro trailer, a main menu, a hero roster with move lists, CPU difficulty levels, a tutorial and a six-chapter story for every hero.
 - A separate online room prefix, so Brawlz rooms never mix with rooms of the original game. Uploading scores to a global ranking is disabled.
 

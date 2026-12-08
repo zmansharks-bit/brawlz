@@ -38,9 +38,9 @@
         <div class="stick-base"></div>
         <div class="stick-knob" id="stickKnob"></div>
       </div>
-      <!-- up on the stick jumps -->
+      <!-- up on the stick jumps, two quick flicks dash -->
       <div class="cluster right">
-        <div class="btn grab" data-k="d">Dash</div>
+        <div class="btn grab" data-k="d">Dodge</div>
         <div class="btn body" data-k="u">Heavy</div>
         <div class="btn atk" data-k="a">Light</div>
       </div>
@@ -375,12 +375,12 @@
       <div class="sheet-body">
         <div class="ctl-top">
           <div class="ctl-acts">
-            <div><kbd>A</kbd>Light</div><div><kbd>S</kbd>Heavy</div><div><kbd>D</kbd>Dash</div><div><kbd>W</kbd>Special</div>
+            <div><kbd>A</kbd>Light</div><div><kbd>S</kbd>Heavy</div><div><kbd>D</kbd>Dodge</div><div><kbd>W</kbd>Special</div>
           </div>
           <div class="ctl-move">
             <span class="up">Jump</span><kbd class="ar u" aria-label="Up"></kbd><span>Move</span><kbd class="ar l" aria-label="Left"></kbd><kbd class="ar d" aria-label="Down"></kbd><kbd class="ar r" aria-label="Right"></kbd><span>Move</span><span class="down">Crouch</span>
           </div>
-          <p class="ctl-side"><span><b>Toward</b> the arrow that points at your opponent</span><span><b>Away</b> the arrow that points away from them</span><span><b>Gamepad</b> X light, Y heavy, B dash, A jump, RB special</span></p>
+          <p class="ctl-side"><span><b>Toward</b> the arrow that points at your opponent</span><span><b>Away</b> the arrow that points away from them</span><span><b>Gamepad</b> X light, Y heavy, B dodge, A jump, RB special, LB dash</span></p>
         </div>
         <p class="ctl-side k-pad"><span><b>Toward</b> push the stick at your opponent</span><span><b>Away</b> push it away from them</span></p>
         <div class="ctl-cols">
@@ -397,8 +397,8 @@
               <li class="more"><b>Air heavy</b><span class="k-keys"><kbd class="ar u" aria-label="Up"></kbd> then <kbd>S</kbd></span><span class="k-pad"><kbd>Up</kbd> then <kbd>Heavy</kbd></span></li>
             </ul></section>
             <section><h3>Execute</h3><ul>
-              <li><b>First</b><span class="k-keys"><kbd>D</kbd> after a heavy finish</span><span class="k-pad"><kbd>Dash</kbd> after a heavy finish</span></li>
-              <li><b>Second</b><span class="k-keys"><kbd class="ar d" aria-label="Down"></kbd> + <kbd>D</kbd> <small>Win story chapter III</small></span><span class="k-pad"><kbd>Down</kbd> + <kbd>Dash</kbd> <small>Win story chapter III</small></span></li>
+              <li><b>First</b><span class="k-keys"><kbd>D</kbd> after a heavy finish</span><span class="k-pad"><kbd>Dodge</kbd> after a heavy finish</span></li>
+              <li><b>Second</b><span class="k-keys"><kbd class="ar d" aria-label="Down"></kbd> + <kbd>D</kbd> <small>Win story chapter III</small></span><span class="k-pad"><kbd>Down</kbd> + <kbd>Dodge</kbd> <small>Win story chapter III</small></span></li>
               <li><b>The place</b><span class="k-keys"><kbd>W</kbd> after a heavy finish</span><span class="k-pad"><kbd>Special</kbd> after a heavy finish</span></li>
             </ul></section>
           </div>
@@ -415,20 +415,20 @@
               <li><b>Mid</b><span>block</span></li>
               <li><b>Low</b><span>block crouching</span></li>
               <li><b>Overhead</b><span>block standing</span></li>
-              <li><b>Red</b><span>jump or dash</span></li>
+              <li><b>Red</b><span>jump, dodge or dash</span></li>
             </ul></section>
           </div>
           <div>
-            <section><h3>Dash</h3><ul>
-              <li><b>Dash</b><span class="k-keys"><kbd class="ar l" aria-label="Left"></kbd> or <kbd class="ar r" aria-label="Right"></kbd> + <kbd>D</kbd></span><span class="k-pad">stick + <kbd>Dash</kbd></span></li>
-              <li><b>Dodge</b><span class="k-keys"><kbd>D</kbd></span><span class="k-pad"><kbd>Dash</kbd></span></li>
+            <section><h3>Dodge and dash</h3><ul>
+              <li><b>Dash</b><span class="k-keys"><kbd class="ar l" aria-label="Left"></kbd> or <kbd class="ar r" aria-label="Right"></kbd> twice</span><span class="k-pad">flick the stick twice</span></li>
+              <li><b>Dodge</b><span class="k-keys"><kbd>D</kbd></span><span class="k-pad"><kbd>Dodge</kbd></span></li>
             </ul></section>
             <section class="more"><h3>Combos</h3><ul>
               <li class="more"><b>Launcher</b><span class="k-keys"><kbd class="ar d" aria-label="Down"></kbd> + <kbd>S</kbd> then <kbd>A</kbd></span><span class="k-pad"><kbd>Down</kbd> + <kbd>Heavy</kbd> then <kbd>Light</kbd></span></li>
               <li class="more"><b>Combo</b><span class="k-keys"><kbd>A</kbd> <kbd>S</kbd> then dash, <kbd>A</kbd></span><span class="k-pad"><kbd>Light</kbd> <kbd>Heavy</kbd> then dash, <kbd>Light</kbd></span></li>
               <li class="more"><b>Special finish</b><span class="k-keys"><kbd>S</kbd> then <kbd>W</kbd></span><span class="k-pad"><kbd>Heavy</kbd> then <kbd>Special</kbd></span></li>
               <li class="more"><b>Light combo</b><span class="k-keys"><kbd>A</kbd> with a new arrow each time, then <kbd>S</kbd></span><span class="k-pad"><kbd>Light</kbd> with a new direction each time, then <kbd>Heavy</kbd></span></li>
-              <li class="more"><b>Fake hit</b><span class="k-keys"><kbd>S</kbd> then <kbd>D</kbd> <small>Shinobi and Matador only</small></span><span class="k-pad"><kbd>Heavy</kbd> then <kbd>Dash</kbd> <small>Shinobi and Matador only</small></span></li>
+              <li class="more"><b>Fake hit</b><span class="k-keys"><kbd>S</kbd> then <kbd>D</kbd> <small>Shinobi and Matador only</small></span><span class="k-pad"><kbd>Heavy</kbd> then <kbd>Dodge</kbd> <small>Shinobi and Matador only</small></span></li>
             </ul></section>
           </div>
         </div>

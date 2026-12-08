@@ -14,7 +14,7 @@ const W = 960, H = 540, GROUND = 462;
 const TICK_MS = 1000 / 60;
 /* the fight runs a little slower than the screen refresh so moves are easier to read and react to */
 const GAME_SPEED = 0.8, SIM_MS = TICK_MS / GAME_SPEED;
-const PEER_PREFIX = 'brawlz-duel-v25-';
+const PEER_PREFIX = 'brawlz-duel-v26-';
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const BASE_HP = 150;
 const GRAVITY = 0.8, MOVE_SPEED = 5, JUMP_V = 15.5;
@@ -3628,7 +3628,7 @@ function computePose(p, now) {
         lean = -0.12 + sw * 0.2; m = wd === WEAPONS.claymore ? [20 + sw * 4, -8, 1.5] : [8 + sw * 4, 30, 1.2]; /* the claymore is too long to hang: he leans on it */ o = [-8 + sw * 4, 30, 0.3]; crouch = 6 + Math.abs(sw) * 4;
       } else { lean -= 0.4; m = [6, 24, 0.6]; o = [-18, 10, 0.3]; }
       break;
-    case ST.DASH: lean += 0.45; crouch = 8; if (p.tum) { lean = 1.25; crouch = 24; m = [12, 22, 0]; o = [4, 24, 0]; } else if (p.sund) { if (p.df >= SUN.go) { lean = 0.2; crouch = 24; m = [-20, 10, 2.9]; o = [22, 4, 0]; } else { lean = 0.7; crouch = 16; m = [36, -2, 0.1]; o = [-24, 4, 0]; } } break;
+    case ST.DASH: if (p.dg) { crouch = 5; break; } lean += 0.45; crouch = 8; if (p.tum) { lean = 1.25; crouch = 24; m = [12, 22, 0]; o = [4, 24, 0]; } else if (p.sund) { if (p.df >= SUN.go) { lean = 0.2; crouch = 24; m = [-20, 10, 2.9]; o = [22, 4, 0]; } else { lean = 0.7; crouch = 16; m = [36, -2, 0.1]; o = [-24, 4, 0]; } } break;
     case ST.KO: case ST.DOWN: lean -= 0.5; m = [10, 26, 0.9]; o = [-20, 6, 0.3]; break;
     case ST.HELD: {
       const hp = heldPath(game && game.players[1 - p.idx]);
@@ -3694,7 +3694,7 @@ function computePose(p, now) {
     else { ff = [3 + s * 15, -Math.max(0, c) * 9]; fb = [-3 - s * 15, -Math.max(0, -c) * 9]; }
   } else if (p.st === ST.GUARD || p.st === ST.BLOCK) {
     ff = [17, 0]; fb = [-17, 0];
-  } else if (p.st === ST.DASH) {
+  } else if (p.st === ST.DASH && !p.dg) {
     ff = p.tum ? [26, -8] : [16, 0]; fb = p.tum ? [16, -10] : [-28, -6];
   } else if (p.st === ST.ATK) {
     ff = A && A.wide ? [A.wide[0], 0] : [16 + lean * 30, 0]; fb = A && A.wide ? [A.wide[1], 0] : [-14 - lean * 12, 0];
@@ -3856,7 +3856,7 @@ function makePlayer(idx, charId) {
     x: 0, y: GROUND, z: 0, vx: 0, vy: 0, vz: 0, f: 1, g: true,
     st: ST.IDLE, af: -1, an: 0, hm: {}, df: 0, dd: 1, dcd: 0, inv: 0, fl: 0, hit: 0, kt: 0,
     mv: 'n', mp: 0, gd: GUARD_MAX, bs: 0, dz: 0, backT: 0, cs: 0, cw: 0, ak: false,
-    wins: 0, als: 0, gw: 0, gwT: 0, gwA: 0, mapf: 0, ad: false, ljc: 0, lac: 0, ldc: 0, lsc: 0, luc: 0, bj: 0, ba: 0, bd: 0, bsp: 0, bu: 0, prevSeg: null,
+    wins: 0, als: 0, gw: 0, dg: 0, bdx: 0, gwT: 0, gwA: 0, mapf: 0, ad: false, ljc: 0, lac: 0, ldc: 0, lsc: 0, luc: 0, bj: 0, ba: 0, bd: 0, bsp: 0, bu: 0, prevSeg: null,
     rx: 0, ry: GROUND, rz: 0, wp: 0, hpLag: maxHp, trails: {}, trailAf: -1, ghosts: [],
     mount: null, lootWep: null, jTap: 0, mountHit: null, mountTip: 0, drunk: 0, drunkRage: 0,
     gp: 0, gt: 0, lgc: 0, bg: 0, cr: 0, fin: 0, ex: 0, rg: 0, lk: 0,
@@ -3889,7 +3889,7 @@ function resetPlayer(p) {
   p.rsh = p.str = p.hom = p.slm = 0; p.dfw = -99; /* lunges, see STRIDE */
   p.jmp2 = p.sto = p.goat = p.und = p.wk = 0; /* David, see SKY and UNDER, and NIMBLE */
   p.tum = p.thru = p.swg = 0; /* the Reveler. tum: rolling, thru: and past them. swg: steps until the next swig */
-  p.gp = 0; p.gt = 0; p.bg = 0; p.gw = p.gwT = p.gwA = p.mapf = 0; p.cr = 0; p.fin = 0; p.rag = p.fall = null; p.hk = p.ngb = 0; p.lau = 0; p.jg = 0; p.ch = 0; p.gch = 0; p.lcn = 0; p.ex = 0; p.rg = 0; p.lk = 0; p.ox = p.x; p.oy = p.y;
+  p.gp = 0; p.gt = 0; p.bg = 0; p.dg = p.bdx = p.gw = p.gwT = p.gwA = p.mapf = 0; p.cr = 0; p.fin = 0; p.rag = p.fall = null; p.hk = p.ngb = 0; p.lau = 0; p.jg = 0; p.ch = 0; p.gch = 0; p.lcn = 0; p.ex = 0; p.rg = 0; p.lk = 0; p.ox = p.x; p.oy = p.y;
   /* bad, bud: arrow of the saved A and S press. bkH, bkT: away still held since the last block, and for how long that counts.
    * airT: steps off the ground. offT: steps since away was last held. pw: parry window of the current tap, pf: free tap after block stun.
    * tl: tail of a back dash. tc, cl, clT: this move touched, hit cleanly, and how long ago. */
@@ -4284,11 +4284,11 @@ function updatePlayer(p, inp, opp, ctrl) {
   }
   let low = false; /* down + A was pressed just now */
   if (inp.ac !== p.lac) { p.lac = inp.ac; if (ctrl) { p.ba = KEEP_PRESS; if (!game.story) { p.bad = readArrow(p, inp, inp.ah); low = p.bad === 'd'; } } }
-  /* D: a dash or a dodge. Over a beaten opponent it is the execution, and in the wind-up of a trickster's heavy it calls the swing off */
+  /* dx: which way to dash (an arrow tapped twice). 0 is D, the dodge on the spot. D over a beaten opponent is the execution, and in the wind-up of a trickster's heavy it calls the swing off */
   if (inp.dc !== p.ldc) {
-    p.ldc = inp.dc;
-    if (ctrl && !game.story && opp.fin) { p.bg = 8; p.bgn = 1; p.mapf = 0; }
-    else if (ctrl && !game.story && ch.feints && (p.bu > 0 || canFeint(p))) { p.bg = 8; p.bgn = 1; }
+    p.ldc = inp.dc; p.bdx = inp.dx;
+    if (ctrl && !game.story && opp.fin && !inp.dx) { p.bg = 8; p.bgn = 1; p.mapf = 0; }
+    else if (ctrl && !game.story && !inp.dx && ch.feints && (p.bu > 0 || canFeint(p))) { p.bg = 8; p.bgn = 1; }
     else if (ctrl) p.bd = 9;
   }
   if ((inp.sc | 0) !== p.lsc) {
@@ -4506,12 +4506,12 @@ function updatePlayer(p, inp, opp, ctrl) {
 
     /* duels: an attack cannot be dashed out of, its recovery has to be sat through */
     /* ... except once a combo, toward them, right after a heavy that landed */
-    const chase = duel && ctrl && p.bd > 0 && p.g && p.af > 0 && (p.mv === 'n3' || p.mv === 'fs' || p.mv === 'bh') && plainBlow(mv) && p.clT <= 16 && reeling(p, opp) && !opp.cdu && (dir || inp.dx || p.f) === toward && mv.hits.every(h => p.af >= h.from);
+    const chase = duel && ctrl && p.bd > 0 && p.g && p.af > 0 && (p.mv === 'n3' || p.mv === 'fs' || p.mv === 'bh') && plainBlow(mv) && p.clT <= 16 && reeling(p, opp) && !opp.cdu && p.bdx === toward && mv.hits.every(h => p.af >= h.from);
     if (chase) { opp.cdu = 1; holdFor(p, opp, DASH_FRAMES + firstActive(ch.attack) + 14); p.af = -1; p.mv = 'n'; p.cs = -1; p.cw = 0; mv = ch.attack; p.dcd = 0; p.tl = p.lk = 0; p.f = toward; }
     const canDash = p.bd > 0 && p.dcd <= 0 && p.df <= 0 && (p.af < 0 || (!duel && p.af > mv.lastHitEnd)) && (p.g || !p.ad) && !(duel && (p.ex || p.lk > 0 || p.tl > 0));
     if (canDash) {
-      p.hom = chase ? 1 : 0; p.af = -1; p.mv = 'n'; p.df = DASH_FRAMES; p.dd = dir || (duel ? inp.dx || (chase ? toward : 0) : p.f); p.dbk = p.dd === -toward ? 1 : 0; p.dsl = 0;
-      p.inv = DASH_INV + (p.mount ? 5 : 0) + (p.dd ? 0 : 3); /* with no arrow: a dodge on the spot, a little safer */ p.dcd = ch.freeDash || (duel && ch.fac === 'skirmisher') ? 26 : DASH_CD; p.bd = 0;
+      p.hom = chase ? 1 : 0; p.af = -1; p.mv = 'n'; p.df = DASH_FRAMES; p.dd = duel ? p.bdx : dir || p.f; p.dg = p.dd ? 0 : 1; p.dbk = p.dd === -toward ? 1 : 0; p.dsl = 0;
+      p.inv = DASH_INV + (p.mount ? 5 : 0) + (p.dd ? 0 : 3); /* the dodge on the spot is a little safer */ p.dcd = ch.freeDash || (duel && ch.fac === 'skirmisher') ? 26 : DASH_CD; p.bd = 0;
       if (duel && !ch.freeDash) spend(p, STA.dash);
       if (duel && moveOf(opp).red && (redOn(opp) || opp.af === moveOf(opp).flash - 1)) { p.rdz = opp.an; p.dsl = 1; } /* a dash after the flash slips this one red attack, whichever way it goes */
       const rock = duel && game.projs.find(a => a.kind === 'stone' && a.owner === opp);
@@ -4523,7 +4523,7 @@ function updatePlayer(p, inp, opp, ctrl) {
         p.df = PARTY.roll; p.inv = PARTY.inv;
       }
       if (duel && p.dd === toward && sunReady(p, opp)) { p.sund = 1; p.df = SUN.len; p.inv = 0; emit({ k: 'sunup', p: p.idx, x: r1(p.x), y: r1(p.y - 80) }); }
-      else emit({ k: 'dash', p: p.idx, x: r1(p.x), y: r1(p.y) });
+      else emit({ k: 'dash', p: p.idx, x: r1(p.x), y: r1(p.y), dg: p.dg });
     }
     if (duel && ctrl && p.bj > 0 && p.g && p.af >= 0 && p.af <= 3 && !p.chs && p.mv !== 's' && p.mv !== 'sg' && p.mv !== 'st' && p.mv !== 'wo') {
       /* Up right after the button: they meant the air attack. The jump goes first and the button is kept */
@@ -10397,15 +10397,15 @@ function wallAI(ai, me, opp, inp, past, dist, dir) {
  * Where they stand is at most 8 steps old, or it would walk the wrong way. The red flash is seen after 10 steps and a grab after 6, at every level. */
 const aiSnap = p => ({ c: p.c, lootWep: null, x: p.x, y: p.y, g: p.g, st: p.st, af: p.af, an: p.an, mv: p.mv, cs: p.cs, gp: p.gp, far: p.far, stl: p.stl, gn: p.gn, dz: p.dz, airT: p.airT, fw: p.fw, df: p.df, vx: p.vx, cr: p.cr, gho: ghostSolid(p) ? { x: p.gho.x, af: p.gho.af, an: p.gho.an, age: p.gho.age, fu: p.gho.fuse, lv: p.gho.af >= 0 ? moveOf(p.gho).hits[0].lv : '' } : null });
 /* aiThink was written when there were grabs. Where it would have grabbed, it now executes a beaten opponent, calls off its own heavy, goes low under a standing block, or swings.
- * Its dash needs an arrow */
+ * A dash needs a side (dx). Against a swing it sometimes dodges on the spot instead */
 function updateAI(ai, me, opp, inp) {
   const gc = inp.gc, dc = inp.dc;
   aiThink(ai, me, opp, inp);
-  if (inp.dc !== dc && !inp.l && !inp.r) { if (opp.x > me.x) inp.r = true; else inp.l = true; }
+  if (inp.dc !== dc) inp.dx = !game.story && opp.af >= 0 && me.af < 0 && !game.projs.length && !ghostSolid(opp) && Math.random() < 0.45 ? 0 : inp.r ? 1 : inp.l ? -1 : opp.x > me.x ? 1 : -1;
   if (game.story || inp.gc === gc) return;
   inp.gc = gc;
-  if (opp.fin) { if (ai.exm == null) ai.exm = Math.random() < 0.4; if (ai.exm) inp.sc++; else inp.dc++; }
-  else if (me.af >= 0) { if (canFeint(me)) inp.dc++; }
+  if (opp.fin) { if (ai.exm == null) ai.exm = Math.random() < 0.4; if (ai.exm) inp.sc++; else { inp.dx = 0; inp.dc++; } }
+  else if (me.af >= 0) { if (canFeint(me)) { inp.dx = 0; inp.dc++; } }
   else if (!me.g) aiPress(me, opp, inp, 'a', 'f');
   else if (Math.abs(opp.x - me.x) < 110) { if ((opp.st === ST.GUARD || opp.st === ST.BLOCK) && !opp.cr) aiPress(me, opp, inp, Math.random() < 0.5 ? 'a' : 'u', Math.random() < 0.6 ? 'd' : 'f'); else aiPress(me, opp, inp, 'a', 'nfdb'[Math.random() * 4 | 0]); }
   if (!opp.fin) ai.exm = null;
@@ -10931,7 +10931,7 @@ const AI_LEVELS = {
 
 /* ----------------------------- tutorial -----------------------------
  * Guided practice fights against a dummy, in short courses. Each step waits until the player has done the thing n times.
- * Keep every line short enough for one row of the panel. {A} {S} {D} {F} are the light, heavy, dash and special buttons (key names on a
+ * Keep every line short enough for one row of the panel. {A} {S} {D} {F} are the light, heavy, dodge and special buttons (key names on a
  * keyboard, button names on a phone), {<} {>} {^} {v} the arrow keys; anything else in braces is written on the cap as it is. */
 const TUT_COURSES = {
   /* only what a new player needs for a first fight, which follows at once */
@@ -10940,13 +10940,14 @@ const TUT_COURSES = {
     { k: 'light', t: 'Light', n: 3, d: 'Get close. Press {A} and keep pressing.' },
     { k: 'heavy', t: 'Heavy', n: 1, d: '{S} is slow, but it hits hard.' },
     { k: 'block', t: 'Block', n: 2, d: 'Hold the arrow that points away from the dummy.', dt: 'Hold the stick away from the dummy.' },
-    { k: 'dash', t: 'Dash', n: 2, d: 'Hold {<} or {>} and press {D}. Attacks go right through you.', dt: 'Push the stick to a side and press {D}. Attacks go right through you.' },
-    { k: 'red', t: 'Dodge', n: 1, d: 'You cannot block red. When it says DODGE, press {D}', dt: 'You cannot block red. When it says DODGE, press {D}' },
+    { k: 'dodge', t: 'Dodge', n: 2, d: 'Press {D}. While you flash, attacks go right through you.' },
+    { k: 'red', t: 'Red attacks', n: 1, d: 'You cannot block red. When it says DODGE, press {D}', dt: 'You cannot block red. When it says DODGE, press {D}' },
     { k: 'sp', t: 'Special', n: 1, d: 'Under 30% health you get one special a round. Try it now: press {F}' },
   ] },
   /* Advanced: everything else every hero can do, in one go. It remembers the place, so it can be done in parts */
   all: { name: 'Advanced', steps: [
     { k: 'jump', t: 'High jump', n: 1, d: 'Tap {^} to jump. Hold it to jump twice as high.', dt: 'Push the stick up to jump. Hold it up to jump twice as high.' },
+    { k: 'dash', t: 'Dash', n: 1, d: 'Tap {<} or {>} twice.', dt: 'Flick the stick twice, left or right.' },
     { k: 'arrow', t: 'Arrows change attacks', tt: 'The stick changes attacks', n: 1, d: 'Hold the arrow toward the dummy and press {A}', dt: 'Hold the stick toward the dummy and press {A}' },
     { k: 'back', t: 'Step-back hit', n: 1, d: 'Hold the arrow away from the dummy and press {A}', dt: 'Hold the stick away from the dummy and press {A}' },
     { k: 'lows', t: 'Low poke', n: 1, d: 'Hold {v} and press {A} to hit a standing blocker.', dt: 'Stick down and {A} to hit a standing blocker.' },
@@ -11041,7 +11042,7 @@ function firstFightReady(g) { const p = g.players[1]; p.hp = p.hpLag = Math.roun
 /* a reminder of the keys along the bottom. A phone has them on its buttons */
 function drawFirstKeys(c) {
   c.fillStyle = 'rgba(23,17,14,0.9)'; c.fillRect(W / 2 - 250, H - 36, 500, 32);
-  drawKeyText(c, '{A} Light  {S} Heavy  {D} Dash  {W} Special  Hold away to block', W / 2 - 230, H - 20, 460);
+  drawKeyText(c, '{A} Light  {S} Heavy  {D} Dodge  {W} Special  Hold away to block', W / 2 - 230, H - 20, 460);
 }
 const firstLine = won => (won ? 'You are ready. Learn the advanced moves?' : 'Go again, or learn the advanced moves?');
 function goAdvanced() { if (game) leaveGame('home'); tutCourse = 'all'; startTutorial(); }
@@ -11142,7 +11143,7 @@ function tutorialStep(g) {
       for (const k of ['l', 'r', 'b', 'j']) if (g.inputs[0][k] && !T.f[k]) { T.f[k] = 1; tutCount(g); }
       break;
     case 'jump': if (me.y < GROUND - 200) tutCount(g); break;
-    case 'dash': if (me.df > 0) tutCount(g); break;
+    case 'dash': case 'dodge': { const on = me.df === DASH_FRAMES - 1 && !!me.dg === (S.k === 'dodge'); if (on) tutCount(g); break; }
     case 'party': if (me.tum && me.thru && me.df <= 2) tutCount(g); break;
     case 'throw': if (me.st === ST.GRAB && me.gp === GP.HOLD && (me.gch === 1 || me.gch === 2)) tutCount(g); break;
     case 'gstr': if (me.st === ST.GRAB && me.gp === GP.STRIKE) tutCount(g); break;
@@ -11239,7 +11240,7 @@ function drawKeyText(c, text, x, y, maxW) {
 
 function drawTutorial(c) {
   const T = game.tut, N = tutSteps().length, S = tutSteps()[Math.min(T.i, N - 1)];
-  const K = FINE_POINTER ? { A: 'A', S: 'S', D: 'D', F: 'W' } : { A: 'LIGHT', S: 'HEAVY', D: 'DASH', F: 'SPECIAL' };
+  const K = FINE_POINTER ? { A: 'A', S: 'S', D: 'D', F: 'W' } : { A: 'LIGHT', S: 'HEAVY', D: 'DODGE', F: 'SPECIAL' };
   const done = T.fin || game.phase === PHASE.KO;
   if (fx.exec > 0) T.exd = 1; /* they got the execution, so there is nothing left to say */
   if (game.phase === PHASE.KO && game.pt < 80) return; /* the K.O. banner has the screen */
@@ -12870,7 +12871,7 @@ function openMatch(d) {
 function packPlayer(p) {
   return [r1(p.x), r1(p.y), r1(p.z || 0), r2(p.vx), r2(p.vy), r2(p.vz || 0), p.f, r1(p.hp), p.st, p.af, p.an, p.df, p.inv > 0 ? 1 : 0, p.fl, p.wins, p.g ? 1 : 0, p.kt,
     Math.max(0, MOVE_CODES.indexOf(p.mv)), Math.round(p.mp), Math.round(p.gd), p.dz,
-    Math.round(p.drunk || 0), (p.drunkRage > 0 ? 1 : 0) | (p.tum ? 2 : 0), p.gp | 0, p.gt | 0, p.cr ? 1 : 0, p.fin ? 1 : 0, p.ex ? 1 : 0, p.sig | 0, p.lau ? 1 : 0, p.stl | 0, p.abs | 0, p.hb > 0 ? 1 : 0, p.sm | 0, p.smn | 0, p.stk | 0, p.rev | 0, p.fk | 0, p.bull | 0, (p.sun | 0) | (p.sund ? 4 : 0), p.axe | 0, p.straw | 0, (p.strT | 0) * (p.strF < 0 ? -1 : 1), (p.ord | 0) | (p.orn | 0) << 2, p.ordF | 0, p.tor | 0, p.brb | 0];
+    Math.round(p.drunk || 0), (p.drunkRage > 0 ? 1 : 0) | (p.tum ? 2 : 0) | (p.dg && p.df > 0 ? 4 : 0), p.gp | 0, p.gt | 0, p.cr ? 1 : 0, p.fin ? 1 : 0, p.ex ? 1 : 0, p.sig | 0, p.lau ? 1 : 0, p.stl | 0, p.abs | 0, p.hb > 0 ? 1 : 0, p.sm | 0, p.smn | 0, p.stk | 0, p.rev | 0, p.fk | 0, p.bull | 0, (p.sun | 0) | (p.sund ? 4 : 0), p.axe | 0, p.straw | 0, (p.strT | 0) * (p.strF < 0 ? -1 : 1), (p.ord | 0) | (p.orn | 0) << 2, p.ordF | 0, p.tor | 0, p.brb | 0];
 }
 
 function unpackPlayer(p, a) {
@@ -12881,7 +12882,7 @@ function unpackPlayer(p, a) {
   p.g = !!p.g;
   p.mv = MOVE_CODES[mv] || 'n';
   p.drunk = p.drunk || 0;
-  p.tum = drunkOn & 2;
+  p.tum = drunkOn & 2; p.dg = drunkOn & 4;
   if (drunkOn & 1) p.drunkRage = Math.max(p.drunkRage || 0, 1);
   else p.drunkRage = 0;
 }
@@ -13072,10 +13073,11 @@ const padHeld = noKeys(), keyHeld = noKeys(), mouseHeld = noKeys(); /* padHeld i
 const gpHeld = noKeys(); /* gamepad */
 let padRects = [];
 
+function sideDash(dir) { localInput.dx = dir; localInput.dc++; inputMoved(); }
 function pressCounter(k) {
   if (k === 'j') localInput.jc++;
   else if (k === 'a') { localInput.ac++; localInput.ah = arrowBits(localInput); }
-  else if (k === 'd') { localInput.dx = (localInput.r ? 1 : 0) - (localInput.l ? 1 : 0); localInput.dc++; }
+  else if (k === 'd') { localInput.dx = 0; localInput.dc++; } /* D dodges. sideDash is the dash */
   else if (k === 's') localInput.sc++;
   else if (k === 'u') { localInput.uc++; localInput.uh = arrowBits(localInput); }
   else if (k === 'g') localInput.gc++;
@@ -13191,6 +13193,28 @@ function applyStickTo(held) {
   held.b = y > Math.max(STICK_DEAD, ax * 0.5); /* a thumb pushing sideways drifts down a little: that is not a crouch */
 }
 
+/* Dash: two quick flicks to the same side, with or without lifting the thumb. Only far, level and short pushes count, so walking,
+ * blocking and small steps never dash. dir: the push under way, at: when it began, last, lastAt: the flick before it. */
+const FLICK = { far: 0.62, back: 0.3, hold: 220, pair: 400 };
+const flick = { dir: 0, at: 0, ok: false, last: 0, lastAt: 0 };
+function stickFlick(t) { /* t: when the thumb moved, not when a slow phone got round to it */
+  const F = flick, x = stickAxis.x;
+  if (F.dir) {
+    if (stickHeld.j) F.ok = false;
+    if (x * F.dir > FLICK.back) return 0;
+    F.last = F.ok && t - F.at < FLICK.hold ? F.dir : 0;
+    F.lastAt = F.at; F.dir = 0;
+  }
+  if (Math.abs(x) < FLICK.far || stickHeld.j || stickAxis.y > Math.abs(x) * 0.5) return 0;
+  F.dir = Math.sign(x); F.at = t; F.ok = true;
+  if (F.last !== F.dir || t - F.lastAt > FLICK.pair) return 0;
+  F.last = 0; F.ok = false;
+  return F.dir;
+}
+function stickDash(dir) {
+  if (dir && game) sideDash(dir);
+}
+
 function onPadTouch(e) {
   e.preventDefault();
   if (e.type === 'touchstart' && e.touches.length === 1) cachePadRects(); /* the phone may have been turned since */
@@ -13232,7 +13256,9 @@ function onPadTouch(e) {
   if (stickTouch) setStick(stickTouch.clientX, stickTouch.clientY, true, e.timeStamp);
   applyStickTo(now);
   for (const k of KEYS) padHeld[k] = now[k];
+  const dash = stickFlick(e.timeStamp);
   refreshInput();
+  stickDash(dash);
 }
 
 function setupPad() {
@@ -13245,11 +13271,13 @@ function setupPad() {
   }
   let mouseDown = false, mouseOnStick = false;
   const mouseUpdate = e => {
+    let dash = 0;
     for (const k of KEYS) mouseHeld[k] = false;
     if (mouseDown) {
       if (mouseOnStick) {
         setStick(e.clientX, e.clientY, true, e.timeStamp);
         applyStickTo(mouseHeld);
+        dash = stickFlick(e.timeStamp);
       } else {
         const k = hitButton(e.clientX, e.clientY);
         if (k) mouseHeld[k] = true;
@@ -13258,8 +13286,10 @@ function setupPad() {
       mouseOnStick = false;
       hideStick();
       applyStickTo(mouseHeld);
+      stickFlick(e.timeStamp);
     }
     refreshInput();
+    stickDash(dash);
   };
   pad.addEventListener('mousedown', e => {
     mouseDown = true;
@@ -13316,9 +13346,18 @@ window.addEventListener('keydown', e => {
   const k = KEYMAP[e.code];
   if (!k || !game) return;
   e.preventDefault();
+  /* dash: tap left or right twice quickly */
+  let dash = false;
+  if ((k === 'l' || k === 'r') && !e.repeat) {
+    const t = performance.now();
+    if (lastSideTap.k === k && t - lastSideTap.t < 270) { dash = true; lastSideTap.t = 0; }
+    else { lastSideTap.k = k; lastSideTap.t = t; }
+  }
   keyHeld[k] = true;
   refreshInput();
+  if (dash) sideDash(k === 'l' ? -1 : 1);
 });
+const lastSideTap = { k: '', t: 0 };
 window.addEventListener('keyup', e => {
   /* a focused button would take Space as a press when the key comes up */
   if (e.code === 'Space' && navEl()) e.preventDefault();
@@ -13417,7 +13456,7 @@ function pollGamepad() {
   gpWas = now;
   const hit = n => now[n] && !was[n], fight = ctx === 'fight';
 
-  const held = !fight ? {} : { l: now.left, r: now.right, b: now.down, j: now.up || now.ok, a: now.light, u: now.heavy, s: now.sp, d: now.dash || now.back };
+  const held = !fight ? {} : { l: now.left, r: now.right, b: now.down, j: now.up || now.ok, a: now.light, u: now.heavy, s: now.sp, d: now.back };
   let changed = false;
   for (const k of KEYS) if (gpHeld[k] !== !!held[k]) { gpHeld[k] = !!held[k]; changed = true; }
   if (changed) refreshInput();
@@ -13425,12 +13464,28 @@ function pollGamepad() {
   if (ctx === 'matchCard') { if (GP_NAMES.some(n => !GP_ARROWS[n] && hit(n))) cardSkip(); return; }
   if (fight) {
     if (game && GP_NAMES.some(n => !GP_ARROWS[n] && hit(n))) introSkip();
+    if (game) gpDash(hit);
     if (hit('menu') && game && game.train) openTrain();
     else if (hit('view') && game && game.train) trainReset(game);
   } else if (ctx !== 'away' && performance.now() >= gpQuiet) {
     const dir = Object.keys(GP_ARROWS).find(n => hit(n) && step[n]);
     const code = hit('ok') ? 'Enter' : hit('back') || (hit('menu') && ctx === 'trainUi') ? 'Escape' : dir && GP_ARROWS[dir];
     if (code) gpMenuKey(ctx, code);
+  }
+}
+
+/* the dash button, and a direction tapped twice (same timing as the arrow keys) */
+const gpTap = { k: '', t: 0 };
+function gpDash(hit) {
+  if (hit('dash')) {
+    const me = game.players[game.me], foe = game.players[1 - game.me];
+    sideDash((localInput.r ? 1 : 0) - (localInput.l ? 1 : 0) || (me && foe && foe.x < me.x ? -1 : 1));
+  }
+  for (const k of ['left', 'right']) {
+    if (!hit(k)) continue;
+    const t = performance.now();
+    if (gpTap.k === k && t - gpTap.t < 270) { gpTap.t = 0; sideDash(k === 'left' ? -1 : 1); }
+    else { gpTap.k = k; gpTap.t = t; }
   }
 }
 
@@ -14279,6 +14334,7 @@ function handleEvent(ev) {
       break;
     case 'dash': {
       Sound.dash();
+      if (ev.dg) break;
       for (let i = 0; i < 8; i++) {
         fx.parts.push({ x: ev.x + (Math.random() - 0.5) * 20, y: ev.y - 2, vx: (Math.random() - 0.5) * 3, vy: -Math.random() * 1.5, r: 3 + Math.random() * 4, life: 24, max: 24, col: 'rgba(120,100,80,', g: -0.02 });
       }
@@ -19453,7 +19509,7 @@ function drawCape(c, p, pose, now) {
   const { sh } = pose;
   const drag = clamp(p.vx * p.f, -6, 10);
   const lift = p.g ? 0 : clamp(p.vy, -12, 12);
-  const back = 8 + Math.max(0, drag) * 3 + (p.st === ST.DASH ? 20 : 0) + (p.g ? 0 : 6);
+  const back = 8 + Math.max(0, drag) * 3 + (p.st === ST.DASH && !p.dg ? 20 : 0) + (p.g ? 0 : 6);
   const t = now * 0.008 + p.idx;
   const len = 62;
   /* it stops at the sand, and the rest lies along the ground towards the hips */
@@ -20901,7 +20957,24 @@ function drawnPose(p, now) {
   return pose;
 }
 /* everything drawn from here on is held by p, so it gets p's weapon skin */
+/* the dodge (D): the whole fighter lights up twice, and is see-through in between */
+const dodgeCv = document.createElement('canvas'); dodgeCv.width = dodgeCv.height = 720;
+function drawDodging(c, p, now, ox, oy, alpha) {
+  const lit = p.df > 8 || (p.df > 2 && p.df < 7), q = dodgeCv.getContext('2d');
+  p.dgd = 1;
+  try {
+    const pose = drawFighter(c, p, now, ox, oy, alpha * (lit ? 1 : 0.35));
+    if (!lit) return pose;
+    q.setTransform(1, 0, 0, 1, 0, 0); q.globalCompositeOperation = 'source-over'; q.clearRect(0, 0, 720, 720);
+    q.setTransform(2, 0, 0, 2, 360 - ox * 2, 500 - oy * 2);
+    drawFighter(q, p, now, ox, oy, 1);
+    q.setTransform(1, 0, 0, 1, 0, 0); q.globalCompositeOperation = 'source-in'; q.fillStyle = '#fffbe8'; q.fillRect(0, 0, 720, 720);
+    c.save(); c.globalAlpha = alpha * 0.94; c.shadowColor = '#ffd257'; c.shadowBlur = 14; c.drawImage(dodgeCv, ox - 180, oy - 250, 360, 360); c.restore();
+    return pose;
+  } finally { p.dgd = 0; }
+}
 function drawFighter(c, p, now, ox, oy, alpha) {
+  if (p.dg && !p.dgd && p.st === ST.DASH && p.df > 0 && !(p.sm > 0)) return drawDodging(c, p, now, ox, oy, alpha);
   const was = skinHands(p);
   try { return drawBody(c, p, now, ox, oy, alpha); } finally { skinHands(was); }
 }
@@ -20964,7 +21037,7 @@ function drawBody(c, p, now, ox, oy, alpha) {
   if (p.tum && p.st === ST.DASH) { c.translate(0, -38); c.rotate(TAU * (1 - p.df / PARTY.roll)); c.translate(-(pose.hip.x + pose.hd.x) / 2, -(pose.hip.y + pose.hd.y) / 2); } /* head over heels */
   const flip = airFlip(p);
   if (flip) { c.translate(0, -SK.hip); c.rotate(flip); c.translate(0, SK.hip); }
-  c.globalAlpha = alpha * (p.inv && p.st === ST.DASH ? 0.7 : 1);
+  c.globalAlpha = alpha * (p.inv && p.st === ST.DASH && !p.dg ? 0.7 : 1);
   c.lineCap = 'round'; c.lineJoin = 'round';
 
   if (p.mount) {
@@ -21681,7 +21754,7 @@ function drawControlsHint(c) {
   const lines = [
     '← → move · ↑ jump · ↓ crouch · hold away from your opponent to block',
     'Z Light combo · X Heavy (overhead) · ↓+Z low poke · ↓+X sweep · C Dash · V Special',
-    'B Dash · stand to block overheads, crouch to block lows',
+    'B Dodge · stand to block overheads, crouch to block lows',
   ];
   c.save();
   c.font = `700 14px ${SANS}`; c.textAlign = 'center'; c.textBaseline = 'middle';
@@ -22961,7 +23034,7 @@ function renderAll(now, k) {
     if (p.gol) trackGol(g, p, k);
     p.hpLag += (p.hp - p.hpLag) * Math.min(1, 0.06 * k);
     if (p.hpLag < p.hp) p.hpLag = p.hp;
-    const fast = p.st === ST.DASH || (p.st === ST.ATK && Math.abs(p.vx) > 6.5);
+    const fast = (p.st === ST.DASH && !p.dg) || (p.st === ST.ATK && Math.abs(p.vx) > 6.5);
     if (fast && renderFrame % 2 === 0) { p.ghosts.push([p.rx, p.ry, p.rz]); if (p.ghosts.length > 5) p.ghosts.shift(); }
     else if (!fast && p.ghosts.length && renderFrame % 2 === 0) p.ghosts.shift();
     if (p.st === ST.HIT && p.ry > GROUND - 4 && Math.abs(p.vx) > 4 && g.hitstop <= 0 && renderFrame % 2 === 0) fx.parts.push({ x: p.rx, y: GROUND - 2, vx: p.vx * 0.2, vy: -Math.random() * 2, r: 3 + Math.random() * 4, life: 22, max: 22, col: 'rgba(120,100,80,', g: -0.02 }); /* heels through the sand */
@@ -23124,7 +23197,7 @@ function renderAll(now, k) {
 
   if (g.mode !== 'story' && g.players.length === 2 && g.players[g.me] && !g.trailer && !g.menu) {
     /* duel prompts: break a grab, punish a dazed opponent, execute a beaten one */
-    const mine = g.players[g.me], foe = g.players[1 - g.me], key = FINE_POINTER ? 'D' : 'DASH';
+    const mine = g.players[g.me], foe = g.players[1 - g.me], key = FINE_POINTER ? 'D' : 'DODGE';
     for (const q of [mine, foe]) if (q.st === ST.GRAB && q.stl === 2 && q.gp >= GP.HOLD && game.players[1 - q.idx].st === ST.HELD) drawNoEscape(ctx, q === mine ? mine.rx : (mine.rx + foe.rx) / 2, GROUND - (q === mine ? 242 : 190)); /* caught with the cape out */
     if (mine.st === ST.HELD && foe.gp === GP.HOLD && foe.gt <= techWin(foe)) drawPrompt(ctx, mine.rx, GROUND - 178, key, 'BREAK FREE', '#d9ae3c', now, 1 - foe.gt / techWin(foe));
     else if (foe.fin && foe.st === ST.HIT) { drawPrompt(ctx, foe.rx, foe.ry - 196, key, 'EXECUTE', '#b3261e', now, foe.dz / FINISH_FRAMES); drawPrompt(ctx, foe.rx, foe.ry - 160, FINE_POINTER ? 'W' : 'SPECIAL', bareScene(false).name.toUpperCase(), '#d9ae3c', now); }
@@ -23351,7 +23424,7 @@ const WHY = [
   ['grab', n => `Grabbed ${n} times.`, 'Move more.'],
   ['low', n => `Hit low ${n} times.`, 'Hold down and away to block.'],
   ['over', n => `Hit by ${n} overheads.`, 'Block them standing up.'],
-  ['red', n => `Hit by red ${n} times.`, 'Jump or dash when the red ring closes in.'],
+  ['red', n => `Hit by red ${n} times.`, 'Jump or dodge when the red ring closes in.'],
   ['jump', n => `Hit by ${n} jump attacks.`, 'Block them standing up.'],
   ['shot', n => `Shot ${n} times.`, 'Block standing up, then move in.'],
   ['puck', n => `Hit by the puck ${n} times.`, 'Jump over it.'],
@@ -24668,12 +24741,12 @@ LV_NAME.b = 'Bait';
 Object.assign(SHOT_LV, { calavera: 'h', matador: 'b' });
 
 /* {A} {S} {D} {F} in menu text: the key on a computer, the button's name on a phone. {F} is the special, on W */
-const keyWords = t => t.replace(/\{(\w)\}/g, (m, k) => (FINE_POINTER ? (k === 'F' ? 'W' : k) : { A: 'Light', S: 'Heavy', D: 'Dash', F: 'Special' }[k]));
+const keyWords = t => t.replace(/\{(\w)\}/g, (m, k) => (FINE_POINTER ? (k === 'F' ? 'W' : k) : { A: 'Light', S: 'Heavy', D: 'Dodge', F: 'Special' }[k]));
 
 /* the hero's attacks, the chains, then one row for every arrow with light and with heavy. Grabs and defence are on the controls sheet */
 function showCharGuide(id) {
   const ch = CHAR[id], G = GUIDE[id];
-  const K = FINE_POINTER ? { a: 'A', s: 'S', d: 'D', f: 'W' } : { a: 'Light', s: 'Heavy', d: 'Dash', f: 'Special' };
+  const K = FINE_POINTER ? { a: 'A', s: 'S', d: 'D', f: 'W' } : { a: 'Light', s: 'Heavy', d: 'Dodge', f: 'Special' };
   const kbd = t => `<kbd>${t}</kbd>`, up = kbd(FINE_POINTER ? 'Jump' : 'Up'); /* on a phone the stick jumps */
   const lvOf = mv => (mv.hits.length ? mv.hits[0].lv : mv.shotLv || '');
   const row = (keys, name, lv, note) => `<li><span class="keys">${keys}</span><b>${name}${note ? `<small>${note}</small>` : ''}</b><span class="lv ${lv || ''}">${LV_NAME[lv] || ''}</span></li>`;
