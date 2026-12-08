@@ -23581,7 +23581,7 @@ function drawFaces() {
     p.look = wearing(p.c); skinWear(p, skinMine(p.c));
     c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height);
     const z = Math.min(cv.height / 52, cv.width / 50), hd = computePose(p, 0).hd, k = SMALL[p.c] || 1;
-    c.setTransform(z, 0, 0, z, cv.width / 2 - (hd.x - p.x) * k * z, cv.height * 0.56 - (hd.y - p.y) * k * z);
+    c.setTransform(z, 0, 0, z, cv.width / 2 - hd.x * k * z, cv.height * 0.56 - hd.y * k * z);
     drawFighter(c, p, 0, 0, 0, 1);
   }
 }
