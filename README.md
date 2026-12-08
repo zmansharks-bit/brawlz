@@ -131,6 +131,7 @@ Then open http://localhost:8000. To test an online match on one computer, open t
 index.html     page structure, screens, loading of PeerJS and the title font
 style.css      menus, hero roster, story screens, touch pad
 script.js      heroes, moves, drawing, physics, hit detection, CPU, story, intro trailer, network, sound
+skins.js       outfits and weapons that finished matches unlock: drawing, counting, choosing
 god.js         a hidden scene, drawn in 3D with WebGL
 sfx/           recorded sound effects, and CREDITS.md with their sources
 manifest.json  install-to-home-screen settings

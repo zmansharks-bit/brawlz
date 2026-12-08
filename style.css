@@ -2415,6 +2415,63 @@ body.touch #trainUi h2 { margin-left: 22px; }
   #colourBtn small { font-size: 14px; }
 }
 
+/* ---------- skins: an outfit row and a weapon row, what is missing is written beside each ---------- */
+#skinRows { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; align-items: center; }
+#skinRows .stepper { width: 316px; height: 42px; }
+#skinRows .bar-label { display: block; width: 74px; }
+#skinRows .val { color: var(--cream); letter-spacing: 0; font-size: 20px; }
+#skinRows .tri { width: 34px; }
+#skinRows .locked .val { color: var(--dim); }
+#skinRows small { font: 600 17px/1 var(--head); color: var(--dim); white-space: nowrap; }
+#skinRows small.locked { color: var(--gold-hi); }
+#resultSkin { margin: -14px 0 24px; font: 600 20px/1.2 var(--head); color: var(--dim); }
+#resultSkin.new { font-weight: 800; font-size: 24px; color: var(--gold-hi); }
+#resultSkin:empty { display: none; }
+@media (max-height: 640px) and (min-height: 471px) {
+  #charInfo .info-main { gap: 6px; }
+}
+/* no room beside the rows: the words go under them */
+@media (max-width: 1270px) and (min-height: 471px) {
+  #skinRows { grid-template-columns: minmax(0, 316px); gap: 4px; }
+  #skinRows .stepper { width: 100%; height: 38px; }
+  #skinRows .bar-label { flex: none; }
+  #skinRows small { font-size: 15px; min-height: 15px; }
+}
+@media (max-width: 1270px) and (max-height: 700px) and (min-height: 471px) {
+  #infoDesc { display: none; }
+  #colourBtn { height: 30px; }
+}
+@media (max-height: 470px) {
+  #charInfo .info-main { position: relative; gap: 2px; }
+  #infoDesc { display: none; }
+  #infoName { font-size: 32px; }
+  #skinRows { gap: 3px 8px; }
+  #skinRows .stepper { width: 222px; height: 34px; }
+  #skinRows .bar-label { width: 54px; padding-left: 4px; font-size: 13px; letter-spacing: 0.02em; }
+  #skinRows .val { font-size: 16px; }
+  #skinRows .tri { width: 34px; }
+  #skinRows small { font-size: 14px; }
+  #colourBtn { height: 30px; }
+  .info-land { position: absolute; top: 9px; left: 230px; }
+  #resultSkin { margin: -8px 0 12px; font-size: 14px; }
+  #resultSkin.new { font-size: 16px; }
+}
+
+/* small phones: the name of the look says enough without the label */
+@media (max-height: 470px) and (max-width: 780px) {
+  #skinRows .bar-label { display: none; }
+  #skinRows { gap: 3px 6px; }
+  #skinRows .stepper { width: 168px; }
+  #skinRows .tri { width: 30px; }
+  #skinRows small { font-size: 12px; }
+}
+@media (max-height: 350px) {
+  #infoStats { display: none; }
+  #skinRows .stepper { height: 30px; }
+  #colourBtn { height: 26px; }
+  #infoName { font-size: 26px; }
+}
+
 /* ---------- the cursor (last, so it wins over every plate above) ---------- */
 body.nav .cur,
 body.nav .rows button.cur,

@@ -138,6 +138,22 @@
           <div class="info-land"><img id="infoFlag" class="flag" alt=""><span id="infoCountry"></span></div>
           <div id="infoDesc"></div>
           <button id="colourBtn" type="button" data-nav><span class="bar-label">Colour</span><i class="sw"></i><i class="sw"></i><small>Win the story to unlock</small></button>
+          <div id="skinRows">
+            <div class="stepper" role="group" aria-label="Outfit" tabindex="0" data-skin="o" data-nav>
+              <span class="bar-label">Outfit</span>
+              <button class="tri l" type="button" tabindex="-1" aria-label="Previous outfit"></button>
+              <button class="val" type="button" tabindex="-1" aria-live="polite">Classic</button>
+              <button class="tri r" type="button" tabindex="-1" aria-label="Next outfit"></button>
+            </div>
+            <small aria-live="polite"></small>
+            <div class="stepper" role="group" aria-label="Weapon" tabindex="0" data-skin="w" data-nav>
+              <span class="bar-label">Weapon</span>
+              <button class="tri l" type="button" tabindex="-1" aria-label="Previous weapon"></button>
+              <button class="val" type="button" tabindex="-1" aria-live="polite">Classic</button>
+              <button class="tri r" type="button" tabindex="-1" aria-label="Next weapon"></button>
+            </div>
+            <small aria-live="polite"></small>
+          </div>
         </div>
         <div class="info-side">
           <div id="infoStats"></div>
@@ -273,6 +289,7 @@
         <h2 id="resultTitle"></h2>
         <p id="resultSub"></p>
         <p id="resultColour" class="hidden">New colour unlocked. Choose it on the hero screen.</p>
+        <p id="resultSkin"></p>
         <div id="resultStats"></div>
         <div class="result-actions">
           <button id="resultNext" class="primary" type="button" data-nav>Next chapter</button>
@@ -391,6 +408,7 @@
     </div>
   </div>
 
+  <script src="skins.js?v=106"></script>
   <script src="script.js?v=106"></script>
   <script src="god.js?v=106"></script>
 </body>

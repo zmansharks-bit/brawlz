@@ -9388,11 +9388,11 @@ function onHostData(d) {
       const clientChar = inRoster(d.c) ? d.c : CHARACTERS[0].id;
       if (!game) {
         createGame({ mode: 'host', me: 0, chars: [selectedChar, clientChar], winRounds: ONLINE_ROUNDS, code: net.code, arena: mapPick });
-        game.players[1].look = d.k === 1 ? 1 : 0; game.players[1].x1 = d.x === 1 ? 0 : 1;
+        game.players[1].look = d.k === 1 ? 1 : 0; skinWear(game.players[1], d.sk); game.players[1].x1 = d.x === 1 ? 0 : 1;
         enterGame();
         openCard(game);
       }
-      netSend({ t: 'init', chars: [game.players[0].c, game.players[1].c], arena: bgThemeId, k: game.players.map(p => p.look | 0) });
+      netSend({ t: 'init', chars: [game.players[0].c, game.players[1].c], arena: bgThemeId, k: game.players.map(p => p.look | 0), sk: game.players.map(skinCode) });
       break;
     }
     case 'god':
@@ -9438,7 +9438,7 @@ function addFan(conn) {
   }
   net.fans.push(F);
   /* the state goes along, so they start where the fight is now */
-  fanSend(F, fanPack({ t: 'init', w: 1, chars: game.players.map(p => p.c), arena: bgThemeId, k: game.players.map(p => p.look | 0), s: { ...packState(game), e: [] } }));
+  fanSend(F, fanPack({ t: 'init', w: 1, chars: game.players.map(p => p.c), arena: bgThemeId, k: game.players.map(p => p.look | 0), sk: game.players.map(skinCode), s: { ...packState(game), e: [] } }));
   return F;
 }
 function dropFan(F) {
@@ -9502,7 +9502,7 @@ function joinRoom() {
     conn.on('open', () => {
       if (net.conn !== conn) { conn.close(); return; } /* given up meanwhile: it must not take the fighter's place */
       lobbyMsg('Connected.');
-      conn.send({ t: 'hello', c: selectedChar, v: 1, k: wearing(selectedChar), x: execWon(selectedChar) ? 1 : 0 }); /* k: the second colours (1) or not. x: the second execution is unlocked */
+      conn.send({ t: 'hello', c: selectedChar, v: 1, k: wearing(selectedChar), sk: skinMine(selectedChar), x: execWon(selectedChar) ? 1 : 0 }); /* k: the second colours (1) or not. x: the second execution is unlocked. sk: outfit and weapon skin (skinMine) */
     });
     conn.on('data', onClientData);
     conn.on('close', () => { if (net.conn === conn) { if (game) onDisconnect(game.watch ? 'The match ended or the connection was lost.' : 'Connection lost.'); else fail('Connection lost. Join again.'); } });
@@ -9524,7 +9524,7 @@ function onClientData(d) {
         clearTimeout(net.joinTimer);
         if (d.w === 1) { startWatch(d); break; }
         createGame({ mode: 'client', me: 1, chars: d.chars, winRounds: ONLINE_ROUNDS, code: net.code, arena: d.arena });
-        game.players[0].look = Array.isArray(d.k) && d.k[0] === 1 ? 1 : 0;
+        game.players[0].look = Array.isArray(d.k) && d.k[0] === 1 ? 1 : 0; skinWear(game.players[0], Array.isArray(d.sk) ? d.sk[0] : 0);
         enterGame();
       }
       break;
@@ -9550,7 +9550,7 @@ function startWatch(d) {
   createGame({ mode: 'client', me: NOBODY, chars: d.chars, winRounds: ONLINE_ROUNDS, code: net.code, arena: d.arena });
   const g = game;
   g.watch = true;
-  g.players.forEach((p, i) => { p.look = Array.isArray(d.k) && d.k[i] === 1 ? 1 : 0; });
+  g.players.forEach((p, i) => { p.look = Array.isArray(d.k) && d.k[i] === 1 ? 1 : 0; skinWear(p, Array.isArray(d.sk) ? d.sk[i] : 0); });
   if (d.s && Array.isArray(d.s.p)) applyState(d.s);
   for (const p of g.players) { p.rx = p.x; p.ry = p.y; p.hpLag = p.hp; }
   g.vT = g.pt; /* on the win screen: the sounds so far are over */
@@ -11291,10 +11291,11 @@ function handleEvent(ev) {
       }, true);
       fx.combo = null;
       if (!game || game.trailer || game.watch) break;
-      if (!game.first) matchDone();
+      if (!game.first) { matchDone(); if (!game.menu && game.players[game.me]) skinPlayed(game, game.players[game.me].c); }
       if (game.mode === 'practice') cpuLosses = ev.w === 1 && game.ai.lvl !== 'easy' ? cpuLosses + 1 : 0;
       break;
     case 'again':
+      if (game) { game.skin = null; game.skinDone = false; }
       fx.flash = Math.max(fx.flash, 0.55); fx.parts.length = 0;
       break;
     case 'execd':
@@ -15534,6 +15535,7 @@ function drawWeapon(c, type, hx, hy, ang, s, now, ink, grip = 0, wear) {
   c.translate(hx, hy); c.rotate(ang); c.scale(s, s);
   if (grip) c.translate(-grip / s, 0);
   c.lineCap = 'round'; c.lineJoin = 'round';
+  if (type !== 'sling' && skinWeapon(c, type, now, ink)) { c.restore(); return; }
   const silver = c.createLinearGradient(0, -6, 0, 6);
   silver.addColorStop(0, '#f6f8fa'); silver.addColorStop(0.5, '#c3c9d0'); silver.addColorStop(1, '#8a929b');
   const bronze = c.createLinearGradient(0, -6, 0, 6);
@@ -15746,7 +15748,8 @@ function drawBow(c, p, pose, ink) {
 const SLING = { len: 33, tail: 56, hair: '#a34a22', curl: '#cf7436', cord: '#e8cf9a', hide: '#8a5430' };
 /* a smooth stone out of the brook */
 function drawStone(c, x, y, r = 5) {
-  c.beginPath(); c.arc(x, y, r, 0, TAU); c.fillStyle = '#c9c3b6'; c.fill();
+  skinStoneGlow(c, x, y, r);
+  c.beginPath(); c.arc(x, y, r, 0, TAU); c.fillStyle = skinSling('stone', '#c9c3b6'); c.fill();
   c.strokeStyle = INK; c.lineWidth = Math.max(1.2, r * 0.34); c.stroke();
   c.beginPath(); c.arc(x - r * 0.28, y - r * 0.32, r * 0.32, 0, TAU); c.fillStyle = '#fffdf4'; c.fill();
 }
@@ -15766,12 +15769,12 @@ function drawSling(c, x, y, a, k = 0, o = {}) {
     }
     c.globalAlpha = al; c.lineCap = cap;
   }
-  for (const [col, w] of [[INK, 3.6], [SLING.cord, 1.7]]) {
+  for (const [col, w] of [[INK, 3.6], [skinSling('cord', SLING.cord), 1.7]]) {
     c.strokeStyle = col; c.lineWidth = w; c.beginPath();
     for (const q of [-1, 1]) { c.moveTo(x, y); c.quadraticCurveTo((x + px) / 2 + nx * q * 3.4, (y + py) / 2 + ny * q * 3.4, px + nx * q * 4, py + ny * q * 4); }
     c.stroke();
   }
-  blob(c, px, py, 4.2, 6.4, SLING.hide, 1.5, Math.atan2(py - y, px - x));
+  blob(c, px, py, 4.2, 6.4, skinSling('hide', SLING.hide), 1.5, Math.atan2(py - y, px - x));
   if (!o.empty) drawStone(c, px + (px - x) / d * 1.5, py + (py - y) / d * 1.5, 4.8);
   c.restore();
 }
@@ -15789,6 +15792,7 @@ function slingShot(c, a) {
 }
 /* a shepherd's staff along the x axis, the hand at 0: it ends in a crook. tail: how much of it is below the hand */
 function slingStaff(c, tail, ink) {
+  if (skinWeapon(c, 'sling', performance.now(), ink, tail)) return;
   for (const [col, w] of [[ink, 5.6], ['#a8713c', 3.2]]) {
     c.strokeStyle = col; c.lineWidth = w;
     c.beginPath(); c.moveTo(-tail, 0); c.lineTo(34, 0); c.bezierCurveTo(52, -1, 53, 17, 41, 17); c.quadraticCurveTo(34, 17, 34, 10); c.stroke();
@@ -15992,7 +15996,9 @@ function drawHead(c, ch, p, pose, now, ink) {
   if (id === 'matador' && p.st === ST.ATK && p.af > 5 && moveOf(p).cape && p.af <= moveOf(p).cape.off) c.scale(-1, 1);
 
   /* behind the head: headband tails, wild hair */
-  if (id === 'liubei' && !(fx.xs && fx.xs.q === p && fx.xs.S.jug && inSpan(fx.xs.S.jug, fx.xs.t))) {
+  const sk = wear && wear.S, jugged = fx.xs && fx.xs.q === p && fx.xs.S.jug && inSpan(fx.xs.S.jug, fx.xs.t);
+  if (sk && !jugged) skinPart('hatB', c, ch, p, pose, now, ink);
+  if (id === 'liubei' && !(sk && sk.hat) && !(fx.xs && fx.xs.q === p && fx.xs.S.jug && inSpan(fx.xs.S.jug, fx.xs.t))) {
     c.strokeStyle = ch.accent; c.lineWidth = 3;
     c.beginPath(); c.moveTo(-10, -6);
     c.quadraticCurveTo(-18 - drag, -9 + flutter, -32 - drag * 1.6, -3 + flutter * 1.5);
@@ -16021,7 +16027,7 @@ function drawHead(c, ch, p, pose, now, ink) {
   if (fx.xs && fx.xs.q === p && fx.xs.S.jug && inSpan(fx.xs.S.jug, fx.xs.t)) { c.restore(); return; } /* head in an amphora: no hat sticks out */
   if (ch.soldier) { c.restore(); drawSoldierHead(c, ch, p, hd, ink, now); c.save(); c.translate(hd.x, hd.y); }
 
-  switch (id) {
+  switch (skinPart('hat', c, ch, p, pose, now, ink) ? '' : id) {
     case 'liubei': {
       /* hood and mask: only the eyes show; red headband */
       c.save(); c.beginPath(); c.arc(0, 0, R - 1.3, 0, TAU); c.clip();
@@ -16157,7 +16163,7 @@ function drawHead(c, ch, p, pose, now, ink) {
   }
 
   /* eye */
-  if (ko && id !== 'calavera') {
+  if (sk && sk.noEye) { /* a mask */ } else if (ko && id !== 'calavera') {
     c.strokeStyle = ink; c.lineWidth = 1.6;
     c.beginPath(); c.moveTo(3, -3); c.lineTo(7, 1); c.moveTo(7, -3); c.lineTo(3, 1); c.stroke();
   } else if (id !== 'calavera') {
@@ -16186,7 +16192,7 @@ function drawHead(c, ch, p, pose, now, ink) {
 
   /* beards */
   const bs = Math.sin(now * 0.006 + p.idx) * 1.6 - drag * 0.6 + (p.g ? 0 : clamp(p.vy, -8, 8) * 0.4);
-  if (id === 'guanyu') {
+  if (sk && sk.noBeard) { /* under the helmet */ } else if (id === 'guanyu') {
     c.beginPath(); c.moveTo(4, 6.5);
     c.bezierCurveTo(11, 12, 7 + bs * 0.5, 20, 6 + bs, 27);
     c.bezierCurveTo(bs * 0.6, 21, -4, 15, -7, 6.5);
@@ -16533,7 +16539,7 @@ for (const id in WEAR) {
   SECOND[id] = Object.assign(Object.create(ch), { body: two.body, accent: two.accent || ch.accent, wear: two });
 }
 /* the hero as this fighter is dressed: p.look 1 is the second set */
-const dressed = p => (p.look && SECOND[p.c]) || CHAR[p.c];
+const dressed = p => (p.osk ? skinDressed(p.c, p.look ? 1 : 0, p.osk) : (p.look && SECOND[p.c]) || CHAR[p.c]);
 
 const MAPLE = [[0, -1], [0.2, -0.6], [0.42, -0.72], [0.34, -0.18], [0.62, -0.42], [0.7, -0.22], [0.98, -0.26], [0.82, 0.06], [0.92, 0.2], [0.4, 0.52], [0.46, 0.74], [0.07, 0.68], [0.07, 1]];
 function drawFlag(c, code, x, y, w, h) {
@@ -16759,8 +16765,8 @@ function drawJersey(c, p, q, now) {
   c.save(); c.lineJoin = 'round'; c.translate(b.x, b.y); c.scale(z, z); c.rotate(a);
   const len = 13 + 18 * k;
   c.beginPath(); c.moveTo(-12, -9); c.quadraticCurveTo(8, -18, len, -14 + n); c.lineTo(len + 5, -4); c.lineTo(len + 1, 4); c.lineTo(len + 4, 13 + n); c.quadraticCurveTo(10, 17, -12, 8); c.closePath();
-  c.fillStyle = q.body || CHAR[q.c].body; c.fill(); c.strokeStyle = INK; c.lineWidth = 1.9; c.stroke();
-  c.strokeStyle = CHAR[q.c].accent; c.lineWidth = 3; c.beginPath(); c.moveTo(len - 4, -12 + n); c.lineTo(len - 2, 11 + n); c.stroke();
+  c.fillStyle = q.body || dressed(q).body; c.fill(); c.strokeStyle = INK; c.lineWidth = 1.9; c.stroke();
+  c.strokeStyle = dressed(q).accent; c.lineWidth = 3; c.beginPath(); c.moveTo(len - 4, -12 + n); c.lineTo(len - 2, 11 + n); c.stroke();
   c.strokeStyle = 'rgba(31,26,23,0.4)'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(-4, -4); c.quadraticCurveTo(10, -2, len - 8, -7); c.moveTo(-4, 4); c.quadraticCurveTo(10, 7, len - 8, 5); c.stroke();
   c.restore();
 }
@@ -16918,10 +16924,12 @@ function drawGhost(c, p, now, x, y, alpha = 1, rise = 1, act) {
 /* the ghost in a fight: out of the petals, at work, and back into them */
 function drawLiveGhost(c, G, now) {
   if (G.gs === 4 && G.gt > 10) return;
+  skinHands(game.players[G.idx]); /* it swings the same club as its master */
   const up = G.gs === 0 ? part01(G.gt, 0, GHOST.rise) : G.gs === 4 ? 1 - part01(G.gt, 0, 10) : G.gs === 5 ? 1 - part01(G.gt, G.hp > 0 ? 8 : 0, GHOST.fade) : 1;
   c.fillStyle = `rgba(243,154,30,${0.26 * up})`; c.beginPath(); c.ellipse(G.rx, GROUND + 3, 36, 8, 0, 0, TAU); c.fill();
   /* struck: it shakes. Done: it bows */
   drawGhost(c, G, now, G.rx + (G.gs === 3 ? Math.sin(G.gt * 2.2) * 4 * Math.max(0, 1 - G.gt / 14) : 0), GROUND, G.gs === 3 && G.gt < 4 ? 0.6 : up, up, G.gs === 5 && G.hp > 0 ? 'bow' : undefined);
+  skinHands(null);
 }
 /* its health, over its head and a little behind, clear of the marker of its blow: 20 and counting down */
 function drawGhostBar(c, p) {
@@ -16958,6 +16966,7 @@ function drawBackGear(c, ch, p, pose, now, ink) {
     }
   }
   if (ch.id === 'caocao') drawCape(c, p, pose, now);
+  skinPart('back', c, ch, p, pose, now, ink);
   if (ch.id === 'matador' || ch.id === 'calavera') drawNewBack(c, ch, p, pose, now, ink);
 }
 
@@ -17139,7 +17148,7 @@ function drawShades(c, p, now) {
     const g = shades[i] || (shades[i] = makePlayer(p.idx, 'liubei')), from = i ? b : a, hit = i ? t2 : t1;
     if (t < from || t > hit + 10) continue;
     const k = part01(t, from, hit), fade = Math.min(part01(t, from - 1, from + 4), 1 - part01(t, hit + 4, hit + 10));
-    Object.assign(g, { idx: p.idx, look: p.look, f: -dir, st: ST.ATK, mv: i ? 'as' : 'fa', vx: 0, inv: 0, fl: 0 });
+    Object.assign(g, { idx: p.idx, look: p.look, osk: p.osk, wsk: p.wsk, f: -dir, st: ST.ATK, mv: i ? 'as' : 'fa', vx: 0, inv: 0, fl: 0 });
     g.g = !i;
     const at0 = firstActive(moveOf(g));
     g.af = Math.round(at0 * Math.min(1, 0.4 + 0.6 * k)) + (t > hit ? 1 : 0);
@@ -17152,7 +17161,7 @@ function drawStuck(c, p, pose, now, ink, alpha) {
   if (!o || !(p.stk > 0)) return;
   const second = !(o.st === ST.GRAB && o.gp === GP.SHADOW && o.gt < SHADOWS.hits[1][0]), { hip, sh } = pose, up = Math.atan2(sh.y - hip.y, sh.x - hip.x);
   c.save(); c.globalAlpha = alpha * Math.min(1, p.stk / 30);
-  const blade = (x, y, a, back) => at(c, x, y, a, () => drawWeapon(c, 'twin', -back, 0, 0, 1, now, ink));
+  const blade = (x, y, a, back) => at(c, x, y, a, () => { const was = skinHands(o); drawWeapon(c, 'twin', -back, 0, 0, 1, now, ink); skinHands(was); });
   blade(mix(hip.x, sh.x, 0.5), mix(hip.y, sh.y, 0.5), up + Math.PI / 2 + Math.PI - 0.12, 18);
   if (second) blade(sh.x, sh.y + 10, up + Math.PI / 2 + 0.72, 27);
   c.restore();
@@ -17232,7 +17241,12 @@ function drawnPose(p, now) {
   B.last = pose;
   return pose;
 }
+/* everything drawn from here on is held by p, so it gets p's weapon skin */
 function drawFighter(c, p, now, ox, oy, alpha) {
+  const was = skinHands(p);
+  try { return drawBody(c, p, now, ox, oy, alpha); } finally { skinHands(was); }
+}
+function drawBody(c, p, now, ox, oy, alpha) {
   const ch = dressed(p);
   const rag = p.st === ST.KO && p.rag ? p.rag : null;
   trackIdle(p, now);
@@ -17287,6 +17301,7 @@ function drawFighter(c, p, now, ox, oy, alpha) {
     return seat;
   }
 
+  if (!part && !loose && !p.prop && alpha > 0.6 && !(p.sm > 0)) skinPart('aura', c, ch, p, pose, now, ink);
   trunk(() => drawBackGear(c, ch, p, pose, now, ink));
 
   /* things about to be thrown or shot: the jar in the throwing hand, the puck waiting on the sand */
@@ -17304,7 +17319,7 @@ function drawFighter(c, p, now, ox, oy, alpha) {
   if (wd.dual && held && !wd.fist) drawWeapon(c, wid, pose.oh.x, pose.oh.y, pose.ow, p.ws, now, ink);
   if (ch.id === 'caocao' && !part) drawVineStaff(c, pose, ink, amv && amv.thumb ? -1 : amv && amv.staff ? clamp(Math.min(p.af / 4, (amv.total - p.af) / 5), 0, 1) : 0);
   if (OFF_GEAR[ch.id] && arms) drawOffGear(c, ch, p, pose, now, ink, amv, gone);
-  if (arms) limb(c, pose.sh, pose.oe, pose.oh, softInk, 4.2);
+  if (arms) { limb(c, pose.sh, pose.oe, pose.oh, softInk, 4.2); skinLimb('arm', c, ch, p, pose, now, ink, pose.oe, pose.oh); }
   if (OFF_GEAR[ch.id] && arms) drawSleeve(c, ch, pose.sh, pose.oe, pose.oh, ink);
   if (ch.id === 'huangzhong' && arms) { if (wid === 'sling' && held && !pose.drop) drawDavidStaff(c, p, pose, ink, now, true); davidSleeve(c, ch, pose.sh, pose.oe, ink); }
   if (ch.id === 'drunkfei' && arms) revelSleeve(c, ch, pose.sh, pose.oe, ink);
@@ -17324,6 +17339,7 @@ function drawFighter(c, p, now, ox, oy, alpha) {
     if (ch.id === 'huangzhong') { davidSandal(c, pose.kb, pose.fb); davidSandal(c, pose.kf, pose.ff); }
     if (ch.id === 'drunkfei') revelFeet(c, ch, pose, ink);
     if (OFF_GEAR[ch.id]) { drawTrouser(c, ch, pose.hip, pose.kb, pose.fb, ink, true); drawTrouser(c, ch, pose.hip, pose.kf, pose.ff, ink); }
+    skinLimb('leg', c, ch, p, pose, now, ink, pose.kb, pose.fb); skinLimb('leg', c, ch, p, pose, now, ink, pose.kf, pose.ff);
   }
 
   /* torso: ink outline, then the fighter's colour, then clothes and armour */
@@ -17331,6 +17347,7 @@ function drawFighter(c, p, now, ox, oy, alpha) {
     strokeLine(c, pose.hip.x, pose.hip.y, pose.sh.x, pose.sh.y, ink, 9.5);
     strokeLine(c, pose.hip.x, pose.hip.y, pose.sh.x, pose.sh.y, p.body || ch.body, 6);
     drawOutfit(c, ch, p, pose, now, ink);
+    skinPart('over', c, ch, p, pose, now, ink);
   });
   if (half) { const w = waist(pose), fat = ch.id === 'drunkfei' ? 3 : 0; stump(c, w.x + Math.cos(w.a) * fat, w.y + Math.sin(w.a) * fat, w.a + (part === 'top' ? Math.PI : 0), fat ? 15 : 5.4); } /* the Reveler's belly leaves a wide cut */
 
@@ -17377,6 +17394,7 @@ function drawFighter(c, p, now, ox, oy, alpha) {
   limb(c, pose.sh, pose.me, pose.mh, ink, 4.6);
   if (OFF_GEAR[ch.id]) drawSleeve(c, ch, pose.sh, pose.me, pose.mh, ink, true);
   if (ch.id === 'huangzhong') davidSleeve(c, ch, pose.sh, pose.me, ink);
+  skinLimb('arm', c, ch, p, pose, now, ink, pose.me, pose.mh);
   if (candleOut(p, pose)) drawCandle(c, pose.mh.x, pose.mh.y - 1, pose.vic ? part01(game.pt, 28, 32) : 1, now);
   if (wd.fist && held) drawWeapon(c, wid, pose.mh.x, pose.mh.y, pose.w, p.ws, now, ink, 0, ch.wear);
 
@@ -18358,7 +18376,8 @@ function redShape(p, now, col) {
   const c = redCv.getContext('2d');
   c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, 780, 480);
   c.setTransform(1.5, 0, 0, 1.5, 390, 450);
-  drawFighter(c, p, now, 0, 0, 1);
+  skFxOff.on = true;
+  try { drawFighter(c, p, now, 0, 0, 1); } finally { skFxOff.on = false; }
   c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-in';
   c.fillStyle = col || (redSeen(p) ? RED_HOT : '#9c2018'); c.fillRect(0, 0, 780, 480);
 }
@@ -18573,13 +18592,13 @@ function drawGols(c, g, now, over) {
       const sh = (x, r, a) => { c.fillStyle = `rgba(31,26,23,${a.toFixed(3)})`; c.beginPath(); c.ellipse(x, 4, r, r * 0.17, 0, 0, TAU); c.fill(); };
       sh(G.rx, 112 * (1 - y / 700), 0.3);
       if (G.gs <= 2) { const k = G.gs === 2 ? 1 : clamp(1 - G.n / 80, 0.1, 1); sh(o.rx, 24 + 92 * k, 0.1 + 0.22 * k); }
-      if (golDropped(o)) { const k = part01(G.gt, 0, 9); drawWeapon(c, weaponId(o), G.hwx ?? (G.hwx = o.rx - G.f * 34), mix(-64, -3, k * k), 1.1 * (1 - k), 1, now, INK); }
+      if (golDropped(o)) { const k = part01(G.gt, 0, 9); skinHands(o); drawWeapon(c, weaponId(o), G.hwx ?? (G.hwx = o.rx - G.f * 34), mix(-64, -3, k * k), 1.1 * (1 - k), 1, now, INK); skinHands(null); }
       const back = G.gs === 5 ? 1 : -1;
       golDraw(c, G.rx, G.f * back, P, now, { ph: G.ph, st: G.leg, y, noNear: holds, mood: G.gs === 4 && G.gt > 8 ? 1 : G.gs === 3 && G.gt > 16 ? 2 : 0 });
       if (G.gs === 4 && G.gt > 14 && G.gt < 54) { const k = Math.min(1, (G.gt - 14) / 5); c.save(); c.globalAlpha = k; c.font = `italic 900 54px ${HEAD}`; c.textAlign = 'center'; c.lineWidth = 8; c.strokeStyle = PAPER_LIGHT; c.strokeText('?', G.rx - G.f * 168, -318 - k * 4); c.fillStyle = INK; c.fillText('?', G.rx - G.f * 168, -318 - k * 4); c.restore(); }
     } else {
       if (holds) golDraw(c, G.rx, -G.f, P, now, { over: 1, ph: G.ph, st: G.leg });
-      if (p.st === ST.GRAB && p.gp === GP.GOL) golShots(c, p, o, G, now);
+      if (p.st === ST.GRAB && p.gp === GP.GOL) { skinHands(p); golShots(c, p, o, G, now); skinHands(null); }
     }
     c.restore();
   }
@@ -18770,9 +18789,11 @@ function drawScene(c, s, over, now) {
   const wid = weaponId(s.q);
   if (!over && s.q.st === ST.HELD && !WEAPONS[wid].nodrop) {
     const k = part01(s.t, 0, 8), L = s.S.laid || LAID;
-    drawWeapon(c, wid, mix(50, L[0], k), mix(-64, L[1], k * k), 1.1 * (1 - k), 1, now, INK);
+    skinHands(s.q); drawWeapon(c, wid, mix(50, L[0], k), mix(-64, L[1], k * k), 1.1 * (1 - k), 1, now, INK);
   }
+  skinHands(s.p); /* what a scene draws by itself is the attacker's */
   if (s.S.draw) s.S.draw(c, s, over);
+  skinHands(null);
   c.restore();
 }
 
@@ -19126,7 +19147,7 @@ function renderAll(now, k) {
     if (p.sm > 0) smokeTrail(p);
     if (!smokeAlpha(g, p)) continue;
     const scr = toScreen(p.rx, p.ry, p.rz || 0);
-    drawLift(ctx, p, scr.sx, scr.sy, now, 1);
+    skinHands(p); drawLift(ctx, p, scr.sx, scr.sy, now, 1); skinHands(null);
     drawTrail(ctx, p);
     const fade = g.mode === 'story' && p !== meP && p.st === ST.KO ? clamp(1 - (p.kt - 40) / 30, 0, 1) : 1;
     const rmv = g.mode !== 'story' && p.af >= 0 && p.st === ST.ATK ? moveOf(p) : null, hot = !!rmv && redSeen(p), glow = !ult && (hot || (!!rmv && !!rmv.ub && p.af < rmv.red));
@@ -19137,7 +19158,9 @@ function renderAll(now, k) {
     }
     const shim = rmv && rmv.evade && p.af >= 4 && p.af <= rmv.evade[1] + 2; /* Mirage: the air ripples and nobody is quite there */
     if (shim) for (const d of [-1, 1, -2, 2]) drawFighter(ctx, p, now, scr.sx + d * (9 + 5 * Math.sin(p.af * 0.9 + d)), scr.sy, Math.abs(d) > 1 ? 0.12 : 0.26);
+    skFxOff.on = glow; /* a red warning stays pure red: no light from a skin on top of it */
     const pose = drawFighter(ctx, p, now, scr.sx, scr.sy, shim ? 0.7 : fade * smokeAlpha(g, p));
+    skFxOff.on = false;
     if (shim) drawShimmer(ctx, scr.sx - p.f * 12, scr.sy, p.af);
     if (hot && glow) drawGlow(ctx, scr.sx, scr.sy, 0.62, 0);
     if (p !== meP && g.mode === 'story' && p.af >= 0 && p.st === ST.ATK) {
@@ -19177,7 +19200,7 @@ function renderAll(now, k) {
     if (p.st !== ST.KO || !p.rag || !p.rag.wep) continue;
     const wp = p.rag.wep;
     ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    drawWeapon(ctx, wp.id, wp.a.x, wp.a.y, Math.atan2(wp.b.y - wp.a.y, wp.b.x - wp.a.x), p.ws, now, INK, 0);
+    skinHands(p); drawWeapon(ctx, wp.id, wp.a.x, wp.a.y, Math.atan2(wp.b.y - wp.a.y, wp.b.x - wp.a.x), p.ws, now, INK, 0); skinHands(null);
     ctx.restore();
   }
 
@@ -19187,7 +19210,8 @@ function renderAll(now, k) {
   if (g.players.length === 2) for (const p of g.players) if (p.st === ST.GRAB) drawJersey(ctx, p, g.players[1 - p.idx], now);
   if (!xs && !wall) drawGols(ctx, g, now, true);
   if (!g.menu) drawParryWord(ctx, g, k);
-  if (g.projs) for (const a of g.projs) { if (CALL[a.kind]) continue; if (a.kind === 'jar') drawJar(ctx, a, 1, dressed(a.owner).wear); else if (a.kind === 'puck') drawPuck(ctx, a); else if (a.owner.c === 'calavera') drawDart(ctx, a); else if (a.owner.c === 'huangzhong') slingShot(ctx, a); else drawArrow(ctx, a); }
+  if (g.projs) for (const a of g.projs) { if (CALL[a.kind]) continue; skinHands(a.owner); if (a.kind === 'jar') drawJar(ctx, a, 1, dressed(a.owner).wear); else if (a.kind === 'puck') drawPuck(ctx, a); else if (a.owner.c === 'calavera') drawDart(ctx, a); else if (a.owner.c === 'huangzhong') slingShot(ctx, a); else drawArrow(ctx, a); }
+  skinHands(null);
 
   if (g.mode !== 'story' && g.players.length === 2 && g.players[g.me] && !g.trailer && !g.menu) {
     /* duel prompts: break a grab, punish a dazed opponent, execute a beaten one */
@@ -19566,6 +19590,7 @@ function drawWinScreen(c, g) {
     c.fillRect(-900, y0, W + 1800, y1 - y0);
     c.beginPath(); for (const y of [y0, y1]) { c.moveTo(-900, y); c.lineTo(W + 900, y); } c.stroke();
     slab('DRAW', 176, 112);
+    skinNote(c, g, x, 326);
     c.font = `800 40px ${HEAD}`; c.fillStyle = '#f6ecd0';
     c.fillText(`${P[0].wins} – ${P[1].wins}`, x, 254);
   } else {
@@ -19576,6 +19601,7 @@ function drawWinScreen(c, g) {
     c.beginPath(); c.moveTo(ex(-600), -600); c.lineTo(ex(H + 600), H + 600); c.stroke();
     const ch = CHAR[P[mw].c], mine = mw === g.me, V = VICTORY[ch.id];
     const tip = g.first && !mine ? [(myTip(g) || [0, 'Hold away to block.'])[1], firstLine(false)] : mine || g.watch ? null : myTip(g);
+    skinNote(c, g, x, 48);
     if (tip) c.translate(0, -14); /* two lines instead of the winner's one */
     c.font = `800 22px ${HEAD}`; c.fillStyle = mine ? '#e9c04c' : '#e0463a';
     if (!g.watch) spacedText(c, mine ? 'VICTORY' : 'DEFEAT', x - 4, 92, 8); /* it adds half the spacing, which suits centred text */
@@ -19751,7 +19777,7 @@ function navStops(ctx) {
   const list = ctx === 'loading' ? [$('enterBtn')]
     : ctx === 'home' ? all('#homeMenu button')
     : ctx === 'options' ? all(`#${$('home').dataset.sub} button`)
-    : ctx === 'heroes' ? [heroCard(selectedChar), $('colourBtn'), $('movesBtn'), ...all('#heroAction [data-nav]')]
+    : ctx === 'heroes' ? [heroCard(selectedChar), $('colourBtn'), ...all('[data-skin]'), $('movesBtn'), ...all('#heroAction [data-nav]')]
     : ctx === 'saga' ? [...all('#sagaLadder li[data-nav]'), $('sagaFight'), $('sagaReset')]
     : ctx === 'lobby' ? [$('copyBtn'), $('cancelBtn')]
     : ctx === 'sheet' ? [$(SHEETS[topSheet()])]
@@ -19888,7 +19914,7 @@ function menuNav(e) {
   if (!shown(el)) el = null;
   if (dx || dy) document.body.classList.add('nav');
   if (!el) { focusStart(); return true; }
-  const card = el.classList.contains('card'), map = el.classList.contains('map-step'), setting = map || el.id === 'cpuLevel' || el.id === 'foeStep';
+  const card = el.classList.contains('card'), map = el.classList.contains('map-step'), setting = map || el.id === 'cpuLevel' || el.id === 'foeStep' || !!el.dataset.skin;
 
   if (enter) {
     if (card) selectChar(el.dataset.id);
@@ -19905,6 +19931,7 @@ function menuNav(e) {
   else if (dx && el.id === 'dumStep') stepDummy(dx);
   else if (dx && el.dataset.tr) stepTrain(el.dataset.tr, dx);
   else if (dx && map) stepMap(dx);
+  else if (dx && el.dataset.skin) skinStep(el.dataset.skin, dx);
   else if (dx && (el.dataset.opt || el.id === 'colourBtn')) { if (!e.repeat) el.click(); }
   else {
     const stops = navStops(ctx), n = stops.length, i = card ? 0 : stops.indexOf(el);
@@ -20147,7 +20174,8 @@ let wakeLock = null;
 async function enterGame() {
   if (window.godWarm) setTimeout(godWarm, 60);
   const own = game && game.players[game.me];
-  if (own) { own.look = wearing(own.c); own.x1 = game.train || execWon(own.c) ? 0 : 1; } /* training has every execution open */
+  if (own) { own.look = wearing(own.c); skinWear(own, skinMine(own.c)); own.x1 = game.train || execWon(own.c) ? 0 : 1; } /* training has every execution open */
+  if (game) skinMirror(game);
   clearFx();
   acc = 0;
   showScreen('game');
@@ -20209,6 +20237,7 @@ function resetPv(pv, id) {
   pv.p = makePlayer(0, id);
   pv.p.f = 1;
   pv.p.look = pv === homeB ? 0 : wearing(id);
+  skinWear(pv.p, pv === homeB ? 0 : skinMine(id));
   if (CHAR[id].drunk) pv.p.drunk = 60;
   pv.t = 0; pv.step = 0;
   pv.rest = pv === guidePv ? 0 : IDLES[id].len; /* heroes show their idle first; the move sheet starts with the moves */
@@ -20429,6 +20458,7 @@ function buildMenu() {
 
   /* heroes list */
   go('colourBtn', swapColour);
+  skinSetup();
   for (const id of ['movesBtn', 'browseMoves']) go(id, () => showCharGuide(selectedChar));
   go('browseStory', () => { menuMode = 'story'; showScreen('saga'); });
   go('browseCpu', () => { menuMode = 'cpu'; showScreen('heroes'); });
@@ -20621,6 +20651,7 @@ function selectChar(id) {
     stats.append(l, pips);
   }
   syncColour();
+  skinTry.o = skinTry.w = 0; skinSync();
   const n = sagaProgress()[id] | 0, S = SAGA[id];
   $('storyGo').textContent = n >= SAGA_LEN ? 'Chapters' : n ? 'Continue' : 'Begin';
   $('storyProg').textContent = S.title;
@@ -20874,7 +20905,7 @@ function openCard(g, then) {
   $('cardGo').textContent = online ? 'Get ready' : FINE_POINTER ? 'Press any key' : 'Tap to start';
   $('matchCard').classList.remove('hidden');
   resetPv(cardPv, me.c);
-  cardPv.p.look = me.look | 0;
+  cardPv.p.look = me.look | 0; skinWear(cardPv.p, skinCode(me));
 }
 function closeCard(g) {
   const then = g.cardThen;
@@ -21563,7 +21594,7 @@ function sagaMatchEnd(g, mw) {
   const S = g.saga;
   if (S.ended) return;
   S.ended = true; S.hold = true;
-  matchDone();
+  matchDone(); skinPlayed(g, S.hero);
   const D = SAGA[S.hero], f = D.fights[S.i], last = S.i === SAGA_LEN - 1;
   if (mw !== 0) { showSagaResult(g, false, mw); return; }
   S.exec = !execWon(S.hero);
@@ -21605,6 +21636,7 @@ function showSagaResult(g, won, mw) {
   $('resultTitle').textContent = title;
   $('resultSub').textContent = sub;
   $('resultStats').innerHTML = '';
+  $('resultSkin').textContent = g.skin ? g.skin[0] : ''; $('resultSkin').classList.toggle('new', !!g.skin && !!g.skin[1]);
   /* the first time: the hero on the plate tries the second colours on */
   const fresh = won && last && !(colours[S.hero] & 4);
   if (fresh) setColour(S.hero, colours[S.hero] | 5);

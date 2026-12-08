@@ -393,7 +393,7 @@ function startGod(who, late = 0) {
   const got = performance.now(), g = game;
   if (!g || g.god || g.trailer || g.menu || g.mode === 'story' || g.players.length !== 2) return;
   const G = godSetup(), A = g.players[who], o = g.players[1 - who], B = makePlayer(o.idx, o.c);
-  B.look = o.look; B.drunk = o.drunk; B.f = -1; B.x = B.rx = 0; B.y = B.ry = 0;
+  B.look = o.look; B.osk = o.osk; B.wsk = o.wsk; B.drunk = o.drunk; B.f = -1; B.x = B.rx = 0; B.y = B.ry = 0;
   const D = { t: 0, who, B, cue: 0, last: 0, at: [(view.ox + A.rx * view.scale) / view.w, 1 - (view.oy + (A.ry - 78) * view.scale) / view.h] };
   if (!G.bad) godLoad(0, canvas);
   godStick(document.createElement('canvas').getContext('2d'), D, 0, 0, 1, 0); /* drawn now, not in the middle of it */
