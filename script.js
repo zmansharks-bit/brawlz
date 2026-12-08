@@ -4552,6 +4552,298 @@ const GOL_EXEC = [
       ...[52, 58, 64, 72, 78].map(t => [t, () => Sound.tone(300, 220, 0.09, 'triangle', 0.14)]), [82, () => golBonk(460)], [102, () => knock(600)]] },
 ];
 
+/* ---- the Matador's bull ----
+ * Drawn facing forward, x = the middle of its body. B: ph, amp, trot   the gait (cycles of the legs, how much, trot instead of gallop)
+ *   low, up   0 to 1: head down for the charge / thrown up.  paw  0 to 1 through one scrape of the near front hoof, or null
+ *   held      draws whoever hangs on the horns, between the two of them.  blood  red tips */
+const BULL_HIT = { x: 76, t: 90 }; /* where it stands when the horns go in, and when */
+const bullSpin = (x, y, a, ox, oy) => [ox + (x - ox) * Math.cos(a) - (y - oy) * Math.sin(a), oy + (x - ox) * Math.sin(a) + (y - oy) * Math.cos(a)];
+function bullFrame(B) {
+  const w = TAU * B.ph, run = B.amp * (B.trot ? 0 : 1);
+  const pitch = -0.1 * Math.cos(w - 1.1) * run - 0.16 * B.up * (1 - run) + 0.05 * B.low * (1 - B.up), lift = run * (-7 - 8 * Math.cos(w - 5.9)) - (B.trot ? Math.abs(Math.sin(w)) * 3 * B.amp : 0);
+  const nx = 66 + 8 * B.low - 4 * B.up, ny = mix(mix(-106, -70, B.low), -120, B.up), a = mix(mix(0.62, 1.02, B.low), -0.42, B.up) + 0.1 * run * Math.sin(w - 0.6) * (1 - 0.6 * B.up);
+  const n = bullSpin(nx, ny, pitch, 0, -70); n[1] += lift;
+  const hn = (x, y) => { const q = bullSpin(x, y, a + pitch, 0, 0); return [n[0] + q[0], n[1] + q[1]]; };
+  return { pitch, lift, n, a: a + pitch, grip: hn(21, -45) };
+}
+function drawBull(c, x, B) {
+  const F = bullFrame(B), hide = '#2a2224', lit = '#4d4043', far = '#181315', w = TAU * B.ph;
+  c.save(); c.translate(x, 0); c.lineCap = c.lineJoin = 'round';
+  c.fillStyle = 'rgba(31,26,23,0.28)'; c.beginPath(); c.ellipse(4, 4, 104, 12, 0, 0, TAU); c.fill();
+  /* one leg: the foot is on the sand for a third of the cycle and swings through the air for the rest */
+  const leg = (jx, jy, rest, off, back, col, near) => {
+    const st = B.trot ? 0.5 : 0.34, r = B.trot ? 24 : 43, u = ((B.ph + off) % 1 + 1) % 1, k = part01(u, st, 1);
+    let fx0 = (u < st ? mix(r, -r, u / st) : mix(-r, r, ease01(k))) * B.amp + rest, fy = u < st ? 0 : -Math.sin(Math.PI * k) * (B.trot ? 13 : 27) * B.amp;
+    if (near && !back && B.paw != null) { fx0 += B.paw < 0.35 ? mix(-14, 22, ease01(B.paw / 0.35)) : mix(22, -14, (B.paw - 0.35) / 0.65); if (B.paw < 0.45) fy = -Math.sin(Math.PI * B.paw / 0.45) * 17; }
+    const J = bullSpin(jx, jy, F.pitch, 0, -70); J[1] += F.lift;
+    const q = ik(J[0], J[1], jx + fx0, fy - 8, back ? 37 : 34, back ? 39 : 32, back ? 1 : -1);
+    for (const [cl, e] of [[INK, 3.6], [col, 0]]) { strokeLine(c, J[0], J[1], q.ex, q.ey, cl, (back ? 21 : 17) + e); strokeLine(c, q.ex, q.ey, q.hx, q.hy, cl, 9 + e); }
+    const ha = Math.atan2(q.hy - q.ey, q.hx - q.ex) - Math.PI / 2;
+    at(c, q.hx, q.hy, fy < -2 ? ha * 0.8 : 0, () => shape(c, [[-5.5, -1], [5.5, -1], [8, 8], [-6.5, 8]], '#0f0c0d', 1.4));
+  };
+  const O = B.trot ? [0, 0.5, 0.5, 0] : [0, 0.1, 0.5, 0.6];
+  leg(-60, -72, 2, O[0], true, far); leg(44, -62, 4, O[2], false, far);
+  const body = fn => { c.save(); c.translate(0, F.lift - 70); c.rotate(F.pitch); c.translate(0, 70); fn(); c.restore(); };
+  const tail = () => { const s = Math.sin(w + 1) * 12 * B.amp, tx = -108 - 22 * B.amp, ty = mix(-52, -116, B.amp * (B.trot ? 0.3 : 1)) + s; for (const [col, k] of [[INK, 6], [hide, 3.4]]) { c.strokeStyle = col; c.lineWidth = k; c.beginPath(); c.moveTo(-80, -108); c.quadraticCurveTo(-104, -112, tx, ty); c.stroke(); } blob(c, tx - 3, ty + 5, 5, 10, '#0f0c0d', 1.2, B.amp * 1.2); };
+  const [hx, hy] = bullSpin(F.n[0], F.n[1] - F.lift, -F.pitch, 0, -70); /* the head, seen from the body */
+  body(() => {
+    tail();
+    c.beginPath(); c.moveTo(-84, -104); c.bezierCurveTo(-72, -120, -30, -108, -8, -114); c.bezierCurveTo(10, -138, 40, -142, 52, -128); c.quadraticCurveTo(mix(58, hx, 0.5) + 4, mix(-126, hy - 22, 0.5) - 4, hx + 2, hy - 17);
+    c.lineTo(hx + 6, hy + 20); c.quadraticCurveTo(72, mix(-66, hy + 30, 0.3), 64, -56); c.quadraticCurveTo(50, -38, 22, -42); c.quadraticCurveTo(-20, -40, -50, -56); c.quadraticCurveTo(-90, -62, -92, -86); c.quadraticCurveTo(-92, -98, -84, -104); c.closePath();
+    c.fillStyle = hide; c.fill(); c.strokeStyle = INK; c.lineWidth = 3; c.stroke();
+    c.strokeStyle = lit; c.lineWidth = 4; c.beginPath(); c.moveTo(-74, -103); c.bezierCurveTo(-60, -110, -30, -102, -6, -107); c.bezierCurveTo(12, -130, 36, -134, 47, -122); c.stroke();
+    c.lineWidth = 2.6; c.beginPath(); c.moveTo(30, -104); c.quadraticCurveTo(18, -84, 30, -64); c.moveTo(-44, -98); c.quadraticCurveTo(-58, -84, -50, -68); c.moveTo(-18, -54); c.quadraticCurveTo(0, -49, 14, -51); c.stroke();
+    /* the ranch's ribbons */
+    const r = Math.sin(w + 0.4) * 5 * B.amp; for (const [d, col] of [[0, '#d0281e'], [6, '#f2c53c']]) { strokeLine(c, 18, -129, 2 - d - 10 * B.amp, -112 + d - 14 * B.amp + r, INK, 5.4); strokeLine(c, 18, -129, 2 - d - 10 * B.amp, -112 + d - 14 * B.amp + r, col, 3.4); } blob(c, 19, -130, 5.4, 4.6, '#d0281e', 1.5); blob(c, 19, -130, 2, 1.8, '#f2c53c', 0);
+  });
+  leg(-64, -76, 0, O[1], true, hide); leg(40, -64, 0, O[3], false, hide, true);
+  const horn = (dx, dy) => {
+    c.save(); c.translate(dx, dy - 7); c.scale(1.42, 1.42); c.translate(-dx, 7 - dy);
+    c.beginPath(); c.moveTo(dx - 1, dy - 7); c.quadraticCurveTo(dx + 1, dy - 28, dx + 25, dy - 33); c.quadraticCurveTo(dx + 12, dy - 22, dx + 11, dy - 8); c.closePath(); c.fillStyle = '#f2e6c8'; c.fill(); c.strokeStyle = INK; c.lineWidth = 2; c.stroke();
+    shape(c, [[dx + 13, dy - 30], [dx + 25, dy - 33], [dx + 16, dy - 25.5]], B.blood ? BLOOD : '#3a2c26', 1);
+    if (B.blood) strokeLine(c, dx + 9, dy - 22, dx + 13, dy - 27, BLOOD, 4);
+    c.restore();
+  };
+  at(c, F.n[0], F.n[1], F.a, () => {
+    at(c, 1, -3, 0, () => horn(9, -4));
+    /* ear, skull, muzzle */
+    c.beginPath(); c.moveTo(-12, -14); c.quadraticCurveTo(6, -21, 18, -13); c.lineTo(41, -7); c.quadraticCurveTo(51, -2, 49, 8); c.quadraticCurveTo(44, 16, 32, 13); c.quadraticCurveTo(16, 22, -6, 20); c.quadraticCurveTo(-18, 4, -12, -14); c.closePath(); c.fillStyle = hide; c.fill(); c.strokeStyle = INK; c.lineWidth = 2.8; c.stroke();
+    c.beginPath(); c.moveTo(38, -7); c.quadraticCurveTo(51, -3, 49, 8); c.quadraticCurveTo(44, 16, 34, 12); c.quadraticCurveTo(31, 0, 38, -7); c.closePath(); c.fillStyle = '#75605c'; c.fill(); c.lineWidth = 1.6; c.stroke();
+    blob(c, 44, 0, 2.6, 1.9, '#0f0c0d', 0, 0.5); c.strokeStyle = '#e8b62e'; c.lineWidth = 2.2; c.beginPath(); c.arc(49, 5, 4.4, -0.8, 2.4); c.stroke(); strokeLine(c, 36, 9, 43, 10, INK, 1.6);
+    c.strokeStyle = lit; c.lineWidth = 2.4; c.beginPath(); c.moveTo(-4, -13); c.quadraticCurveTo(8, -16, 16, -10); c.stroke();
+    blob(c, 17, -3, 5, 3.9, '#fff6e0', 1.5); blob(c, 18.6, -2.4, 2.1, 2.4, '#b3261e', 0); strokeLine(c, 10, -10, 23, -5, INK, 3.4);
+    blob(c, -10, 1, 11, 5, lit, 1.7, 2.6);
+  });
+  if (B.held) B.held(F.grip[0], F.grip[1]);
+  at(c, F.n[0], F.n[1], F.a, () => { horn(-1, -4); blob(c, 4, -12, 8, 4.6, hide, 0); for (const d of [-3, 2, 7]) strokeLine(c, d, -13, d + 2, -7, lit, 2); });
+  c.restore();
+}
+/* where it is and what it does at t. It comes in from the edge behind him, however far that is */
+function bullAt(s, t) {
+  const L = s.dir > 0 ? -s.org : s.org - W, stop = Math.max(L + 100, -290), H = BULL_HIT, n = t - 106;
+  const x = t < 46 ? mix(L - 130, stop, 1 - (1 - part01(t, 20, 46)) ** 1.5) : t < 73 ? stop : t < H.t ? mix(stop, H.x, part01(t, 73, H.t) ** 1.7) : t < 97 ? H.x + 22 * (1 - (1 - part01(t, 90, 97)) ** 2) : t < 106 ? H.x + 22 : H.x + 22 + (n < 8 ? 23 * n * n / 16 : 92 + 23 * (n - 8));
+  const trot = t < 60;
+  return { x, trot, ph: trot ? (x - stop) / 96 : 0.36 + (t < 100 ? (x - stop) / 250 : (x - stop) / 250), amp: trot ? 1 - part01(t, 42, 46) : t < 91 ? part01(t, 73, 76) : t < 106 ? 0.25 * (1 - part01(t, 91, 98)) : part01(t, 106, 111),
+    low: ease01(part01(t, 48, 56)), up: t < 97 ? 0 : t < 103 ? ease01(part01(t, 96, 102)) * 1.12 : 1, paw: t >= 50 && t < 71 ? (t - 50) / 7 % 1 : null, blood: t >= H.t };
+}
+
+/* ---- the Calavera's dead ----
+ * His ghost's bones, in flesh-and-blood colours: dressed for the Day of the Dead and solid enough to hit with. */
+const DEAD_BONE = '#fff6dc', DEAD_INK = '#3a2416';
+function deadBone(c, x0, y0, x1, y1, w = 3) { for (const [col, q] of [[DEAD_INK, 2.6], [DEAD_BONE, 0]]) { strokeLine(c, x0, y0, x1, y1, col, w + q); c.fillStyle = col; for (const [x, y] of [[x0, y0], [x1, y1]]) { c.beginPath(); c.arc(x, y, (w + q) * 0.78, 0, TAU); c.fill(); } } }
+/* a hand of bones. a: where the fingers point (0 = forward), g: 0 open, 1 closed */
+function deadFingers(c, x, y, a, g, k = 1) {
+  at(c, x, y, a, () => {
+    c.scale(k, k);
+    for (const [i, b] of [[0, -0.75], [1, -0.28], [2, 0.12], [3, 0.5]]) { const n = 7.5 + (i === 1 || i === 2 ? 1.5 : 0), x1 = 3 + Math.cos(b) * n, y1 = Math.sin(b) * n, e = b + g * (i ? 1.9 : 1.3) * (i ? 1 : -1) * -1; deadBone(c, 3, b * 5, x1, y1, 1.7); deadBone(c, x1, y1, x1 + Math.cos(e) * 6, y1 + Math.sin(e) * 6, 1.5); }
+    blob(c, 1.5, 0, 4.6, 4.2, DEAD_BONE, 1.3);
+  });
+}
+/* an arm up out of the sand at bx, the hand at x, y. cuff: what is left of a sleeve */
+function deadArm(c, bx, x, y, a, g, cuff, bend = 1) {
+  const n = Math.hypot(x - bx, y - 6);
+  c.save(); c.beginPath(); c.rect(-400, -400, 1000, 402); c.clip();
+  if (n > 30) { const q = ik(bx, 10, x, y, Math.max(22, n * 0.5), Math.max(24, n * 0.54), bend); deadBone(c, bx, 10, q.ex, q.ey, 3.4); deadBone(c, q.ex, q.ey, x, y, 3.2); if (cuff) strokeLine(c, bx, 8, mix(bx, q.ex, 0.7), mix(8, q.ey, 0.7), DEAD_INK, 10), strokeLine(c, bx, 8, mix(bx, q.ex, 0.66), mix(8, q.ey, 0.66), cuff, 7.4); }
+  else { deadBone(c, bx, 10, x, y, 3.4); if (cuff && y < -14) strokeLine(c, bx, 8, mix(bx, x, 0.5), mix(8, y, 0.5), cuff, 7.4); }
+  deadFingers(c, x, y, a, g, 1.1);
+  c.restore();
+}
+/* torn sand round a hole. k: how big */
+function deadSand(c, x, k, w, front) {
+  if (k <= 0) return;
+  if (!front) { blob(c, x, 1.5, w * k, 5.5 * k, 'rgba(60,38,20,0.62)', 0); return; }
+  for (let i = 0; i < 9; i++) { const u = (i - 4) / 4; blob(c, x + u * w * 1.04 * k, 5 - u * u * 3, (4.4 + i * 5 % 3) * k, (2.4 + i * 7 % 3 * 0.6) * k, i % 2 ? '#c49a62' : '#a97c48', 0.9); }
+}
+/* the family. wear: what they have on, hat, item: what they hit with, k: size */
+const DEAD_KIN = [
+  { wear: 'suit', col: '#26212c', trim: '#e8b62e', hat: 'sombrero', k: 1 },
+  { wear: 'vest', col: '#8e2f2a', trim: '#f2c53c', hat: 'straw', item: 'bone', k: 0.97 },
+  { wear: 'suit', col: '#1f7f7a', trim: '#f4efe2', hat: 'sombrero', item: 'guitar', k: 1.04 },
+  { wear: 'dress', col: '#c43a7a', trim: '#ffd98a', hat: 'lady', item: 'parasol', k: 1 },
+  { wear: 'serape', col: '#f39a1e', trim: '#2a8f8a', hat: 'straw', k: 0.98 },
+  { wear: 'dress', col: '#f4efe2', trim: '#d0281e', hat: 'crown', k: 0.95 },
+  { wear: 'vest', col: '#4a3f7a', trim: '#f39a1e', hat: 'bowler', k: 0.7 },
+  { wear: 'dress', col: '#4d5f8f', trim: '#f4efe2', hat: 'bun', item: 'pan', k: 0.82 },
+];
+function deadHat(c, D) {
+  const ink = DEAD_INK;
+  if (D.hat === 'sombrero' || D.hat === 'straw') {
+    const s = D.hat === 'straw', col = s ? '#e6c676' : D.col, w = s ? 19 : 26;
+    c.beginPath(); c.moveTo(-8, -8); c.quadraticCurveTo(-6, s ? -19 : -27, 1, s ? -20 : -28); c.quadraticCurveTo(8, s ? -19 : -26, 10, -8); c.closePath(); c.fillStyle = col; c.fill(); c.strokeStyle = ink; c.lineWidth = 1.8; c.stroke();
+    c.beginPath(); c.moveTo(-w, s ? -9 : -14); c.quadraticCurveTo(1, 2, w + 2, s ? -9 : -14); c.quadraticCurveTo(1, -14, -w, s ? -9 : -14); c.closePath(); c.fill(); c.stroke();
+    c.strokeStyle = D.trim; c.lineWidth = 2; c.beginPath(); c.moveTo(-8, -11); c.quadraticCurveTo(1, -8, 10, -11); c.stroke(); if (!s) { c.beginPath(); c.moveTo(-w + 3, -12.4); c.quadraticCurveTo(1, 0.6, w - 1, -12.4); c.stroke(); }
+  } else if (D.hat === 'lady') {
+    blob(c, 1, -9, 25, 4.8, '#7a2350', 1.8, -0.08); blob(c, 1, -14, 11, 7, '#7a2350', 1.8); blob(c, -14, -21, 11, 3.4, '#f4efe2', 1.3, 0.7); drawMarigold(c, -3, -12, 5.4); drawMarigold(c, 7, -12, 4.4, '#d83a86', ink);
+  } else if (D.hat === 'crown') flowerCrown(c, MARIGOLD, ink, '#2a1c1a', true);
+  else if (D.hat === 'bowler') { c.beginPath(); c.arc(1, -8, 10.4, Math.PI, 0); c.closePath(); c.fillStyle = '#241c22'; c.fill(); c.strokeStyle = ink; c.lineWidth = 1.6; c.stroke(); strokeLine(c, -13, -8, 15, -8, '#241c22', 4); strokeLine(c, -9, -10.6, 11, -10.6, D.trim, 2); }
+  else { blob(c, -9, -13, 6.4, 5.6, '#d9d4cc', 1.6); c.beginPath(); c.arc(0, 0, 11.6, Math.PI * 1.02, -0.35); c.quadraticCurveTo(0, -8, -11.6, -0.4); c.closePath(); c.fillStyle = '#d9d4cc'; c.fill(); c.strokeStyle = ink; c.lineWidth = 1.5; c.stroke(); drawMarigold(c, -5, -11, 3.6); }
+}
+/* what they hit with, from the hand along the x axis */
+const DEAD_LEN = { bone: 34, guitar: 45, parasol: 46, pan: 33, stub: 22 };
+function deadItem(c, it) {
+  if (it === 'bone') { deadBone(c, -6, 0, 33, 0, 4.4); for (const x of [-7, 34]) for (const y of [-3, 3]) blob(c, x, y, 3.6, 3.4, DEAD_BONE, 1.4); strokeLine(c, -5, 0, 32, 0, DEAD_BONE, 4.4); }
+  else if (it === 'guitar' || it === 'stub') {
+    strokeLine(c, -7, 0, it === 'stub' ? 18 : 30, 0, INK, 6); strokeLine(c, -7, 0, it === 'stub' ? 18 : 30, 0, '#7a4a26', 3.8); shape(c, [[-14, -4], [-6, -3], [-6, 3], [-14, 4]], '#4a2c18', 1.3);
+    if (it === 'stub') { shape(c, [[15, -6], [27, -9], [21, -2], [31, 2], [20, 4], [16, 6]], '#d08a3c', 1.4); for (const y of [-1, 1]) { c.strokeStyle = INK; c.lineWidth = 1; c.beginPath(); c.moveTo(12, y); c.quadraticCurveTo(26, y * 14, 36, y * 9 - 6); c.stroke(); } return; }
+    blob(c, 33, 0, 9, 9, '#d08a3c', 1.7); blob(c, 47, 0, 12, 12.4, '#d08a3c', 1.7); blob(c, 37, 0, 6.6, 7.4, '#d08a3c', 0); blob(c, 37, 0, 3.4, 3.6, INK, 0); strokeLine(c, 49, -4, 49, 4, '#4a2c18', 2.6); strokeLine(c, -4, 0, 49, 0, '#fff0b8', 1);
+  } else if (it === 'parasol') { strokeLine(c, -10, 0, 50, 0, INK, 3.2); shape(c, [[4, -2], [38, -6.5], [44, 0], [38, 6.5], [4, 2]], '#f4efe2', 1.5); strokeLine(c, 10, 0, 42, 0, '#c43a7a', 1.8); strokeLine(c, 37, -6, 37, 6, '#c43a7a', 2.2); }
+  else if (it === 'pan') { strokeLine(c, -6, 0, 18, 0, INK, 6); strokeLine(c, -5, 0, 17, 0, '#6b4630', 3.4); blob(c, 31, 0, 14.5, 12.5, '#26262b', 2); blob(c, 31, 0, 10.6, 9, '#4a4b54', 1.2); c.strokeStyle = '#8d8f9a'; c.lineWidth = 2; c.beginPath(); c.arc(31, 0, 8, 3.4, 4.8); c.stroke(); }
+}
+/* P: m, o hands and lean, cr, ff, fb, ht as everywhere; a: angle of what they hold; it: what that is; hat: 0 to 1 lifted off in the main hand */
+function drawDead(c, D, x, y, f, P) {
+  const ink = DEAD_INK, hip = { x: 0, y: -SK.hip + (P.cr || 0) }, L = P.lean || 0, sh = { x: Math.sin(L) * SK.torso, y: hip.y - Math.cos(L) * SK.torso }, hd = { x: sh.x + Math.sin(L * 1.1 + (P.ht || 0) * 0.6) * 16, y: sh.y - Math.cos(L * 1.1 + (P.ht || 0) * 0.6) * 16 };
+  const M = ik(sh.x, sh.y, sh.x + P.m[0], sh.y + P.m[1], SK.upper, SK.fore, 1), O = ik(sh.x, sh.y, sh.x + P.o[0], sh.y + P.o[1], SK.upper, SK.fore, 1), ff = P.ff || [11, 0], fb = P.fb || [-11, 0], A = ik(hip.x, hip.y, ff[0], ff[1], SK.thigh, SK.shin, -1), B = ik(hip.x, hip.y, fb[0], fb[1], SK.thigh, SK.shin, -1);
+  c.save(); c.translate(x, y); c.scale(f * D.k, D.k); c.lineCap = c.lineJoin = 'round';
+  /* the same warm light as his ghost, only fainter */
+  c.strokeStyle = 'rgba(255,158,32,0.22)'; c.lineWidth = 17; c.beginPath(); c.moveTo(hip.x, hip.y + 8); c.lineTo(sh.x, sh.y); c.lineTo(hd.x, hd.y); c.moveTo(sh.x, sh.y); c.lineTo(M.ex, M.ey); c.lineTo(M.hx, M.hy); c.stroke();
+  const arm = (Q, near) => {
+    deadBone(c, sh.x, sh.y, Q.ex, Q.ey); deadBone(c, Q.ex, Q.ey, Q.hx, Q.hy); blob(c, Q.hx, Q.hy, 3.8, 3.6, DEAD_BONE, 1.4);
+    if (D.wear === 'suit' || D.wear === 'dress') { const q = D.wear === 'suit' ? 0.55 : -0.25, ex = q > 0 ? mix(Q.ex, Q.hx, q) : mix(Q.ex, sh.x, -q), ey = q > 0 ? mix(Q.ey, Q.hy, q) : mix(Q.ey, sh.y, -q); for (const [col, w] of [[ink, 8.4], [D.col, near ? 5.8 : 5.4]]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(sh.x, sh.y + 1); if (q > 0) c.lineTo(Q.ex, Q.ey); c.lineTo(ex, ey); c.stroke(); } blob(c, ex, ey, 3.2, 3.2, D.trim, 1); }
+  };
+  arm(O);
+  for (const [Q, w] of [[B, 0], [A, 1]]) { deadBone(c, hip.x, hip.y, Q.ex, Q.ey); deadBone(c, Q.ex, Q.ey, Q.hx, Q.hy); strokeLine(c, Q.hx - 1, Q.hy - 1, Q.hx + 6, Q.hy - 1, ink, 4.4); if (D.wear === 'suit') { for (const [col, n] of [[ink, 8], [D.col, 5.4]]) { c.strokeStyle = col; c.lineWidth = n; c.beginPath(); c.moveTo(hip.x, hip.y); c.lineTo(Q.ex, Q.ey); c.lineTo(mix(Q.ex, Q.hx, 0.75), mix(Q.ey, Q.hy, 0.75)); c.stroke(); } if (w) { c.strokeStyle = D.trim; c.lineWidth = 1.5; c.setLineDash([1, 4]); c.stroke(); c.setLineDash([]); } } }
+  at(c, sh.x, sh.y, Math.atan2(sh.x - hip.x, hip.y - sh.y), () => {
+    strokeLine(c, 0, 0, 0, 38, ink, 5); strokeLine(c, 0, 0, 0, 38, DEAD_BONE, 2.6);
+    for (const [col, w] of [[ink, 4.4], [DEAD_BONE, 2.2]]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); for (const [ry, rw] of [[5, 8], [11, 8.6], [17, 7.6], [23, 5.6]]) { c.moveTo(-rw, ry + 2.6); c.quadraticCurveTo(0, ry - 4, rw, ry + 2.6); } c.moveTo(-8.4, 31.5); c.quadraticCurveTo(-10, 39, -4.6, 40.6); c.quadraticCurveTo(0, 37, 4.6, 40.6); c.quadraticCurveTo(10, 39, 8.4, 31.5); c.stroke(); }
+    if (D.wear === 'suit' || D.wear === 'vest') { shape(c, [[-10, 0], [-2, -1], [-3, 27], [-11, 26]], D.col, 1.5); shape(c, [[5, -1], [10, 1], [10, 26], [7, 27]], D.col, 1.5); strokeLine(c, -3, 1, -4, 26, D.trim, 1.6); shape(c, [[2, 2], [8, -1], [8, 6], [2, 3], [-4, 6], [-4, -1]], D.trim, 1); strokeLine(c, -8, 34, 8, 34, D.trim, 4); }
+    if (D.wear === 'dress') { shape(c, [[-8, 0], [8, 0], [10, 14], [7, 34], [-7, 34], [-10, 14]], D.col, 1.7); c.strokeStyle = D.trim; c.lineWidth = 2.4; c.beginPath(); c.moveTo(-8, 3); c.quadraticCurveTo(0, 12, 8, 3); c.stroke(); strokeLine(c, -7, 33, 7, 33, D.trim, 3); if (D.hat === 'bun') { shape(c, [[-9, -2], [9, -2], [12, 12], [2, 8], [-13, 16]], '#8a4a6a', 1.5); } }
+    if (D.wear === 'serape') { shape(c, [[-9, -2], [9, -2], [15, 27], [-15, 27]], D.col, 1.7); for (const [q, col] of [[8, D.trim], [14, '#c43a7a'], [20, '#f4efe2']]) strokeLine(c, -10 - q * 0.17, q, 10 + q * 0.17, q, col, 3.2); for (let i = -3; i < 4; i++) strokeLine(c, i * 4.4, 28, i * 4.6, 32, ink, 1.4); }
+  });
+  if (D.wear === 'dress') {
+    /* the skirt swings after the feet */
+    const a = Math.min(ff[0], fb[0]) - 10, b = Math.max(ff[0], fb[0]) + 10; shape(c, [[-7, hip.y - 4], [7, hip.y - 4], [b, -5], [mix(a, b, 0.75), -3], [mix(a, b, 0.5), -5], [mix(a, b, 0.25), -3], [a, -5]], D.col, 1.8);
+    strokeLine(c, a + 2, -12, b - 2, -12, D.trim, 2.8); strokeLine(c, a + 4, -18, b - 4, -18, D.trim, 1.4); if (D.hat === 'bun') shape(c, [[-3, hip.y], [9, hip.y], [12, -22], [0, -20]], '#f4efe2', 1.3);
+  }
+  deadBone(c, sh.x, sh.y, mix(sh.x, hd.x, 0.5), mix(sh.y, hd.y, 0.5), 2.4);
+  at(c, hd.x, hd.y, L * 0.4 + (P.ht || 0), () => {
+    blob(c, 0, 0, SK.headR, SK.headR, DEAD_BONE, 0); c.strokeStyle = ink; c.lineWidth = 2.4; c.stroke(); paintSkull(c, ink, D.hat === 'bun' ? '#7a6fc0' : D.wear === 'dress' && D.col !== '#f4efe2' ? D.col : MARIGOLD);
+    if (D.hat === 'bowler' || D === DEAD_KIN[1]) { c.strokeStyle = '#1c1412'; c.lineWidth = 2.6; c.beginPath(); c.moveTo(-1, 4.4); c.quadraticCurveTo(5, 1.4, 10, 5); c.stroke(); }
+    if (D.hat === 'bun') for (const [ex, r] of [[0.4, 4.6], [8, 3.8]]) { c.strokeStyle = '#e8b62e'; c.lineWidth = 1.2; c.beginPath(); c.arc(ex, -0.8, r, 0, TAU); c.stroke(); }
+    if (!P.hat) deadHat(c, D);
+  });
+  if (P.it) at(c, M.hx, M.hy, P.a || 0, () => deadItem(c, P.it));
+  arm(M, true);
+  if (P.hat) at(c, M.hx - 4, M.hy + 8, 0.5 * P.hat, () => deadHat(c, D));
+  c.restore();
+}
+
+/* the beating: who hits when, and where. They stand round DEAD_X */
+const DEAD_X = 92, DEAD_END = 124;
+const DEAD_POST = [ /* where they stand, which way they look, in front of the loser or behind, from the sand or from the edge, when */
+  [38, 1, 0, 1, 24], [149, -1, 0, 1, 28], [8, 1, 1, 0, 22], [178, -1, 1, 0, 24], [-20, 1, 0, 1, 33], [206, -1, 0, 1, 36], [120, -1, 1, 1, 38], [140, -1, 1, 0, 92],
+];
+const DEAD_BLOWS = [[52, 0, 'hd'], [59, 1, 'hd'], [67, 2, 'hd', 1], [76, 3, 'hd'], [82, 4, 'sh'], [87, 5, 'hd'], [91, 6, 'hip'], [95, 0, 'sh'], [98, 3, 'hd'], [101, 1, 'hd'], [104, 2, 'hd'], [107, 4, 'hd'], [DEAD_END, 7, 'hd', 1]];
+const deadBlow = (i, t) => DEAD_BLOWS.find(b => b[1] === i && t > b[0] - (b[3] ? 10 : 7) && t < b[0] + 7);
+/* one of them at t */
+function drawKin(c, s, i, t, V) {
+  const D = DEAD_KIN[i], [px, f, , fromSand, t0] = DEAD_POST[i], b = i * 1.7, edge = f > 0 ? (s.dir > 0 ? -s.org : s.org - W) - 40 : (s.dir > 0 ? W - s.org : s.org) + 40;
+  if (t < t0 || t >= 170) return;
+  const last = i === 7, way = t >= 112 ? -f * (last ? 0 : [0, 46, 0, 34, 0, 20, 76, 0][i]) * ease01(part01(t, 111, 117)) : 0, off = ease01(part01(t, DEAD_END + 5, DEAD_END + 14));
+  let x = px + way - f * off * (last ? 20 : 12), y = 0, it = D.item;
+  const bob = Math.sin(t * 0.55 + b), g = [17 + bob * 2, 3 + bob * 3], o = [22 - bob * 2, -4 - bob * 3];
+  const P = { m: it ? [10, -6 + bob * 3] : g, o, a: -1.3 + bob * 0.1, lean: 0.08 + bob * 0.03, cr: 3 + Math.abs(bob) * 3, ff: [13, 0], fb: [-13, 0], ht: 0 };
+  const up = part01(t, t0, t0 + 15), land = last ? 112 : t0 + 25;
+  if (fromSand && up < 1) { y = (1 - ease01(up)) * 112; const q = Math.sin(t * 0.8 + b); P.m = [20, -24 + q * 10]; P.o = [-14, -28 - q * 10]; P.lean = 0.12 * q; P.cr = 0; P.ff = [5, 0]; P.fb = [-5, 0]; }
+  else if (!fromSand && t < land) { const X = last ? Math.min(edge, px + 190) : edge, k = part01(t, t0, land); x = mix(X, px, last ? ease01(k) : 1 - (1 - k) ** 1.4); const l = sceneLegs((x - px) * f / D.k * (last ? 1.3 : 0.75)); P.ff = [l[0][0] * 1.25, l[0][1] * 1.4]; P.fb = [l[1][0] * 1.25, l[1][1] * 1.4]; P.lean = last ? 0.16 : 0.34; P.cr = last ? 4 : 2; if (last) P.cr = 5; }
+  const B = deadBlow(i, t);
+  if (B && V) {
+    const big = B[3] ? 10 : 7, w = ease01(part01(t, B[0] - big, B[0] - 2.5)), h = part01(t, B[0] - 2.5, B[0]), r = ease01(part01(t, B[0] + 1.5, B[0] + 7)), T = V[B[2]];
+    if (it === 'guitar' && t >= DEAD_BLOWS[2][0]) it = 'stub';
+    const len = it ? DEAD_LEN[it] * 0.92 : 6, a1 = last ? 0.5 : it ? 0.12 : 0, hop = last ? 34 * Math.sin(Math.PI * part01(t, B[0] - 9, B[0] + 5)) : 0;
+    P.lean = mix(mix(P.lean, -0.24, w), 0.36, h) * (1 - r) + P.lean * r; P.cr = mix(P.cr, last ? 0 : 7, h * (1 - r)); y -= hop;
+    const shx = Math.sin(P.lean) * SK.torso, shy = -SK.hip + P.cr - Math.cos(P.lean) * SK.torso, ty = (T.y + (B[2] === 'hd' ? (last ? -8 : 0) : 10) - y) / D.k, tx = (T.x - x) * f / D.k - (B[2] === 'hd' ? 8 : 4);
+    const hy = ty - Math.sin(a1) * len - shy, reach = Math.sqrt(Math.max(60, 42 * 42 - hy * hy)), hx = tx - Math.cos(a1) * len - shx, step = hx - reach * 0.94;
+    /* one step in if the arm is too short, and back again */
+    const go = mix(ease01(w) * 0.6, 1, h) * (1 - r), H = [reach * 0.94, hy], W0 = it ? [-12, -30] : [-12, 6];
+    x += step * go * f * D.k; P.m = [mix(mix(P.m[0], W0[0], w), H[0], h), mix(mix(P.m[1], W0[1], w), H[1], h)].map((v, n) => mix(v, (it ? [10, -6] : g)[n], r));
+    P.a = mix(mix(-1.3, -2.7, w), a1, h * h); P.a = mix(P.a, -1.3, r); if (!it) P.o = [mix(22, 10, h), 8 * h]; if (hop > 2) { P.ff = [10, 10]; P.fb = [-12, 4]; }
+    if (Math.abs(step) > 8) { P.ff = [13 + 8 * h * (1 - r), -8 * Math.sin(Math.PI * w) * (1 - h)]; P.fb = [-15, 0]; }
+  } else if (it === 'guitar' && t >= DEAD_BLOWS[2][0]) it = 'stub';
+  if (t > 111 && t < DEAD_END - 2 && !last) { P.m = it ? [12, 14] : [8, 30]; P.a = 0.9; P.o = [-6, 32]; P.lean = 0; P.cr = 0; P.ht = i === 6 ? -0.2 : 0.06; } /* quiet. Grandmother is here */
+  if (t >= DEAD_END + 7) {
+    /* dust off the hands, tip the hat, and home */
+    const q = Math.sin(t * 1.15 + b) * 6, k = part01(t, DEAD_END + 7, DEAD_END + 11), tip = ease01(Math.min(part01(t, 146, 150), 1 - part01(t, 157, 160)));
+    if (last || (it && i !== 3)) { P.m = [12, 12]; P.a = 1.1; P.o = [8, 20]; } else { it = i === 3 ? null : it; P.m = [mix(P.m[0], 25, k), mix(P.m[1], 12 + q, k)]; P.o = [mix(P.o[0], 24, k), mix(P.o[1], 14 - q, k)]; }
+    P.lean = 0.04; P.cr = 0;
+    if (tip > 0) { if (D.hat === 'crown' || D.hat === 'bun' || D.hat === 'lady' || it) { P.lean = 0.5 * tip; P.ht = 0.3 * tip; } else { P.m = [mix(24, 10, tip), mix(12, -36, tip)]; if (tip > 0.8) P.hat = 1; P.lean = 0.2 * tip; } }
+    y += 124 * part01(t, 158 + i * 0.5, 168 + i * 0.2) ** 1.5;
+  }
+  P.it = it;
+  const hole = fromSand && t < t0 + 24 ? Math.min(part01(t, t0 - 3, t0 + 2), 1 - part01(t, t0 + 16, t0 + 24)) : t > 156 ? Math.min(part01(t, 156, 160), 1 - part01(t, 168, 170)) : 0;
+  if (!hole) blob(c, x, 3, 20 * D.k, 4, 'rgba(31,26,23,0.2)', 0);
+  deadSand(c, x, hole, 24 * D.k);
+  c.save(); if (y > 0.5) { c.beginPath(); c.rect(x - 120, -300, 240, 303); c.clip(); } drawDead(c, D, x, y, f, P); c.restore();
+  deadSand(c, x, hole, 24 * D.k, true);
+}
+/* what the beating does to a face: n blows so far */
+function deadBruises(c, s, x, y, a, f, n, z) {
+  at(c, x, y, a, () => {
+    c.scale(f * z, z);
+    if (n > 1) blob(c, 4, -2, 5, 4.4, 'rgba(98,52,128,0.85)', 0);
+    if (n > 3) strokeLine(c, 5, 6, 7, 12, BLOOD, 3);
+    for (const [k, lx, ly, r, ro] of [[2, -6, -13, 5, -0.3], [5, 8, -13, 4.2, 0.5], [7, -12, -3, 4.2, -1.3], [9, 1, -17, 5.4, 0], [11, 10, 9, 3.8, 2]]) if (n >= k) { blob(c, lx, ly, r * 0.86, r * 1.1, '#e8776c', 1.5, ro); blob(c, lx - 1, ly - r * 0.4, r * 0.3, r * 0.28, '#ffc2b4', 0); }
+    if (n > 6) { for (const q of [-0.7, 0.8]) at(c, -5, -14, q, () => strokeLine(c, -5, 0, 5, 0, '#f3dfb4', 3)); blob(c, 2, 5, 3, 2, '#2a0f0a', 0); }
+  });
+}
+/* and what is left when they are done: flat, lumpy and still in its own clothes */
+function deadPulp(c, s, x, n) {
+  const q = s.q, ch = CHAR[q.c], col = q.body || ch.body, w = 1 + 0.24 * Math.exp(-n * 0.35) * Math.cos(n * 1.5), h = 1 / w;
+  c.save(); c.translate(x, 2); c.scale(w, h); c.lineCap = c.lineJoin = 'round';
+  blob(c, 2, 0, 62, 6.4, BLOOD, 0); blob(c, 30, 2, 24, 3, BLOOD_DARK, 0); blob(c, -64, 1, 8, 2, BLOOD, 0); blob(c, 72, 1, 6, 1.8, BLOOD, 0);
+  /* arms and legs, every one bent where it should not be */
+  for (const pts of [[[26, -5], [40, -17], [50, -5], [64, -11], [67, -3]], [[24, -4], [44, -3], [54, -12], [60, -1]], [[-18, -8], [-26, -24], [-13, -27], [-19, -37]], [[-8, -5], [4, -18], [14, -10], [22, -20]]]) for (const [cl, lw] of [[INK, 5.4]]) { c.strokeStyle = cl; c.lineWidth = lw; c.beginPath(); pts.forEach(p => c.lineTo(p[0], p[1])); c.stroke(); const e = pts[pts.length - 1]; blob(c, e[0], e[1], 4, 3.4, INK, 0); }
+  c.beginPath(); c.moveTo(-30, 0); c.bezierCurveTo(-34, -15, -20, -18, -12, -12); c.bezierCurveTo(-6, -23, 8, -20, 8, -12); c.bezierCurveTo(16, -19, 29, -15, 28, -8); c.bezierCurveTo(38, -8, 38, 2, 30, 2); c.quadraticCurveTo(0, 5, -30, 0); c.closePath();
+  c.fillStyle = col; c.fill(); c.strokeStyle = INK; c.lineWidth = 2.4; c.stroke();
+  c.strokeStyle = ch.accent || '#d9ae3c'; c.lineWidth = 3.4; c.beginPath(); c.moveTo(10, -10); c.quadraticCurveTo(15, -4, 12, 1); c.stroke();
+  for (const [lx, ly, r] of [[-19, -13, 5], [1, -17, 6], [20, -13, 5]]) { blob(c, lx, ly, r, r * 0.8, '#e8776c', 1.5); blob(c, lx - 1.4, ly - 1.6, r * 0.32, r * 0.24, '#ffc2b4', 0); }
+  for (const a of [-0.6, 0.7]) at(c, -6, -7, a, () => strokeLine(c, -5, 0, 5, 0, '#f3dfb4', 3));
+  c.restore();
+  const z = sizeOf(q), hy = -9.5 * h;
+  drawPiece(c, s, 'head', x - 42 * w, hy, -1.25, { f: -1, kx: 0.84 * h, ky: 1.16 * w });
+  deadBruises(c, s, x - 42 * w, hy, -0.5, -1, 12, z * 0.86);
+}
+
+/* ---- pulled under ---- the loser is a prop from the first hand on, so the sand can close over them */
+const PULL_X = 84, PULL = { arm: 66, tear: 90, end: 164 };
+/* an off arm that is not there any more: folded up behind the back, where the body hides it */
+const pullTuck = l => [Math.cos(l) * 0.01, Math.sin(l) * 0.01];
+/* t, sideways, how deep, tilt, then main hand, off hand, lean, crouch, feet, head as in LOSER */
+const PULL_A = [
+  [22, 0, 0, 0, 12, 33, -12, 35, -0.05, 2, 11, 0, -11, 0, 0.35], [28, 0, 0, 0, 14, 26, 6, 30, 0.2, 3, 11, 0, -11, 0, 0.45], [32, 0, 0, 0, 18, 10, -14, 16, -0.12, 5, 11, 0, -11, 0, 0.5],
+  [37, 0, 0, 0, 26, -18, -26, -12, -0.34, 7, 11, 0, -11, -1, -0.2], [42, 0, 1, 0, 30, 14, 4, 24, 0.34, 8, 11, 0, -11, 0, 0.4], [47, 0, 2, 0, 24, -24, -24, -20, -0.36, 5, 11, 0, -11, 0, -0.25], [52, 0, 3, 0, 32, 6, -24, 20, 0.16, 7, 11, 0, -11, 0, 0.1],
+  [57, 0, 5, 0, 34, -14, -28, 33, -0.3, 8, 11, 0, -11, 0, -0.1], [61, 0, 6, 0, 36, -6, -26, 35, -0.02, 10, 11, 0, -11, 0, 0.2], [65, 0, 7, 0, 30, -26, -30, 32, -0.42, 8, 11, 0, -11, 0, -0.4]];
+const PULL_B = [
+  [66, 0, 7, 0, 30, -26, 0, 0, 0.3, 8, 11, 0, -11, 0, 0.3], [70, 0, 9, 0, 20, -34, 0, 0, 0.2, 8, 11, 0, -11, 0, -0.3], [75, 0, 18, 0, -8, 12, 0, 0, 0.12, 8, 11, 0, -11, 0, 0.5], [80, 0, 24, 0, 34, -22, 0, 0, -0.2, 6, 11, 0, -11, 0, -0.35], [84, 0, 30, 0, 38, 12, 0, 0, 0.24, 4, 11, 0, -11, 0, 0.2], [90, 0, 33, 0, 26, -35, 0, 0, -0.24, 0, 11, 0, -11, 0, -0.5]];
+/* the top half: t, place of the cut, height, tilt, main hand, lean, head */
+const PULL_C = [
+  [90, 0, -31, 0, 26, -35, -0.2, -0.5], [94, -7, -52, -0.45, 24, -34, 0, -0.4], [100, -24, -7, -1.5, 9, -38, 0, -0.5], [103, -24, -7, -1.5, 8, -42, 0, -0.6],
+  [108, -34, -9, -1.44, 7, -20, 0, -0.45], [111, -34, -7, -1.5, 8, -42, 0, -0.6], [116, -44, -9, -1.44, 7, -20, 0, -0.45], [119, -44, -7, -1.5, 8, -42, 0, -0.6], [124, -44, -7, -1.5, 8, -42, 0, -0.65],
+  [128, -34, -7, -1.5, 9, -43, 0, -0.65], [131, -32, -7, -1.5, 9, -43, 0, -0.6], [139, 2, -6, -1.42, 9, -43, 0, -0.65], [146, 0, 4, -0.3, 34, -26, 0, -0.2], [150, 0, 6, -0.1, 26, -35, 0, -0.3], [154, 0, 27, 0, 14, -41, 0, -0.1], [160, 0, 29, 0, 12, -42, 0, 0], [164, 0, 88, 0, 4, -43, 0, 0]];
+/* the arm that came off, hanging from the hand that has it */
+function pullLimb(c, s, x, y, a) {
+  const q = s.q, ch = dressed(q), S = { x: 0, y: 0 }, E = { x: 20, y: 7 }, H = { x: 41, y: 1 };
+  at(c, x, y, a, () => {
+    c.scale(sizeOf(q), sizeOf(q)); limb(c, S, E, H, INK, 4.8);
+    if (OFF_GEAR[ch.id]) drawSleeve(c, ch, S, E, H, INK); if (ch.id === 'huangzhong') davidSleeve(c, ch, S, E, INK);
+    blob(c, H.x, H.y, ch.id === 'enforcer' ? 4.4 : 3.2, ch.id === 'enforcer' ? 4.4 : 3.2, ch.id === 'enforcer' ? ch.wear.glove : INK, 0); stump(c, -1, 0, -1.57, 4.4);
+  });
+}
+
+/* ---- through the door ---- five clean slices of somebody who has not noticed yet. Cut heights on a standing body, from the top */
+const DOOR_CUTS = [-150, -93, -72, -47, -21, 6], DOOR_MID = [-110, -82, -59, -33, -8];
+const doorRun = (d, lean = 0.4) => { const l = sceneLegs(d * 0.62); return [26, 4 + Math.sin(d * 0.07) * 8, -14 - Math.sin(d * 0.07) * 8, 22, lean, 3, l[0][0] * 1.5, l[0][1] * 2, l[1][0] * 1.5, l[1][1] * 2, 0]; };
+/* slice i of the loser in pose P (looking back, f = -1), its middle at x, y */
+function doorSlice(c, s, i, x, y, rot, P) {
+  const z = sizeOf(s.q), a = DOOR_CUTS[i] * z, b = DOOR_CUTS[i + 1] * z, m = DOOR_MID[i] * z, hy = -SK.hip + P[5], sx = v => -Math.sin(P[4]) * clamp((hy - v) / Math.cos(P[4]), 0, 44);
+  /* red where a cut goes through the body or through both legs */
+  const ends = v => { if (v < hy) return [[sx(v), 6.4]]; return [[P[6], P[7]], [P[8], P[9]]].map(f => { const q = ik(0, hy, f[0], f[1], SK.thigh, SK.shin, -1), k = v < q.ey; return [-(k ? mix(0, q.ex, part01(v, hy, q.ey)) : mix(q.ex, q.hx, part01(v, q.ey, q.hy))), 4.4]; }); };
+  at(c, x, y, rot, () => {
+    if (i < 4) for (const [ex, r] of ends(DOOR_CUTS[i + 1])) blob(c, ex * z, b - m, r * z, 2.6, BLOOD_DARK, 1.2);
+    c.save(); c.beginPath(); c.rect(-120, a - m, 240, b - a); c.clip(); drawPiece(c, s, 'all', 0, -m, 0, { pose: P }); c.restore();
+    if (i) for (const [ex, r] of ends(DOOR_CUTS[i])) { blob(c, ex * z, a - m, r * z, 2.8, BLOOD, 1.3); blob(c, ex * z, a - m - 0.2, r * 0.36 * z, 1.1, '#f3ead2', 0); }
+  });
+}
+
 const EXEC = {
   liubei: [
     /* gone in a puff of smoke; three strokes of ink; he kneels behind them and they fall on the click of the scabbard */
@@ -5020,92 +5312,193 @@ const EXEC = {
   ],
 
   matador: [
-    /* throws the cape over them like a dust sheet, takes his bows, whips it away: asleep on their feet */
-    { name: 'Curtain Call', len: 126, ext: 120, veil: [12, 94], cape: [18, 88], away: [0, 0],
-      m: [[8, -14, 18, 2.2], [32, -14, 18, 2.2], [44, 12, 6, 2.0], [52, 12, 6, 2.0], [58, -20, 10, 2.4], [80, -16, 16, 2.3], [116, -12, 18, 2.2]],
-      o: [[8, -20, -14, -2.6], [16, 40, -20, 0], [24, 24, 10, 0], [34, 30, -8, 0], [44, 14, 22, 0], [56, -24, 4, 0], [68, 10, -40, 0], [80, 38, -14, 0], [86, 38, -10, 0], [92, -26, -18, -2.8], [104, 24, 8, 0.1]],
-      lean: [[8, -0.16], [16, 0.22], [30, 0], [40, 0.46], [50, 0.46], [58, -0.08], [68, -0.14], [80, 0.1], [92, -0.22], [106, 0]], ht: [[0, 0], [60, 0], [68, -0.3], [76, -0.3], [84, 0], [126, 0]],
-      turn: [[52, -1], [64, 1]],
-      v: [STAND, [12, 50, 4, 0, 4], [18, 56, 4, 0, 4], [40, 56, 4, 0.05, 4], [60, 56, 4, -0.05, 4], [80, 56, 4, 0.05, 4], [92, 56, 4, 0, 4]],
-      tag: [[6, 'look'], [26, 'stand', 10], [60, 'trudge', 16]],
-      hits: [], end: [92, 2, -1, 'soft', 60],
-      draw(c, s, over) { if (over && s.t > 92 && s.t < 112) napMarks(c, 60, -100, s.t - 90, s.dir); },
-      cue: [[12, whoosh], [40, () => Crowd.cheer(0.3)], [56, () => Crowd.cheer(0.4)], [70, () => Crowd.cheer(0.5)], [90, whoosh]] },
-    /* holds the cape like an open door: through it, back again, and the third time he leaves one foot out */
-    { name: 'Right This Way', len: 128, ext: 130, bk: -90,
-      m: [[10, -12, 20, 2.2], [88, -12, 20, 2.2], [100, 10, -4, 1.9], [118, -10, 20, 2.2]],
-      o: [[10, 40, -8, 0.05], [86, 40, -8, 0.05], [98, 20, 12, 0.1]],
-      lean: [[10, -0.1], [84, -0.12], [98, 0.34], [112, 0.3], [122, 0]], cr: [[0, 0], [10, -3], [84, -3], [96, 0]],
-      ff: [[0, 8, 0], [70, 8, 0], [78, 34, -5], [94, 34, -5], [104, 8, 0]], fb: [[0, -8, 0], [104, -6, 0]],
-      turn: [[40, -1], [64, 1]],
-      v: [STAND, [16, 64, 4, 0, 4], [38, -66, 4, 0, 4], [44, -66, 4, 0, 4], [64, 74, 4, 0, 4], [70, 74, 4, 0, 4], [88, 30, 4, 0, 4], [92, 18, 6, 0.5, 4]], vw: [16, 88],
-      vf: [[40, -1], [66, 1]], tag: [[6, 'stand'], [16, 'grope', 8], [70, 'faint', 10], [88, 'fling', 3]],
-      hits: [], end: [92, -5, -3, 'dust', 14],
-      cue: [[22, whoosh], [52, whoosh], [89, () => knock(240)]] },
+    /* steps aside, shakes the cape, and lets a real bull past him. They are standing right behind it */
+    { name: 'Wrong Cape', len: 178, ext: 235, bk: -290, gone: 1, laid: [214, -3], cut: [[90, 'none']],
+      m: [[6, 30, 2, 1.2], [12, 38, 4, 1.2], [20, -14, 18, 2.2], [78, -14, 18, 2.2], [88, -18, 12, 2.4], [104, -12, 20, 2.2], [140, -12, 20, 2.2], [148, -20, 10, 2.5], [162, -20, 10, 2.5], [172, -12, 18, 2.2]],
+      o: [[6, 36, -2, 0], [11, 42, 2, 0], [20, 14, 20, 0.3], [27, 34, -10, -0.1], [46, 36, -6, 0], ...[50, 56, 62, 68].flatMap(t => [[t, 42, -12, -0.14], [t + 3, 33, 0, 0.14]]), [76, 40, -4, 0], [82, 40, -6, 0], [85, 30, -28, -0.7], [87, 2, -43, -1.5], [89, 24, -35, -1.0], [95, 38, -14, -0.2], [106, 26, 12, 0.3], [136, 24, 14, 0.3], [146, 32, -20, -0.5], [152, 12, 24, 0.5], [164, 12, 24, 0.5], [172, 24, 8, 0.1]],
+      lean: [[6, 0.1], [12, 0.34], [20, 0], [30, -0.1], [72, -0.12], [82, -0.2], [88, -0.3], [96, -0.12], [110, -0.04], [138, -0.06], [146, -0.12], [153, 0.62], [163, 0.62], [172, 0]],
+      ht: [[0, 0], [28, 0], [34, 0.12], [80, 0.12], [90, -0.1], [106, -0.12], [138, 0], [152, 0.25], [163, 0.25], [172, 0]],
+      ff: [[0, 14, 0], [20, 8, 0], [140, 8, 0], [147, 16, 0], [164, 16, 0], [178, 10, 0]], fb: [[0, -14, 0], [20, -5, 0], [140, -5, 0], [178, -10, 0]], cr: [[0, 0], [24, -3], [140, -3], [152, 2], [178, 0]],
+      turn: [[18, -1], [88, 1]],
+      v: [STAND, [9, 44, 4, 0, 4], [14, 66, 4, 0.06, 4], [32, 192, 4, 0, 4], [42, 192, 4, 0.05, 4], [54, 192, 4, -0.05, 4], [64, 192, 4, 0.03, 4], [88, 192, 4, 0, 4], [90, 192, 4, 0, 4], [91, 192, 640, 0, 4]], vw: [13, 32],
+      tag: [[9, 'reel', 3], [24, 'dizzy', 8], [73, 'stand', 4], [79, 'look', 4], [85, 'fling', 3]],
+      hits: [[10, 0, 'tap', 0, 84], [90, 0, 'stab', 1, 66]], end: [139, 0, 0, 'soft', 8],
+      draw(c, s, over) {
+        const t = s.t, B = bullAt(s, t);
+        if (!over) {
+          if (t >= 90) pool(c, 194, ease01(part01(t, 91, 112)), 30);
+          /* a trail of drops behind it */
+          if (t > 104) for (let i = 0; i < 30; i++) { const x = 232 + i * 27 + i * 11 % 9; if (x < B.x + 40) blob(c, x, 1 + i * 7 % 6, 2.4 + i * 5 % 4, 1.2 + i % 2 * 0.6, i % 3 ? BLOOD : BLOOD_DARK, 0); }
+          if (t < 20 || t >= 150) return;
+          /* dust where the hooves were */
+          if (t > 73) for (let j = 1; j < 8; j++) { const q = Math.floor(t / 2) * 2 - j * 2; if (q > 73 && (q < 91 || q > 105)) { const b = bullAt(s, q); puffs(c, b.x - 66 + (q % 4) * 22, -5, (t - q) / 17, 15, '196,160,112'); } }
+          if (B.paw != null && B.paw > 0.35) puffs(c, B.x + 26, -4, (B.paw - 0.33) / 0.68, 13, '196,160,112');
+          const z = sizeOf(s.q), k = ease01(part01(t, 96, 102)), wob = t > 106 ? Math.sin(TAU * B.ph) : 0, kick = t > 90 && t < 122 ? Math.sin(t * 1.3) * 7 * part01(122, 122 - 16, 122) * (1 - part01(t, 108, 122)) : 0;
+          if (t >= 90) B.held = (x, y) => {
+            /* folded over the horns, then face down across them */
+            const P = [mix(38, 24, k) + kick, mix(14, -26, k) + wob * 5, mix(34, 14, k) - kick, mix(24, -34, k) - wob * 5, mix(1.05, 0.34, k) + wob * 0.08, 0, mix(30, 22, k) + wob * 6, mix(-14, -6, k) + kick, mix(24, 12, k) + wob * 8, mix(-7, -1, k) - kick, 0.35], r = mix(0, -1.5, k) + wob * 0.07;
+            const bx = -7 * z, by = -62 * z, cs = Math.cos(r), sn = Math.sin(r);
+            drawPiece(c, s, 'all', x - (bx * cs - by * sn), y - (bx * sn + by * cs), r, { pose: P });
+            blob(c, x, y + 2, 5, 4, BLOOD, 0);
+          };
+          drawBull(c, B.x, B);
+          if (t >= 90) { spurt(c, 202, -68, 0.9, t - 90, 1.1, 20); spurt(c, 206, -158, 0.2, t - 100, 0.8, 12); }
+          for (const a of [55, 69]) { const f = bullFrame(B); puffs(c, B.x + f.n[0] + 34 + (t - a) * 2, f.n[1] + 42, (t - a) / 9, 9, '250,246,236'); }
+          return;
+        }
+        const h = s.v('hd');
+        if (t >= 22 && t < 40) sceneText(c, s, 'HEY, TORO!', -26, -160, 24, '#b3261e', Math.min((t - 21) / 3, (40 - t) / 4));
+        if (t >= 78 && t < 90) sceneText(c, s, '!', h.x, h.y - 32, 34, '#b3261e', (t - 77) / 2);
+        if (t >= 86 && t < 100) sceneText(c, s, 'OLE!', -10, -176, 34 * (0.75 + 0.25 * part01(t, 86, 89)), '#b3261e', (100 - t) / 4);
+      },
+      cue: [[12, whoosh], [22, () => Sound.tone(620, 980, 0.2, 'sine', 0.2)], ...[26, 31, 36, 41, 45].map(t => [t, () => Sound.tone(84, 44, 0.12, 'sine', 0.4)]), ...[52, 59, 66].map(t => [t, () => Sound.noise(0.2, 700, 240, 0.8, 0.4)]), ...[55, 69].map(t => [t, () => { Sound.noise(0.26, 900, 300, 0.7, 0.4); Sound.tone(110, 70, 0.3, 'sawtooth', 0.12); }]), ...[51, 63].map(t => [t, () => Sound.swing(false)]),
+        ...[74, 76, 79, 81, 83, 85, 87, 89].map(t => [t, () => { Sound.tone(96, 40, 0.1, 'sine', 0.6); fx.shake = Math.max(fx.shake, 4); }]), [84, whoosh], [86, () => Crowd.cheer(0.7)],
+        [91, s => { Sound.tone(130, 60, 0.5, 'sawtooth', 0.24); sand(s, 192, 14); }], [97, whoosh], [101, () => Sound.tone(210, 90, 0.6, 'sawtooth', 0.2)], ...[107, 110, 113, 115, 118, 120, 123, 125, 128, 130, 133, 136].map((t, i) => [t, () => { Sound.tone(96, 40, 0.1, 'sine', 0.6 - i * 0.04); fx.shake = Math.max(fx.shake, 5 - i * 0.3); }]), [146, whoosh], [153, () => Crowd.cheer(1)]] },
+    /* holds the cape open like a door. They go in whole */
+    { name: 'The Door', len: 146, ext: 225, bk: -245, gone: 1, laid: [176, -3], cut: [[61, 'none']],
+      m: [[6, 30, 2, 1.2], [12, 38, 4, 1.2], [20, -14, 18, 2.2], [28, 26, 16, 0.5], [40, 26, 16, 0.5], [47, -14, 20, 2.2], [72, -14, 20, 2.2], [84, -14, 18, 2.2], [92, 10, -14, -1.2], [104, 10, -14, -1.2], [116, -12, 20, 2.2]],
+      o: [[6, 36, -2, 0], [11, 42, 2, 0], [20, 14, 20, 0.3], [27, 34, -22, -0.06], [76, 34, -22, -0.06], [83, 20, 8, 0.4], [104, 18, 12, 0.5], [120, 18, 12, 0.5], [124, 34, -18, -0.4], [128, 16, 18, 0.5]],
+      lean: [[6, 0.1], [12, 0.34], [20, 0], [28, 0.2], [40, 0.2], [48, -0.12], [76, -0.12], [86, 0.02], [106, -0.06], [122, -0.1], [128, 0.06], [140, 0]],
+      ht: [[0, 0], [28, 0.12], [42, 0.12], [50, -0.06], [84, 0], [96, 0.16], [112, 0.1], [130, 0], [146, 0]],
+      ff: [[0, 14, 0], [20, 8, 0], [146, 10, 0]], fb: [[0, -14, 0], [20, -7, 0], [146, -8, 0]], turn: [[80, -1], [121, 1]],
+      v: [STAND, [9, 44, 4, 0, 4], [14, 66, 4, 0.06, 4], [30, 200, 4, 0, 4], [47, 200, 4, 0, 4], [61, 48, 4, 0, 4], [62, 48, 640, 0, 4]], vw: [13, 30],
+      tag: [[9, 'reel', 3], [24, 'dizzy', 6], [34, 'stand', 4], [41, 'fling', 3], [46, 'grope', 4]], shake: [32, 40],
+      hits: [[10, 0, 'tap', 0, 84]], end: [106, 0, 0, 'soft', 6],
+      draw(c, s, over) {
+        const t = s.t, z = sizeOf(s.q), run = part01(t, 61, 84), x = mix(48, -152, 1 - (1 - run) ** 1.35), d = 200 - x, P = t < 84 ? doorRun(d, mix(0.4, 0.16, run)) : null;
+        if (!over) {
+          const stop = doorRun(352, 0.16), K = ease01(part01(t, 84, 88)), Q = P || [mix(stop[0], 10, K), mix(stop[1], 34, K), mix(stop[2], -10, K), mix(stop[3], 34, K), mix(0.16, 0, K), 3, mix(stop[6], 9, K), stop[7] * (1 - K), mix(stop[8], -9, K), stop[9] * (1 - K), 0];
+          pool(c, -152, ease01(part01(t, 94, 118)), 50);
+          if (t > 64) for (let i = 0; i < 16; i++) { const q = 8 - i * 9 - i * 7 % 5; if (q > x + 8) blob(c, q, 1 + i * 5 % 6, 2 + i * 5 % 4, 1.1, i % 3 ? BLOOD : BLOOD_DARK, 0); }
+          if (t < 61) return;
+          if (t < 106) blob(c, x, 3, 28, 5, 'rgba(31,26,23,0.2)', 0);
+          if (t < 84) for (let i = 1; i < 5; i++) { const q = Math.floor(t / 3) * 3 - i * 3; if (q > 61) puffs(c, mix(48, -152, 1 - (1 - part01(q, 61, 84)) ** 1.35) + 10, -3, (t - q) / 14, 8, '196,160,112'); }
+          /* each slice runs a little behind the one under it, and they come further apart with every step */
+          const gap = ease01(part01(t, 62, 82)), drop = [108, 102, 99, 96, 999], wob = t >= 84 ? Math.sin((t - 84) * 0.75) * (1 + part01(t, 86, 98) * 3) : 0;
+          for (let i = 4; i >= 0; i--) {
+            const up = 4 - i, bx = x + (t < 84 ? gap * up * 5 + Math.sin(t * 0.8 + up * 1.2) * 2.2 * gap : mix(up * 5, [3, -5, 5, -3, 0][i], K)) + wob * up * 0.8, by = DOOR_MID[i] * z - up * gap * 4.5 - Math.abs(Math.sin(t * 0.8 + up)) * 1.5 * gap * (t < 84 ? up : 0);
+            if (t < drop[i]) { doorSlice(c, s, i, bx, by, 0, Q); continue; }
+            const n = (t - drop[i]) * 1.5, q = tossed(bx, by, [0.5, -3.6, 4, -4.6][i], [-2.5, -2, -2, -1.5][i], n, [8, 8, 8, 9][i]), r = q[2] * [0, -0.13, 0.15, -0.2][i];
+            /* the head bounces once */
+            const b = i ? 0 : Math.max(0, n - q[2]), hop = b > 0 && b < 9 ? Math.sin(b / 9 * Math.PI) * 15 : 0;
+            doorSlice(c, s, i, q[0] + (i ? 0 : Math.min(b, 14) * 1.8), q[1] - hop, i ? clamp(r, -1.57, 1.57) : Math.min(b, 14) * 0.1, Q);
+          }
+          for (const [i, a, v] of [[0, 64, 0.7], [1, 71, 0.4], [2, 79, 0.8]]) spurt(c, 48 - i * 60, (-92 + i * 24) * z, v, t - a, 0.5, 8);
+          for (let i = 0; i < 4; i++) spurt(c, -152, (DOOR_CUTS[i + 1] - 8) * z, [0.2, -0.8, 0.8, 0][i], (t - [104, 101, 98, 95][i]) * 1.3, 0.8, 13);
+          return;
+        }
+        if (t >= 24 && t < 42) sceneText(c, s, 'AFTER YOU', 6, -164, 24, INK, Math.min((t - 23) / 3, (42 - t) / 4));
+        /* the cloth does not move. Something behind it does */
+        for (let i = 0; i < 4; i++) { const n = t - 58 - i * 1.4; if (n >= 0 && n < 5) { const y = -106 + i * 22, k = part01(n, 0, 1.5), a = 1 - part01(n, 2, 5); c.save(); c.globalAlpha *= a; shape(c, [[104, y - 7], [mix(104, 56, k), y - 3.6], [mix(104, 6, k), y + 6], [mix(104, 56, k), y + 1.4]], '#fffdf0', 0); c.restore(); } }
+        if (t >= 60 && t < 72) sceneText(c, s, 'SNICK', 84, -152, 24, INK, (72 - t) / 4);
+        if (t >= 88 && t < 100) { const k = part01(t, 88, 91); sceneText(c, s, '?', -152, -164 * Math.max(z, 0.9), 34 * (0.7 + 0.3 * k), INK, (100 - t) / 3); }
+      },
+      cue: [[12, whoosh], [28, () => Sound.swing(false)], [42, () => Sound.tone(150, 240, 0.25, 'sawtooth', 0.12)], ...[48, 51, 54, 57, 60, 65, 68, 71, 74, 77, 80].map(t => [t, () => Sound.tone(130, 70, 0.07, 'triangle', 0.26)]), ...[58, 59.4, 60.8, 62.2].map(t => [t, () => Sound.noise(0.09, 5200, 2600, 2, 0.4)]), [70, () => Crowd.cheer(0.3)], [88, () => Sound.tone(420, 560, 0.2, 'sine', 0.16)],
+        ...[96, 99, 102].map(t => [t, s => { Sound.noise(0.12, 900, 240, 0.8, 0.45); Sound.tone(170, 80, 0.1, 'sine', 0.35); }]), [106, () => Sound.tone(700, 260, 0.3, 'sine', 0.16)], [120, s => { knock(260); sand(s, -146, 8); Crowd.cheer(0.9); }], [124, whoosh]] },
   ],
 
   calavera: [
-    /* a bench, a cloth, candles, and family. They eat until they nod off */
-    { name: 'Stay for Supper', len: 130, ext: 190, bk: -90, away: [8, 124], laid: [196, -3],
-      m: [[10, 34, 4, 0], [22, 34, 14, 0], [34, 8, 26, 0], [98, 8, 26, 0], [106, 38, 16, 0], [114, 36, 22, 0], [122, 14, 20, 0]],
-      o: [[10, 38, -2, 0], [22, 36, 8, 0], [34, -6, 30, 0], [98, -6, 30, 0], [106, 36, 20, 0], [114, 34, 26, 0], [122, 8, 24, 0]],
-      lean: [[10, 0.2], [22, 0.28], [36, -0.02], [98, 0], [106, 0.5], [114, 0.56], [126, 0]], ht: [[0, 0], [40, 0], [50, 0.15], [60, 0], [70, 0.15], [80, 0], [130, 0]],
-      ax: [[0, 0], [62, 0], [88, -64], [130, -64]], walk: [[62, 88]],
-      v: [STAND, [14, 54, 4, 0, 4], [24, 64, 4, 0, 4], [86, 64, 4, 0, 4], [94, 64, 4, 0.4, 4]], vf: [[16, -1]],
-      tag: [[6, 'look'], [18, 'dine', 8], [44, 'bite', 5], [52, 'dine', 5], [58, 'bite', 5], [66, 'dine', 5], [72, 'bite', 5], [80, 'dine', 6]],
-      hits: [], end: [94, -1.5, -0.5, 'soft', 30],
+    /* lights a candle, snaps his fingers, and the whole family comes up to meet them. Grandmother has the last word */
+    { name: 'Meet the Family', len: 172, ext: 245, bk: -165, away: [6, 167.5], gone: 1, laid: [232, -3], cut: [[DEAD_END, 'none']], walk: [[26, 48]],
+      m: [[6, 34, 4, 0], [9, 42, 2, 0], [16, 20, 2, 0], [20, 22, -14, 0], [134, 20, -8, 0], [168, 20, -8, 0]],
+      o: [[6, 36, -2, 0], [9, 42, 6, 0], [16, 24, -2, 0], [19, 30, -22, 0], [21, 34, -26, 0], [28, 8, 24, 0], ...[60, 72, 84, 96].flatMap(t => [[t, 10, 16, 0], [t + 6, 14, 10, 0]]), [112, 8, 26, 0], [144, 8, 26, 0], [152, 12, 12, 0], [160, 8, 26, 0]],
+      lean: [[6, 0.14], [9, 0.36], [16, 0], [46, 0], [112, -0.02], [123, -0.02], [125, -0.16], [134, 0], [148, 0], [153, 0.4], [160, 0.4], [168, 0]], ht: [[0, 0], [50, 0], [60, 0.08], [72, -0.08], [84, 0.08], [96, -0.08], [108, 0], [123, 0], [125, -0.2], [134, 0], [172, 0]],
+      ax: [[0, 0], [26, 0], [48, -108], [172, -108]],
+      v: [STAND, [8, 46, 4, 0, 4], [18, DEAD_X, 4, 0, 4], ...DEAD_BLOWS.slice(0, -1).flatMap(([t, i, , big], n) => { const d = DEAD_POST[i][1], k = big ? 1.6 : 1; return [[t - 0.2, DEAD_X - d * (n ? 1 : 0), 4, 0, 4], [t + 1.4, DEAD_X + 7 * d * k, 4, 0.2 * d * k, 4]]; }), [112, DEAD_X, 4, -0.06, 4], [117, DEAD_X, 4, 0.08, 4], [122, DEAD_X, 4, -0.02, 4]], vw: [9, 18],
+      vf: [[34, -1], [41, 1]], tag: [[8, 'reel', 3], [20, 'dizzy', 5], [30, 'look', 4], ...DEAD_BLOWS.slice(0, -1).flatMap(([t, i, part]) => [[t, part === 'hip' ? 'gut' : DEAD_POST[i][1] > 0 ? (part === 'sh' ? 'gut' : 'reel') : 'clutch', 2], [t + 3.5, 'dizzy', 5]]), [112, 'trudge', 8]], quake: [34, 50],
+      hits: [[9, 0, 'tap', 0, 84], ...DEAD_BLOWS.slice(0, -1).map(([t, i, part, big]) => [t, 0, big ? 'bonk' : 'bam', big || 0, part === 'hd' ? 108 : part === 'sh' ? 84 : 56])], end: [DEAD_END, 0, 0, 'bam', 40],
       draw(c, s, over) {
-        const t = s.t, k = ease01(part01(t, 12, 24)) * (1 - part01(t, 120, 130));
-        c.save(); c.globalAlpha *= k;
-        if (k > 0 && !over) {
-          shape(c, [[44, -22], [82, -22], [82, -17], [44, -17]], '#b98a50', 1.6); strokeLine(c, 49, -16, 49, 1, '#7a5a34', 4); strokeLine(c, 77, -16, 77, 1, '#7a5a34', 4);
-          /* family: one brings bread, one plays */
-          [[164, 0.8, 30], [202, 0.62, 40]].forEach(([x, z, t0], i) => {
-            const a = part01(t, t0, t0 + 14); if (a <= 0) return;
-            const g = ghostActor(i + 1); g.f = -1; c.save(); c.translate(x, 0); c.scale(z, z); drawGhost(c, g, performance.now(), 0, Math.sin(t * 0.16 + i) * 2, a, a, i ? 'guitar' : 'bread'); c.restore();
+        const t = s.t, n = DEAD_BLOWS.filter(b => t >= b[0]).length, V = t < DEAD_END ? { hd: s.v('hd'), sh: s.v('sh'), hip: s.v('hip') } : { hd: { x: DEAD_X, y: -60 + 40 * part01(t, DEAD_END, DEAD_END + 2) }, sh: { x: DEAD_X, y: -20 }, hip: { x: DEAD_X, y: -10 } };
+        if (!over) {
+          /* the loser is always in sight: only whoever is hitting them right now stands in front */
+          for (const i of [4, 5, 2, 3, 6, 0, 1, 7]) if (t < DEAD_END + 8 && !(DEAD_POST[i][2] && deadBlow(i, t))) drawKin(c, s, i, t, V);
+          if (t >= DEAD_END + 8) for (const i of [4, 5, 2, 3, 6, 0, 1, 7]) drawKin(c, s, i, t, V);
+          return;
+        }
+        if (t > 3 && t < 168) { const h = s.a('mh'); drawCandle(c, h.x, h.y - 1, t >= 14 ? 1 : 0, t * 20); }
+        if (t >= 21 && t < 31) sceneText(c, s, 'SNAP', 46, -152, 22, INK, (31 - t) / 4);
+        if (t < DEAD_END) { const h = V.hd, f = -stepAt(s.S.vf, t); if (n) deadBruises(c, s, h.x, h.y, s.va, f, n, sizeOf(s.q)); }
+        else if (t < DEAD_END + 3) { const k = part01(t, DEAD_END, DEAD_END + 3); drawPiece(c, s, 'all', DEAD_X, 2, 0, { pose: 'trudge', kx: 1 + 1.1 * k, ky: 0.78 - 0.6 * k }); }
+        else deadPulp(c, s, DEAD_X, t - DEAD_END - 3);
+        if (t >= DEAD_END) spurt(c, DEAD_X, -14, 0, t - DEAD_END, 1, 24);
+        if (t < DEAD_END + 8) for (const i of [2, 3, 6, 7]) if (deadBlow(i, t)) drawKin(c, s, i, t, V);
+        /* splinters of a guitar, a few teeth */
+        const g = DEAD_BLOWS[2][0];
+        if (t >= g) for (let i = 0; i < 7; i++) { const q = tossed(DEAD_X, -116, [-5, 4, -2, 6, 2, -7, 3][i], -3 - i * 11 % 5, t - g, 2); at(c, q[0], q[1], q[2] * 0.5 + i, () => shape(c, [[-6, -2], [6, -3.4], [3, 3]], i % 3 ? '#d08a3c' : '#7a4a26', 1.2)); }
+        for (const [i, b] of [[0, 76], [1, 87], [2, 101]]) if (t >= b) { const q = tossed(DEAD_X, -104, [5, -5, 7][i], -4, t - b, 2); blob(c, q[0], q[1], 2.4, 2.8, '#fffdf4', 1.2, q[2]); }
+        /* a flower from the family, thrown by the lady */
+        if (t >= 136) { const k = part01(t, 136, 144); drawMarigold(c, mix(158, DEAD_X + 2, k), mix(-84, -22, k) - Math.sin(k * Math.PI) * 34, 8.5); }
+        if (t >= DEAD_END + 8) for (let i = 0; i < 3; i++) { const a = t * 0.16 + i * TAU / 3; at(c, DEAD_X - 42 + Math.cos(a) * 19, -32 + Math.sin(a) * 5, a, () => { const p = []; for (let j = 0; j < 10; j++) p.push([Math.sin(j * Math.PI / 5) * (j % 2 ? 2.6 : 5.8), -Math.cos(j * Math.PI / 5) * (j % 2 ? 2.6 : 5.8)]); shape(c, p, '#f2c53c', 1.2); }); }
+        if (t >= DEAD_END && t < DEAD_END + 14) sceneText(c, s, 'BONG!', DEAD_X + 6, -146, 38 * (0.75 + 0.25 * part01(t, DEAD_END, DEAD_END + 3)), '#b3261e', (DEAD_END + 14 - t) / 4);
+      },
+      cue: [[14, () => Sound.noise(0.16, 2600, 900, 1, 0.2)], [21, () => knock(1500)], ...DEAD_POST.filter(p => p[3]).map(p => [p[4], s => { Sound.noise(0.22, 420, 160, 0.8, 0.45); sand(s, p[0], 12); petalBurst(s.wx(p[0]), GROUND - 20, 6); }]),
+        ...[262, 330, 392, 330, 262, 330, 392, 523, 392, 330, 262, 330].map((f, i) => [38 + i * 6, () => Sound.tone(f, f, 0.16, 'triangle', 0.1)]),
+        [67, () => { for (const f of [196, 247, 330, 415]) Sound.tone(f, f * 0.8, 0.5, 'triangle', 0.14); Sound.noise(0.18, 1500, 400, 1, 0.5); }], [76, () => knock(500)], [101, () => knock(700)], ...[96, 101, 106, 111].map(t => [t, () => Sound.tone(150, 90, 0.07, 'triangle', 0.2)]),
+        [114, whoosh], [DEAD_END, () => { for (const f of [311, 466, 740]) Sound.tone(f, f * 0.98, 0.9, 'triangle', 0.18); fx.shake = 20; Crowd.cheer(0.8); }], ...[133, 136, 139, 142].map(t => [t, () => Sound.noise(0.05, 2200, 1200, 1.2, 0.2)]), [144, () => Sound.tone(660, 620, 0.2, 'sine', 0.14)], [159, s => { Sound.noise(0.4, 420, 130, 0.8, 0.4); for (const x of [30, 90, 160]) petalBurst(s.wx(x), GROUND - 14, 7); }]] },
+    /* knocks on the sand. Somebody is in. They take them down a piece at a time and leave a flower */
+    { name: 'Six Feet Under', len: 190, ext: 170, bk: -100, away: [6, 186], gone: 1, laid: [150, -3], cut: [[22, 'none']], walk: [[26, 40]],
+      m: [[6, 34, 4, 0], [9, 42, 2, 0], [13, 26, 34, 0], [15, 24, 28, 0], [16.5, 27, 35, 0], [18, 24, 28, 0], [19.5, 27, 35, 0], [26, 10, 24, 0], [104, 10, 24, 0], [108, 22, -14, 0], [111, 29, -14, 0], [114, 20, -14, 0], [117, 29, -14, 0], [121, 10, 22, 0], [168, 10, 22, 0], [174, 12, 10, 0], [184, 10, 22, 0]],
+      o: [[6, 36, -2, 0], [9, 42, 6, 0], [14, 0, 30, 0], [26, 4, 28, 0], [170, 4, 28, 0], [176, 12, 12, 0], [184, 4, 26, 0]],
+      lean: [[6, 0.14], [9, 0.36], [13, 1.05], [20, 1.05], [26, 0], [60, 0], [66, -0.16], [74, 0], [88, 0], [92, -0.18], [102, 0.04], [120, 0.04], [170, 0], [176, 0.42], [183, 0.42], [188, 0]], cr: [[0, 0], [9, 0], [13, 24], [20, 24], [26, 0], [190, 0]],
+      ht: [[0, 0], [100, 0], [104, 0.25], [122, 0.2], [128, 0], [174, 0.2], [190, 0]],
+      ff: [[0, 14, 0], [13, 20, 0], [20, 20, 0], [40, 12, 0], [190, 12, 0]], fb: [[0, -14, 0], [13, -16, 0], [20, -16, 0], [40, -10, 0], [190, -10, 0]], ax: [[0, 0], [26, 0], [40, -42], [190, -42]],
+      v: [STAND, [8, 46, 4, 0, 4], [20, PULL_X, 4, 0, 4], [90, PULL_X, 4, 0, 4], [92, PULL_X, 300, 0, 4]], vw: [9, 20], tag: [[8, 'reel', 3], [17, 'dizzy', 5]],
+      hits: [[9, 0, 'tap', 0, 84], [PULL.arm, 0, 'stab', 1, 84], [PULL.tear, 0, 'stab', 1, 36]], end: [PULL.end, 0, 0, 'soft', 6],
+      draw(c, s, over) {
+        const t = s.t, X = PULL_X, z = sizeOf(s.q);
+        if (!over) {
+          /* the hole, the blood, and the marks of five fingers */
+          pool(c, X + 4, ease01(part01(t, PULL.arm + 2, 112)), 46); deadSand(c, X, part01(t, 20, 26) * (0.55 + 0.45 * part01(t, 66, 84)), 34);
+          const g = ease01(part01(t, 126, 140)); if (g > 0) for (let i = 0; i < 4; i++) strokeLine(c, X - 88, 0 + i * 2.2, mix(X - 88, X - 38, g), 0.4 + i * 2, 'rgba(84,52,26,0.75)', 1.5);
+          if (t > 100) { const a = sampleKeys(PULL_C, Math.min(t, 124))[0]; strokeLine(c, X - 20, 2, X + a + 4, 2, BLOOD, 5); }
+          return;
+        }
+        if (t >= 16 && t < 25) sceneText(c, s, 'KNOCK KNOCK', 20, -112, 20, INK, (25 - t) / 3);
+        if (t < 22) return;
+        const hand = (t0, bx, x, y, a, g, cuff, bend) => { const k = ease01(part01(t, t0, t0 + 4)); deadArm(c, bx, mix(bx, x, k), mix(16, y, k), mix(-1.57, a, k), g * part01(t, t0 + 3, t0 + 5), cuff, bend); };
+        const under = fn => { c.save(); c.beginPath(); c.rect(-400, -500, 1200, 502); c.clip(); fn(); c.restore(); };
+        const D = ['#26212c', '#c43a7a', '#1f7f7a', '#f39a1e'];
+        if (t < PULL.tear) {
+          const K = sampleKeys(t < PULL.arm ? PULL_A : PULL_B, t), P = K.slice(3), d = K[1], q = t > 34 ? Math.sin(t * 1.7) : 0;
+          if (t >= PULL.arm) [P[2], P[3]] = pullTuck(P[4]);
+          P[0] += q * 1.6; P[10] += q * 0.05;
+          if (t > 50) hand(50, X + 22, X + 3 * z, d * 0.8 - 36 * z, -2.6, 1, D[2], 1); /* round the thigh from behind */
+          under(() => drawPiece(c, s, 'all', X, d, 0, { pose: P }));
+          const shx = X - Math.sin(P[4]) * 40 * z, shy = d + (-52 + P[5] - Math.cos(P[4]) * 40) * z;
+          if (t >= PULL.arm && t < 79) { const k = part01(t, PULL.arm, 79), ax = X + 52, ay = mix(-72, 30, k * k), a = mix(2.5, 1.9, k); under(() => pullLimb(c, s, ax - 41 * z * Math.cos(a + Math.PI) , ay - 41 * z * Math.sin(a + Math.PI), a + Math.PI)); deadArm(c, X + 52, ax + 1, ay, -2.2, 1, D[2], 1); spurt(c, ax - 20, ay - 24, -0.5, t - PULL.arm, 0.6, 10); }
+          if (t >= PULL.arm) { stump(c, shx + 4, shy + 3, 1.9, 4.6); spurt(c, shx + 5, shy + 2, 1.1, t - PULL.arm, 0.9, 18); spurt(c, shx + 5, shy + 2, 0.8, t - PULL.arm - 11, 0.6, 10); }
+          /* ankles, one and then the other, a knee, the wrist */
+          hand(24, X - 24, X - 12 * z, Math.min(6, d - 7), -0.25, 1, D[0], -1);
+          if (t > 36) hand(37, X + 27, X + 11 * z, Math.min(6, d - 7), -2.9, 1, D[1], 1);
+          if (t > 44) hand(45, X - 32, X - 9 * z, d * 0.8 - 27 * z, -0.5, 1, D[3], -1);
+          if (t > 54 && t < PULL.arm) { const L = Math.hypot(P[2], P[3]), m = Math.min(1, 43.9 / L); hand(54, X + 52, shx - P[2] * m * z + 2, shy + P[3] * m * z + 2, -2.3, 1, D[2], 1); }
+        } else {
+          const K = sampleKeys(PULL_C, t), lx = part01(t, 90, 101), P = [K[3], K[4], ...pullTuck(K[5]), K[5], 0, 8, 0, -8, 0, K[6]], x = X + K[0], y = K[1], r = K[2];
+          /* the legs go first, still kicking */
+          if (lx < 1) { const q = Math.sin(t * 1.5) * 9; under(() => drawPiece(c, s, 'legs', X + 3, mix(-31 * z, 66, lx * lx), 0.14 * lx, { pose: [0, 30, 0, 42, 0, 0, 10 + q, 0, -10 + q, 0, 0] })); spurt(c, X, -30 * (1 - lx), 0.2, t - 90, 1.1, 22); hand(80, X + 22, X + 8, mix(-20, 12, lx), -2.8, 1, D[1], 1); hand(80, X - 22, X - 6, mix(-22, 12, lx), -0.4, 1, D[0], -1); }
+          /* flat on the sand an elbow may dip below its edge */
+          if (t < PULL.end + 1) (t > 98 && t < 139 ? fn => fn() : under)(() => {
+            drawPiece(c, s, 'top', x, y, r, { pose: P });
+            /* the empty shoulder */
+            const q = [x + Math.cos(r) * 4 + Math.sin(r) * 26 * z, y + Math.sin(r) * 4 - Math.cos(r) * 26 * z]; stump(c, q[0], q[1], 1.9 + r, 4.2);
           });
-        } else if (k > 0) {
-          /* the table, its cloth, the candles lit one by one */
-          shape(c, [[102, -36], [154, -36], [157, -12], [148, -8], [139, -12], [129, -8], [119, -12], [109, -8], [99, -12]], '#f4efe2', 1.6);
-          strokeLine(c, 102, -31, 154, -31, '#c43a7a', 2.4); strokeLine(c, 101, -26, 155, -26, '#f39a1e', 1.8); strokeLine(c, 107, -9, 107, 2, '#7a5a34', 3.4); strokeLine(c, 149, -9, 149, 2, '#7a5a34', 3.4);
-          [112, 148].forEach((x, i) => drawCandle(c, x, -37, t > 34 + i * 12 ? 1 : 0, t * 20));
-          blob(c, 130, -41, 10, 6, '#d99a4e', 1.4); strokeLine(c, 124, -43, 136, -40, '#f6d9a0', 2); strokeLine(c, 127, -38, 133, -44, '#f6d9a0', 2);
-          drawMarigold(c, 119, -39, 4); drawMarigold(c, 141, -39, 4);
-          /* a piece of bread in the hand */
-          if (t > 38 && t < 80) { const h = s.v('mh'); blob(c, h.x + 2, h.y - 3, 5, 3.6, '#d99a4e', 1.2); }
+          if (t > 90 && t < 118) spurt(c, x + 4, y, 1.3, t - 93, 0.6, 12);
+          /* three come to fetch the rest */
+          if (t > 119 && t < 142) { const e = part01(t, 138, 142); for (const [i, t0, b, ox, oy, d] of [[1, 119, 62, 2, -7, 1], [2, 121, 34, -9, -9, 1], [0, 120, 84, 6, -2, 1]]) hand(t0, X + mix(Math.min(b - 44, x - X + b - 8), 14, e), x + ox, mix(y + oy, 14, e), -2.9, 1, D[i], d); }
+          if (t > 138 && t < PULL.end + 3) { const hx = x + Math.sin(r) * 40 * z, hy = y - Math.cos(r) * 40 * z, down = t > 160 ? (t - 160) * 9 : 0; hand(139, X + 30, X + 8, Math.max(-22, y - 24) + down, -2.7, 1, D[1], 1); hand(141, X - 30, X - 9, Math.max(-18, y - 16) + down, -0.4, 1, D[0], -1); if (t > 155) { hand(155, X + 26, hx + 8, hy - 11 * z + down * 0.2, -2.7, 0.8, D[2], 1); hand(157, X - 26, hx - 9, hy - 10 * z + down * 0.2, -0.5, 0.8, D[3], -1); } }
         }
-        c.restore();
-        if (over && t > 106) {
-          /* he tucks them in: a striped blanket from the shoulders to the shins, lying over whatever shape they fell in */
-          const u = ease01(part01(t, 106, 116)), a = s.v('sh'), b = s.v('hip'), f = s.v('ff'), g = s.v('fb'), kf = s.v('kf'), kb = s.v('kb'), knee = kf.y < kb.y ? kf : kb, foot = Math.abs(f.x - b.x) > Math.abs(g.x - b.x) ? f : g;
-          const line = [a, b, knee, foot], pt = q => { const i = Math.min(2, Math.floor(q * 3)), r = q * 3 - i; return [mix(line[i].x, line[i + 1].x, r), clamp(mix(line[i].y, line[i + 1].y, r) - 8, -26, -9)]; }, top = [];
-          for (let i = 0; i <= 12; i++) top.push(pt(1 - u * (1 - 0.06) * (1 - i / 12) - (1 - u) * 0.02));
-          top[0][1] *= 0.6; top[12][1] *= 0.6;
-          const strip = (i, j, col) => shape(c, [...top.slice(i, j + 1), [top[j][0], 4], [top[i][0], 4]], col, 0);
-          ['#c43a7a', '#f39a1e', '#2a8f8a', '#f4efe2', '#c43a7a', '#f39a1e', '#2a8f8a', '#f4efe2', '#c43a7a', '#f39a1e', '#2a8f8a', '#f4efe2'].forEach((col, i) => strip(i, i + 1, col));
-          c.beginPath(); top.forEach(q => c.lineTo(q[0], q[1])); c.lineTo(top[12][0], 4); c.lineTo(top[0][0], 4); c.closePath(); c.strokeStyle = INK; c.lineWidth = 1.8; c.stroke();
+        deadSand(c, X, part01(t, 20, 26) * (0.6 + 0.4 * part01(t, 66, 84)), 34, true);
+        /* a flower for the grave, and two pats */
+        if (t >= 168) {
+          const up = ease01(Math.min(part01(t, 168, 173), 1 - part01(t, 185, 189))), lay = ease01(part01(t, 173, 177)), pat = t > 178 ? Math.max(0, Math.sin((t - 178) * 1.7)) * 7 * (1 - part01(t, 184, 186)) : 0, hx = X + 22 - lay * 8, hy = mix(14, mix(-34, -13 - pat, lay), up);
+          if (t < 177) { strokeLine(c, hx - 3, hy - 4, hx - 8, hy - 11, '#4c9a48', 2.6); drawMarigold(c, hx - 10, hy - 14, 8.5); } else { strokeLine(c, X + 8, 0, X - 2, -4, '#4c9a48', 2.6); drawMarigold(c, X - 5, -6, 8.5); }
+          if (t < 189) deadArm(c, X + 30, hx, hy, mix(-2, t > 177 ? 2.9 : -2.6, lay), t < 177 ? 1 : 0.25, D[1], 1);
         }
-        if (over && t > 94 && t < 130) { const h = s.v('hd'); napMarks(c, h.x, h.y - 6, (t - 94) % 24, s.dir); }
+        if (t > 92) for (let i = 0; i < 14; i++) { const n = t - 92 - i * 17 % 47; if (n > 0) { const y = Math.min(1 + i * 7 % 6, -210 + n * 3.6); at(c, X - 70 + i * 47 % 154 + (y < 0 ? Math.sin(n * 0.16 + i) * 9 : Math.sin(i * 2) * 9), y, y < 0 ? n * 0.12 + i : i, () => blob(c, 0, 0, 3.6, 2, i % 3 ? MARIGOLD : '#ffd24a', 0.7)); } }
       },
-      cue: [[34, () => Sound.tone(392, 392, 0.5, 'triangle', 0.14)], [46, () => Sound.tone(494, 494, 0.5, 'triangle', 0.14)], [58, () => Sound.tone(587, 587, 0.5, 'triangle', 0.14)], [72, () => Sound.tone(494, 494, 0.7, 'triangle', 0.14)], [86, () => Sound.tone(392, 392, 0.9, 'triangle', 0.14)]] },
-    /* a path of petals, and the ghost waltzes them down it while he claps the time */
-    { name: 'Last Dance', len: 128, ext: 215, away: [6, 120], laid: [20, -3],
-      m: [[10, 34, 10, 0], [18, 40, 20, 0], [26, 18, 8, 0], ...[32, 44, 56, 68, 80].flatMap(t => [[t, 24, 2, 0], [t + 6, 18, 8, 0]]), [96, 12, 14, 0]],
-      o: [[10, 10, 20, 0], [26, 28, 8, 0], ...[32, 44, 56, 68, 80].flatMap(t => [[t, 24, 3, 0], [t + 6, 30, 8, 0]]), [96, 10, 18, 0]],
-      lean: [[10, 0.2], [18, 0.34], [28, 0], [88, 0], [98, 0.36], [114, 0.36], [124, 0]],
-      v: [STAND, [12, 62, 4, 0, 4], [24, 70, 4, 0, 4], [38, 92, 4, 0.06, 4], [52, 108, 4, -0.06, 4], [66, 124, 4, 0.06, 4], [80, 138, 4, 0, 4], [86, 138, 4, 0.5, 4], [92, 138, 2, 1.45, 2]], vw: [24, 82],
-      vf: [[34, -1], [46, 1], [58, -1], [70, 1]], tag: [[6, 'look'], [24, 'yank', 8], [82, 'flat', 5]],
-      hits: [], end: [92, 1, 0, 'soft', 14],
-      draw(c, s, over) {
-        const t = s.t;
-        if (over) return;
-        for (let i = 0; i < 26; i++) { const x = 34 + i * 6.4, k = part01(t, 8 + i * 0.6, 14 + i * 0.6); if (k > 0) { c.fillStyle = i % 3 ? '#f39a1e' : '#ffc53d'; c.beginPath(); c.ellipse(x, 1 + (i * 7 % 5) - (1 - k) * 30, 3.4, 1.8, i, 0, TAU); c.fill(); } }
-        const a = part01(t, 16, 26) * (1 - part01(t, 108, 122)); if (a <= 0) return;
-        /* it stands on whichever side the loser is looking */
-        const v = sampleKeys(s.S.v, t), side = t >= 84 ? -1 : -stepAt(s.S.vf, t), g = ghostActor(1), far = 34 + 36 * ease01(part01(t, 87, 94)); /* lays them down, steps well back, bows */
-        g.f = -side; drawGhost(c, g, performance.now(), v[0] + side * far, -Math.abs(Math.sin(t * 0.26)) * 5, a, a, t < 94 ? 'dance' : 'bow');
-      },
-      cue: [0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => [26 + i * 7, () => Sound.tone([262, 392, 392, 294, 392, 392, 330, 392, 523][i], [262, 392, 392, 294, 392, 392, 330, 392, 523][i], 0.32, 'triangle', i % 3 ? 0.08 : 0.16)]) },
+      cue: [[16, () => knock(260)], [19, () => knock(260)], ...[[24, -24], [37, 27], [45, -32], [50, 22], [54, 52], [119, 18], [121, -10], [139, 30], [156, 22]].map(([t, x]) => [t, s => { Sound.noise(0.16, 460, 160, 0.8, 0.45); Sound.tone(180, 90, 0.1, 'triangle', 0.16); sand(s, PULL_X + x, 9); }]),
+        ...[29, 41].map(t => [t, () => Sound.grab()]), ...[37, 47, 57].map(t => [t, () => Sound.tone(420, 620, 0.12, 'triangle', 0.1)]), [PULL.arm, () => { Sound.noise(0.18, 2600, 500, 1, 0.5); Sound.tone(700, 1100, 0.3, 'triangle', 0.14); }], [75, s => { Sound.noise(0.3, 380, 140, 0.8, 0.4); sand(s, PULL_X, 12); }], [84, s => sand(s, PULL_X, 10)],
+        [PULL.tear, s => { Sound.noise(0.26, 2200, 300, 1, 0.6); Crowd.cheer(0.5); sand(s, PULL_X, 12); }], [100, s => { Sound.tone(120, 60, 0.12, 'sine', 0.5); sand(s, 40, 8); }], ...[104, 112].map(t => [t, () => Sound.noise(0.18, 900, 400, 0.9, 0.3)]), [124, () => Sound.grab()], [130, () => Sound.noise(0.5, 1300, 500, 1, 0.4)], [155, s => { Sound.noise(0.3, 380, 140, 0.8, 0.4); sand(s, PULL_X, 14); }], [162, s => { Sound.tone(300, 90, 0.3, 'sine', 0.35); sand(s, PULL_X, 16); petalBurst(s.wx(PULL_X), GROUND - 10, 10); }], [177, () => Sound.tone(660, 620, 0.2, 'sine', 0.14)], [180, () => Sound.tone(150, 100, 0.07, 'sine', 0.35)], [183, () => Sound.tone(150, 100, 0.07, 'sine', 0.35)]] },
   ],
 };
 
@@ -15992,7 +16385,7 @@ function drawFighter(c, p, now, ox, oy, alpha) {
     /* a tarred ship's cord joins the two axe handles */
     const in1 = line ? 0 : 10, ax = pose.mh.x - Math.cos(pose.w) * in1, ay = pose.mh.y - Math.sin(pose.w) * in1, bx = pose.oh.x - Math.cos(pose.ow) * 10, by = pose.oh.y - Math.sin(pose.ow) * 10;
     c.strokeStyle = '#2a221c'; c.lineWidth = 1.8;
-    c.beginPath(); c.moveTo(bx, by); c.quadraticCurveTo((ax + bx) / 2, Math.min(-4, Math.max(ay, by) + 24), ax, ay); c.stroke();
+    c.beginPath(); c.moveTo(bx, by); c.quadraticCurveTo((ax + bx) / 2, Math.min(loose ? GROUND - 4 : -4, Math.max(ay, by) + 24), ax, ay); c.stroke();
   }
 
   if (legs) {
@@ -17897,8 +18290,7 @@ function renderAll(now, k) {
   if (hide !== padScene) { padScene = hide; $('pad').classList.toggle('off', hide > 0); $('exitBtn').classList.toggle('off', hide === 2); }
   fx.bars += ((scene ? 42 : fx.slow > 8 || fx.cine > 8 || (inIntro1() && game.pt < IN_B) ? 30 : 0) - fx.bars) * Math.min(1, 0.22 * k);
   if (fx.bars > 0.5) {
-    /* the trailer's fight shots keep a taller lower bar: the caption is written on it */
-    const bh = fx.bars, bb = bh + (cam && game.trailer ? 34 : 0);
+    const bh = fx.bars, bb = bh;
     ctx.fillStyle = 'rgba(20,16,14,0.92)';
     ctx.fillRect(-500, -500, W + 1000, 500 + bh); ctx.fillRect(-500, H - bb, W + 1000, 500 + bb);
   }
@@ -20254,19 +20646,17 @@ function showSagaResult(g, won, mw) {
  *   from        the part before this is true is played out of sight, so a shot can open on the moment of a blow
  *   pace        how fast the fight runs, 1 = normal (leave out: 1)
  *   cam         [x, zoom] the camera goes to, or [x, zoom, height of the sand on the screen]. ease: how fast it gets there
- *   cap         [[words, from this step, to this step]]. say: the only words the fight itself may put on the screen */
+ *   ex2         the second execution
+ * No words at all until the logo */
 const BEAT = 48 * 60 / TRACKS.fight.bpm; /* steps */
 const TRAILER = [
   { k: 'fight', beats: 1, a: 'zhangfei', b: 'caocao', arena: 'gate', x: [420, 500], run: shotHeavy, from: soon(5), cam: shotPunch },
   { k: 'fight', beats: 1, a: 'zhaoyun', b: 'calavera', arena: 'rink', x: [420, 500], run: shotLaunch, from: soon(5), cam: camLaunch },
-  { k: 'fight', beats: 3, a: 'matador', b: 'guanyu', arena: 'glen', x: [430, 520], cap: [['PARRY', 5, 99]], run: shotParry, from: (s, A, B) => B.af >= 0 && B.af >= firstActive(moveOf(B)) - 5, pace: (s, A) => (s.pa && s.f < s.pa + 5 ? 0.4 : A.af >= 0 && A.af < firstActive(moveOf(A)) - 4 ? 1.5 : 1), cam: shotPunch },
-  { k: 'fight', beats: 7, a: 'huangzhong', b: 'enforcer', arena: 'sands', x: [330, 560], cap: [['DAVID BROUGHT GOLIATH', 18, 999]], run: shotGoliath, from: (s, A) => !!A.gol, cam: camGoliath, ease: 0.09 },
-  { k: 'fight', beats: 6, a: 'liubei', b: 'caocao', arena: 'kyoto', x: [325, 590], cap: [['WHERE DID HE GO?', 20, 72]], run: shotSmoke, from: (s, A) => A.mv === 's' && A.af >= moveOf(A).bomb.f - 8, cam: camSmoke, ease: 0.1 },
-  { k: 'fight', beats: 3, a: 'guanyu', b: 'caocao', arena: 'glen', x: [430, 530], cap: [['RED CANNOT BE BLOCKED', 8, 99]], run: shotClaymore, from: (s, A) => A.mv === 'hs' && A.af >= 14, cam: camPair },
-  { k: 'fight', beats: 5, a: 'drunkfei', b: 'zhaoyun', arena: 'gate', x: [400, 480], cap: [['SOMETIMES IT IS A BLUFF', 8, 999]], run: shotBluff, from: (s, A) => A.mv === 'rd', cam: camPair },
-  { k: 'fight', beats: 4, a: 'calavera', b: 'enforcer', arena: 'rink', x: [400, 490], cap: [['ONE LINK. FIGHT A FRIEND.', 8, 54], ['EVERYONE ELSE CAN WATCH', 55, 199]], run: shotFriend, cam: camNet, net: 1 },
-  { k: 'fight', a: 'enforcer', b: 'matador', arena: 'rink', x: [400, 456], cap: [['SOME ENDINGS ARE SILLY', 8, 199]], run: shotExec, from: (s, A) => inScene(A, S => S.end[0] - 78), over: (s, A) => inScene(A, S => S.end[0] - 8), cam: camOwl },
-  { k: 'fight', a: 'liubei', b: 'zhangfei', arena: 'kyoto', x: [400, 456], cap: [['SOME ARE NOT', 8, 199]], run: shotExec, from: (s, A) => inScene(A, S => sceneCuts(S)[0] - 16), over: (s, A) => inScene(A, S => sceneCuts(S).pop() + 24), cam: camExec },
+  { k: 'fight', beats: 3, a: 'matador', b: 'guanyu', arena: 'glen', x: [430, 520], run: shotParry, from: (s, A, B) => B.af >= 0 && B.af >= firstActive(moveOf(B)) - 5, pace: (s, A) => (s.pa && s.f < s.pa + 5 ? 0.4 : A.af >= 0 && A.af < firstActive(moveOf(A)) - 4 ? 1.5 : 1), cam: shotPunch },
+  { k: 'fight', beats: 7, a: 'huangzhong', b: 'enforcer', arena: 'sands', x: [330, 560], run: shotGoliath, from: (s, A) => !!A.gol, cam: camGoliath, ease: 0.09 },
+  { k: 'fight', beats: 6, a: 'liubei', b: 'caocao', arena: 'kyoto', x: [325, 590], run: shotSmoke, from: (s, A) => A.mv === 's' && A.af >= moveOf(A).bomb.f - 8, cam: camSmoke, ease: 0.1 },
+  { k: 'fight', beats: 3, a: 'guanyu', b: 'caocao', arena: 'glen', x: [430, 530], run: shotClaymore, from: (s, A) => A.mv === 'hs' && A.af >= 14, cam: camPair },
+  { k: 'fight', a: 'liubei', b: 'zhangfei', arena: 'kyoto', x: [400, 456], run: shotExec, from: (s, A) => inScene(A, S => sceneCuts(S)[0] - 16), over: (s, A) => inScene(A, S => sceneCuts(S).pop() + 24), cam: camExec },
   { k: 'cover', beats: 6, arena: 'gate' },
 ];
 const COVER_HIT = Math.round(BEAT * 2); /* the logo lands on the third beat */
@@ -20402,8 +20792,6 @@ const sceneCuts = S => [...S.hits.map(h => h[0]), ...(S.cut || []).map(h => h[0]
 function shotPunch(s, A, B, t) { return [midX(A, B), t < 5 ? 1.8 : 2.2 + t * 0.003]; }
 function camPair(s, A, B, t) { return [midX(A, B), 1.75 + Math.min(t, 90) * 0.003]; }
 function camExec(s, A, B, t) { return [midX(A, B), 1.75 + Math.min(t, 140) * 0.002]; }
-function camNet(s, A, B) { return [midX(A, B), 2.2]; }
-function camOwl(s, A) { return [A.x + 80, 1.5]; }
 function camLaunch(s, A, B, t) { return [midX(A, B), t < 8 ? 2 : 1.45]; }
 
 function shotHeavy(s, A, B, ia) { if (s.f === 2) aiPress(A, B, ia, 'u'); }
@@ -20449,25 +20837,10 @@ function shotClaymore(s, A, B, ia, ib) {
   ib.r = true;
 }
 
-/* two heavies and a red one on the way: the Medjay waits for a blow that never comes, and gets hands instead */
-function shotBluff(s, A, B, ia, ib) {
-  if (s.f === 2) aiPress(A, B, ia, 'u');
-  if (A.tc && A.mv !== 'rd' && A.af > moveOf(A).lastHitEnd && s.f % 4 === 0) aiPress(A, B, ia, 'u');
-  if (A.mv === 'rd' && A.af === moveOf(A).flash) ia.gc++;
-  if (A.st === ST.GRAB && A.gp === GP.HOLD) ia.r = true;
-  ib.r = A.mv === 'rd' || (A.st === ST.GRAB && A.gp === GP.REACH); /* blocking will not help either */
-}
-
-/* the two of them trade blows on every screen */
-function shotFriend(s, A, B, ia, ib) {
-  if (s.f < 60 && s.f % 5 === 0) aiPress(A, B, ia, 'a');
-  if (s.f > 60 && B.st !== ST.HIT && s.f % 5 === 0) aiPress(B, A, ib, 'a', 'f');
-}
-
 /* a beaten fighter, and the end */
 function shotExec(s, A, B) {
   if (s.f === 0) { B.fin = 1; B.hp = 0; B.st = ST.HIT; B.hit = B.dz = 200; }
-  if (s.f === 1) { startGrab(A, B, false); connectGrab(A, B, false); }
+  if (s.f === 1) { A.x1 = 0; const two = !!TRAILER[game.trailer.i].ex2; startGrab(A, B, two); connectGrab(A, B, two); }
 }
 
 function fitFont(c, text, weight, size, maxW, family) {
@@ -20494,37 +20867,6 @@ function spacedText(c, txt, x, y, px) {
   if ('letterSpacing' in c) { c.letterSpacing = px + 'px'; c.fillText(txt, x + px / 2, y); c.letterSpacing = '0px'; } else c.fillText(txt, x, y);
 }
 
-/* playing online, as a picture: the fight on your screen, on your friend's, and on the phones of whoever watches. All four show the same live fight */
-const netShot = document.createElement('canvas');
-function drawNetShot(c, t) {
-  const d = view.dpr, sc = view.scale, out = ease01((t - 9) / 12), X = 105, Y = 42, WW = 750, HH = 422; /* what the black bars leave */
-  if (out <= 0) return;
-  if (netShot.width !== 600) { netShot.width = 600; netShot.height = 338; }
-  netShot.getContext('2d').drawImage(canvas, (view.ox + X * sc) * d, (view.oy + Y * sc) * d, WW * sc * d, HH * sc * d, 0, 0, 600, 338);
-  c.fillStyle = '#1a1210'; c.fillRect(-3000, -3000, W + 6000, H + 6000);
-  const pic = (x, y, w, r, k) => {
-    if (k <= 0) return;
-    const h = w * HH / WW;
-    c.save(); c.translate(x, y); c.scale(k, k);
-    c.fillStyle = '#f6ecd0'; c.beginPath(); c.roundRect(-w / 2 - r, -h / 2 - r, w + r * 2, h + r * 2, r * 1.4); c.fill();
-    c.drawImage(netShot, -w / 2, -h / 2, w, h);
-    c.restore();
-  };
-  const base = (x, y, w, k) => { if (k > 0) { c.globalAlpha = k; c.fillStyle = '#c9b98e'; c.beginPath(); c.roundRect(x - w * 0.58, y + w * 0.281 + 10, w * 1.16, 13, 6); c.fill(); c.globalAlpha = 1; } };
-  const pop = t0 => { const q = clamp((t - t0) / 8, 0, 1); return q <= 0 ? 0 : 1 + 0.18 * Math.sin(q * Math.PI) - (1 - q) * (1 - q); };
-  const k2 = pop(22), L = [238, 186], R = [722, 186];
-  if (k2 > 0) {
-    /* the link between them */
-    c.lineCap = 'round'; c.lineWidth = 7; c.strokeStyle = '#e9c04c'; c.setLineDash([2, 15]); c.lineDashOffset = -t * 1.4;
-    c.beginPath(); c.moveTo(L[0], L[1]); c.lineTo(R[0], R[1]); c.stroke();
-    for (const [i, x] of [270, 480, 690].entries()) if (t > 56 + i * 4) { c.beginPath(); c.moveTo(480, L[1]); c.lineTo(x, 396); c.stroke(); }
-    c.setLineDash([]);
-  }
-  pic(R[0], R[1], 380, 9, k2); base(R[0], R[1], 380, k2);
-  for (const [i, x] of [270, 480, 690].entries()) pic(x, 396, 150, 7, pop(56 + i * 4));
-  pic(mix(X + WW / 2, L[0], out), mix(Y + HH / 2, L[1], out), mix(WW, 380, out), 9, 1); base(L[0], L[1], 380, clamp(out * 20 - 19, 0, 1));
-}
-
 /* everything the trailer draws on top of the arena */
 function drawTrailer(c, now) {
   const T = game.trailer, sc = TRAILER[T.i];
@@ -20533,17 +20875,7 @@ function drawTrailer(c, now) {
   const cover = (col, a) => { c.globalAlpha = clamp(a, 0, 1); c.fillStyle = col; c.fillRect(-3000, -3000, W + 6000, H + 6000); c.globalAlpha = 1; };
   c.save();
   c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
-  if (sc.k === 'fight') {
-    if (sc.net) drawNetShot(c, t);
-    /* the words are stamped on the lower black bar */
-    for (const [txt, a, b] of sc.cap || []) if (t >= a && t < b) {
-      const k = clamp((t - a) / 5, 0, 1), z = 1 + (1 - k) * (1 - k) * 0.9;
-      c.save(); c.globalAlpha = k;
-      c.translate(W / 2, H - 37); c.scale(z, z);
-      drawSlab(c, txt, 0, 0, fitFont(c, txt, 'italic 900', 60, W - 100));
-      c.restore();
-    }
-  } else if (sc.k === 'cover') {
+  if (sc.k === 'cover') {
     const len = Math.round(sc.beats * BEAT), hit = t - COVER_HIT;
     /* the picture jumps at the blow and then creeps closer */
     const push = hit < 0 ? 1 : 1 + 0.09 * Math.exp(-hit * 0.16) + Math.min(hit, 110) * 0.0003;
@@ -20554,12 +20886,6 @@ function drawTrailer(c, now) {
     top.addColorStop(0, 'rgba(12,8,6,0.72)'); top.addColorStop(1, 'rgba(12,8,6,0)');
     c.fillStyle = top; c.fillRect(-3000, -3000, W + 6000, 3300);
     const sx = (Math.random() - 0.5) * fx.shake, sy = (Math.random() - 0.5) * fx.shake;
-    if (hit > 0 && hit < 26) {
-      /* rays from behind the logo */
-      c.globalAlpha = 0.5 * (1 - hit / 26); c.fillStyle = '#ffdf8a';
-      for (let i = 0; i < 18; i++) { const a = i * TAU / 18 + 0.1, w = 0.05 + (i % 3) * 0.02; c.beginPath(); c.moveTo(W / 2, 132); c.lineTo(W / 2 + Math.cos(a - w) * 1500, 132 + Math.sin(a - w) * 1500); c.lineTo(W / 2 + Math.cos(a + w) * 1500, 132 + Math.sin(a + w) * 1500); c.fill(); }
-      c.globalAlpha = 1;
-    }
     for (const sl of T.slots) {
       const p = T.cast[sl.i], ch = CHAR[p.c], lt = t - sl.t0;
       if (lt < 0) continue;
