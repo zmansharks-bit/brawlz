@@ -181,37 +181,71 @@ const skStick = (shaft, tape, w = 3.4) => { Z.b(-40, 0, 72, 0, shaft, w, 2.2); Z
 /* the shepherd's staff: shaft colour, binding */
 const skStaff = (tail, col, bind, w = 3.2) => { const d = 'M34 0C52-1 53 17 41 17Q34 17 34 10'; for (const [q, e] of [[Z.ink, 2.4], [col, 0]]) { Z.l(-tail, 0, 34, 0, q, w + e); Z.s(d, q, w + e); } Z.l(-5, 0, 6, 0, bind, w + 0.4); };
 
+/* which way is up on the screen, in the space that is being drawn now: smoke rises and the moon hangs, whatever he is doing */
+const skLiubeiUp = () => { const m = Z.c.getTransform(), d = m.a * m.d - m.b * m.c || 1, x = m.c / d, y = -m.a / d, l = Math.hypot(x, y) || 1; return [x / l, y / l]; };
+/* solid puffs that leave x, y, drift by vx, vy, grow and shrink away */
+const skLiubeiSmoke = (x, y, vx, vy, n, r, col, every = 2600) => {
+  if (skFxOff.on || skinFlat) return;
+  const c = Z.c, t = Z.now / every;
+  for (const e of [1.2, 0]) {
+    c.fillStyle = e ? Z.ink : col; c.beginPath();
+    for (let i = 0; i < n; i++) { const q = (t + i / n) % 1, w = Math.sin(q * 7 + i) * 4 * q, l = Math.hypot(vx, vy) || 1, R = r * (0.45 + q) * Math.min(1, (1 - q) * 3), X = x + vx * q - vy / l * w, Y = y + vy * q + vx / l * w; if (R > 0.3) { c.moveTo(X + R + e, Y); c.arc(X, Y, R + e, 0, TAU); } }
+    c.fill();
+  }
+};
+
 const SKIN_WEAPON = {
   liubei: [null,
-    { n: 'Red Lacquer', d() { skGrip(-9, 0, '#b3261e', '#f0c95a'); Z.o(0.8, 0, 4.6, Z.m('gold'), 1.1); Z.f(SK_TWIN, Z.m('silver'), 1); Z.l(5, 0.9, 30, 0.9, '#b3261e', 1.2); } },
-    { n: 'Blue Wave', d() {
-      skGrip(-10, 0, '#173a72', '#e8eef6'); Z.tail(-10, 0, -14, 4, -17, 3 + Math.sin(Z.now * 0.008) * 3, '#e8eef6', 2); Z.f('M-1-5.4L2.6-5.4L3.6 0L2.6 5.4L-1 5.4L-2 0Z', Z.m('silver'), 1.1);
-      Z.f('M2-3.2L28-3.6L37 1.6L2 2.8Z', Z.m('blue'), 1.1); Z.s('M5 1.4Q8-1.6 11 1.2Q14-1.6 17 1Q20-1.6 23 1Q26-1.4 30 0.6', '#fff', 1.2); } },
-    { n: 'Oni Fang', d() {
-      skGrip(-10, 0, '#191419', '#d0453a'); Z.f('M3-3Q4-9-2-11Q0-6-3-4L-3 4Q0 6-2 11Q4 9 3 3Z', Z.m('bone'), 1.1);
-      Z.f('M2-3.4L8-3.8L10-6.4L13-3.8L17-3.8L19-6.2L22-3.8L26-3.6L28-5.6L31-2.8L37 1.6L28 3.6L2 3.2Z', Z.m('dark'), 1.2); Z.l(4, 1.6, 31, 1.7, '#e2574a', 1.5); Z.gem(0, 0, 2, '#e2574a'); } },
-    { n: 'Dragon Fire', d() {
-      Z.halo(8, 34, '90,190,255', 9); Z.fire(8, 37, -1, 12, ['rgba(64,150,255,0.8)', 'rgba(214,246,255,0.95)'], 5);
-      skGrip(-11, 0, '#12213f', '#f4cf5a', 4); Z.o(-12, 0, 2.8, Z.m('gold'), 1);
-      Z.f('M2-3.4L29-3.6L37 1.6L29 3.6L2 3.4Z', Z.m('gold'), 1.2); Z.s('M11 0Q14-2 17 0T23 0T29 0', '#8a5410', 1);
-      Z.f('M-3-4.6L-6-9L1-6.6L9-6L13-2.6L9-1.4L12.6 1.6L8 5L0 6L-5 8.6L-3 4Z', Z.m('sun'), 1.2); Z.o(4.4, -3, 1.2, '#1e62c8', 0.6); Z.shine(12, 33, 3); } }],
+    /* the blade is still half in the bundle of straw it was smuggled in */
+    { n: 'Last Straw', d() {
+      Z.f(SK_TWIN, Z.m('silver'), 1.1); Z.l(17, -0.9, 30, -0.9, '#fff', 1);
+      Z.f('M-11-3.4L-15-6L-11-1.4L-16-0.4L-11 1.4L-14 5.4L-9 3.4L7 4.4L14 7.4L11 3.2L16 2.6L12 0.4L17-2L11-2.4L14-7L7-4.4Z', '#e3bf62', 1.2); Z.s('M-9-1.4L9-2.2M-9 1L10 1.6', '#9a6c24', 1);
+      Z.b(-2, -4, -2, 4, '#c0392b', 2.2, 1.6); Z.b(5.6, -4.6, 5.6, 4.6, '#c0392b', 2.2, 1.6); } },
+    /* folded from one sheet, with a paper pinwheel for a guard */
+    { n: 'Paper Cut', d() {
+      Z.b(-10, 0, 0, 0, '#22345f', 3.6); Z.f('M2-2L8-6L13-3L19-6L24-3L30-5L37 1.6L28 4L2 3.4Z', '#fffdf4', 1.2); Z.f('M8-6L13-3L12 3.7L6 3.5ZM19-6L24-3L22 3.8L17 3.8ZM30-5L37 1.6L28 4Z', 'rgba(70,110,190,0.5)', 0); Z.s('M4 1.2L34 1.5', '#8b97b4', 0.9);
+      const c = Z.c; c.save(); c.translate(4, 0); c.rotate(Z.now * 0.006); for (let i = 0; i < 4; i++) { Z.f('M0 0L0-10.4L7-5.6Z', i % 2 ? '#fffdf4' : '#e0483a', 1); c.rotate(Math.PI / 2); } Z.o(0, 0, 1.5, '#f0bc34', 0.8); c.restore(); } },
+    /* an incense stick of bronze: it glows at the end and never burns down */
+    { n: 'Slow Burn', d() {
+      const [x, y] = skLiubeiUp(), g = 0.7 + 0.3 * Math.sin(Z.now * 0.005); skLiubeiSmoke(33, 0, x * 34, y * 34, 6, 3.6, '#e9e6ee', 1700);
+      skGrip(-10, 0, '#23262c', '#e6b45a', 4); Z.f('M-2-6Q3-9 4-4L4 4Q3 9-2 6Q1 0-2-6Z', Z.m('bronze'), 1.1); Z.f('M3-3.6L29-3.4L37 1.6L28 3.6L3 3.2Z', Z.m('dark'), 1.2); Z.s('M7 0Q10-3 12 0T17 0T22 0', '#e6b45a', 1.3);
+      Z.glow(32, 0, 13, '255,176,60', g); Z.f('M25-3.4L29-3.4L37 1.6L28 3.6L24 3.4L26 0Z', '#ffb13c', 0); Z.f('M28-2L30-1.6L35 1.6L28 2Z', '#fff3b8', 0); } },
+    /* what was left over when he took the moon */
+    { n: 'Moon Slivers', d() {
+      Z.halo(9, 33, '170,205,255', 8, -2, -1); skGrip(-11, 0, '#1b2350', '#f6f1d0', 3.8); Z.tail(-11, 0, -16, 3, -19, 5 + Math.sin(Z.now * 0.008) * 3, '#d8402f', 2);
+      Z.f('M0 5.6Q-3-5 6-8.6Q24-15 37 1.6Q22-6.4 11-1.4Q5 1.6 4 6Z', '#fdf8da', 1.3); Z.s('M3 1Q6-5 14-6.4Q24-7.6 31-2.6', '#d9cf9c', 1.3); Z.o(9, -6, 1.5, '#d9cf9c', 0); Z.o(18, -7.6, 1.1, '#d9cf9c', 0); Z.star(29, -5, 7, 1, '#fff'); Z.star(9, -8, 5, 3.4, '#fff'); } }],
   guanyu: [null,
-    { n: 'Blue Steel', d() {
-      skClay('silver', '#8c2420', '#f0d9a0', '#2f74cf'); Z.f(SK_CLAY, Z.m('blue'), 1.5); Z.l(13, 0, 64, 0, 'rgba(240,248,255,0.85)', 1.6);
-      for (const d of [-1, 1]) { Z.b(5, 0, 12, d * 14, '#dbe2ea', 3); Z.o(13, d * 16.4, 3.4, '#2f74cf', 1.3); } } },
-    { n: 'Thistle', d() {
-      skClay('silver', '#2f6b3c', '#cfe8c4', '#9a5ae0'); Z.f(SK_CLAY, Z.m('silver'), 1.5); Z.s('M12 0Q20-3 28 0T44 0T60 0T74 0', '#3f8a4a', 1.5); for (const x of [20, 36, 52]) Z.o(x, x === 36 ? 1.4 : -1.4, 1.7, '#9a5ae0', 0);
-      for (const d of [-1, 1]) { Z.b(4, 0, 11, d * 12, '#4a9a50', 3.2); Z.f(`M8 ${d * 12}L16 ${d * 11}L14 ${d * 16}L18 ${d * 21}L13 ${d * 19}L11.5 ${d * 24}L9.6 ${d * 19}L5 ${d * 21}L8 ${d * 16}Z`, '#a868ea', 1.2); } } },
-    { n: 'Standing Stone', d() {
-      skClay('dark', '#3a3f46', '#a8f0c0', '#58e0a0'); const p = 0.6 + 0.4 * Math.sin(Z.now * 0.004);
-      Z.f('M5-7L22-6L26-7.4L44-5.8L49-7L70-5.4L76-6L95 0L75 6.2L70 5.4L52 7L46 5.6L28 7.2L22 6L5 7Z', Z.m('dark'), 1.6);
-      Z.halo(16, 72, '80,230,160', 4); const r = `rgba(150,255,205,${(0.55 + 0.45 * p).toFixed(2)})`; Z.s('M14-3L14 3M14 0L19-3M25-3L29 3M29-3L25 3M36 3L36-3L40 0L36 1M47-3L47 3L52 3M59-3L63 0L59 3M69-2.6L69 2.6L73 0Z', r, 1.6);
-      for (const d of [-1, 1]) { Z.f(`M3 ${d * 2}L10 ${d * 3}L17 ${d * 17}L14 ${d * 22}L7 ${d * 18}Z`, '#6b7480', 1.5); Z.s(`M11 ${d * 10}L13 ${d * 17}`, r, 1.5); } } },
-    { n: 'Northern Light', d() {
-      Z.halo(12, 88, '70,240,170', 15); Z.fire(12, 94, -3, 17, ['rgba(52,214,150,0.72)', 'rgba(206,255,226,0.9)'], 8);
-      skClay('gold', '#143a5c', '#f4cf5a', '#35d6a0'); Z.f('M6-7L34-5.6L40-7L74-5.4L95 0L74 5.4L40 7L34 5.6L6 7Z', Z.m('ice'), 1.6); Z.s('M12 0Q17-4 22 0T32 0T42 0T52 0T62 0T72 0M12 0Q17 4 22 0T32 0T42 0T52 0T62 0T72 0', '#157a5c', 1.1);
-      for (const d of [-1, 1]) { Z.f(`M3 ${d * 2}L9 ${d * 3}Q20 ${d * 9} 23 ${d * 21}Q16 ${d * 15} 12 ${d * 15}Q14 ${d * 20} 12 ${d * 25}Q5 ${d * 16} 3 ${d * 2}Z`, Z.m('gold'), 1.4); Z.gem(8, d * 9, 2.2, '#35d6a0'); }
-      Z.shine(12, 84, 5); Z.star(88, 0, 8, 2); } }],
+    /* sheep shears, made for a very large sheep. They snip */
+    { n: 'Big Shears', d() {
+      const c = Z.c, a = 0.035 + 0.03 * Math.sin(Z.now * 0.004);
+      for (const [q, w] of [[Z.ink, 6.4], ['#8f98a4', 3.6]]) Z.s('M12-5L-24-4.6Q-30-9-35-6Q-40 0-35 6Q-30 9-24 4.6L12 5', q, w);
+      for (const d of [1, -1]) { c.save(); c.translate(8, 0); c.rotate(-d * a); c.scale(1, d); Z.f('M2-7.4L22-12L60-7L87-0.6L60 2L20 2L10-2.6L2-2.6Z', Z.m('silver'), 1.5); Z.s('M22-9.6L58-5.4L80-1.4', '#fff', 1.4); c.restore(); }
+      Z.b(-18, 0, 4, 0, '#8a5a32', 7.4); for (let x = -16; x < 4; x += 4) Z.l(x, -3.6, x + 2, 3.6, '#d9a868', 1.2); for (const [x, y, r] of [[25, 9, 3.6], [30, 11, 3], [28, 6, 2.6]]) Z.o(x, y, r, '#fffaf0', 1); } },
+    /* a pipe with an edge: the finger holes play by themselves */
+    { n: 'High Note', d() {
+      for (const d of [-1, 1]) { Z.b(4, 0, 11, d * 13, '#3a2418', 4.4); Z.f(`M7 ${d * 11}L14 ${d * 9}L21 ${d * 22}Q14 ${d * 27} 8 ${d * 24}Z`, '#3a2418', 1.4); Z.l(8, d * 13, 14.6, d * 11, '#fff6dc', 2.6); Z.s(`M9 ${d * 23.4}Q14 ${d * 25.6} 20 ${d * 21.6}`, '#f0bc34', 2.6); }
+      Z.f('M5-5.4L74-4.4L95 0L74 4.4L5 5.4Z', Z.m('silver'), 1.5); Z.b(6, 0, 70, 0, '#3a2418', 4, 1); const n = (Z.now / 190 | 0) * 5 % 7;
+      for (let i = 0; i < 7; i++) Z.o(15 + i * 8, 0, i === n ? 2.6 : 1.7, i === n ? '#ffe27a' : '#fff6dc', 0);
+      Z.b(-28, 0, 4, 0, '#3a2418', 5); for (const x of [-26, -17, -8, 1]) Z.b(x, -2.4, x, 2.4, '#fff6dc', 2.4, 1); Z.f('M-28-3L-37-6.4Q-40 0-37 6.4L-28 3Z', '#fff6dc', 1.4);
+      if (!skFxOff.on && !skinFlat) for (let i = 0; i < 2; i++) { const q = (Z.now * 0.0009 + i / 2) % 1, c = Z.c; c.save(); c.globalAlpha *= 1 - q; c.translate(22 + q * 30 + i * 22, -8 - q * 16); c.rotate(0.5); Z.b(2.4, 0, 2.4, -9, Z.ink, 1.4, 0); Z.l(2.4, -9, 6.4, -6.6, Z.ink, 1.8); Z.o(0, 0, 2.8, Z.ink, 0); c.restore(); } } },
+    /* the key of the gate in Rome's wall. Rome would like it back */
+    { n: 'Gate Key', d() {
+      for (const [q, w] of [[Z.ink, 7.4], ['#c98c3e', 4.4]]) { Z.s('M-32-9A9 9 0 1 0-32 9A9 9 0 1 0-32-9Z', q, w); Z.l(-24, 0, 6, 0, q, w); }
+      Z.s('M-38-7Q-42-3-41 2', '#f6d594', 1.6); for (let x = -20; x < 2; x += 5) Z.l(x, -2, x + 2.6, 2, '#6b3f12', 1.3);
+      Z.f('M60 2L60 20L66 20L66 13L70 13L70 22L76 22L76 12L80 12L80 18L85 18L86 2Z', Z.m('bronze'), 1.5); Z.f('M6-5L76-4.6L95 0L76 4.6L6 5Z', Z.m('bronze'), 1.5); Z.l(14, -1.6, 78, -1.4, '#fff0c4', 1.5);
+      for (const x of [5, 11]) Z.b(x, -8, x, 8, '#e0a850', 3.4); Z.b(58, -5, 58, 5, '#e0a850', 2.6); Z.shine(14, 84, 4, 2600); } },
+    /* a blade of deep water, and something lives in it */
+    { n: 'Deep Loch', d() {
+      const c = Z.c, t = Z.now, q = (t * 0.00016) % 1, x = 22 + q * 50, up = Math.min(1, Math.sin(q * Math.PI) * 2.4);
+      Z.halo(12, 86, '90,190,255', 13);
+      /* the beast looks out, swims along and goes down again */
+      c.save(); c.beginPath(); c.rect(0, -40, 100, 38); c.clip(); c.translate(x, 18 - 18 * up);
+      for (const i of [1, 2, 3]) Z.o(-4 - i * 8.6, 0.6 + i + Math.sin(t * 0.006 - i) * 1.4, 5.6 - i * 0.7, '#2f7a5c', 1.4);
+      for (const [k, w] of [[Z.ink, 6.4], ['#2f7a5c', 3.8]]) Z.s('M0 2Q6-6 3-13Q2-18 7-18.4L11-17', k, w); Z.o(6.6, -19, 1, '#fffbe0', 0); c.restore();
+      const W = 'M6-7L30-6L44-7L74-5.6L95 0L74 5.6L44 7L30 6L6 7Z'; Z.f(W, '#1d5f9e', 1.6); c.save(); c.clip(Z.path(W));
+      for (const [y, col, v, w] of [[-3.4, '#d8f4ff', 0.02, 1.6], [0.4, '#6fc0ea', 0.013, 1.8], [4, '#123f74', 0.008, 2.4]]) { c.save(); c.translate((t * v) % 16 - 16, y); Z.s('M0 0Q4-3 8 0T16 0T24 0T32 0T40 0T48 0T56 0T64 0T72 0T80 0T88 0T96 0T104 0T112 0', col, w); c.restore(); } c.restore();
+      skClay('gold', '#4a2f5c', '#e3b6ff', '#6fd0ff'); for (const d of [-1, 1]) { Z.f(`M3 ${d * 2}L10 ${d * 4}L13 ${d * 12}L20 ${d * 17}L15 ${d * 19}L14 ${d * 25}L9 ${d * 20}L4 ${d * 13}Z`, Z.m('gold'), 1.4); Z.gem(11, d * 16, 2.4, '#6fd0ff'); }
+      Z.star(90, 0, 8, 2, '#fff'); } }],
   zhangfei: [null,
     { n: 'Black Iron', d() {
       Z.b(-11, 0, 29, 0, '#5c2f1c', 3.6, 1.8); Z.l(-11, 0, -7, 0, '#d8dee6', 4.6); Z.f('M20-3.6L29-3.6Q32 5 34 14Q23 18.5 14 13Q20 9 20 2Z', Z.m('dark'), 1.4); Z.s('M16 13.4Q24 16.6 33 13.4', '#f2f6fa', 2); Z.s('M25 0L27 8M23 8L29 7', '#d8dee6', 1.3); } },
@@ -339,46 +373,119 @@ const skSleeve = col => (Zz, a, b) => Z.guard(a, b, col, col, 6, 0.1, 0.6);
 const skArm = (metal, trim) => (q, a, b) => Z.guard(a, b, Array.isArray(metal) ? Z.w[metal[0]] : SK_METAL[skSwap(metal, Z.w.look * 2)][1], trim, 5.4);
 const skLeg = (metal, trim) => (q, a, b) => Z.guard(a, b, Array.isArray(metal) ? Z.w[metal[0]] : SK_METAL[skSwap(metal, Z.w.look * 2)][1], trim, 5.8, 0.06, 0.84);
 
+/* the torso space for things worn on the back */
+const skLiubeiBack = draw => { const c = Z.c, { sh, hip } = Z.pose; c.save(); c.translate(sh.x, sh.y); c.rotate(Math.atan2(sh.x - hip.x, hip.y - sh.y)); draw(c); c.restore(); };
+/* one folded crane wing. k: how far it is up */
+const skLiubeiWing = (k, s, paper) => { const c = Z.c; c.save(); c.translate(-3, 8); c.rotate(k); c.scale(s, s); Z.f('M0-4L-16-27L-41-34L-29-10L-8 6Z', paper, 1.5); Z.f('M0-4L-41-34L-25-12Z', 'rgba(20,24,60,0.22)', 0); Z.s('M-41-34L0-2M-16-27L-13-12M-29-10L-19-17', Z.ink, 0.9); c.restore(); };
+/* his loot: the moon, tied up in rope, pulling at it. The rabbit is still at work in there */
+const skLiubeiMoon = () => {
+  const c = Z.c, { sh } = Z.pose, [x, y] = skLiubeiUp(), b = Math.sin(Z.now * 0.0021), h = (Z.ko ? 52 : 28) + b * 3, k = (Z.ko ? 0 : 25) + Z.drag * 1.4, X = sh.x + x * h + y * k, Y = sh.y + y * h - x * k;
+  for (const [q, w] of [[Z.ink, 4], [Z.w.t, 2]]) Z.l(sh.x, sh.y + 2, X - x * 22, Y - y * 22, q, w);
+  c.save(); c.translate(X, Y); c.rotate(Math.atan2(x, -y) + b * 0.06); c.scale(1.08, 1.08);
+  Z.glow(0, 0, 52, Z.w.look ? '255,190,70' : '200,220,255', 0.9); Z.o(0, 0, 25, Z.w.x, 1.8); Z.f('M-14-20.6A25 25 0 1 0 22 11.8A27 27 0 0 1-14-20.6Z', 'rgba(120,90,40,0.2)', 0);
+  const s = Z.w.look ? '#c9761c' : '#a89a66'; c.save(); c.translate(-5, -4); Z.f('M-13 14Q-17 4-9 1Q-12-5-13-15Q-8-14-6.6-5Q-6-14-1-16Q0-8-2-3Q2 0-1 4Q3 8 1 14Z', s, 0);
+  c.save(); c.translate(-1, 7); c.rotate(0.25 - Math.abs(Math.sin(Z.now * 0.003)) * 0.7); Z.l(0, 0, 12, 0, s, 1.8); Z.l(13, -2.4, 13, 2.4, s, 4.4); c.restore(); c.restore();
+  for (const [q, w] of [[Z.ink, 4.2], [Z.w.t, 2.4]]) Z.s('M-13-21Q-32 2-8 23.6M-24.6 4Q0 20 25 2', q, w); Z.b(-17, 11, -13, 15, Z.w.t, 5, 1.8);
+  c.restore();
+};
+/* a lamb over the Highlander's shoulders. It looks about and blinks */
+const skGuanyuLamb = () => {
+  const c = Z.c, t = Z.now, wool = Z.w.look ? '#39343a' : '#fffaf0', face = Z.w.look ? '#f3ead2' : '#4a3a34', curl = Z.w.look ? '#6b636c' : '#d8c8a4';
+  Z.b(-11, 4, -13, 19 + Z.fl * 0.5, face, 3.4); Z.b(-7, 4, -7.6, 21 - Z.fl * 0.5, face, 3.4);
+  const B = [[-21, -4, 6], [-15, -10, 7], [-15, 0, 7], [-6, -8, 7], [-6, 2, 7], [4, -5, 7], [4, 2, 6]]; for (const e of [1.5, 0]) for (const [x, y, r] of B) Z.o(x, y, r + e, e ? Z.ink : wool, 0);
+  Z.s('M-19-5Q-16-9-14-5M-11 1Q-8-3-6 1M-9-9Q-6-12-4-8M-18 2Q-16-1-14 3', curl, 1.4); c.save(); c.translate(-25, -7); c.rotate(Math.sin(t * 0.02) * (Math.sin(t * 0.0016) > 0.3 ? 0.5 : 0)); Z.o(-3, -1, 4, wool, 1.3); c.restore();
+  c.save(); c.translate(15, -4); c.rotate(Math.sin(t * 0.0013) * 0.28); Z.f('M-2-5L-11-9Q-11-3-3-2Z', face, 1.2); Z.f('M-4-6Q2-9 7-4L13 1Q14 5 9 5.6Q1 6-4 3Z', face, 1.4); Z.o(-1, -6.4, 3.6, wool, 1);
+  if (t % 2900 > 160 && !Z.ko) Z.o(4, -2, 1.5, Z.w.look ? '#1f1a17' : '#fff', 0); else Z.l(2.6, -2, 5.4, -1.6, Z.w.look ? '#1f1a17' : '#fff', 1.2); c.restore();
+};
+/* pipes on his back: the bag breathes */
+const skGuanyuPipes = () => skLiubeiBack(c => {
+  const k = 1 + 0.08 * Math.sin(Z.now * 0.004), up = Math.sin(Z.now * 0.004) * 0.02;
+  for (const [a, l] of [[-1.72, 40], [-1.3, 46], [-0.2, 60]]) {
+    c.save(); c.translate(-9, 8); c.rotate(a + up); Z.b(0, 0, 0, -l, '#3a2418', 4.6, 2.6); Z.b(0, -l * 0.4, 0, -l * 0.7, '#5a3826', 6, 2); for (const q of [0.38, 0.72]) Z.b(-3, -l * q, 3, -l * q, '#fff6dc', 2.4, 1.4);
+    c.translate(0, -l); Z.f('M-3 2L-5.4-7L5.4-7L3 2Z', '#3a2418', 1.3); Z.b(-4.4, -7, 4.4, -7, '#fff6dc', 2.6, 1.6); c.restore();
+  }
+  Z.tail(-37, -1, -27, 6, -38, 12, Z.w.t, 1.8); Z.tail(-38, 12, -38, 20, -41 - Z.drag, 25 + Z.fl, Z.w.t, 3);
+  c.save(); c.translate(-13, 17); c.rotate(0.35); c.scale(k, 2 - k); const B = 'M-13 0Q-14-12 0-13Q12-12 13 2Q12 15 0 15Q-12 14-13 0Z'; Z.f(B, Z.w.m, 1.6); c.clip(Z.path(B)); Z.s('M-14-5L14-5M-14 6L14 6M-6-14L-6 16M5-14L5 16', Z.w.x, 3); Z.s('M-14 0L14 0M-14 11L14 11M0-14L0 16M-11-14L-11 16M10-14L10 16', Z.w.t, 1.2); c.restore();
+});
+/* a sentry of Rome, still at his post */
+const skGuanyuSentry = () => {
+  const c = Z.c, t = Z.now; c.save(); c.translate(0, -23); c.scale(Math.sin(t * 0.0011) > 0 ? 0.88 : -0.88, 0.88); c.rotate(Z.drag * -0.04);
+  Z.b(6, 0, 6, -23, '#8a5a32', 1.6, 1.4); Z.f('M4.4-22L6-28L7.6-22Z', '#dbe2ea', 0.9); Z.b(-1.6, 0, -1.6, -5, '#f1d3a8', 2, 1.4); Z.b(2, 0, 2, -5, '#f1d3a8', 2, 1.4); Z.f('M-4-4L-3-13L3-13L4-4Z', '#b3261e', 1.1); Z.o(0, -16, 3.6, '#f1d3a8', 1.1); Z.f('M-4.4-15Q-4-21 0.4-21Q4-21 4.6-16.6Z', '#dbe2ea', 1); Z.f('M-5-18Q-4-26 4-23.6L3-20Q-1-21-5-18Z', '#d8402f', 1); Z.f('M-7-12L-1-12L-1-3L-7-3Z', '#d8402f', 1.1); Z.o(-4, -7.6, 1.3, '#f0bc34', 0); c.restore();
+};
+/* his glen, carried on his back: peaks, a burn, pines and a croft with somebody at home */
+const skGuanyuGlen = () => skLiubeiBack(c => {
+  const w = Z.w.look, t = Z.now, rock = w ? '#8fb4dc' : '#6a5a86', side = w ? '#6b93c4' : '#4d4168', grass = w ? '#eef6ff' : '#3f8a4a', deep = w ? '#c4dcf4' : '#2c6638', pine = w ? '#3f6f9e' : '#1d4a30';
+  if (!skFxOff.on && !skinFlat) { const a = t * 0.0013, x = -4 + Math.cos(a) * 42, y = -42 + Math.sin(a) * 6, f = Math.sin(t * 0.009) * 3; c.strokeStyle = Z.ink; c.lineWidth = 2.6; c.beginPath(); c.moveTo(x - 8, y - 2 - f); c.quadraticCurveTo(x - 3, y - 3, x, y + 1); c.quadraticCurveTo(x + 3, y - 3, x + 8, y - 2 - f); c.stroke(); }
+  Z.f('M-54 14L-44-12L-38-8L-30-24L-18-2L-10 20Z', side, 1.5); Z.f('M-44-12L-38-8L-30-24L-24-13L-29-15L-32-9L-36-4L-40-5L-47 3Z', '#fff', 0.9);
+  Z.f('M-40 18L-31-14L-25-18L-18-36L-13-40L-3-61L4-53L11-37L16-33L23-13L28-9L31 9L16 14Z', rock, 1.7); Z.f('M-3-61L4-53L11-37L16-33L23-13L28-9L31 9L10 12L6-14L9-26L0-44Z', side, 0); Z.f('M-3-61L4-53L11-37L14-34L8-37L5-29L0-39L-5-28L-9-36L-15-30L-17-38L-13-40Z', '#fff', 1.1);
+  skLiubeiSmoke(-60, 0, 74, -8, 5, 5, '#fffdf6', 15000);
+  Z.f('M-58 17Q-54 4-42 8Q-32-4-20 6Q-6 0 6 8L8 22Q-24 34-52 26Q-59 24-58 17Z', grass, 1.6); Z.s('M-52 20Q-40 12-30 18M-16 10Q-6 8 0 14', deep, 2.4);
+  for (const [x, y, s] of [[-53, 13, 0.9], [-19, 7, 1.1], [-12, 5, 0.8]]) { c.save(); c.translate(x, y); c.scale(s, s); Z.f('M0-17L5-8L3-8L7 0L-7 0L-3-8L-5-8Z', pine, 1.2); c.restore(); }
+  skLiubeiSmoke(-32, -5, -8, -17, 4, 2.2, '#fffdf6', 3000); Z.f('M-42 12L-42 4L-29 4L-29 12Z', '#f3ead2', 1.2); Z.f('M-45 5L-40-3L-31-3L-26 5Z', '#b5813c', 1.2); Z.glow(-36, 8, 9, '255,200,80', 0.8); Z.f('M-38 6L-34 6L-34 10L-38 10Z', '#ffd548', 0.8);
+});
+
 const SKIN_OUTFIT = {
   liubei: [null,
-    { n: 'Violet Scarf', a: ['#3b3444', '#9a5ae0'], b: ['#ece6f4', '#8a44d8'],
-      over() { const t = Z.w.t, s = Z.fl, d = Z.drag; for (const [q, e] of [[Z.ink, 2.4], [t, 0]]) { const c = Z.c; c.strokeStyle = q; c.lineWidth = 5.4 + e; c.beginPath(); c.moveTo(-4, 1); c.quadraticCurveTo(-18 - d, -2 + s, -34 - d * 2, 8 + s * 2); c.moveTo(-4, 3); c.quadraticCurveTo(-15 - d, 8 + s, -25 - d * 1.6, 20 + s); c.stroke(); } Z.b(-6, 0, 6, 0, t, 5.6); Z.b(-5, 17, 5, 16, t, 2, 1); } },
-    { n: 'Fox Mask', a: ['#26304a', '#e8752c', '#fffaf0'], b: ['#f3ece0', '#e8752c', '#2a2430'],
-      hatB() { Z.f('M-9-5L-15-20L-2-11Z', Z.w.x, 1.3); Z.f('M1-10L7-22L11-7Z', Z.w.x, 1.3); Z.f('M3.6-11L7-18L9-8Z', '#e8752c', 0); Z.f('M-8-8L-12.6-16L-5-11Z', '#e8752c', 0); },
-      hat() { Z.hood(Z.w.m, 1); Z.f('M-4-9Q5-12 10-6L18 2.6Q18 5 15 5L9 8Q2 10-3 4Z', Z.w.x, 1.3); Z.s('M3-8L5-4M7-8L7.4-4.6', '#d8402f', 1.6); Z.s('M-1 3L4 3.4M0 6L5 5.4', '#d8402f', 1.4); Z.f('M3-1.6L8.6-0.2L4 1Z', Z.w.x === '#fffaf0' ? '#1f1a17' : '#ffc53d', 0); Z.o(16.8, 3.4, 1.6, '#1f1a17', 0); }, noEye: 1,
-      over() { const d = Z.drag, s = Z.fl; Z.tail(-5, 34, -20 - d, 50 + s, -32 - d, 32 + s * 2, '#e8752c', 8); Z.o(-32 - d, 32 + s * 2, 4.4, '#fffaf0', 1); Z.b(-5, 34.5, 5, 33.5, '#e8752c', 3); Z.b(-6, 1, 6, 1, '#e8752c', 4.4); } },
-    { n: 'Samurai', a: ['#a52a20', '#e8b42c', '#1d2233'], b: ['#f2efe6', '#e8b42c', '#4a86b8'],
+    /* dressed as his own straw double: now nobody knows which one to hit */
+    { n: 'Straw Man', a: ['#27324a', '#c0392b', '#e3bf62'], b: ['#eef0ea', '#2f74cf', '#8cc05a'],
+      back() { skLiubeiBack(() => { const s = Z.fl, d = Z.drag; for (const [x, y] of [[-25, 10], [-27, 19], [-23, 28], [-16, 34]]) Z.tail(-3, 2, x * 0.7, y * 0.4, x - d, y + s * 0.6, Z.w.x, 3.4); }); },
       hat() {
-        Z.hood('#17161c'); Z.f('M-11-3L-18 8L-12 10L-5 8L-4-3Z', Z.w.m, 1.2); Z.s('M-13 1L-4 1M-15.4 5L-5 5', Z.w.t, 1.3); Z.f('M-12-3Q-12-16 0-16Q12-16 13-4L17-1.6L-12-3Z', Z.w.x, 1.4); Z.s('M-6-4Q-6-13 0-15.6M4-4Q5-12 0-15.6', Z.w.t, 1.1);
-        Z.f('M4-8Q-5-19 2-30Q2-18 8-13Q16-17 18-28Q22-14 12-7Z', Z.m('gold', 1), 1.3); Z.f('M2 3L10 2.6L12 6L7 11L1 8Z', Z.w.m, 1.2); Z.s('M5 6L10 5.4', '#fff', 1.2); },
-      over() { Z.strips(17, Z.w.m, Z.w.t); Z.plate(Z.w.x); for (let y = 8; y < 33; y += 5) Z.l(-6, y, 6, y, y % 2 ? Z.w.t : Z.w.m, 2); Z.belt(Z.w.t); Z.f('M-13-3L9-4L11 13L-12 14Z', Z.w.m, 1.4); Z.s('M-12.6 2L9.6 1M-12.4 7L10.4 6', Z.w.t, 1.6); },
-      arm: skArm(['x'], '#e8b42c'), leg: skLeg(['m'], '#e8b42c') },
-    { n: 'Dragon Lord', a: ['#15171f', '#f0bc34', '#1f7a6a'], b: ['#fbf8f0', '#f0bc34', '#3f9ae0'],
-      aura() { Z.glow(-2, -66, 70, '90,190,255', 0.5); Z.rise(12, ['#8fd8ff', '#e8fbff', '#ffd548'], 2.6, 30, 140); },
-      back() { Z.cloak(Z.w.x, 'rgba(0,0,0,0.3)', { len: 66, hem: Z.w.t, hemW: 4, dots: Z.w.t, r: 2.2, wide: 16, flare: 18 }); },
-      hatB() { Z.plume('#f0bc34', 'M-4-10Q-14-18-26-14Q-32-11-33-4', 3.6); Z.plume('#f0bc34', 'M-5-9Q-10-25-24-30', 3.6); },
+        Z.hood(Z.w.m); Z.f('M-2.5-4.4L9.6-4.4L9.6 2.2L-2.5 2.2Z', Z.w.x, 1); Z.s('M-1.4-3L1.8 0.6M1.8-3L-1.4 0.6', Z.ink, 1.3);
+        Z.f('M-22-1L-19-5L-3-21L-4-27L0-23L4-28L4-21L20-7L23-3L17-4.4L12-2.4L6-5L0-3L-7-4.6L-13-1.6Z', Z.w.x, 1.5); Z.s('M-1-20L-14-4M0-20L-5-6M2-20L5-7M3-20L14-6', 'rgba(90,50,10,0.6)', 1.2); Z.b(-3.4, -20, 4.4, -20.6, Z.w.t, 2.6, 1.4); },
+      over() {
+        Z.skirt(19, 6, 12, Z.w.x, (l, w) => { for (let x = -5; x < 6; x++) Z.l(x * 1.2, -4, x * 2.4, l, 'rgba(90,50,10,0.55)', 1); });
+        Z.f('M-5-4L6-4L14 8L16 19L12 17L12 24L7 20L5 27L1 22L-3 28L-6 22L-11 27L-12 19L-18 22L-15 10Z', Z.w.x, 1.5); Z.s('M-3-2L-12 17M0-2L-6 20M2-2L1 20M4-2L7 18M5-1L12 14', 'rgba(90,50,10,0.6)', 1.2); Z.b(-6, -2, 7, -2, Z.w.t, 3.4, 1.8); Z.tail(5, -1, 9, 4, 10 - Z.drag * 0.5, 10 + Z.fl, Z.w.t, 2); Z.b(-5.4, 34.5, 5.4, 33.6, Z.w.t, 3.4, 1.6); } },
+    /* a thousand folds: he is a paper crane */
+    { n: 'Paper Crane', a: ['#22345f', '#f0bc34', '#e0483a'], b: ['#f2f4f8', '#2f74cf', '#ffffff'],
+      back() { skLiubeiBack(() => { const k = Math.sin(Z.now * 0.004) * 0.12 + (Z.p.g ? 0 : Math.sin(Z.now * 0.018) * 0.4) - Z.drag * 0.03; skLiubeiWing(k + 0.5, 0.86, Z.w.x); skLiubeiWing(k - 0.12, 1.06, Z.w.x); Z.f('M-2 30L-27 44L-31 56L-9 46L4 37Z', Z.w.x, 1.4); Z.s('M-31 56L1 33', Z.ink, 0.9); }); },
+      hat() { Z.hood(Z.w.m, 1); Z.f('M-5-9L-3-25L6-38L22-29L9-29L4-21L7-9Z', Z.w.x, 1.4); Z.f('M6-38L22-29L9-29Z', Z.w.t, 1.1); Z.f('M-5-9L-3-25L2-22L1-9Z', 'rgba(20,24,60,0.22)', 0); Z.f('M-16-1L-9-13L0-17L10-12L15-4L4-8Z', Z.w.x, 1.4); Z.f('M0-17L10-12L15-4L4-8Z', 'rgba(20,24,60,0.2)', 0); Z.s('M0-17L4-8L-9-13', Z.ink, 0.9); },
+      over() { Z.skirt(18, 6, 12, Z.w.x, (l, w) => { for (let x = -2; x < 3; x++) Z.f(`M${x * 3}-4L${x * 3 + 2}-4L${x * 5 + 3} 19L${x * 5} 19Z`, 'rgba(20,24,60,0.24)', 0.7); }); Z.f('M-6 0L6 0L1 18L5 34L-5 34L-1 18Z', Z.w.x, 1.2); Z.f('M-14 7L-5-5L7-4L13 7L4 4L-1 11L-5 4Z', Z.w.x, 1.3); Z.f('M-5-5L7-4L-1 11Z', 'rgba(20,24,60,0.2)', 0); Z.belt(Z.w.t); } },
+    /* he needs smoke, so he wears the temple's incense burner */
+    { n: 'Temple Smoke', a: ['#2c2f3a', '#f0bc34', '#e9e6ee'], b: ['#f4f1ea', '#8a5ad0', '#b9aef0'],
+      back() { const { sh, hip } = Z.pose, d = Z.drag * 4, up = hip.y - sh.y < 20 ? -0.6 : 1; /* lying down: it goes up, not into the sand */ skLiubeiSmoke(sh.x - 3, sh.y + 4, -40 - d, 50 * up, 15, 11, Z.w.x, 2600); skLiubeiSmoke(hip.x, hip.y - 4, -34 - d, 26 * up, 8, 8, Z.w.x, 2100); },
+      hatB() { const [x, y] = skLiubeiUp(); skLiubeiSmoke(0, -26, x * 26 - 24 - Z.drag * 3, y * 26, 8, 7, Z.w.x, 2400); },
       hat() {
-        Z.f('M-11-2Q-13-15 0-16Q11-16 14-8L24-5L25-1L15-1L14 1L-11 4Z', Z.m('gold', 1), 1.4); Z.f('M-11 2L-18 10L-8 11L4 10L14 8L21 3L12 2Z', Z.m('gold', 1), 1.3); Z.f('M13 1L14.6 4L16 1L18 4L19.4 0.6Z', '#fff', 0.7);
-        Z.s('M-9-10L-15-13M-10-5L-17-6M-10 2L-16 2', Z.w.x, 2.6); Z.eye(7, -6, '#e8fbff', '90,190,255'); Z.o(23, -4, 1, '#1f1a17', 0); Z.tail(22, -1, 30, 2, 34, 6 + Z.fl, '#f0bc34', 1.6); },
-      noEye: 1, over() { Z.strips(20, Z.w.m, Z.w.t); skScales(Z.w.m, Z.w.t); Z.belt(Z.w.t, '#3fb8ff'); Z.pauldron(Z.w.m, Z.w.t, 1.25); Z.f('M-10-4L-18-13L-7-8ZM6-5L13-14L11-3Z', Z.m('gold', 1), 1.1); }, arm: skArm('gold', '#15171f'), leg: skLeg('gold', '#15171f') }],
+        const M = Z.w.look ? '#3fa878' : '#c98c3e', L = Z.w.look ? '#a6ecc6' : '#f6d594'; Z.hood(Z.w.m, 1);
+        Z.f('M-8-13L-7-23L8-23L9-13Z', M, 1.3); Z.glow(0, -18, 13, '255,190,80', 0.9); for (const x of [-5, -0.6, 3.8]) Z.f(`M${x}-21L${x + 2.6}-21L${x + 2.6}-15L${x}-15Z`, '#ffcf5a', 0.8);
+        Z.f('M-15-23Q-7-24-3-30L4-30Q8-24 16-23Q0-20-15-23Z', M, 1.3); Z.o(0.4, -32, 2.8, L, 1.1); Z.f('M-25-9Q-14-8-8-15L9-15Q15-8 26-10Q22-4 12-4Q0-2-11-3Q-21-3-25-9Z', M, 1.5); Z.s('M-20-7.4Q-11-8-6-13M21-8Q13-8 7-13M0-13L0-5', L, 1.3); },
+      over() {
+        const M = Z.w.look ? '#3fa878' : '#c98c3e', L = Z.w.look ? '#a6ecc6' : '#f6d594'; Z.strips(15, M, Z.w.t);
+        Z.f('M-7 1L7 1L10 12Q11 26 5 33L-5 33Q-11 26-10 12Z', M, 1.5); Z.s('M-6 23Q-2 18 1 23T7 22M-8 12L8.6 12', L, 1.6); Z.glow(0, 17, 10, '255,190,80', 0.7); for (const x of [-6, -1.4, 3.4]) Z.o(x + 1, 17, 1.6, '#ffcf5a', 0.8);
+        Z.belt(Z.w.t); for (const x of [-11, 10]) { Z.b(x, -1, x * 1.3, -9, M, 3.4, 2); Z.b(x * 1.3, -9, x * 0.8, -10, M, 3.4, 2); } Z.pauldron(M, L, 1.1); },
+      arm(q, a, b) { Z.guard(a, b, Z.w.look ? '#3fa878' : '#c98c3e', Z.w.t, 5.6); }, leg(q, a, b) { Z.guard(a, b, Z.w.look ? '#3fa878' : '#c98c3e', Z.w.t, 6, 0.06, 0.84); } },
+    /* a thief needs a dark night, so he stole the moon */
+    { n: 'Stolen Moon', a: ['#1b2350', '#d8402f', '#fdf4cc'], b: ['#f4f1ea', '#2f74cf', '#ffb53c'],
+      aura() { Z.glow(-6, -84, 84, Z.w.look ? '255,196,90' : '150,185,255', 0.45); if (!skinFlat && !skFxOff.on) for (let i = 0; i < 7; i++) Z.star(Math.sin(i * 2.4) * 46, -24 - i * 19, 6, i * 1.7, '#fffbe0'); },
+      back() { skLiubeiMoon(); Z.cloak(Z.w.look ? '#f4f1ea' : '#1b2350', 'rgba(120,140,220,0.4)', { len: 62, cut: 1, hem: Z.w.look ? Z.w.t : '#5a6cc8', dots: Z.w.look ? Z.w.t : '#fffbe0', star: 1, many: 1, wide: 15, flare: 17 }); },
+      hat() { /* a thief's cloth over the hood, tied under the chin */
+        const k = Z.w.look ? '#2f74cf' : '#eef2ff', d = Z.w.look ? '#fff' : '#3a4fb0'; Z.hood(Z.w.m, 1);
+        Z.f('M15-5.4L3-14.6Q-5-18-12-13L-19-15L-16-6Q-17 4-12 10L-4 9Q-9 1-4-6Q4-9 15-5.4Z', k, 1.4); Z.s('M-4 10Q-9 2-5-5.6', d, 1.4); Z.f('M-5 8L5 11.6L14 8L11 13L15 17L5 14.6L0 20L-1 13.6L-8 11Z', k, 1.3); for (const [x, y] of [[-12, -8], [-5, -12], [3, -10.6], [-12, 0], [-9, 6]]) Z.o(x, y, 1.6, d, 0); },
+      over() { Z.skirt(17, 6, 10.5, Z.w.m, (l, w) => { Z.l(-w, l - 2, w, l - 2, Z.w.x, 3.4); Z.star(-4, 5, 4, 0, Z.w.x); Z.star(4, 8, 4, 2, Z.w.x); }); Z.plate(Z.w.m); Z.s('M4 8A7 7 0 1 0 4 20A8.4 8.4 0 0 1 4 8Z', Z.w.x, 2.4); Z.b(-5, 1, 5, 31, Z.w.t, 2.6, 1.6); Z.belt(Z.w.t, Z.w.x); },
+      arm(q, a, b) { Z.guard(a, b, Z.w.m, Z.w.x, 5.4); }, leg(q, a, b) { Z.guard(a, b, Z.w.m, Z.w.x, 5.8, 0.06, 0.84); } }],
   guanyu: [null,
-    { n: 'Hunter', a: ['#6a5230', '#e09a3c', '#2f4a2a'], b: ['#5aa0e0', '#f4f4f0', '#1d4588'],
-      over() { Z.b(-3, 3, 3.6, 33, Z.w.x, 3.4); Z.f('M-10 33L-1 33L0 42L-5 46L-10 42Z', '#8a5a32', 1.3); Z.s('M-7 43L-7 48M-5 44L-5 50M-3 43L-3 48', '#f1e3bd', 1.6); },
-      hatB() { Z.f('M-6-10Q-10-30-24-34Q-24-18-9-8Z', Z.w.t, 1.2); Z.s('M-8-11Q-12-24-22-32', Z.ink, 1); } },
-    { n: 'Clan Chief', a: ['#8e1f24', '#f0c040', '#1f3f2a'], b: ['#2f6fc0', '#f6f2e4', '#16305e'],
-      hatB() { for (const [a, b] of [[-14, -38], [-5, -42], [4, -38]]) { Z.f(`M${a * 0.4 - 2}-10Q${a - 6}-26 ${a} ${b}Q${a + 6}-26 ${a * 0.4 + 2}-10Z`, '#f6f2e4', 1.2); Z.f(`M${a - 2.6} ${b + 9}L${a} ${b}L${a + 2.6} ${b + 9}Z`, '#3a2a1c', 0); } },
-      back() { Z.cloak(Z.w.m, Z.w.x, { len: 58, hem: Z.w.t, wide: 12 }); }, over() { Z.fur('#a98a64', '#6b5030'); Z.o(4, 4, 3.4, Z.m('gold', 1), 1.1); Z.gem(4, 4, 1.5, Z.w.m); } },
-    { n: 'Iron Knight', a: ['#235c38', '#f0c040', '#b3261e'], b: ['#2a66c0', '#f4f4f0', '#f4f4f0'],
-      hatB() { Z.tail(-1, -13, -16, -36 + Z.fl, -34 - Z.drag, -10 + Z.fl, Z.w.x, 8); },
-      hat() { Z.f('M-12 8L-12.6-6Q-11-17 0-18Q11-16 13-5L16 1L12 10L3 12L-7 12Z', Z.m('silver', 1), 1.6); Z.l(1, -3, 14.6, -1.8, Z.ink, 2.8); Z.s('M3-17L4-4M-12-2L-1-3L0 12', '#5c646e', 1.4); for (const [x, y] of [[7, 3], [10.4, 3.6], [6.6, 6.6], [10, 7]]) Z.o(x, y, 0.95, Z.ink, 0); Z.s('M-12 8L-7 12L3 12L12 10', Z.w.t, 1.8); }, noEye: 1, noBeard: 1,
-      over() { Z.skirt(24, 7, 12, '#8f98a4', (l, w) => { for (let y = 1; y < l; y += 4) Z.l(-w, y, w, y, '#5c646e', 1.2); Z.f('M-7-4L7-4L8 18L-8 18Z', Z.w.m, 1); Z.l(-8, 16, 8, 16, Z.w.t, 2); }); skMail(); skTabard(Z.w.m, Z.w.t); Z.s('M-4 7L4 19M4 7L-4 19', '#fff', 2.6); Z.belt('#4a2c1c', '#f0c040'); Z.pauldron(Z.m('silver', 1), '#7f8994', 1.1); },
-      arm: skArm('steel', '#eef3f7'), leg: skLeg('steel', '#eef3f7') },
-    { n: 'Stag King', a: ['#1c4a34', '#f4c83c', '#7a4a24'], b: ['#2f86e0', '#f4f8ff', '#e6eef8'],
-      aura() { Z.glow(0, -70, 74, '80,235,165', 0.5); Z.rise(13, ['#a8ffd6', '#52e0a0', '#fff3b0'], 2.6, 32, 150); },
-      back() { Z.cloak(Z.w.x, 'rgba(40,20,10,0.4)', { len: 68, cut: 1, hem: Z.w.t, wide: 17, flare: 20 }); },
-      hatB() { for (const [q, w] of [[Z.ink, 6], ['#ffd548', 3.6]]) Z.s('M-5-11Q-16-18-18-38M-13-21L-27-27M-17-30L-27-39M5-11Q14-18 15-38M11-21L25-26M14-30L24-40', q, w); },
-      hat() { Z.f('M-12-4L-13-14L-8-10L-5-18L-1-11L4-19L6-11L11-15L12-6Q0-10-12-4Z', Z.m('gold', 1), 1.4); for (const [x, y] of [[-7, -8], [0, -9.6], [7, -8.8]]) Z.gem(x, y, 1.9, '#35d090'); },
-      over() { Z.skirt(25, 7.5, 13, Z.w.m, (l, w) => { for (const y of [5, 13]) Z.l(-w, y, w, y, Z.w.t, 1.6); for (const x of [-6, 0, 6]) Z.l(x, -4, x * 1.4, l, Z.w.t, 1.2); Z.l(-w, l - 2, w, l - 2, Z.w.t, 4); }); skScales(Z.m('gold', 1), '#8a5a14'); Z.fur('#f3ead2', '#b59a6c'); Z.belt('#4a2c1c', '#35d090'); Z.gem(3, 13, 3.4, '#35d090'); }, arm: skArm('gold', '#1c4a34'), leg: skLeg('gold', '#7a4a24') }],
+    /* one of the flock would not stay behind. In second colours it is the black sheep */
+    { n: 'Wee Lamb', a: ['#6a5230', '#e09a3c', '#2f4a2a'], b: ['#5aa0e0', '#f4f4f0', '#1d4588'],
+      hatB() { for (const [a, l] of [[-0.75, 17], [-0.45, 21], [-0.15, 18]]) { const c = Z.c; c.save(); c.translate(-8, -12); c.rotate(a); Z.b(0, 0, 0, -l, '#4a8a42', 1.8, 1.4); for (let i = 0; i < 4; i++) Z.o(i % 2 ? 2 : -2, -l + i * 3.2, 2.3, '#b06ad8', 0.8); c.restore(); } },
+      over() { skGuanyuLamb(); } },
+    /* the pipes go where he goes, and they never quite stop */
+    { n: 'War Pipes', a: ['#8e1f24', '#f0c040', '#16305e'], b: ['#2a8fa0', '#f6f2e4', '#14434e'],
+      back() { skGuanyuPipes(); },
+      hat() { Z.l(9, 6, 3, 15, Z.ink, 5.4); Z.l(9, 6, 3, 15, '#3a2418', 3); Z.l(10.6, 4, 9, 6, '#fff6dc', 3); const c = Z.c; Z.f('M-21-4Q-25-17-6-19Q13-21 15-11Q15-7 11-6L-10-3Q-17 2-21-4Z', Z.w.m, 1.5); Z.s('M-17-6Q-8-13 8-13', 'rgba(0,0,0,0.25)', 2); Z.b(-11, -5, 11, -7.6, Z.w.t, 3.2, 1.6); for (let x = -9; x < 11; x += 5) Z.l(x, -5.2 - x * 0.1, x + 2, -5.4 - x * 0.1, Z.w.x, 3); Z.tail(2, -19, 12, -28, 18 - Z.drag, -18 + Z.fl, Z.w.t, 1.4); Z.o(18 - Z.drag, -16 + Z.fl, 4, Z.w.t, 1.2); Z.o(5, 4, 3.4, '#f0a08c', 0); },
+      over() { Z.b(-5, 2, 5, 27, '#3a2418', 3.4, 2); Z.tail(0, 34, 2, 40, 4 - Z.drag * 0.5, 47 + Z.fl * 0.6, Z.w.t, 2.4); } },
+    /* Rome built a wall to keep him out. He took it home. The sentry has had no new orders */
+    { n: "Rome's Wall", a: ['#2f6b3c', '#f0c040', '#b4ab98'], b: ['#2a66c0', '#f4f4f0', '#c8694a'],
+      back() { skLiubeiBack(() => { const L = 'rgba(40,24,16,0.55)'; Z.f('M-27 36L-27-14L-20-14L-20-8L-14-8L-14-14L-7-14L-7-8L-1-8L-1-14L6-14L6 36Z', Z.w.x, 1.6); Z.s('M-27-1L6-1M-27 8L6 8M-27 17L6 17M-27 26L6 26M-18-7L-18-1M-8-7L-8-1M-22-1L-22 8M-13-1L-13 8M-18 8L-18 17M-9 8L-9 17M-22 17L-22 26M-13 17L-13 26M-18 26L-18 36', L, 1.3); Z.plume('#4a9a50', 'M-26 36Q-28 24-23 20Q-19 14-24 8', 2); for (const [x, y] of [[-27, 28], [-21, 22], [-20, 15], [-25, 10]]) Z.o(x, y, 2.6, '#5cb05a', 0.9); Z.fire(-27, -20, -15, 13, ['#ff9d2e', '#ffe27a'], 2); }); },
+      hatB() { skGuanyuSentry(); },
+      hat() { Z.f('M-13-4L-14-24L-8-24L-8-19L-3-19L-3-24L3-24L3-19L8-19L8-24L14-24L13-5Q0-8-13-4Z', Z.w.x, 1.5); Z.s('M-13-13L13-13M-5-19L-5-13M5-19L5-13M-1-13L-1-6M8-13L8-6M-8-13L-8-5', 'rgba(40,24,16,0.55)', 1.3); },
+      over() { Z.plate(Z.w.x); Z.s('M-7 9L7 9M-7 17L7 17M-7 25L7 25M0 1L0 9M-3 9L-3 17M3 17L3 25M-2 25L-2 33', 'rgba(40,24,16,0.55)', 1.2); Z.belt('#4a2c1c', '#f0c040'); Z.f('M-14 9L-14-9L-9-9L-9-5L-4-5L-4-9L2-9L2-5L7-5L7-9L12-9L12 9Z', Z.w.x, 1.5); Z.s('M-14 2L12 2M-6-5L-6 2M4-5L4 2M-1 2L-1 9', 'rgba(40,24,16,0.55)', 1.2); },
+      arm(q, a, b) { Z.guard(a, b, Z.w.x, Z.w.t, 6.4); }, leg(q, a, b) { Z.guard(a, b, Z.w.x, Z.w.t, 6.4, 0.06, 0.84); } },
+    /* they call him the mountain that walks. Somebody lives on it. Summer, or winter in second colours */
+    { n: 'Walking Mountain', a: ['#2c6638', '#b06ad8', '#6a5a86'], b: ['#4a8fd8', '#ffffff', '#8fb4dc'],
+      aura() { Z.glow(-6, -84, 88, Z.w.look ? '140,200,255' : '255,206,110', 0.55); Z.rise(12, Z.w.look ? ['#ffffff', '#d8eeff'] : ['#d49af0', '#fff3b0', '#8fd88a'], 2.4, 34, 150); },
+      back() { Z.cloak(Z.w.look ? '#d8eeff' : '#4fa8dc', '#fff', { len: 66, cut: 1, hem: '#fff', hemW: 4, wide: 15, flare: 16 }); skGuanyuGlen(); },
+      hat() { const g = Z.w.look ? '#eef6ff' : '#3f8a4a', h = Z.w.look ? '#a8d0f4' : '#b06ad8'; Z.f('M-13-3Q-16-11-9-13Q-4-17 3-15Q11-15 12-9Q15-5 11-5Q0-8-13-3Z', g, 1.5); for (const [x, y, r] of [[-12, -7, 2.6], [-7, -12, 2.8], [0, -14, 2.8], [7, -12.6, 2.8], [11, -8, 2.4], [-2, -9, 2.2]]) Z.o(x, y, r, h, 1); },
+      over() { const g = Z.w.look ? '#eef6ff' : '#3f8a4a', h = Z.w.look ? '#a8d0f4' : '#b06ad8'; Z.plate(Z.w.x); Z.s('M-5 10L0 16L-3 23L3 30M5 8L2 14', 'rgba(20,20,50,0.5)', 1.5); Z.f('M-15 6Q-17-6-7-8Q2-12 9-6Q16-2 12 7L8 5L5 12L1 7L-3 14L-6 8L-11 12Z', g, 1.5); for (const [x, y] of [[-10, -3], [-4, -6], [2, -4], [8, -2], [-7, 3], [4, 3]]) Z.o(x, y, 2.5, h, 0.9); Z.belt('#4a2c1c', Z.w.look ? '#fff' : '#f0c040'); },
+      arm(q, a, b) { Z.guard(a, b, Z.w.x, Z.w.look ? '#fff' : '#3f8a4a', 6.4); }, leg(q, a, b) { Z.guard(a, b, Z.w.x, Z.w.look ? '#fff' : '#3f8a4a', 6.6, 0.06, 0.84); } }],
   zhangfei: [null,
     { n: 'Deep Sea', a: ['#d8a020', '#e8b42c', '#7a4a1c'], b: ['#2a4a90', '#d02f3c', '#f4f4f0'],
       hat() { Z.f('M-9-6Q-10-19 1-19Q11-18 11-8Z', Z.w.t, 1.4); Z.f('M-24 3Q-16-8-10-9L12-11Q17-10 20-6Q4-7-10-3Q-17-1-24 3Z', Z.w.t, 1.4); Z.s('M1-19L0-9M-10-8L11-10', 'rgba(31,26,23,0.45)', 1.2); },
