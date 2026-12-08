@@ -10109,6 +10109,43 @@ async function updateLinkInfo() {
   } catch (e) { /* 통계 미지원 브라우저 */ }
 }
 
+/* ----------------------------- the record between friends -----------------------------
+ * Every browser makes up one random number for itself, and two players swap those when they meet. So two friends with the same name
+ * stay apart, and a friend who changes their name keeps the record. It is kept on this device only: { their number: [name, won, lost, last met] }.
+ * A match counts once it is decided. One that breaks off before that counts for nobody, a draw does not count either */
+const RIVAL_KEY = 'bz_rivals_v1', RIVALS_MAX = 100;
+const goodId = s => (typeof s === 'string' && /^[0-9a-f]{16}$/.test(s) ? s : '');
+const playerName = s => (typeof s === 'string' ? s.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069<>]/g, '').trim().slice(0, 10) : '');
+let myId = '', myName = '';
+try { myId = goodId(localStorage.getItem('bz_id')); myName = playerName(localStorage.getItem('bz_name')); } catch (e) { /* private mode */ }
+if (!myId) {
+  myId = [...crypto.getRandomValues(new Uint8Array(8))].map(b => b.toString(16).padStart(2, '0')).join('');
+  try { localStorage.setItem('bz_id', myId); } catch (e) { /* private mode */ }
+}
+function rivals() {
+  try { const v = JSON.parse(localStorage.getItem(RIVAL_KEY)); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch (e) { return {}; }
+}
+/* who the other fighter is, as { id, n } from their page */
+function setRival(g, o) {
+  const id = goodId(o && o.id), r = id && rivals()[id];
+  g.rival = id && id !== myId ? { id, n: playerName(o.n), w: r ? r[1] | 0 : 0, l: r ? r[2] | 0 : 0 } : null;
+}
+function rivalTick(g) {
+  const R = g.rival;
+  if (!R || g.watch || g.god) return;
+  const mw = matchWinner(g), done = mw !== -2 && (g.phase === PHASE.WIN || (g.phase === PHASE.KO && g.pt > 12)); /* by then a knockout on both sides is in */
+  if (!done) { if (mw === -2) R.in = 0; return; }
+  if (R.in) return;
+  R.in = 1;
+  if (mw < 0) return;
+  const all = rivals(), r = all[R.id];
+  R.w = (r ? r[1] | 0 : R.w) + (mw === g.me ? 1 : 0); R.l = (r ? r[2] | 0 : R.l) + (mw === g.me ? 0 : 1);
+  all[R.id] = [R.n, R.w, R.l, Date.now()];
+  for (const id of Object.keys(all).sort((a, b) => all[b][3] - all[a][3]).slice(RIVALS_MAX)) delete all[id];
+  try { localStorage.setItem(RIVAL_KEY, JSON.stringify(all)); } catch (e) { /* private mode */ }
+}
+const rivalLine = R => (R.w + R.l ? `You ${R.w}, ${R.n || 'them'} ${R.l}` : `First fight against ${R.n || 'this friend'}`);
+
 function genCode() {
   let s = '';
   for (let i = 0; i < 4; i++) s += CODE_CHARS[(Math.random() * CODE_CHARS.length) | 0];
@@ -10213,12 +10250,13 @@ function onHostData(d) {
     case 'hello': {
       const clientChar = inRoster(d.c) ? d.c : CHARACTERS[0].id;
       if (!game) {
-        createGame({ mode: 'host', me: 0, chars: [selectedChar, clientChar], winRounds: ONLINE_ROUNDS, code: net.code, arena: mapPick });
+        createGame({ mode: 'host', me: 0, chars: [pickedHero(), clientChar], winRounds: ONLINE_ROUNDS, code: net.code, arena: mapPick });
         game.players[1].look = lookNum(d.k); skinWear(game.players[1], d.sk); game.players[1].x1 = d.x === 1 ? 0 : 1;
+        setRival(game, d);
         enterGame();
         openCard(game);
       }
-      netSend({ t: 'init', chars: [game.players[0].c, game.players[1].c], arena: bgThemeId, k: game.players.map(p => p.look | 0), sk: game.players.map(skinCode) });
+      netSend({ t: 'init', id: myId, n: myName, chars: [game.players[0].c, game.players[1].c], arena: bgThemeId, k: game.players.map(p => p.look | 0), sk: game.players.map(skinCode) });
       break;
     }
     case 'god':
@@ -10328,7 +10366,8 @@ function joinRoom() {
     conn.on('open', () => {
       if (net.conn !== conn) { conn.close(); return; } /* given up meanwhile: it must not take the fighter's place */
       lobbyMsg('Connected.');
-      conn.send({ t: 'hello', c: selectedChar, v: 1, k: wearing(selectedChar), sk: skinMine(selectedChar), x: execWon(selectedChar) ? 1 : 0 }); /* k: which colours, 0 to 2. x: the second execution is unlocked. sk: outfit and weapon skin (skinMine) */
+      const c = pickedHero();
+      conn.send({ t: 'hello', id: myId, n: myName, c, v: 1, k: wearing(c), sk: skinMine(c), x: execWon(c) ? 1 : 0 }); /* k: which colours, 0 to 2. x: the second execution is unlocked. sk: outfit and weapon skin (skinMine) */
     });
     conn.on('data', onClientData);
     conn.on('close', () => { if (net.conn === conn) { if (game) onDisconnect(game.watch ? 'The match ended or the connection was lost.' : 'Connection lost.'); else fail('Connection lost. Join again.'); } });
@@ -10351,6 +10390,7 @@ function onClientData(d) {
         if (d.w === 1) { startWatch(d); break; }
         createGame({ mode: 'client', me: 1, chars: d.chars, winRounds: ONLINE_ROUNDS, code: net.code, arena: d.arena });
         game.players[0].look = lookNum(Array.isArray(d.k) && d.k[0]); skinWear(game.players[0], Array.isArray(d.sk) ? d.sk[0] : 0);
+        setRival(game, d);
         enterGame();
       }
       break;
@@ -19005,6 +19045,16 @@ function drawPlayerBar(c, p, left, isMe) {
 
 function drawPhaseBanner(c) {
   const g = game, P = g.players;
+  /* the record against this friend, under the last banners before the first round */
+  if (g.rival && !g.watch && g.phase === PHASE.INTRO && g.round === 1 && g.pt >= IN_B) {
+    const t = rivalLine(g.rival).toUpperCase(), y = 322;
+    c.save(); c.globalAlpha = clamp(Math.min((g.pt - IN_B) / 12, (INTRO1_FRAMES - g.pt) / 10), 0, 1);
+    c.textAlign = 'center'; c.textBaseline = 'middle'; fitFont(c, t, 'italic 800', 34, 620);
+    const w = c.measureText(t).width + 56;
+    c.fillStyle = '#17110e'; c.fillRect(W / 2 - w / 2, y - 24, w, 48); c.fillStyle = '#d9ae3c'; c.fillRect(W / 2 - w / 2, y + 24, w, 3);
+    c.fillStyle = '#f6ecd0'; c.fillText(t, W / 2, y + 1);
+    c.restore();
+  }
   if (g.mode === 'story') {
     const S = g.story;
     if (S.phase === 'clear') drawBanner(c, 'Victory!', `${S.st.name} pacified`, 76, '#e8b04a', S.phaseT / 10);
@@ -20918,7 +20968,9 @@ function drawWinScreen(c, g) {
     const name = ch.name.toUpperCase() + (g.watch ? ' WINS' : '');
     slab(name, 150, fitFont(c, name, 'italic 900', 100, 400));
     c.font = `800 40px ${HEAD}`; c.fillStyle = '#f6ecd0';
-    c.fillText(`${P[mw].wins} – ${P[1 - mw].wins}`, x, 214);
+    const score = `${P[mw].wins} – ${P[1 - mw].wins}`;
+    c.fillText(score, x, 214);
+    if (g.rival && g.rival.in && !g.watch) { const sx = x + c.measureText(score).width + 24, t = rivalLine(g.rival); fitFont(c, t, '700', 25, 290); c.fillStyle = '#e9c04c'; c.fillText(t, sx, 216); c.fillStyle = '#f6ecd0'; }
     if (tip) drawTip(c, tip, x);
     else if (g.first) { fitFont(c, firstLine(true), '700', 25, 430); c.fillText(firstLine(true), x, 254); }
     else if (V && V.quote) { fitFont(c, `“${V.quote}”`, 'italic 700', 22, 430); c.fillText(`“${V.quote}”`, x, 254); }
@@ -21007,6 +21059,7 @@ function frame(ts) {
     while (acc >= SIM_MS && steps < 5 && game) { gameTick(); acc -= SIM_MS; steps++; }
     if (steps >= 5) acc = 0;
   }
+  if (game && game.rival) rivalTick(game);
   const behind = !game && menuBoutOn();
   if (behind) menuBout(dt);
   else if (bout) { bout = null; clearFx(); fx.stains.length = 0; fx.slow = 0; }
@@ -21027,6 +21080,16 @@ const oldLevel = localStorage.getItem('sb_cpu');
 let cpuLevel = localStorage.getItem('sb_level') || (oldLevel === 'hard' ? 'hard' : 'easy');
 let cpuLosses = 0; /* matches lost in a row to the Normal or Hard CPU */
 /* a match was finished: the START HERE mark goes */
+/* Random hero, for a friend or CPU match: nobody is shown, and the hero is drawn when the match starts */
+let surprise = false;
+const surpriseOn = () => surprise && (menuMode === 'friend' || menuMode === 'cpu');
+const pickedHero = () => (surpriseOn() ? CHARACTERS[(Math.random() * CHARACTERS.length) | 0].id : selectedChar);
+function syncSurprise() {
+  const on = surpriseOn();
+  $('randBtn').classList.toggle('on', on); $('randBtn').setAttribute('aria-pressed', on);
+  $('heroes').classList.toggle('lucky', on); $('surprise').classList.toggle('hidden', !on);
+  for (const pv of previews) { const me = !on && pv.p.c === selectedChar; pv.card.classList.toggle('selected', me); pv.card.setAttribute('aria-pressed', me); }
+}
 function matchDone() { try { localStorage.removeItem('sb_new'); } catch (e) { /* private mode */ } }
 const previews = [];
 const SCREENS = ['loading', 'home', 'heroes', 'saga', 'lobby'];
@@ -21038,10 +21101,11 @@ let menuMode = 'browse'; /* what the hero screen is for right now: friend, cpu, 
 
 /* Phones get calmer menus: body.phone, and body.tall while one is held upright. The menus work both ways up, a fight waits until the phone is turned.
  * Tablets and computers never get these classes. */
+const typing = el => !!el && (el.id === 'codeInput' || el.id === 'nameInput');
 const onPhone = () => document.body.classList.contains('phone');
 let phoneTall = false;
 function syncPhone() {
-  if (!onPhone() || document.activeElement === $('codeInput')) return; /* the keyboard changes the height, not the way the phone is held */
+  if (!onPhone() || typing(document.activeElement)) return; /* the keyboard changes the height, not the way the phone is held */
   phoneTall = innerHeight > innerWidth;
   document.body.classList.toggle('tall', phoneTall);
   sizePreviews();
@@ -21100,7 +21164,7 @@ function navStops(ctx) {
   const list = ctx === 'loading' ? [$('enterBtn')]
     : ctx === 'home' ? all('#homeMenu button')
     : ctx === 'options' ? all($('home').dataset.sub === 'more' ? '#homeMenu button' : `#${$('home').dataset.sub} button`)
-    : ctx === 'heroes' ? [heroCard(selectedChar), $('colourBtn'), ...all('[data-skin]'), $('movesBtn'), ...all('#heroAction [data-nav]')]
+    : ctx === 'heroes' ? [heroCard(selectedChar), $('randBtn'), $('colourBtn'), ...all('[data-skin]'), $('movesBtn'), ...all('#heroAction [data-nav]')]
     : ctx === 'saga' ? [...all('#sagaLadder li[data-nav]'), $('sagaFight'), $('sagaReset')]
     : ctx === 'lobby' ? [$('copyBtn'), $('cancelBtn')]
     : ctx === 'sheet' ? [$(SHEETS[topSheet()])]
@@ -21225,7 +21289,7 @@ function menuNav(e) {
   if (!ctx || ctx === 'game') return false;
   const enter = e.key === 'Enter', space = code === 'Space', esc = code === 'Escape';
   const dx = code === 'ArrowRight' ? 1 : code === 'ArrowLeft' ? -1 : 0, dy = code === 'ArrowDown' ? 1 : code === 'ArrowUp' ? -1 : 0;
-  if (e.target === $('codeInput') && !dy && !esc) return false; /* typing a room code */
+  if (typing(e.target) && !dy && !esc) return false; /* typing a room code or a name */
   if (!(enter || space || esc || dx || dy)) {
     if (code === 'Tab' && (ctx === 'sheet' || ctx === 'loading' || ctx === 'train')) e.preventDefault(); /* nothing behind these may take the cursor */
     return ctx === 'loading' || ctx === 'train' || ((ctx === 'win' || ctx === 'result') && code !== 'KeyH');
@@ -21285,7 +21349,7 @@ function menuNav(e) {
 function setupNav() {
   document.body.classList.add(FINE_POINTER ? 'keys' : 'touch');
   if (FINE_POINTER) document.body.classList.add('nav');
-  else if (Math.min(screen.width, screen.height) <= 500) { document.body.classList.add('phone'); syncPhone(); window.addEventListener('resize', syncPhone); $('codeInput').addEventListener('blur', () => setTimeout(syncPhone, 0)); }
+  else if (Math.min(screen.width, screen.height) <= 500) { document.body.classList.add('phone'); syncPhone(); window.addEventListener('resize', syncPhone); for (const id of ['codeInput', 'nameInput']) $(id).addEventListener('blur', () => setTimeout(syncPhone, 0)); }
   document.addEventListener('focusin', e => setCur(e.target.closest('[data-nav]')));
   document.addEventListener('pointerdown', e => { if (!e.target.closest('button')) introSkip(); });
   $('matchCard').addEventListener('click', cardSkip);
@@ -21293,11 +21357,11 @@ function setupNav() {
   if (!FINE_POINTER) return;
   /* the mouse moves the same cursor. A room code being typed keeps it, until something else is pressed */
   let mx = null, my = null;
-  const take = e => { const el = e.target.closest && e.target.closest('[data-nav]'); if (el && el !== navEl() && el.id !== 'codeInput') focusStop(el); };
+  const take = e => { const el = e.target.closest && e.target.closest('[data-nav]'); if (el && el !== navEl() && !typing(el)) focusStop(el); };
   document.addEventListener('pointermove', e => {
     if (e.screenX === mx && e.screenY === my) return;
     mx = e.screenX; my = e.screenY;
-    if (document.activeElement !== $('codeInput')) take(e);
+    if (!typing(document.activeElement)) take(e);
   });
   document.addEventListener('pointerdown', take);
 }
@@ -21706,7 +21770,7 @@ function buildRoster() {
 }
 
 /* phones: the hero screen only shows the heroes. 'info' is everything about the chosen one, 'match' what can be set for the match */
-const MATCH_PAGE = { friend: 'Code and map', cpu: 'Match', training: 'Dummy', browse: 'Play' };
+const MATCH_PAGE = { friend: 'Name and code', cpu: 'Match', training: 'Dummy', browse: 'Play' };
 function setPanel(page) {
   $('heroes').dataset.panel = page;
   if (!onPhone()) return;
@@ -21738,16 +21802,18 @@ function refreshHeroScreen() {
     pv.badge.classList.toggle('hidden', menuMode !== 'story');
   }
   $('roster').querySelector('.start-here').classList.toggle('hidden', !localStorage.getItem('sb_new'));
+  const lucky = surprise;
   selectChar(selectedChar);
+  surprise = lucky; syncSurprise();
   setPanel('');
 }
 
 function startCpuMatch() {
   menuMsg('');
   const pick = $('cpuFoe').value;
-  const others = CHARACTERS.filter(c => c.id !== selectedChar);
+  const mine = pickedHero(), others = CHARACTERS.filter(c => c.id !== mine);
   const foe = CHAR[pick] ? pick : others[(Math.random() * others.length) | 0].id;
-  createGame({ mode: 'practice', me: 0, chars: [selectedChar, foe], cpu: cpuLevel, arena: mapPick });
+  createGame({ mode: 'practice', me: 0, chars: [mine, foe], cpu: cpuLevel, arena: mapPick });
   enterGame();
   openCard(game);
 }
@@ -21798,6 +21864,9 @@ function buildMenu() {
   go('joinBtn', () => { goFullscreen(); menuMsg(''); joinRoom(); });
   /* preventDefault: the lobby takes the cursor at once, and the same Enter must not press its Cancel button */
   $('codeInput').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); if (!e.repeat) $('joinBtn').click(); } });
+  $('nameInput').value = myName;
+  $('nameInput').addEventListener('input', e => { myName = playerName(e.target.value); try { localStorage.setItem('bz_name', myName); } catch (err) { /* private mode */ } });
+  $('nameInput').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); if (!e.repeat) focusStop($('codeInput').value.length === 4 ? $('joinBtn') : $('codeInput')); } });
   $('codeInput').addEventListener('input', e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4); syncCode(); });
   $('cancelBtn').addEventListener('click', () => { netClose(); showScreen('heroes'); });
   let copied = 0;
@@ -21824,6 +21893,7 @@ function buildMenu() {
   }
   $('foePrev').addEventListener('click', () => stepFoe(-1));
   for (const id of ['foeName', 'foeNext']) $(id).addEventListener('click', () => stepFoe(1));
+  go('randBtn', () => { surprise = !surprise; syncSurprise(); });
   go('practiceBtn', () => { goFullscreen(); startCpuMatch(); });
   const setCpu = lv => {
     cpuLevel = AI_LEVELS[lv] ? lv : 'easy';
@@ -22043,7 +22113,7 @@ function showCharGuide(id) {
 const STAT_NAME = { HP: 'Health', 'Atk Spd': 'Attack speed' };
 
 function selectChar(id) {
-  selectedChar = id;
+  selectedChar = id; surprise = false;
   localStorage.setItem('sb_char', id);
   const ch = CHAR[id];
   for (const pv of previews) {
@@ -22052,6 +22122,7 @@ function selectChar(id) {
     pv.card.setAttribute('aria-pressed', on);
     pv.card.tabIndex = on ? 0 : -1;
   }
+  syncSurprise();
   if (!stagePv.p || stagePv.p.c !== id) resetPv(stagePv, id);
   $('infoFlag').src = flagURL(ch.flag);
   $('infoRank').textContent = RANK[ch.id] || ''; $('infoRank').className = 'rank ' + (RANK[ch.id] || '');

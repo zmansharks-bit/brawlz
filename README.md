@@ -10,7 +10,7 @@ Play it: https://zmansharks-bit.github.io/brawlz/
 
 | Mode | What it is |
 | --- | --- |
-| **Play a Friend** | Pick a hero and create a room. Send your friend the 4-character room code or the invite link (`?room=CODE`). Best of 3: first to 2 rounds wins. |
+| **Play a Friend** | Pick a hero and create a room. Send your friend the 4-character room code or the invite link (`?room=CODE`). Best of 3: first to 2 rounds wins. Type a name and your friend sees it. The game remembers your record against each friend and shows it before every fight. **Random hero** gives you a surprise hero, revealed when the fight starts. |
 | **Versus CPU** | Fight the computer on Easy, Normal or Hard. Choose the opponent or leave it on Random. |
 | **Story** | Six chapters for each hero, with scenes before and after every fight. The fifth chapter is the hero's rival and the sixth is the final. Progress is saved in the browser. |
 | **Tutorial** | Opens three choices. Basics: seven short steps, then one round against an Easy opponent with half their health. Advanced: everything else every hero can do, from throws to combos, parries and executions. It remembers where you stopped. Heroes: only what the picked hero does differently: their trick, their special and their own way to fill the gauge. |
@@ -118,6 +118,8 @@ Factions share a perk:
 ## Playing online
 
 Matches are peer to peer over WebRTC, using [PeerJS](https://github.com/peers/peerjs) to connect the two browsers. The player who creates the room runs the fight and sends the state to the other player. The first to join is the opponent; up to eight more people can open the same link and watch.
+
+The record against a friend is kept in each player's own browser. Every browser makes up one random number for itself, and the two players swap those numbers when they meet, so friends with the same name stay apart. A match counts once it is decided. If somebody leaves before that, it counts for nobody.
 
 - There is no relay server, so a few mobile networks cannot connect to each other. Two computers on home internet, or two devices on the same Wi-Fi, work best.
 - If the host puts the game in a background tab, the browser pauses it and the match stops until they return.
