@@ -553,11 +553,13 @@ const COMBOS = {
       hits: [{ from: 5, to: 8, arm: 'main', dmg: 6, kb: 4, up: 2 }],
     },
     {
-      name: 'Glint at Midday', total: 36, fin: true, glint: true, lunge: [[9, 3.6]],
-      main: [[6, 2, -42, -1.6], [10, 2, -43, -1.7], [14, 35, -6, 0.1], [17, 28, 22, 1.0], [24, 28, 22, 1.0]],
-      off: [[6, 26, -4, 0], [10, 28, -4, 0], [14, -14, 10, 0], [24, -16, 12, 0]],
-      lean: [[6, -0.12], [10, -0.18], [14, 0.32], [17, 0.4], [24, 0.34]],
-      hits: [{ from: 12, to: 17, arm: 'main', dmg: 16, kb: 10, up: 5 }],
+      /* low on one knee, the hook held out far behind him. His back comes round first and the blade last (ACRO turns him), and the hook drops over their shoulder */
+      name: 'Bend in the Nile', total: 50, fin: true, glint: true, lunge: [[18, 3.6]], legBase: STANCE,
+      legs: [[4, 22, 0, -18, 0], [8, 28, 0, -24, 0], [17, 30, 0, -26, 0], [20, 14, 0, -16, 0], [23, 32, 0, -28, 0], [34, 30, 0, -28, 0]], dip: [[4, 14], [8, 22], [17, 24], [20, 17], [23, 6], [26, 14], [34, 12]],
+      main: [[4, -16, 20, 2.4], [8, -38, 12, 2.95], [17, -41, 8, 3.1], [20, 40, 4, 0.1], [22, 34, -24, -0.7], [23, 37, -18, -0.15], [26, 34, 14, 0.75], [34, 28, 20, 0.95]],
+      off: [[4, 26, 8, 0], [8, 34, 8, 0], [17, 36, 4, 0], [20, 12, 20, 0], [23, -20, 10, 0], [34, -18, 12, 0]],
+      lean: [[4, 0.2], [8, 0.34], [17, 0.4], [20, 0.2], [23, 0.26], [26, 0.4], [34, 0.34]],
+      hits: [{ from: 23, to: 28, arm: 'main', dmg: 16, kb: 10, up: 5 }],
     },
   ],
   lubu: [
@@ -1463,13 +1465,14 @@ const MOVESET = {
       lean: [[4, -0.06], [7, -0.1], [10, 0.4], [26, 0.42]],
       hits: [{ from: 8, to: 26, arm: 'main', dmg: 6, kb: 8, up: 5 }],
     } },
-    /* both hands on the staff, and down it comes, as it did on the lion */
+    /* the sling goes round beside him, faster and faster, and cracks a stone on their forehead. whip: [the whirl starts, ends], the stone stays in the sling until it lands */
     n3: { from: {
-      name: 'For the Lion', total: 64, fin: true, noWeak: true, lunge: [26, 6], legBase: STANCE,
-      legs: [[8, 10, 0, -16, 0], [24, 12, -8, -20, 0], [30, 36, 0, -30, 0], [54, 32, 0, -28, 0]], dip: [[8, 2], [24, 0], [30, 10], [34, 18], [54, 14]],
-      main: [[8, 0, -38, -1.7], [17, -8, -38, -2.1], [25, -10, -38, -2.3], [30, 36, -12, -0.1], [34, 33, 14, 0.7], [54, 30, 14, 0.7]], off: [[8, -4, -32, 0], [25, -12, -32, 0], [30, 28, -8, 0], [34, 25, 12, 0], [54, 22, 12, 0]],
-      lean: [[8, -0.12], [25, -0.3], [30, 0.28], [34, 0.44], [54, 0.36]],
-      hits: [{ from: 30, to: 35, arm: 'main', dmg: 18, kb: 10, up: 5 }],
+      name: 'For the Lion', total: 64, fin: true, noWeak: true, whip: [3, 26], lunge: [26, 6], legBase: STANCE,
+      legs: [[7, 22, 0, -22, 0], [18, 26, 0, -24, 0], [25, 28, -6, -26, 0], [30, 36, 0, -30, 0], [46, 32, 0, -28, 0]], dip: [[7, 8], [18, 12], [26, 12], [30, 3], [33, 14], [46, 12]],
+      main: [[5, 30, 0, 0], [9, 39, -8, 0], [25, 41, -10, 0], [30, -16, 14, 0], [46, -14, 16, 0]],
+      off: [[5, -24, 20, 0], [9, -34, 22, 0], [23, -38, 18, -2.4], [26, -36, 2, -2.4], [28, -4, -42, -1.5], [30, 42, -14, -0.1], [32, 43, 4, 0.5], [35, 38, 18, 0.9], [46, 30, 20, 1.2]],
+      lean: [[7, -0.16], [18, -0.28], [26, -0.36], [28, -0.06], [30, 0.36], [33, 0.5], [46, 0.38]],
+      hits: [{ from: 30, to: 35, arm: 'staff', dmg: 18, kb: 10, up: 5 }],
     } },
     /* the staff held upright in both hands, and out they go */
     fs: { from: {
@@ -1573,12 +1576,12 @@ const MOVESET = {
       lean: [[8, 0.1], [19, 0.14], [22, -0.1], [35, -0.1], [37, 0.34], [54, 0.2]],
       hits: [{ from: 20, to: 34, arm: 'foot', dmg: 12, kb: 9, up: 4 }],
     } },
-    /* knees bent, two hands, all the way over */
+    /* side-on like a batter, the stick back at the hip in both hands. He glides in and it comes round flat, at the neck (ACRO twists the hips) */
     n3: { t: 35, dmg: 18, from: {
-      name: 'Lumberjack Chop', total: 76, fin: true, lunge: [30, 5], legBase: STANCE,
-      legs: [[9, 10, 0, -18, 0], [20, 14, -10, -22, 0], [30, 14, -12, -24, 0], [35, 38, 0, -32, 0], [62, 34, 0, -30, 0]], dip: [[9, 8], [20, 2], [30, 2], [35, 12], [40, 18], [62, 14]],
-      main: [[9, -10, -26, -2.3], [20, -14, -32, -2.6], [30, -14, -34, -2.7], [33, 6, -42, -1.5], [35, 34, -16, -0.25], [39, 33, 14, 0.6], [62, 30, 14, 0.62]],
-      lean: [[9, -0.16], [20, -0.28], [30, -0.32], [35, 0.28], [39, 0.44], [62, 0.34]],
+      name: 'Two Minutes', total: 76, fin: true, lunge: [30, 5], legBase: STANCE,
+      legs: [[9, 18, 0, -24, 0], [20, 20, 0, -30, 0], [29, 14, -8, -30, 0], [32, 30, 0, -36, -4], [35, 38, 0, -36, -6], [40, 36, 0, -32, 0], [58, 32, 0, -30, 0]], dip: [[9, 12], [20, 17], [29, 17], [35, 8], [40, 14], [58, 12]],
+      main: [[9, -12, 18, 3.2], [20, -20, 16, 3.42], [30, -23, 14, 3.5], [32.4, -14, 14, 3.4], [32.6, 24, 0, 5.95], [35, 38, -8, 6.14], [37, 37, 4, 6.5], [40, 30, 14, 6.8], [58, 26, 16, 6.9]],
+      lean: [[9, 0.02], [20, -0.08], [30, -0.14], [33, 0.14], [35, 0.3], [40, 0.4], [58, 0.3]],
       hits: [{ from: 35, to: 40, arm: 'main', dmg: 18, kb: 10, up: 5 }],
     } },
     /* taps the sand three times, asking for the pass, then swings from the heels */
@@ -1768,9 +1771,9 @@ const BACK_HEAVY = {
 };
 
 /* Heavies that come down on the sand, duels only. If one meets nothing at all the weapon sticks there for `stuck` steps more, and that is the time to punish it.
- * Who has what: everybody's overhead but the Reveler's jar, every plunge but David's stone, the Highlander's red swing, and the red or last heavies that end on the ground */
+ * Who has what: the overheads that end in the sand, every plunge but David's stone, the Highlander's red swing, and the red or last heavies that end on the ground */
 const SLAM = { stuck: 16, rd: ['guanyu', 'zhangfei', 'enforcer', 'zhaoyun', 'calavera'] };
-const slams = p => (p.mv === 'n3' ? p.c !== 'drunkfei' : p.mv === 'as' ? p.c !== 'huangzhong' : p.mv === 'ho' || (p.mv === 'rd' && SLAM.rd.includes(p.c)));
+const slams = p => (p.mv === 'n3' ? !['drunkfei', 'zhaoyun', 'huangzhong', 'enforcer'].includes(p.c) : p.mv === 'as' ? p.c !== 'huangzhong' : p.mv === 'ho' || (p.mv === 'rd' && SLAM.rd.includes(p.c)));
 function slamStuck(p, mv) {
   if (p.af < 0 || p.tc || !p.g || !slams(p) || p.flr >= SLAM.stuck || p.af !== (p.mv === 'as' ? mv.land + 1 : mv.lastHitEnd + 3)) return false;
   if (!p.flr && p.mv !== 'as') emit({ k: 'land', x: r1(p.x + p.f * 60), y: GROUND, z: 0, hv: 1 });
@@ -2981,6 +2984,7 @@ function gripOn(p, list, key, at, hip, rot, now) {
  * Everything comes from the move and its step, so a guest online sees the same. Steps are the finished move's own.
  *   leap   [leaves the sand, lands, how high]. stomp: a heavy landing at this step
  *   roll   [from, to, turns]: head over heels, forwards. turn: [from, to], a full turn on the spot, as in the move tables
+ *   twist  [from, middle, to]: the hips go round towards us and on. The weapon goes from behind him to in front in the middle, so it looks like a flat swing
  *   main, off, legs, dip, lean   keys that take the place of the move's own between their first step and their last */
 const ACRO = {
   liubei: {
@@ -3039,7 +3043,7 @@ const ACRO = {
     /* the turn leaves the sand, and so does the standing leg */
     x1: { air: [5, 24], dip: [[4, 14], [9, -12], [16, -18], [20, -10], [24, 8]], legs: [[4, 10, 0, -10, 0], [9, 10, -24, -6, -18], [13, 30, -56, -10, -24], [16, 54, -80, -12, -32], [20, 50, -74, -12, -18], [24, 22, -8, -14, 0]] },
     rd: { leap: [16, 26, 38], dip: [[12, 2], [15, 18], [20, 0]], legs: [[12, 5, 0, -5, 0], [15, 14, 0, -14, 0], [20, 8, -10, -18, -30], [24, 30, -12, -32, -14]] },
-    n3: { leap: [19, 26, 16], dip: [[18, 14], [22, 0]], legs: [[14, 12, 0, -12, 0], [18, 14, 0, -14, 0], [22, 8, -8, -16, -24]] },
+    n3: { turn: [17, 23] },
   },
   huangzhong: {
     n2: { leap: [5, 13, 14], dip: [[4, 14], [9, 2]], legs: [[4, 18, 0, -16, 0], [9, 20, -18, -16, -22]] },
@@ -3048,7 +3052,6 @@ const ACRO = {
     /* plants the staff and swings himself over it on one hand */
     x1: { leap: [5, 17, 30], lean: [[4, 0.5], [7, 1.2], [11, 1.3], [14, 0.4]], dip: [[4, -4], [7, -14], [10.5, -24], [14, -12]], legs: [[4, 14, 0, -26, 0], [7, -34, -36, -46, -30], [10.5, -44, -70, -50, -56], [12.5, -34, -24, -44, -36], [14, 4, -8, -22, -16], [16, 26, -6, -26, -8]],
       main: [[4, 24, 0, 1.4 - TAU], [7, 4, 26, 1.5 - TAU], [11, -2, 44, 1.6 - TAU], [14, -16, 28, 1.9 - TAU]], off: [[4, 10, 14, 0], [9, -30, -12, 0], [14, -28, -20, 0]] },
-    n3: { leap: [20, 30, 32], dip: [[18, 18], [24, 0]], legs: [[15, 12, 0, -18, 0], [18, 16, 0, -18, 0], [24, 18, -24, -14, -34], [28, 30, -8, -26, -10]] },
   },
   enforcer: {
     /* leaves his skates to finish the check */
@@ -3057,7 +3060,7 @@ const ACRO = {
     c3: { turn: [5, 20], leap: [9, 20, 10], dip: [[5, 4], [9, -10], [16, -18]], legs: [[5, 8, 0, -16, 0], [9, 4, 0, -14, -14], [14, 4, -6, -20, -30], [18, 18, -22, -14, -14]] },
     /* both skates off the ground behind the first fist */
     x1: { leap: [11, 19, 16], stomp: 19, dip: [[10, 18], [15, 2]], legs: [[10, 14, 0, -26, 0], [15, 24, -22, -32, -22]] },
-    n3: { leap: [27, 35, 20], stomp: 35, dip: [[22, 6], [26, 18], [31, 0]], legs: [[22, 12, 0, -22, 0], [26, 14, 0, -24, 0], [31, 26, -24, -24, -12]] },
+    n3: { twist: [30, 32.5, 35] },
   },
   matador: {
     /* a pirouette with the cloth round him */
@@ -3102,7 +3105,7 @@ function acroOf(p) {
 function hopAt(p, f) {
   const D = acroOf(p), mv = p.af >= 0 && p.st === ST.ATK ? moveOf(p) : null, T = (D && D.turn) || (mv && mv.turn), L = D && D.leap, R = D && D.roll, u = L ? part01(f, L[0], L[1]) : 0, v = R ? part01(f, R[0], R[1]) : 0;
   const y = L ? L[2] * 4 * u * (1 - u) : 0, w = D && D.air ? part01(f, D.air[0], D.air[1]) : 0;
-  return { y, up: y + 64 * w * (1 - w), r: R ? TAU * R[2] * mix(v, ease01(v), 0.5) : 0, t: T ? TAU * ease01(part01(f, T[0], T[1])) : 0 };
+  return { y, up: y + 64 * w * (1 - w), r: R ? TAU * R[2] * mix(v, ease01(v), 0.5) : 0, t: D && D.twist ? 1.3 * Math.min(part01(f, D.twist[0], D.twist[1]), 1 - part01(f, D.twist[1], D.twist[2])) : T ? TAU * ease01(part01(f, T[0], T[1])) : 0 };
 }
 /* a fighter in a live match. Cut short up there, by a hit or anything else, they drop and come round instead of snapping */
 const hopOf = p => (game && game.players[p.idx] === p && p.hop) || hopAt(p, p.af);
@@ -12429,6 +12432,7 @@ function handleEvent(ev) {
       for (let i = 0; i < 20; i++) fx.parts.push({ x: ev.x, y: ev.y + (Math.random() - 0.5) * 110, vx: (ev.x < W / 2 ? 1 : -1) * (1 + Math.random() * 5), vy: -Math.random() * 3, r: 3 + Math.random() * 5, life: 30, max: 30, col: 'rgba(120,100,80,', g: 0.05 });
       break;
     case 'hit': {
+      whipLands(ev);
       Sound.hit(ev.hv, Sound.kicks[1 - ev.t] ? '' : HIT_KIND[ev.c], fx.combo && fx.combo.t === ev.t && !ev.hv ? 1 + 0.06 * Math.min(6, fx.combo.n) : 1);
       if (ev.sv) Sound.thump(ev.sv > 1);
       if (!ev.g && !ev.a) fx.jolt = { t: ev.t, n: ev.sv > 1 ? 13 : ev.sv || ev.hv ? 10 : 5, w: ev.sv > 1 ? 7 : ev.sv || ev.hv ? 5 : 2.5 };
@@ -12518,6 +12522,7 @@ function handleEvent(ev) {
       popText(ev.x, ev.y - 18, 'DEFLECTED', 18, '#c98a12', 34);
       break;
     case 'block':
+      whipLands(ev);
       Sound.block();
       sparks(ev.x, ev.y, 10, 'rgba(225,230,238,', 4);
       sparks(ev.x, ev.y, 4, 'rgba(232,197,71,', 3);
@@ -17402,6 +17407,7 @@ function slingState(p) {
   const mv = p.af >= 0 && p.st === ST.ATK ? moveOf(p) : null, S = p.st === ST.GRAB && !isExec(p) ? sceneOf(p) : null;
   if (S && S.sling) return { t: p.gt, from: S.sling[0], fire: S.sling[1], end: S.sling[2], in: S.sling[0], out: S.len };
   if (mv && mv.under) { const U = mv.under; return p.af >= U.turn && p.af < U.end ? { t: p.af, from: U.turn + 4, fire: U.shot, end: U.shot + 14, in: U.turn - 4, out: U.end + 8, low: true } : null; }
+  if (mv && mv.whip) return { t: p.af, from: mv.whip[0], fire: mv.whip[1], end: mv.lastHitEnd + 10, in: 2, out: mv.total, whip: firstActive(mv) };
   if (!mv || mv.fire == null) return null;
   const F = fireFrames(mv), i = Math.max(0, F.findIndex(f => p.af <= f)), last = p.af > F[F.length - 1], n = last ? F.length - 1 : i;
   return { t: p.af, from: n ? F[n - 1] + 3 : Math.min(6, F[0] - 8), fire: F[n], end: F[n] + 16, in: 2, out: mv.total };
@@ -17410,8 +17416,8 @@ function slingState(p) {
 const slingBack = (Z) => (Z ? ease01(Math.min(part01(Z.t, Z.in, Z.in + 5), 1 - part01(Z.t, Z.out - 8, Z.out - 2))) : 0);
 /* how far round the sling is. It starts slowly and the last turn is the fastest */
 function slingPhase(Z) {
-  const n = Math.max(1, Math.round((Z.fire - Z.from) / 8)), u = part01(Z.t, Z.from, Z.fire), q = TAU * n * (1 - u * (0.6 + 0.4 * u));
-  return Z.low ? 0.5 + q : -0.01 - q;
+  const n = Z.whip ? 4 : Math.max(1, Math.round((Z.fire - Z.from) / 8)), u = part01(Z.t, Z.from, Z.fire), q = TAU * n * (1 - u * (0.6 + 0.4 * u));
+  return Z.low ? 0.5 + q : Z.whip ? -2.4 - q : -0.01 - q;
 }
 function drawDavidStaff(c, p, pose, ink, now, behind) {
   const k = pose.scn ? 0 : slingBack(slingState(p));
@@ -17437,7 +17443,22 @@ function drawDavidSling(c, p, pose, now) {
   const hang = Math.PI / 2 + clamp(p.vx * p.f, -6, 9) * 0.1 + Math.sin(now * 0.004 + p.idx) * 0.07 - (p.g ? 0 : clamp(p.vy, -9, 9) * 0.07);
   if (Z && Z.t >= Z.from && Z.t <= Z.fire) {
     const u = part01(Z.t, Z.from, Z.fire);
+    if (Z.whip) {
+      /* a wheel beside him that turns into a ring */
+      const al = c.globalAlpha, L = mix(22, 30, ease01(u * 2));
+      p.stb = 0;
+      c.globalAlpha = al * 0.5 * ease01(u * 1.6); c.lineWidth = 8; c.strokeStyle = '#fff6dc'; c.beginPath(); c.arc(oh.x, oh.y, L, 0, TAU); c.stroke();
+      c.lineWidth = 1.6; c.strokeStyle = INK; c.beginPath(); c.arc(oh.x, oh.y, L + 4, 0, TAU); c.stroke(); c.globalAlpha = al;
+      drawSling(c, oh.x, oh.y, 0, slingPhase(Z), { flat: 1, len: L, blur: 0.4 + 0.6 * u });
+      return;
+    }
     drawSling(c, oh.x, oh.y, Z.low ? 0 : -0.1, slingPhase(Z), { flat: Z.low ? 1 : 0.42, len: Z.low ? 36 : 41, blur: 0.5 + 0.5 * u, dir: Z.low ? -1 : 1 });
+    return;
+  }
+  if (Z && Z.whip && Z.t > Z.fire && Z.t < Z.end) {
+    /* it met nobody: the stone goes into the sand */
+    if (!p.stb && Z.t > Z.whip + 3) stoneOff(p, p.rx + p.f * (oh.x + 24), p.ry + oh.y + 16, p.f * 9, 9);
+    drawSling(c, oh.x, oh.y, mix(pose.ow, hang, ease01(part01(Z.t, Z.whip + 8, Z.end))), 0, { empty: !!p.stb, len: 27 });
     return;
   }
   if (Z && Z.t > Z.fire && Z.t < Z.end) { drawSling(c, oh.x, oh.y, mix(-0.25, hang, ease01(part01(Z.t, Z.fire + 3, Z.end))), 0, { empty: true }); return; }
@@ -17448,6 +17469,15 @@ function drawDavidSling(c, p, pose, now) {
   }
   drawSling(c, oh.x, oh.y, hang, 0, { empty: true, len: 24 });
   slingPebble(c, p, pose);
+}
+/* the stone of his heavy leaves the sling: off their forehead or their guard, or into the sand. p.stb: it is gone */
+function stoneOff(p, x, y, vx, vy) {
+  p.stb = 1;
+  if (game && game.players[p.idx] === p) fx.parts.push({ x, y, vx, vy, r: 5, life: 40, max: 40, col: 'rgba(201,195,182,', g: 0.5, stone: 1 });
+}
+function whipLands(ev) {
+  const p = game && game.players.length === 2 && game.players[1 - ev.t], mv = p && p.c === 'huangzhong' && p.st === ST.ATK && p.af >= 0 && moveOf(p);
+  if (mv && mv.whip && !p.stb && p.af > mv.whip[1]) stoneOff(p, ev.x, ev.y, -p.f * 2.6, -5);
 }
 /* the stone he throws up and catches, standing still or on the win screen */
 function slingPebble(c, p, pose) {
@@ -21176,6 +21206,7 @@ function renderAll(now, k) {
     ctx.beginPath(); ctx.moveTo(s.x + c * d0, s.y + sn * d0); ctx.lineTo(s.x + c * d1, s.y + sn * d1); ctx.stroke();
   }
   for (const p of fx.parts) {
+    if (p.stone) { ctx.globalAlpha = Math.min(1, p.life / 8); drawStone(ctx, p.x, p.y, p.r); ctx.globalAlpha = 1; continue; }
     if (p.ln) {
       /* a straw, turning as it flies */
       const a = p.y > GROUND + 3 ? 0.1 * p.ln : p.ln + p.life * 0.3, x = Math.cos(a) * p.r, y = Math.sin(a) * p.r;
