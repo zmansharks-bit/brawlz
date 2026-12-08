@@ -8012,27 +8012,27 @@ function unpackGol(p, a) {
  *   post     how far from the opponent it waits. A blow steps in to `hit` away from them, `step` at most (`slide` with toward held)
  *   walk     its speed forward, back: when it gives ground. leash: never further than this from him (900: it follows them across the whole arena while he backs up)
  *   wall     how close somebody on foot can get to it. dash: from this step after F a dash goes through it
- *   near     this close to him, and it falls into petals. gone: steps before it can rise again. own: until then the first blow is its own, not a copy */
-const GHOST = { hp: 20, life: 336, post: 115, walk: 4, back: 1.6, hit: 60, step: 55, slide: 85, leash: 900, wall: 40, dash: 60, near: 100, push: 230, rise: 8, gone: 24, own: 62, fade: 20 };
+ *   near     this close to him, and it comes back and shoves them off to `push` (ghostShove), every `again` steps at most. In between it falls into petals. gone: steps before it can rise again. own: until then the first blow is its own, not a copy */
+const GHOST = { hp: 20, life: 336, post: 115, walk: 4, back: 1.6, hit: 60, step: 55, slide: 85, leash: 900, wall: 40, dash: 60, near: 100, push: 230, again: 96, rise: 8, gone: 24, own: 62, fade: 20 };
 /* the blow for each press: move, steps after the press, damage. The heavy ones count as S */
 const GHOST_BLOWS = {
   a: { n: { mv: 'n', at: 8, dmg: 4 }, f: { mv: 'fa', at: 8, dmg: 4 }, b: { mv: 'ba', at: 8, dmg: 4 }, d: { mv: 'lp', at: 8, dmg: 4 } },
   u: { n: { mv: 'n3', at: 8, dmg: 9, hv: 1 }, f: { mv: 'fs', at: 8, dmg: 9, hv: 1 }, b: { mv: 'c3', at: 14, dmg: 8, hv: 1 }, d: { mv: 'la', at: 8, dmg: 8, hv: 1 } },
 };
-/* The special button while it is out: it stops striking, runs at them and blows up `len` steps later, whatever time it had left. He keeps throwing.
+/* The special button while it is out: it stops striking, creeps at them and blows up `len` steps later, whatever time it had left. He keeps throwing.
  *   r, dmg, chip   how far the blast reaches, what it does, and what it does through a block
  *   walk, near     its speed, and how close it comes. For the last `plant` steps it stays where it is
  *   ring           steps before the end at which the ring shows on the sand. tick: steps left at each tick
  *   from           its age before he can light it: pressing twice by accident must not waste it
  * Beaten before that, there is no blast. Somebody on foot cannot walk through it, a dash always can */
-const FUSE = { len: 144, from: 40, r: 110, dmg: 25, chip: 8, walk: 3.4, near: 60, plant: 24, ring: 48, tick: [120, 98, 78, 61, 47, 36, 28, 21, 15, 10, 6, 3] };
+const FUSE = { len: 144, from: 40, r: 110, dmg: 25, chip: 8, walk: 1.2, near: 60, plant: 24, ring: 48, tick: [120, 98, 78, 61, 47, 36, 28, 21, 15, 10, 6, 3] };
 const ghostOn = p => !!p.gho && p.gho.gs !== 5;
 /* can be hit, and is in the way. Not while somebody is being held */
 const ghostSolid = p => !!p.gho && p.gho.gs >= 1 && p.gho.gs <= 3 && !p.gho.wait;
 /* the next press is a dart from him and a blow from the ghost. Up close he fights for himself, and a chain he is in the middle of goes on */
 const ghostCopies = (p, opp, chainOK) => ghostOn(p) && !chainOK && Math.abs(opp.x - p.x) >= GHOST.near;
 function makeGhost(p) {
-  return Object.assign(makePlayer(p.idx, 'calavera'), { ghost: 1, hp: GHOST.hp, maxHp: GHOST.hp, left: GHOST.life, fuse: 0, lit: 0, gs: 0, gt: 0, age: 16, stg: 0, want: null, blow: null, did: 0, wait: 0, y: GROUND, ry: GROUND });
+  return Object.assign(makePlayer(p.idx, 'calavera'), { ghost: 1, hp: GHOST.hp, maxHp: GHOST.hp, left: GHOST.life, fuse: 0, lit: 0, gs: 0, gt: 0, age: 16, stg: 0, want: null, blow: null, did: 0, wait: 0, shove: 48, y: GROUND, ry: GROUND });
 }
 /* where it rises, counted from him: at its post, or that far from the other ghost in a mirror match, even one that is still rising */
 const ghostSpot = (opp, x, d, gap) => clamp((opp.gho && opp.gho.gs < 4 ? Math.min(gap, (opp.gho.x - x) * d) : gap) - GHOST.post, 20, GHOST.leash);
@@ -8119,6 +8119,20 @@ function ghostStrike(G, B, an) {
   ghostSet(G, 2);
   G.mv = B.mv; G.af = 0; G.an++; G.hm = {}; G.blow = B; G.from = an; G.room = B.mv === 'fa' || B.mv === 'fs' ? GHOST.slide : GHOST.step;
 }
+/* Too close to him while it is out, lit or not: a gust of petals takes them back to `push`, without damage. Nothing can hit them on the way, so
+ * it never opens a guard. Not while either of them is being hit, in the middle of his own swing, or with a wall so near that they would stay in reach.
+ * True if it did */
+function ghostShove(p, opp) {
+  const G = p.gho, d = opp.x >= p.x ? 1 : -1, ox = clamp(p.x + d * GHOST.push, 24, W - 24), busy = [ST.HIT, ST.DOWN, ST.HELD, ST.KO];
+  if (--G.shove > 0 || G.wait || (G.fuse && G.fuse < 20) || Math.abs(opp.x - p.x) >= GHOST.near || Math.abs(opp.y - p.y) > 150 || Math.abs(ox - opp.x) < 60) return false;
+  if (busy.includes(p.st) || p.st === ST.GRAB || busy.includes(opp.st) || opp.inv > 0 || opp.df > 0 || opp.lau || arcing(opp) || (p.af >= 0 && p.mv !== 'dl' && p.mv !== 'dh')) return false;
+  if (opp.st === ST.GRAB) dropGrab(opp);
+  Object.assign(opp, { st: ST.HIT, hit: 12, inv: 12, af: -1, mv: 'n', df: 0, dz: 0, bs: 0, cr: 0, cw: 0, cs: -1, vx: 0, tl: 0, fw: 0, fq: 0, fn: '', spc: 0, prevSeg: null, tow: 10, towX: ox });
+  G.shove = GHOST.again; G.want = null;
+  if (!G.fuse) { ghostSet(G, 0); G.f = d; G.x = G.rx = G.ox = p.x + d * ghostSpot(opp, p.x, d, Math.abs(ox - p.x)); G.og = null; } /* a lit one stays where it is */
+  emit({ k: 'ghost', p: p.idx, x: r1(p.x + d * 50), s: 1 });
+  return true;
+}
 function updateGhost(p, opp) {
   const G = p.gho, phase = game.phase;
   if (phase === PHASE.INTRO || phase === PHASE.WIN) { p.gho = null; return; }
@@ -8133,7 +8147,9 @@ function updateGhost(p, opp) {
   G.wait = p.st === ST.HELD || opp.st === ST.HELD ? 1 : 0;
   if ([ST.HIT, ST.HELD, ST.DOWN, ST.GRAB].includes(p.st) || G.wait) { G.want = null; if (G.gs === 2) ghostSet(G, 1); }
   if (p.bsp > 0 && !G.fuse && G.age >= FUSE.from) lightFuse(p);
+  const shoved = ghostShove(p, opp);
   if (G.fuse) { fuseStep(p, opp); return; }
+  if (shoved) return;
   if (G.wait) return;
   const d = opp.x >= p.x ? 1 : -1, gap = Math.abs(opp.x - p.x);
   if (G.gs === 4) {
@@ -12653,7 +12669,8 @@ function handleEvent(ev) {
       /* the Calavera's ghost rises: soft strings and a burst of petals */
       for (const [f, v] of [[294, 0.1], [370, 0.08], [440, 0.08]]) Sound.tone(f, f * 1.01, ev.c ? 0.7 : 0.35, 'triangle', v);
       petalBurst(ev.x, GROUND - 60, ev.c ? 26 : 14);
-      if (ev.c) fx.rings.push({ x: ev.x, y: GROUND - 60, r: 12, grow: 7, life: 18, max: 18, col: '243,154,30', w: 6 });
+      if (ev.s) Sound.noise(0.22, 500, 1600, 0.7, 0.3);
+      if (ev.c || ev.s) fx.rings.push({ x: ev.x, y: GROUND - 60, r: 12, grow: 7, life: 18, max: 18, col: '243,154,30', w: 6 });
       break;
     case 'ghit':
       Sound.tone(620, 380, 0.12, 'triangle', 0.16); Sound.noise(0.08, 900, 2400, 0.8, 0.2);
@@ -18559,7 +18576,7 @@ function drawGhostBar(c, p) {
   const n = String(Math.ceil(G.hp)); c.strokeText(n, x + w / 2, y - 12); c.fillStyle = '#ffd98a'; c.fillText(n, x + w / 2, y - 12);
   if (G.fuse > 0) { c.fillStyle = INK; c.fillRect(x - 3, y + 11, w + 6, 7); c.fillStyle = '#f0502a'; c.fillRect(x, y + 11, w * G.fuse / FUSE.len, 4); } /* the fuse burns down */
   /* the first matches against him, and the Easy CPU: what to do about it */
-  if (p.idx !== game.me && !game.trailer && game.players[1 - p.idx].g && !G.fuse && G.left > GHOST.life - 120 && ((easyHelp() && p.idx === 1) || ghostNew())) { c.lineWidth = 6; c.strokeText('JUMP OVER IT', x + w / 2, y - 58); c.fillStyle = AMBER_WORD; c.fillText('JUMP OVER IT', x + w / 2, y - 58); }
+  if (p.idx !== game.me && !game.trailer && game.players[1 - p.idx].g && !G.fuse && G.left > GHOST.life - 120 && ((easyHelp() && p.idx === 1) || ghostNew())) { c.lineWidth = 6; c.strokeText('HIT IT', x + w / 2, y - 58); c.fillStyle = AMBER_WORD; c.fillText('JUMP OVER IT', x + w / 2, y - 58); }
   c.restore();
 }
 
@@ -21267,7 +21284,7 @@ function drawParryWord(c, g, k) {
     else if (p.mv === 'bh') box.push([clamp(p.rx, 100, W - 100), p.ry - 182, 92, 70]);
     else if (mv.hits[0] && mv.hits[0].lv === 'o') box.push([p.rx + p.f * (p.ghost ? 48 : 30), p.ry - 164, 62, 38]);
   }
-  /* the ghost's health bar, and JUMP OVER IT while that can show */
+  /* the ghost's health bar, and HIT IT while that can show */
   for (const { gho: G } of [me, foe]) {
     if (!G || G.gs > 3) continue;
     const bx = clamp(G.rx - G.f * 18, 44, W - 44);
@@ -21301,7 +21318,7 @@ const WHY = [
   ['mid', n => `Hit ${n} times during your own attack.`, 'Let them swing first, then hit back.'],
   ['air', n => `Caught in the air ${n} times.`, 'Jump less.'],
   ['cape', n => `You hit the cape ${n} times.`, 'Grab him, or wait for it to drop.'],
-  ['ghost', n => `Hit by the ghost and darts ${n} times.`, 'Jump over the ghost and stay close to him.'],
+  ['ghost', n => `Hit by the ghost and darts ${n} times.`, 'Hit the ghost until it is gone. Close to him, it shoves you back.'],
   ['special', n => `Hit by the special ${n} times.`, 'Hold away to block it.'],
   ['open', n => `Hit ${n} times without blocking.`, 'Hold away to block.'],
   ['flip', n => `Hit by the flip ${n} times.`, 'Block the other way.'],
@@ -22578,7 +22595,7 @@ Object.assign(GUIDE, {
     play: 'Call your ghost, back up, shoot.',
     sp: 'A ghost fights for you for 7 seconds. It has 20 health',
     sig: 'Land 3 darts',
-    tips: ['With the ghost out, every {A} or {S} is a dart from you and a blow from the ghost. Hold AWAY and keep pressing.', 'Press {F} again and the ghost runs at them. 3 seconds later it blows up for 25.'],
+    tips: ['With the ghost out, every {A} or {S} is a dart from you and a blow from the ghost. Hold AWAY and keep pressing.', 'While it is out, the ghost shoves back anyone who gets too close to you. It needs 2 seconds before it can do it again.', 'Press {F} again and the ghost creeps toward them. 3 seconds later it blows up for 25.'],
   },
 });
 LV_NAME.b = 'Bait';
@@ -22925,7 +22942,7 @@ const OWN_MOVES = {
   huangzhong: [['{A}×3', 'Two long pokes and a stone'], ['Jump, {S}', 'Sling from the air. Jump again up there'], ['{F}', 'Call Goliath. He grabs them from behind']],
   enforcer: [['{Toward}+{S}', 'Shove. Off a wall they bounce back to you'], ['{Away}+{S}', 'Shoot the puck. Hit it again when it comes back'], ['{F}', 'Charge through their hits, one big blow']],
   matador: [['{Away}+{S}', 'Hold the cape. It catches blows and shots'], ['Jump, {A} {A}', 'Hit, then spring back out of reach'], ['{S} then {D}', 'Fake. Fool them 3 times for bull rage'], ['{F}', 'Call a bull. It runs them over'], ['{F} gauge full', 'Three spinning cuts']],
-  calavera: [['{Away}+{S}', 'Throw a dart'], ['{F}', 'Call a ghost that strikes when you attack'], ['{F} again', 'The ghost runs at them and blows up']],
+  calavera: [['{Away}+{S}', 'Throw a dart'], ['{F}', 'Call a ghost. It strikes when you attack and shoves them off you'], ['{F} again', 'The ghost creeps at them and blows up']],
 };
 const BEAT_THEM = {
   liubei: 'Do not hit the straw double, walk past it. When he vanishes, watch the sand.',
@@ -22938,7 +22955,7 @@ const BEAT_THEM = {
   huangzhong: 'Duck the stones and get close. Jump when it says JUMP.',
   enforcer: 'Stay away from the walls. Jump the puck, it comes back.',
   matador: 'Never hit the cape, grab him. Jump the bull, or hit it and it runs away.',
-  calavera: 'Jump over the ghost. If it glows red, hit it or dash away.',
+  calavera: 'Hit the ghost, or it shoves you off him. If it glows red, dash away.',
 };
 const cardPv = { cv: $('cardCanvas') };
 /* `then` runs when it closes */
@@ -23456,7 +23473,7 @@ const LOSS_TIPS = {
   huangzhong: 'Duck the stones and get close. Block low when he kneels with the staff.',
   enforcer: 'Jump the puck. Punish the slow swings.',
   matador: 'Never hit the cape. Grab him.',
-  calavera: 'Jump over the ghost and stay close to him. If it glows red, hit it or dash away.',
+  calavera: 'Hit the ghost until it is gone, or it shoves you off him. If it glows red, hit it or dash away.',
 };
 
 function sagaProgress() {
