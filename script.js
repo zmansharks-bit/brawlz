@@ -371,7 +371,7 @@ const CHARACTERS = [
   },
   {
     id: 'calavera', name: 'Calavera', weapon: 'macana', weaponName: 'Darts and Club',
-    desc: 'Throws darts from range · short club up close · calls a ghost that fights in front of him',
+    desc: 'Throws darts from range · short club up close · calls a ghost that fights for him and can blow up',
     hp: 1.0, speed: 0.96, jump: 0.98, body: '#1d4a52', accent: '#f39a1e', fx: '#f39a1e',
     stats: { HP: 2, Speed: 3, Power: 2, 'Atk Spd': 3, Reach: 4 },
     idle: { main: [20, 14, -0.6], off: [-18, 0, -2.0], lean: -0.05 },
@@ -3304,7 +3304,7 @@ function updatePlayer(p, inp, opp, ctrl) {
     if (ctrl) p.bsp = KEEP_PRESS;
     /* the special key always answers: without a full gauge it says so, once a second at most */
     if (ctrl && p.gol && !opp.fin && !(game.frame < p.nfT)) { p.nfT = game.frame + 48; emit({ k: 'nofull', p: p.idx, x: r1(p.x), y: r1(p.y - 150), go: 1 }); }
-    if (ctrl && !game.story && !ch.drunk && p.mp < METER_MAX && !p.sm && !p.gol && !opp.fin && !p.fin && !(game.frame < p.nfT) && !(p.af >= 0 && p.mv === 's')) { p.nfT = game.frame + 48; emit({ k: 'nofull', p: p.idx, x: r1(p.x), y: r1(p.y - 150), g: ghostOn(p) ? 1 : 0 }); }
+    if (ctrl && !game.story && !ghostOn(p) && !ch.drunk && p.mp < METER_MAX && !p.sm && !p.gol && !opp.fin && !p.fin && !(game.frame < p.nfT) && !(p.af >= 0 && p.mv === 's')) { p.nfT = game.frame + 48; emit({ k: 'nofull', p: p.idx, x: r1(p.x), y: r1(p.y - 150) }); }
   }
   if ((inp.uc | 0) !== p.luc) { p.luc = inp.uc | 0; if (ctrl) { p.bu = KEEP_PRESS; if (!game.story) p.bud = readArrow(p, inp, inp.uh); p.bg = p.bgn = p.pl = 0; } }
   /* grab presses are counted, two at most: S, D, D typed fast is a feint and then a grab, even if both arrive in one step */
@@ -3991,7 +3991,7 @@ function damage(att, def, h, pt) {
     if (att.idx === 0) survivalComboHit();
     else if (def.idx === 0) g.story.combo = 0;
   }
-  const dir = att.x <= def.x ? 1 : -1;
+  const dir = (h.boom ?? att.x) <= def.x ? 1 : -1; /* boom: where the ghost blew up. That damage is never scaled */
   let dmg = h.dmg;
   if (att.axe && att.c === 'zhangfei' && att.st === ST.ATK && !h.proj && !game.story) dmg = Math.max(1, Math.round(dmg * FURY.weak)); /* only one axe */
   if (att.mv === 'rd' && h.ub && att.ccl) dmg = Math.round(dmg * (1 - 0.15 * att.ccl)); /* a red ender after blows that landed clean */
@@ -4006,14 +4006,14 @@ function damage(att, def, h, pt) {
   let pun = 0;
   if (duelHit) {
     /* punish: caught in the recovery of their own attack, or while dazed */
-    if ((dmv && def.af > dmv.lastHitEnd) || (def.dz > 0 && def.st === ST.HIT && !def.fin)) pun = 1;
+    if (h.boom == null && ((dmv && def.af > dmv.lastHitEnd) || (def.dz > 0 && def.st === ST.HIT && !def.fin))) pun = 1;
     if (pun && att.sgP !== att.an) { att.sgP = att.an; sigGain(att, 'punish'); }
     /* every further attack before they recover does a little less.
      * All the hits of one swing count once (so quick multi-hit fighters are not short-changed); a special counts hit by hit. */
     if (!(def.hit > 0 && def.st === ST.HIT) || !def.ch) { def.ch = 0; def.chA = -1; def.cln = def.cru = def.cdu = 0; }
     const an = h.an ?? att.an; /* the ghost's blow and the dart of one press count once */
     if ((att.mv === 's' && h.an == null) || def.chA !== an) { def.ch++; def.chA = an; }
-    dmg = Math.max(1, Math.round(dmg * Math.max(att.mv === 's' ? 0.5 : 0.35, 1 - (def.ch - 1) * 0.12) * (pun ? 1.25 : 1)));
+    if (h.boom == null) dmg = Math.max(1, Math.round(dmg * Math.max(att.mv === 's' ? 0.5 : 0.35, 1 - (def.ch - 1) * 0.12) * (pun ? 1.25 : 1)));
   }
   /* Brawlers hit back: the first blow after a block does 3 more. Not a grab, a throw or the cut behind the cape */
   const hb = duelHit && att.hb > 0 && att.st === ST.ATK && !h.cape && !h.proj ? 1 : 0;
@@ -4023,7 +4023,7 @@ function damage(att, def, h, pt) {
   if (duelHit) tallyHit(att, def, h, dmg, dmv);
   def.hp = Math.max(0, def.hp - dmg);
   def.fl = 10;
-  if (h.call ? h.call !== 'stone' : att.mv !== 's' && !h.gol) fillGiven(att, def, h, dmg, hb);
+  if (h.call ? h.call !== 'stone' : att.mv !== 's' && !h.gol && h.boom == null) fillGiven(att, def, h, dmg, hb);
   if (!g.story && att.idx !== def.idx && att.af >= 0) att.gd = Math.min(GUARD_MAX, att.gd + 5); /* landing a hit gives a little stamina back */
   fillTaken(def, dmg);
   if (!g.story) {
@@ -4094,10 +4094,10 @@ function damage(att, def, h, pt) {
     def.st = ST.HIT;
     if (h.trip && def.hp > 0 && !def.lau) knockDown(def, dir * 4, -6);
   }
-  if ((def.x <= 34 || def.x >= W - 34) && !def.wb) att.vx -= dir * h.kb * 0.7;
+  if ((def.x <= 34 || def.x >= W - 34) && !def.wb && h.boom == null) att.vx -= dir * h.kb * 0.7;
   const fin = att.af >= 0 && (moveOf(att).fin || att.mv === 's') ? 1 : 0;
   g.hitstop = Math.max(g.hitstop, def.grunt ? (fin ? 5 : 2) : fin ? 6 : dmg >= 18 ? 5 : 2);
-  emit({ k: 'hit', x: r1(pt.x), y: r1(pt.y), d: dmg, t: def.idx, hv: dmg >= 18 ? 1 : 0, a: armored ? 1 : 0, w: h.weak ? 1 : 0, g: def.grunt ? 1 : 0, fin, c: att.c, m: armored && h.mix === 'x' ? 0 : h.mix || 0, pu: pun, hb, la: def.lau && def.jg === 0 && h.launch && !armored ? 1 : 0, sc: h.call ? (h.spc ? 1 : 0) : att.spc && att.af >= 0 ? 1 : 0 });
+  emit({ k: 'hit', x: r1(pt.x), y: r1(pt.y), d: dmg, t: def.idx, hv: dmg >= 18 ? 1 : 0, a: armored ? 1 : 0, bm: h.boom == null ? 0 : 1, w: h.weak ? 1 : 0, g: def.grunt ? 1 : 0, fin, c: att.c, m: armored && h.mix === 'x' ? 0 : h.mix || 0, pu: pun, hb, la: def.lau && def.jg === 0 && h.launch && !armored ? 1 : 0, sc: h.call ? (h.spc ? 1 : 0) : att.spc && att.af >= 0 ? 1 : 0 });
   if (duelHit && att.af >= 0 && att.sgA !== att.an) {
     const ends = att.cs >= 2 && !!CHAR[att.c].chainMap && !chainGoes(att); /* the last hit of a chain of three or more */
     if (HEAVY_MOVES.has(att.mv) && att.mv !== 'la' && h.hv && !h.proj && !(ends && SIG[att.c].on === 'chain')) { att.sgA = att.an; sigGain(att, 'heavy'); }
@@ -7286,13 +7286,20 @@ const GHOST_BLOWS = {
   a: { n: { mv: 'n', at: 8, dmg: 3 }, f: { mv: 'fa', at: 8, dmg: 3 }, b: { mv: 'ba', at: 8, dmg: 3 }, d: { mv: 'lp', at: 8, dmg: 3 } },
   u: { n: { mv: 'n3', at: 8, dmg: 7, hv: 1 }, f: { mv: 'fs', at: 8, dmg: 7, hv: 1 }, b: { mv: 'c3', at: 14, dmg: 6, hv: 1 }, d: { mv: 'la', at: 8, dmg: 6, hv: 1 } },
 };
+/* The special button while it is out: it stops striking, runs at them and blows up `len` steps later, whatever time it had left. He keeps throwing.
+ *   r, dmg, chip   how far the blast reaches, what it does, and what it does through a block
+ *   walk, near     its speed, and how close it comes. For the last `plant` steps it stays where it is
+ *   ring           steps before the end at which the ring shows on the sand. tick: steps left at each tick
+ *   from           its age before he can light it: pressing twice by accident must not waste it
+ * Beaten before that, there is no blast. Somebody on foot cannot walk through it, a dash always can */
+const FUSE = { len: 144, from: 40, r: 110, dmg: 25, chip: 8, walk: 3.4, near: 60, plant: 24, ring: 48, tick: [120, 98, 78, 61, 47, 36, 28, 21, 15, 10, 6, 3] };
 const ghostOn = p => !!p.gho && p.gho.gs !== 5;
 /* can be hit, and is in the way. Not while somebody is being held */
 const ghostSolid = p => !!p.gho && p.gho.gs >= 1 && p.gho.gs <= 3 && !p.gho.wait;
 /* the next press is a dart from him and a blow from the ghost. Up close he fights for himself, and a chain he is in the middle of goes on */
 const ghostCopies = (p, opp, chainOK) => ghostOn(p) && !chainOK && Math.abs(opp.x - p.x) >= GHOST.near;
 function makeGhost(p) {
-  return Object.assign(makePlayer(p.idx, 'calavera'), { ghost: 1, hp: GHOST.hp, maxHp: GHOST.hp, left: GHOST.life, gs: 0, gt: 0, age: 16, stg: 0, want: null, blow: null, did: 0, wait: 0, y: GROUND, ry: GROUND });
+  return Object.assign(makePlayer(p.idx, 'calavera'), { ghost: 1, hp: GHOST.hp, maxHp: GHOST.hp, left: GHOST.life, fuse: 0, lit: 0, gs: 0, gt: 0, age: 16, stg: 0, want: null, blow: null, did: 0, wait: 0, y: GROUND, ry: GROUND });
 }
 /* where it rises, counted from him: at its post, or that far from the other ghost in a mirror match, even one that is still rising */
 const ghostSpot = (opp, x, d, gap) => clamp((opp.gho && opp.gho.gs < 4 ? Math.min(gap, (opp.gho.x - x) * d) : gap) - GHOST.post, 20, GHOST.leash);
@@ -7317,7 +7324,7 @@ const ghostSet = (G, gs) => { G.gs = gs; G.gt = 0; if (gs !== 2) { G.af = -1; G.
 /* why: 'beat' struck down, 'time' faded, 'end' the round is decided */
 function ghostLeave(p, why) {
   const G = p.gho;
-  ghostSet(G, 5); G.want = null; p.mp = 0;
+  ghostSet(G, 5); G.want = null; G.fuse = 0; p.mp = 0;
   emit({ k: 'gbye', x: r1(G.x), w: why });
 }
 function hurtGhost(p, dmg, stagger, pt) {
@@ -7327,7 +7334,53 @@ function hurtGhost(p, dmg, stagger, pt) {
   emit({ k: 'ghit', x: r1(pt.x), y: r1(pt.y), d: Math.round(dmg > 20 ? 20 : dmg) });
   if (G.hp <= 0) { ghostLeave(p, 'beat'); return; }
   ghostSet(G, 3); G.stg = stagger;
-  G.x = p.x + G.f * Math.max(20, (G.x - p.x) * G.f - 12);
+  G.x = G.fuse ? clamp(G.x - G.f * 12, 24, W - 24) : p.x + G.f * Math.max(20, (G.x - p.x) * G.f - 12);
+}
+/* out of the petals it rises where it fell */
+function lightFuse(p) {
+  const G = p.gho;
+  G.fuse = FUSE.len; G.lit = game.frame; G.want = null; G.og = null; p.bsp = 0;
+  if (G.gs === 4) ghostSet(G, 0); else if (G.gs === 2) ghostSet(G, 1);
+  emit({ k: 'gfuse', p: p.idx, x: r1(G.x) });
+}
+function fuseStep(p, opp) {
+  const G = p.gho;
+  G.want = null;
+  if (--G.fuse <= 0) { if (G.wait) ghostLeave(p, 'time'); else ghostBlast(p, opp); return; } /* somebody is being held: it just fades */
+  if (FUSE.tick.includes(G.fuse)) emit({ k: 'gtick', n: FUSE.tick.indexOf(G.fuse) });
+  if (G.wait) return;
+  const side = G.og < 0 ? -1 : 1, off = (opp.x - G.x) * side, x0 = G.x;
+  if (G.gs > 0 && G.og != null && off < GHOST.wall && off > -40 && Math.abs(G.og) > off && opp.g && opp.df <= 0 && !opp.tow && !arcing(opp) && ![ST.HIT, ST.DOWN].includes(opp.st)) opp.x = clamp(G.x + side * Math.min(GHOST.wall, Math.abs(G.og)), 24, W - 24);
+  const d = opp.x >= G.x ? 1 : -1, E = ghostSolid(opp) && (opp.gho.x - G.x) * d > 0 && (opp.x - opp.gho.x) * d > 0 ? opp.gho : opp; /* a mirror match: their ghost is in the way */
+  if (G.gs === 0) { if (G.gt >= GHOST.rise) ghostSet(G, 1); }
+  else if (G.gs === 3) { if (G.gt >= G.stg) ghostSet(G, 1); }
+  else { G.f = d; if (G.fuse > FUSE.plant) G.x = clamp(G.x + d * clamp(Math.abs(E.x - G.x) - FUSE.near, 0, FUSE.walk), 24, W - 24); }
+  G.vx = G.x - x0; G.og = opp.x - G.x;
+  if (G.gs === 1) G.st = Math.abs(G.vx) > 0.5 ? ST.WALK : ST.IDLE;
+}
+function ghostBlast(p, opp) {
+  const x = p.gho.x, dir = opp.x >= x ? 1 : -1, near = q => Math.hypot(q.x - x, q.y - GROUND) <= FUSE.r;
+  emit({ k: 'gboom', p: p.idx, x: r1(x) });
+  if (ghostSolid(opp) && near(opp.gho)) hurtGhost(opp, 99, 0, { x: opp.gho.x, y: opp.gho.y - 80 });
+  if (near(opp) && ![ST.KO, ST.DOWN, ST.HELD].includes(opp.st)) {
+    const pt = { x: opp.x - dir * 14, y: opp.y - 76 };
+    if (opp.inv > 0) { if (opp.df > 0) { opp.dsl = 1; emit({ k: 'dodge', x: r1(opp.x), y: r1(opp.y - 130), t: opp.idx }); sigGain(opp, 'dodge'); } }
+    else if (!opp.noGuard && opp.g && opp.af < 0 && opp.df <= 0 && opp.hit <= 0 && !(opp.tl > 0) && (opp.st === ST.BLOCK || opp.backT > 0)) {
+      /* any block will do, high or low, whichever side it is on. It never takes the last health */
+      const chip = Math.min(Math.round(FUSE.chip * (p.dmgMul || 1)), Math.ceil(opp.hp) - 1);
+      opp.hp = Math.max(1, opp.hp - chip);
+      opp.st = ST.BLOCK; opp.bs = Math.max(opp.bs, 16); opp.bkH = opp.backT > 0 ? 1 : 0; opp.bkT = 24; loadHitBack(opp);
+      opp.vx = dir * 6; opp.mp = Math.min(METER_MAX, opp.mp + FUSE.chip * 0.6);
+      game.hitstop = Math.max(game.hitstop, 5);
+      emit({ k: 'block', x: r1(pt.x), y: r1(pt.y), d: chip, t: opp.idx });
+    } else {
+      opp.lau = 0;
+      damage(p, opp, { dmg: FUSE.dmg, kb: 10, up: 8, lv: 'm', proj: 1, trip: true, boom: x, an: -5 }, pt); /* no hv: it ends the round itself, without an execution */
+      if (opp.st === ST.DOWN) { opp.vx = dir * 8; opp.vy = -9; }
+      game.hitstop = Math.max(game.hitstop, 8);
+    }
+  }
+  p.gho = null; p.mp = 0;
 }
 function ghostStrike(G, B, an) {
   ghostSet(G, 2);
@@ -7339,13 +7392,15 @@ function updateGhost(p, opp) {
   G.gt++; G.vx = 0;
   if (G.gs !== 5 && (phase !== PHASE.FIGHT || p.fin || opp.fin)) ghostLeave(p, 'end');
   if (G.gs === 5) { if (G.gt >= GHOST.fade || (p.st === ST.GRAB && p.gp >= GP.EXEC && p.gp !== GP.STRIKE)) p.gho = null; return; }
-  G.age++; G.left--;
-  p.mp = 90 * G.left / GHOST.life; /* the gauge shows the time it has left */
-  if (G.left <= 0) { ghostLeave(p, 'time'); return; }
+  G.age++; if (!G.fuse) G.left--;
+  p.mp = G.fuse ? 90 * G.fuse / FUSE.len : 90 * G.left / GHOST.life; /* the gauge shows the time it has left */
+  if (G.left <= 0 && !G.fuse) { ghostLeave(p, 'time'); return; }
   if (opp.st !== ST.HIT) opp.ghn = opp.tow = 0; /* a push cut short by a fall is over, or the ghost would think it still goes on */
   /* a grab: it waits. Whatever stops him stops its blow too */
   G.wait = p.st === ST.HELD || opp.st === ST.HELD ? 1 : 0;
   if ([ST.HIT, ST.HELD, ST.DOWN, ST.GRAB].includes(p.st) || G.wait) { G.want = null; if (G.gs === 2) ghostSet(G, 1); }
+  if (p.bsp > 0 && !G.fuse && G.age >= FUSE.from) lightFuse(p);
+  if (G.fuse) { fuseStep(p, opp); return; }
   if (G.wait) return;
   const d = opp.x >= p.x ? 1 : -1, gap = Math.abs(opp.x - p.x);
   if (G.gs === 4) {
@@ -7580,7 +7635,7 @@ function clayAI(ai, me, opp, inp, past, dist, dir, saga) {
 
 /* The CPU sees like a person: what it knows about its opponent is a few steps old (L.see), so a feint or a low can fool it.
  * Where they stand is at most 8 steps old, or it would walk the wrong way. The red flash is seen after 10 steps and a grab after 6, at every level. */
-const aiSnap = p => ({ c: p.c, lootWep: null, x: p.x, y: p.y, g: p.g, st: p.st, af: p.af, an: p.an, mv: p.mv, cs: p.cs, gp: p.gp, far: p.far, stl: p.stl, gn: p.gn, dz: p.dz, airT: p.airT, fw: p.fw, df: p.df, vx: p.vx, cr: p.cr, gho: ghostSolid(p) ? { x: p.gho.x, af: p.gho.af, an: p.gho.an, age: p.gho.age, lv: p.gho.af >= 0 ? moveOf(p.gho).hits[0].lv : '' } : null });
+const aiSnap = p => ({ c: p.c, lootWep: null, x: p.x, y: p.y, g: p.g, st: p.st, af: p.af, an: p.an, mv: p.mv, cs: p.cs, gp: p.gp, far: p.far, stl: p.stl, gn: p.gn, dz: p.dz, airT: p.airT, fw: p.fw, df: p.df, vx: p.vx, cr: p.cr, gho: ghostSolid(p) ? { x: p.gho.x, af: p.gho.af, an: p.gho.an, age: p.gho.age, fu: p.gho.fuse, lv: p.gho.af >= 0 ? moveOf(p.gho).hits[0].lv : '' } : null });
 function updateAI(ai, me, opp, inp) {
   const L = AI_LEVELS[ai.lvl] || AI_LEVELS.normal;
   inp.l = inp.r = inp.f = inp.b = inp.a = inp.u = false;
@@ -7727,6 +7782,9 @@ function updateAI(ai, me, opp, inp) {
   const hv = isHeavy(me) && !L.rest; /* big weapons swing less often, so a person gets a turn */
 
   if (me.sm > 0 && me.af < 0 && me.g && !calm && opp.g && dist < 84 && Math.random() < L.grab * 1.5) { inp.gc++; return; } /* hidden: it goes for the grab */
+  if (ghostOn(opp) && opp.gho.fuse && aiFuse(ai, me, opp, o, inp, L, dir)) return;
+  /* lights its own when they are near it and its time is short, it is nearly beaten, they have a wall behind them, or they got past it */
+  if (ghostOn(me) && !me.gho.fuse && !opp.fin && me.gho.age > 90 && Math.abs(opp.x - me.gho.x) < 200 && (me.gho.left < 150 || me.gho.hp < 10 || me.gho.gs === 4 || o.x < 130 || o.x > W - 130) && Math.random() < L.light) inp.sc++;
   if (ghostOn(me) && adx >= GHOST.near) { aiHaunt(ai, me, opp, o, inp, L, dir, dist); return; }
   if (ghostOn(opp) && aiGhost(ai, me, opp, o, inp, L, dir, dist, range, calm)) return;
 
@@ -7958,6 +8016,24 @@ function aiHaunt(ai, me, opp, o, inp, L, dir, dist) {
   if (L.habit && wall2 && arrow) aiPress(me, opp, inp, ...(o.cr ? ['u', 'n'] : ['a', 'd']));
   else aiPress(me, opp, inp, Math.random() < 0.65 ? 'a' : 'u', arrow ? 'fbd'[(Math.random() * 3) | 0] : 'n');
 }
+/* somebody's ghost is about to blow up. One roll: it gets out of the ring, blocks, hits the ghost, or has not noticed */
+function aiFuse(ai, me, opp, o, inp, L, dir) {
+  const G = o.gho;
+  if (ai.fid !== opp.gho.lit) { const r = Math.random(), F = L.fuse; ai.fid = opp.gho.lit; ai.fdo = r < F[0] ? 'out' : r < F[0] + F[1] ? 'block' : r < F[0] + F[1] + F[2] ? 'hit' : ''; }
+  if (!G || !G.fu || !ai.fdo) return false;
+  const left = G.fu - L.see, gd = Math.abs(G.x - me.x); /* it counts on from what it saw */
+  if (ai.fdo === 'hit' && left > 26) { ai.gdo = 'hit'; ai.gr = 20; return false; }
+  if (left > 54) return false;
+  inp.l = dir > 0; inp.r = dir < 0; /* no new attack now, only its guard */
+  if (ai.fdo !== 'out' || gd > FUSE.r + 15) return true;
+  let side = me.x >= G.x ? 1 : -1;
+  if ((side > 0 ? W - 24 - me.x : me.x - 24) < FUSE.r + 10 - gd) side = -side; /* no room: through it, and that takes longer */
+  else if (left > 26) return true;
+  if ((side === dir && Math.abs(opp.x - me.x) < 110) || (left < 9 && me.dcd > 0 && gd < FUSE.r - 40)) return true; /* he stands in the way, or it is too late: it blocks */
+  inp.l = side < 0; inp.r = side > 0;
+  if (me.dcd <= 0 && me.df <= 0 && me.af < 0) inp.dc++;
+  return true;
+}
 /* somebody's ghost stands in front of it: hits it, gets past it, grabs it or keeps its guard up. One roll every second.
  * Once past it, it stays close to the Calavera and fights as usual (returns false) */
 function aiGhost(ai, me, opp, o, inp, L, dir, dist, range, calm) {
@@ -8025,16 +8101,17 @@ function aiArrow(ai, me, opp, L, guarded, dist) {
  * tool: the hero's own away + S per step when it fits, and how often it waits behind its guard for yours.
  * cape: waits for the Matador's cape to drop, grabs him (else it has not noticed), and how many steps after the drop it swings.
  * ghost: the Calavera's presses while his ghost is out, steps apart from and to, and how often with an arrow. vsGhost: hits it, jumps or dashes past it, grabs it (else it guards).
+ * light: blows its own ghost up, per step when it fits. fuse: gets away from one about to blow up, blocks it, hits it (else it has not noticed).
  * gol: jumps when Goliath grabs. ring: leaves a ring on the sand. airGrab: catches a jumper (Grapplers), or gets out of a Grappler's way in the air.
  * red: the red ender when its chain gets there, dodges yours. pun: hits back after blocking an S, a launcher. gArm: grabs an armoured swing. techF: breaks a grab out of a feint. swat: jumps a grab it sees. rest: steps it stands off after every attack sequence. */
 const EASY_DMG_LOST = 0.6;
 const AI_LEVELS = {
   easy:   { label: 'Easy',   atk: 0.02,  read: 0.15, hold: 0.15, parry: 0,    cgParry: 0,    cgHold: 0.35, tech: 0.1,  punish: 0.04, swat: 0,    grab: 0.015, feint: 0,   proj: 0.01,  dodge: 0.01,  combo: 0, chain: 0.5,  dmg: 0.7, sp: 0.01, mix: [0.75, 0.9, 1], hits: 2, rest: [45, 80], arrow: 0.1, plunge: 0.05, antiAir: 0,
-    gol: 0.08, see: 24, fol: [0, 0], ans: [0, 0.05], mixS: 0, long: [0, 0.1], red: [0, 0.25], pun: [0.05, 0.1], gArm: 0, techF: 0.05, hs: 0, ring: 0.35, airGrab: 0, tool: [0.005, 0.3], cape: [0.45, 0.15, 10], ghost: [90, 140, 0], vsGhost: [0.5, 0.1, 0] },
+    gol: 0.08, see: 24, fol: [0, 0], ans: [0, 0.05], mixS: 0, long: [0, 0.1], red: [0, 0.25], pun: [0.05, 0.1], gArm: 0, techF: 0.05, hs: 0, ring: 0.35, airGrab: 0, tool: [0.005, 0.3], cape: [0.45, 0.15, 10], ghost: [90, 140, 0], vsGhost: [0.5, 0.1, 0], light: 0.005, fuse: [0.15, 0.15, 0.3] },
   normal: { label: 'Normal', atk: 0.15,  read: 0.5,  hold: 0.3,  parry: 0.08, cgParry: 0.25, cgHold: 0.6,  tech: 0.3,  punish: 0.25, swat: 0.05, grab: 0.04, feint: 0.15, proj: 0.03,  dodge: 0.05,  combo: 0.2, chain: 0.78, dmg: 1, sp: 0.05, mix: [0.7, 0.82, 0.94], hits: 9, arrow: 0.35, plunge: 0.25, antiAir: 0.15,
-    gol: 0.6, see: 16, fol: [0.35, 0.25], ans: [0.2, 0.2], mixS: 0.3, long: [0.12, 0.5], red: [0.35, 0.6], pun: [0.35, 0.5], gArm: 0.15, techF: 0.2, hs: 0.35, ring: 0.75, airGrab: 0.15, tool: [0.02, 0.6], cape: [0.45, 0.3, 5], ghost: [64, 100, 0.35], vsGhost: [0.4, 0.3, 0.05] },
+    gol: 0.6, see: 16, fol: [0.35, 0.25], ans: [0.2, 0.2], mixS: 0.3, long: [0.12, 0.5], red: [0.35, 0.6], pun: [0.35, 0.5], gArm: 0.15, techF: 0.2, hs: 0.35, ring: 0.75, airGrab: 0.15, tool: [0.02, 0.6], cape: [0.45, 0.3, 5], ghost: [64, 100, 0.35], vsGhost: [0.4, 0.3, 0.05], light: 0.02, fuse: [0.35, 0.25, 0.2] },
   hard:   { label: 'Hard',   atk: 0.5,   read: 0.9,  hold: 0.4,  parry: 0.3,  cgParry: 0.5,  cgHold: 0.5,  tech: 0.65, punish: 0.7,  swat: 0.2,  grab: 0.1,  feint: 0.35, proj: 0.04,  dodge: 0.08,  combo: 0.4, chain: 0.9,  dmg: 1, sp: 0.05, mix: [0.84, 0.88, 0.97], hits: 9, arrow: 0.5, plunge: 0.35, antiAir: 0.35,
-    gol: 0.93, see: 13, fol: [0.3, 0.3], ans: [0.3, 0.35], mixS: 0.4, long: [0.4, 0.8], red: [0.6, 0.88], pun: [0.8, 0.85], gArm: 0.4, techF: 0.4, hs: 0.75, habit: 1, ring: 0.95, airGrab: 0.4, tool: [0.03, 0.85], cape: [0.45, 0.5, 2], ghost: [54, 72, 0.6], vsGhost: [0.3, 0.45, 0.1] },
+    gol: 0.93, see: 13, fol: [0.3, 0.3], ans: [0.3, 0.35], mixS: 0.4, long: [0.4, 0.8], red: [0.6, 0.88], pun: [0.8, 0.85], gArm: 0.4, techF: 0.4, hs: 0.75, habit: 1, ring: 0.95, airGrab: 0.4, tool: [0.03, 0.85], cape: [0.45, 0.5, 2], ghost: [54, 72, 0.6], vsGhost: [0.3, 0.45, 0.1], light: 0.06, fuse: [0.55, 0.25, 0.15] },
 };
 
 /* ----------------------------- tutorial -----------------------------
@@ -8094,7 +8171,7 @@ const HERO_STEPS = {
   huangzhong: [{ k: 'chain', n: 1, d: 'Press {A} {A} {A} for two long pokes and a stone.' }, { k: 'away', n: 1, d: 'Get far away and press {S} to sling a stone.' }, { k: 'air', t: 'From the sky', n: 1, d: 'Jump, press {S} to sling a stone down, then {^} to jump again.', dt: 'Jump, press {S} to sling a stone down, then {JUMP} to jump again.' }],
   enforcer: [{ k: 'away', n: 1, d: 'Hold away and press {S} to shoot the puck. Only a low block stops it.' }, { k: 'slap', t: 'One-timer', n: 1, d: 'Shoot the puck. When it comes back off the wall, hit it with {A}.' }, { k: 'boards', t: 'Into the boards', n: 1, d: 'Push the dummy to a wall. Hold toward and press {S} to bounce it off.' }],
   matador: [{ k: 'awayhit', n: 1, atk: 1, d: 'Hold away and press {S} for the cape. If they hit it, you cut them.' }],
-  calavera: [{ k: 'ghost', n: 2, d: 'Press {F} to call your ghost. Then hold away and keep pressing {A}' }],
+  calavera: [{ k: 'ghost', n: 2, d: 'Press {F} to call your ghost. Then hold away and keep pressing {A}' }, { k: 'gboom', t: 'Blow it up', n: 1, d: 'With the ghost out press {F} again. After 3 seconds it blows up.' }],
 };
 const SIG_ATTACKED = ['armor', 'dodge', 'back', 'punish', 'parry']; /* these need a dummy that swings */
 function heroSteps(id) {
@@ -8219,6 +8296,7 @@ function tutEvent(ev) {
     case 'chase': if (hit && !HEAVY_MOVES.has(mv) && g.players[1].cdu) tutCount(g); break;
     case 'chain': if (hit && mv === CHAR[g.players[0].c].chainSeq[CHAR[g.players[0].c].chainSeq.length - 1]) tutCount(g); break;
     case 'awayhit': if (hit && mv === 'bh') tutCount(g); break;
+    case 'gboom': if (ev.k === 'gboom' && ev.p === 0) tutCount(g); break;
     case 'axe': if (ev.k === 'axeup' && ev.p === 0) tutCount(g); break;
     case 'sund': if (ev.k === 'sunburst' && ev.p === 0) tutCount(g); break;
     case 'boards': if (ev.k === 'boards' && ev.t === 1) tutCount(g); break;
@@ -8237,7 +8315,7 @@ function tutorialStep(g) {
   /* nobody can lose during the lessons; the dummy never tires and never uses its special */
   me.hp = me.maxHp; d.mp = 0; d.gd = GUARD_MAX; d.ex = 0;
   if (S.k !== 'exec') d.hp = d.maxHp;
-  if ((S.k === 'spc' || S.k === 'sp' || S.k === 'ghost') && me.af < 0 && !me.gho && !me.sm && !me.gol) me.mp = METER_MAX;
+  if ((S.k === 'spc' || S.k === 'sp' || S.k === 'ghost' || S.k === 'gboom') && me.af < 0 && !me.gho && !me.sm && !me.gol) me.mp = METER_MAX;
   if (S.k === 'sig' || S.k === 'swig' || S.k === 'party') me.mp = Math.min(me.mp, METER_MAX - 1);
   if (S.k === 'swig' && !T.ok && !T.c && !me.drunkRage) me.drunk = Math.min(me.drunk, DRUNK_MAX - PARTY.sip - 1); /* not full yet: the party is the next lesson */
   if (S.k === 'party' && !T.ok && !T.c) { if (me.drunkRage > 0) me.drunkRage = PARTY.len; else me.drunk = DRUNK_MAX; }
@@ -9826,12 +9904,12 @@ function unpackPlayer(p, a) {
 /* sent by index: only ever append */
 const PROJ_KINDS = ['arrow', 'jar', 'puck', 'volley', 'stone', 'dart', 'axe'];
 const packProj = a => [PROJ_KINDS.indexOf(a.kind), r1(a.x), r1(a.y), r2(a.vx), r2(a.vy), a.owner.idx, a.life, a.spc ? 1 : 0];
-const packGhost = p => { const G = p.gho; return G ? [r1(G.x), G.f, r1(G.hp), G.gs, G.gt, Math.max(0, MOVE_CODES.indexOf(G.mv)), G.af, G.an, G.left] : 0; };
+const packGhost = p => { const G = p.gho; return G ? [r1(G.x), G.f, r1(G.hp), G.gs, G.gt, Math.max(0, MOVE_CODES.indexOf(G.mv)), G.af, G.an, G.left, G.fuse] : 0; };
 function unpackGhost(p, a) {
   if (!a) { p.gho = null; return; }
   const G = p.gho || (p.gho = makeGhost(p)), was = G.hp > 0 && G.seen ? G.x : null;
   let mv;
-  [G.x, G.f, G.hp, G.gs, G.gt, mv, G.af, G.an, G.left] = a;
+  [G.x, G.f, G.hp, G.gs, G.gt, mv, G.af, G.an, G.left, G.fuse] = a;
   G.mv = MOVE_CODES[mv] || 'n'; G.st = G.gs === 2 ? ST.ATK : ST.IDLE;
   if (was == null || Math.abs(G.x - G.rx) > 120) G.rx = G.x; /* risen somewhere new */
   G.vx = was == null ? 0 : G.x - was; G.seen = 1;
@@ -11227,7 +11305,7 @@ function handleEvent(ev) {
       else if (ev.m) popText(ev.x, ev.y - 50, ev.m === 'l' ? 'LOW!' : ev.m === 'x' ? 'STOPPED!' : 'OVERHEAD!', 20, RED, 46);
       else if (ev.pu) popText(ev.x, ev.y - 50, 'PUNISH!', 22, '#c98a12', 46);
       fx.shake = Math.max(fx.shake, ev.fin ? 10 : ev.g ? 3 : ev.hv ? 12 : 5);
-      if (ev.hv && !ev.g) fx.flash = 0.35;
+      if (ev.hv && !ev.g) fx.flash = ev.bm ? 0.12 : 0.35; /* the ghost's blast has a warm flash of its own */
       if (game && !game.menu && ev.t === game.me && navigator.vibrate) { try { navigator.vibrate(ev.hv ? 60 : 25); } catch (e) { /* ignore */ } }
       if (game && ev.t === game.me && (ev.hv || ev.fin)) gpRumble(120, 0.35, 0.3);
       break;
@@ -11370,7 +11448,7 @@ function handleEvent(ev) {
       break;
     case 'nofull': {
       Sound.tone(150, 110, 0.16, 'triangle', 0.22);
-      popText(clamp(ev.x, 90, W - 90), ev.y, ev.go ? 'GOLIATH IS OUT' : ev.j ? (ev.j > 1 ? 'ENOUGH WINE' : 'JAR IS EMPTY') : ev.c ? 'CROWD NOT READY' : ev.g ? 'GHOST IS OUT' : 'NOT FULL YET', 20, INK, 44);
+      popText(clamp(ev.x, 90, W - 90), ev.y, ev.go ? 'GOLIATH IS OUT' : ev.j ? (ev.j > 1 ? 'ENOUGH WINE' : 'JAR IS EMPTY') : ev.c ? 'CROWD NOT READY' : 'NOT FULL YET', 20, INK, 44);
       const np = !ev.c && !ev.go && !ev.j && game && game.players[ev.p];
       if (np) np.shk = 18; /* the gauge shakes */
       break;
@@ -11457,6 +11535,26 @@ function handleEvent(ev) {
       Sound.noise(0.18, 700, 1800, 0.7, 0.14);
       petalBurst(ev.x, GROUND - 60, 16);
       break;
+    case 'gfuse':
+      /* the fuse is lit: a hiss and a spark */
+      Sound.noise(0.4, 2600, 5200, 1.2, 0.22); Sound.tone(330, 660, 0.18, 'triangle', 0.16);
+      sparks(ev.x, GROUND - 130, 12, 'rgba(255,214,102,', 5);
+      break;
+    case 'gtick':
+      Sound.tone(620 + ev.n * 45, 540 + ev.n * 45, 0.05, 'square', 0.07 + ev.n * 0.006); Sound.noise(0.03, 3200, 2000, 2, 0.16);
+      break;
+    case 'gboom': {
+      const y = GROUND - 62;
+      Sound.tone(88, 28, 0.6, 'sine', 0.8); if (!Sound.play('boom')) Sound.noise(0.45, 600, 80, 0.6, 0.8);
+      Sound.noise(0.12, 2600, 700, 0.8, 0.35);
+      fx.shake = Math.max(fx.shake, 13); fx.flash = Math.max(fx.flash, 0.12);
+      fx.bursts.push({ x: ev.x, y, r: 175, col: '240,84,16', life: 17, max: 17 }, { x: ev.x, y, r: 120, col: '255,168,40', life: 12, max: 12 });
+      fx.rings.push({ x: ev.x, y, r: 26, grow: 8, life: 12, max: 12, col: '255,206,110', w: 7 });
+      for (let i = 0; i < 22; i++) { const d = i % 2 ? 1 : -1; fx.parts.push({ x: ev.x + d * Math.random() * 30, y: GROUND - 3, vx: d * (2 + Math.random() * 6), vy: -Math.random() * 2.2, r: 5 + Math.random() * 8, life: 34, max: 44, col: 'rgba(205,178,132,', g: 0.01 }); }
+      for (let i = 0; i < 34; i++) { const a = Math.random() * TAU, v = 3 + Math.random() * 7; fx.parts.push({ x: ev.x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 3, r: 3 + Math.random() * 2, life: 46, max: 46, col: i % 3 ? 'rgba(243,154,30,' : 'rgba(255,210,74,', g: 0.16, petal: i }); }
+      for (let i = 0; i < 11; i++) { const a = -Math.PI * (i + 0.5) / 11, v = 7 + Math.random() * 4; fx.parts.push({ x: ev.x + Math.cos(a) * 16, y: y + Math.sin(a) * 20, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 1, r: i === 5 ? 13 : 7 + (i % 3) * 2.5, life: 54, max: 54, g: 0.42, bone: i === 5 ? 2 : 1, spin: i }); }
+      break;
+    }
     case 'gbye':
       for (const [f, v] of [[440, 0.08], [330, 0.08]]) Sound.tone(f, f * 0.75, 0.5, 'triangle', v);
       petalBurst(ev.x, GROUND - 60, 24);
@@ -17167,6 +17265,21 @@ const GHOST_ACT = {
 function petalBurst(x, y, n) {
   for (let i = 0; i < n; i++) fx.parts.push({ x: x + (Math.random() - 0.5) * 34, y: y + (Math.random() - 0.5) * 80, vx: (Math.random() - 0.5) * 6, vy: -1 - Math.random() * 3.5, r: 2.4 + Math.random() * 2.4, life: 34, max: 34, col: i % 3 ? 'rgba(243,154,30,' : 'rgba(255,210,74,', g: 0.12 });
 }
+/* what flies when it blows up: petals, bones and its skull */
+function drawShard(c, p) {
+  c.save(); c.globalAlpha = Math.min(1, p.life / 14); c.translate(p.x, p.y); c.lineCap = 'round';
+  if (!p.bone) { c.rotate(p.petal + p.life * 0.16); blob(c, 0, 0, p.r * 1.3, p.r * 0.7, p.col + '1)', 0); c.restore(); return; }
+  c.rotate(p.spin + (p.y > GROUND ? 0 : p.life * 0.24 * Math.sign(p.vx || 1)));
+  if (p.bone === 2) {
+    c.beginPath(); c.arc(0, 0, p.r, 0, TAU); c.fillStyle = '#fff0b8'; c.fill(); c.strokeStyle = '#b8560f'; c.lineWidth = 2.4; c.stroke(); paintSkull(c, '#b8560f', MARIGOLD);
+  } else for (const [col, w] of [['#b8560f', 2.4], ['#fff0b8', 0]]) {
+    strokeLine(c, -p.r, 0, p.r, 0, col, 4 + w); c.fillStyle = col;
+    for (const x of [-p.r, p.r]) for (const y of [-2.2, 2.2]) { c.beginPath(); c.arc(x, y, 2.8 + w / 2, 0, TAU); c.fill(); }
+  }
+  c.restore();
+}
+/* 1 at each tick of the fuse, then down to 0 */
+const fusePulse = n => Math.max(0, 1 - (Math.min(FUSE.len, ...FUSE.tick.filter(t => t >= n)) - n) / 9);
 function drawGhost(c, p, now, x, y, alpha = 1, rise = 1, act) {
   if (alpha <= 0) return;
   const pose = computePose(p, act === 'bow2' ? 0 : now), A = GHOST_ACT[act], t = now * 0.004;
@@ -17185,13 +17298,13 @@ function drawGhost(c, p, now, x, y, alpha = 1, rise = 1, act) {
     if (act === 'bow2' || !(p.af >= 0 && (p.mv === 'c3' || p.mv === 'n3'))) low('oe', 'oh', -14);
     if (act === 'bow2') low('me', 'mh', 12);
   }
-  const { hip, sh, hd } = pose, BONE = '#fff0b8', EDGE = '#b8560f', limbs = [[sh, pose.oe, pose.oh], [hip, pose.kb, pose.fb], [hip, pose.kf, pose.ff], [sh, pose.me, pose.mh]];
+  const { hip, sh, hd } = pose, hot = p.fuse > 0 ? fusePulse(p.fuse) : 0, BONE = hot > 0.45 ? '#ffffff' : '#fff0b8', EDGE = hot > 0.45 ? '#d8321a' : '#b8560f', limbs = [[sh, pose.oe, pose.oh], [hip, pose.kb, pose.fb], [hip, pose.kf, pose.ff], [sh, pose.me, pose.mh]];
   c.save(); c.translate(x, y); c.scale(p.f, 1); c.globalAlpha *= alpha; c.lineCap = 'round'; c.lineJoin = 'round';
   c.save();
   if (rise < 1) { c.beginPath(); c.rect(-200, -220, 400, 224); c.clip(); c.translate(0, (1 - rise) * 60); }
   /* the glow: the whole outline, wide and soft, in two layers. It breathes like a candle */
   for (const [w, a] of [[26, 0.16], [15, 0.3]]) {
-    c.strokeStyle = `rgba(255,158,32,${a})`; c.lineWidth = w + Math.sin(t) * 2; c.beginPath();
+    c.strokeStyle = p.fuse > 0 ? `rgba(255,${Math.round(120 - hot * 50)},24,${a + hot * 0.25})` : `rgba(255,158,32,${a})`; c.lineWidth = w + Math.sin(t) * 2 + hot * 12; c.beginPath();
     for (const [a1, b1, e1] of limbs) { c.moveTo(a1.x, a1.y); c.lineTo(b1.x, b1.y); c.lineTo(e1.x, e1.y); }
     c.moveTo(hip.x, hip.y); c.lineTo(sh.x, sh.y); c.lineTo(hd.x, hd.y); c.stroke();
   }
@@ -17227,8 +17340,22 @@ function drawLiveGhost(c, G, now) {
   skinHands(game.players[G.idx]); /* it swings the same club as its master */
   const up = G.gs === 0 ? part01(G.gt, 0, GHOST.rise) : G.gs === 4 ? 1 - part01(G.gt, 0, 10) : G.gs === 5 ? 1 - part01(G.gt, G.hp > 0 ? 8 : 0, GHOST.fade) : 1;
   c.fillStyle = `rgba(243,154,30,${0.26 * up})`; c.beginPath(); c.ellipse(G.rx, GROUND + 3, 36, 8, 0, 0, TAU); c.fill();
+  let shake = 0;
+  if (G.fuse > 0 && G.gs < 4) {
+    /* lit: it glows hotter with every tick, and for the last second the sand shows how far the blast goes */
+    const hot = fusePulse(G.fuse), heat = 1 - G.fuse / FUSE.len, R = 54 + heat * 22 + hot * 16, y = GROUND - 64, gr = c.createRadialGradient(G.rx, y, 4, G.rx, y, R);
+    gr.addColorStop(0, `rgba(255,196,70,${0.25 + heat * 0.25 + hot * 0.3})`); gr.addColorStop(1, 'rgba(255,90,20,0)');
+    if (G.fuse <= FUSE.ring) {
+      const a = Math.min(1, (FUSE.ring - G.fuse + 1) / 8), k = 1 - G.fuse / FUSE.ring;
+      c.save(); c.lineWidth = 3; c.strokeStyle = `rgba(206,52,24,${0.6 * a + 0.3 * hot * a})`; c.fillStyle = `rgba(226,84,30,${0.16 * a})`;
+      c.beginPath(); c.ellipse(G.rx, GROUND + 5, FUSE.r, 17, 0, 0, TAU); c.fill(); c.stroke();
+      c.beginPath(); c.ellipse(G.rx, GROUND + 5, FUSE.r * k, 17 * k, 0, 0, TAU); c.fill(); c.restore();
+    }
+    c.fillStyle = gr; c.beginPath(); c.arc(G.rx, y, R, 0, TAU); c.fill();
+    if (G.fuse <= FUSE.plant) shake = Math.sin(now * 0.09) * 2.4;
+  }
   /* struck: it shakes. Done: it bows */
-  drawGhost(c, G, now, G.rx + (G.gs === 3 ? Math.sin(G.gt * 2.2) * 4 * Math.max(0, 1 - G.gt / 14) : 0), GROUND, G.gs === 3 && G.gt < 4 ? 0.6 : up, up, G.gs === 5 && G.hp > 0 ? 'bow' : undefined);
+  drawGhost(c, G, now, G.rx + shake + (G.gs === 3 ? Math.sin(G.gt * 2.2) * 4 * Math.max(0, 1 - G.gt / 14) : 0), GROUND, G.gs === 3 && G.gt < 4 ? 0.6 : up, up, G.gs === 5 && G.hp > 0 ? 'bow' : undefined);
   skinHands(null);
 }
 /* its health, over its head and a little behind, clear of the marker of its blow: 20 and counting down */
@@ -17240,8 +17367,9 @@ function drawGhostBar(c, p) {
   c.fillStyle = INK; c.fillRect(x - 3, y - 3, w + 6, 14); c.fillStyle = '#5a4630'; c.fillRect(x, y, w, 8); c.fillStyle = MARIGOLD; c.fillRect(x, y, w * f, 8);
   c.font = `800 17px ${HEAD}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = 5; c.strokeStyle = INK;
   const n = String(Math.ceil(G.hp)); c.strokeText(n, x + w / 2, y - 12); c.fillStyle = '#ffd98a'; c.fillText(n, x + w / 2, y - 12);
+  if (G.fuse > 0) { c.fillStyle = INK; c.fillRect(x - 3, y + 11, w + 6, 7); c.fillStyle = '#f0502a'; c.fillRect(x, y + 11, w * G.fuse / FUSE.len, 4); } /* the fuse burns down */
   /* the first matches against him, and the Easy CPU: what to do about it */
-  if (p.idx !== game.me && !game.trailer && game.players[1 - p.idx].g && G.left > GHOST.life - 120 && ((easyHelp() && p.idx === 1) || ghostNew())) { c.lineWidth = 6; c.strokeText('JUMP OVER IT', x + w / 2, y - 58); c.fillStyle = AMBER_WORD; c.fillText('JUMP OVER IT', x + w / 2, y - 58); }
+  if (p.idx !== game.me && !game.trailer && game.players[1 - p.idx].g && !G.fuse && G.left > GHOST.life - 120 && ((easyHelp() && p.idx === 1) || ghostNew())) { c.lineWidth = 6; c.strokeText('JUMP OVER IT', x + w / 2, y - 58); c.fillStyle = AMBER_WORD; c.fillText('JUMP OVER IT', x + w / 2, y - 58); }
   c.restore();
 }
 
@@ -18032,7 +18160,7 @@ function drawPlayerBar(c, p, left, isMe) {
   const haunt = ghostOn(p); /* the gauge shows how long the ghost or the smoke stays */
   if (full || haunt || p.sm > 0) {
     c.font = `italic 800 15px ${HEAD}`; c.fillStyle = haunt ? '#ffb545' : p.sm > 0 ? '#c8d4ea' : '#f6d568'; c.textAlign = left ? 'right' : 'left';
-    c.fillText(haunt ? 'GHOST' : p.sm > 0 ? `HIDDEN: ${p.smn} ${p.smn === 1 ? 'HIT' : 'HITS'} OR A GRAB` : 'SPECIAL READY', left ? bx + bw - 4 : bx + 4, my + mh + 14);
+    c.fillText(haunt ? (p.gho.fuse > 0 ? `GHOST BLOWS UP IN ${Math.ceil(p.gho.fuse / 48)}` : 'GHOST') : p.sm > 0 ? `HIDDEN: ${p.smn} ${p.smn === 1 ? 'HIT' : 'HITS'} OR A GRAB` : 'SPECIAL READY', left ? bx + bw - 4 : bx + 4, my + mh + 14);
   }
   if (duel && SIG[p.c]) {
     /* signature pips: three of these fill the special gauge at once */
@@ -19645,6 +19773,7 @@ function renderAll(now, k) {
     ctx.beginPath(); ctx.moveTo(s.x + c * d0, s.y + sn * d0); ctx.lineTo(s.x + c * d1, s.y + sn * d1); ctx.stroke();
   }
   for (const p of fx.parts) {
+    if (p.bone || p.petal != null) { drawShard(ctx, p); continue; }
     ctx.fillStyle = p.col + (p.life / p.max).toFixed(2) + ')';
     ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
   }
@@ -20956,7 +21085,7 @@ Object.assign(GUIDE, {
     play: 'Call your ghost, back up, shoot.',
     sp: 'A ghost fights for you for 7 seconds. It has 20 health',
     sig: 'Land 3 darts',
-    tips: ['With the ghost out, every {A} or {S} is a dart from you and a blow from the ghost.', 'Hold AWAY and keep pressing {A}. Do not let them get close.'],
+    tips: ['With the ghost out, every {A} or {S} is a dart from you and a blow from the ghost. Hold AWAY and keep pressing.', 'Press {F} again and the ghost runs at them. 3 seconds later it blows up for 25.'],
   },
 });
 LV_NAME.b = 'Bait';
@@ -21248,7 +21377,7 @@ const OWN_MOVES = {
   huangzhong: [['{A}×3', 'Two long pokes and a stone'], ['Jump, {S}', 'Sling from the air. Jump again up there'], ['{F}', 'Call Goliath. He grabs them from behind']],
   enforcer: [['{Toward}+{S}', 'Shove. Off a wall they bounce back to you'], ['{Away}+{S}', 'Shoot the puck. Hit it again when it comes back'], ['{F}', 'Charge through their hits, one big blow']],
   matador: [['{Away}+{S}', 'Hold the cape. It catches blows and shots'], ['{S} then {D}', 'Fake. Fool them 3 times for bull rage'], ['{F}', 'Three spinning cuts']],
-  calavera: [['{Away}+{S}', 'Throw a dart'], ['{F}', 'Call a ghost that fights for you'], ['{A} or {S}', 'Ghost out: you throw darts, the ghost strikes']],
+  calavera: [['{Away}+{S}', 'Throw a dart'], ['{F}', 'Call a ghost that strikes when you attack'], ['{F} again', 'The ghost runs at them and blows up']],
 };
 const BEAT_THEM = {
   liubei: 'When he vanishes, watch the sand. One hit clears the smoke.',
@@ -21261,7 +21390,7 @@ const BEAT_THEM = {
   huangzhong: 'Duck the stones and get close. Jump when it says JUMP.',
   enforcer: 'Stay away from the walls. Jump the puck, it comes back.',
   matador: 'Never hit the cape. Grab him instead.',
-  calavera: 'Jump over the ghost and stay close to him.',
+  calavera: 'Jump over the ghost. If it glows red, hit it or dash away.',
 };
 const cardPv = { cv: $('cardCanvas') };
 /* `then` runs when it closes */
@@ -21876,7 +22005,7 @@ const LOSS_TIPS = {
   huangzhong: 'Duck the stones and get close. Block low when he kneels with the staff.',
   enforcer: 'Jump the puck. Punish the slow swings.',
   matador: 'Never hit the cape. Grab him.',
-  calavera: 'Jump over the ghost and stay close to him. It only fights when he has room.',
+  calavera: 'Jump over the ghost and stay close to him. If it glows red, hit it or dash away.',
 };
 
 function sagaProgress() {
