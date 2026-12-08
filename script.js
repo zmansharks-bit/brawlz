@@ -8567,27 +8567,27 @@ const AI_LEVELS = {
 const TUT_COURSES = {
   /* only what a new player needs for a first fight, which follows at once */
   basics: { name: 'Basics', steps: [
-    { k: 'move', t: 'Move', n: 4, d: 'Press each arrow once: {<} {>} {^} {v}', dt: 'Push the stick left, right and down. Then press {JUMP}' },
+    { k: 'move', t: 'Move', n: 4, d: 'Press each arrow once: {<} {>} {^} {v}', dt: 'Push the stick once each way: left, right, down and up.' },
     { k: 'light', t: 'Light', n: 3, d: 'Get close. Press {A} and keep pressing.' },
     { k: 'heavy', t: 'Heavy', n: 1, d: '{S} is slow, but it hits hard.' },
     { k: 'block', t: 'Block', n: 2, d: 'Hold the arrow that points away from the dummy.', dt: 'Hold the stick away from the dummy.' },
     { k: 'grab', t: 'Grab', n: 1, d: 'It blocks your hits. Get close and press {D}' },
-    { k: 'red', t: 'Dodge', n: 1, d: 'You cannot block red. When it says DODGE, press {^}', dt: 'You cannot block red. When it says DODGE, press {JUMP}' },
+    { k: 'red', t: 'Dodge', n: 1, d: 'You cannot block red. When it says DODGE, press {^}', dt: 'You cannot block red. When it says DODGE, push the stick up.' },
     { k: 'sp', t: 'Special', n: 1, d: 'Fighting fills your gauge. It is full now: press {F}' },
   ] },
   /* Advanced: everything else every hero can do, in one go. It remembers the place, so it can be done in parts */
   all: { name: 'Advanced', steps: [
-    { k: 'jump', t: 'High jump', n: 1, d: 'Tap {^} to jump. Hold it to jump twice as high.', dt: 'Tap {JUMP} to jump. Hold it to jump twice as high.' },
-    { k: 'dash', t: 'Dash', n: 1, d: 'Tap {<} or {>} twice.', dt: 'Press {DASH}' },
+    { k: 'jump', t: 'High jump', n: 1, d: 'Tap {^} to jump. Hold it to jump twice as high.', dt: 'Push the stick up to jump. Hold it up to jump twice as high.' },
+    { k: 'dash', t: 'Dash', n: 1, d: 'Tap {<} or {>} twice.', dt: 'Flick the stick twice, left or right.' },
     { k: 'throw', t: 'Throw', n: 1, d: 'Press {D} then {<} or {>} to pick the side.', dt: 'Press {D} then push the stick to one side.' },
     { k: 'gstr', t: 'Grab strike', n: 1, d: 'Press {D} then {D} again to hit them while you hold them.' },
     { k: 'tech', t: 'Break free', n: 1, d: 'A red ! means a grab. Let it hold you, then press {D}' },
-    { k: 'arrow', t: 'Arrows change attacks', n: 1, d: 'Hold the arrow toward the dummy and press {A}', dt: 'Hold the stick toward the dummy and press {A}' },
+    { k: 'arrow', t: 'Arrows change attacks', tt: 'The stick changes attacks', n: 1, d: 'Hold the arrow toward the dummy and press {A}', dt: 'Hold the stick toward the dummy and press {A}' },
     { k: 'back', t: 'Step-back hit', n: 1, d: 'Hold the arrow away from the dummy and press {A}', dt: 'Hold the stick away from the dummy and press {A}' },
     { k: 'lows', t: 'Low poke', n: 1, d: 'Hold {v} and press {A} to hit a standing blocker.', dt: 'Stick down and {A} to hit a standing blocker.' },
     { k: 'tow', t: 'Charge', n: 1, d: 'Hold toward and press {S} to get in, even if they block.' },
-    { k: 'air', t: 'Plunge', n: 1, d: 'Press {^} to jump, then {S} in the air.', dt: 'Press {JUMP} then {S} in the air.' },
-    { k: 'duck', t: 'Duck', n: 2, d: 'Hold {v} and high attacks and grabs miss you.', dt: 'Hold the stick down. high attacks and grabs miss you.' },
+    { k: 'air', t: 'Plunge', n: 1, d: 'Press {^} to jump, then {S} in the air.', dt: 'Push the stick up to jump, then press {S} in the air.' },
+    { k: 'duck', t: 'Duck', n: 2, d: 'Hold {v} and high attacks and grabs miss you.', dt: 'Hold the stick down. High attacks and grabs miss you.' },
     { k: 'over', t: 'Overhead', n: 1, d: 'Watch the marker. STAND + BLOCK: let go of down.' },
     { k: 'low', t: 'Low', n: 1, d: 'Block LOW crouching: hold {v} and away.', dt: 'Block LOW crouching: hold the stick down and away.' },
     { k: 'combo', t: 'Combo', n: 1, d: 'If {A} lands, {S} lands too. Press {A} then {S}' },
@@ -8604,7 +8604,7 @@ const TUT_COURSES = {
   /* only what this hero does differently: HERO_STEPS, their own special and their own way to fill the gauge */
   hero: { name: 'Hero tutorial' },
 };
-const AIR_GRAB_STEP = { k: 'airg', t: 'Air grab', n: 1, d: 'When the dummy jumps, press {^} then {D} in the air.', dt: 'When the dummy jumps, press {JUMP} then {D}' };
+const AIR_GRAB_STEP = { k: 'airg', t: 'Air grab', n: 1, d: 'When the dummy jumps, press {^} then {D} in the air.', dt: 'When the dummy jumps, push the stick up, then press {D}' };
 /* atk: the dummy swings at the player. hop: it jumps on the spot */
 const HERO_STEPS = {
   liubei: [{ k: 'straw', t: 'Straw double', n: 1, d: 'Press {F} when the dummy comes. Let it hit the straw.' }, { k: 'chain', n: 1, d: 'Your chain has 4 hits and the third is LOW. Land them all with {A}' }, { k: 'away', n: 1, d: 'Hold away and press {S} to flip over them and cut from behind.' }],
@@ -8614,7 +8614,7 @@ const HERO_STEPS = {
   caocao: [{ k: 'wall', t: 'Shield and orders', n: 2, d: 'Hold {F} and let the dummy hit your shield. Then press {A}' }, { k: 'away', n: 1, d: 'Hold away and press {S} and arrows drop where they stand.' }, { k: 'chain', n: 1, d: 'Your chain goes high, mid, low by itself. Land it all with {A}' }],
   zhaoyun: [{ k: 'sund', t: 'Sun Dash', n: 1, d: 'Hit the dummy until it has three suns. Then dash at it.' }, { k: 'tow', n: 1, d: 'Hold toward and press {S} to drag a blocker in close.' }, { k: 'away', n: 1, d: 'Hold away and press {S} to let a swing miss, then cut back.' }],
   lubu: [{ k: 'awayhit', n: 1, hop: 1, d: 'Hold away and press {S} to stop a jump.' }],
-  huangzhong: [{ k: 'chain', n: 1, d: 'Press {A} {A} {A} for two long pokes and a stone.' }, { k: 'away', n: 1, d: 'Get far away and press {S} to sling a stone.' }, { k: 'air', t: 'From the sky', n: 1, d: 'Jump, press {S} to sling a stone down, then {^} to jump again.', dt: 'Jump, press {S} to sling a stone down, then {JUMP} to jump again.' }],
+  huangzhong: [{ k: 'chain', n: 1, d: 'Press {A} {A} {A} for two long pokes and a stone.' }, { k: 'away', n: 1, d: 'Get far away and press {S} to sling a stone.' }, { k: 'air', t: 'From the sky', n: 1, d: 'Jump, press {S} to sling a stone down, then {^} to jump again.', dt: 'Jump, press {S} to sling a stone down, then push the stick up to jump again.' }],
   enforcer: [{ k: 'away', n: 1, d: 'Hold away and press {S} to shoot the puck. Only a low block stops it.' }, { k: 'slap', t: 'One-timer', n: 1, d: 'Shoot the puck. When it comes back off the wall, hit it with {A}.' }, { k: 'boards', t: 'Into the boards', n: 1, d: 'Push the dummy to a wall. Hold toward and press {S} to bounce it off.' }],
   matador: [{ k: 'awayhit', n: 1, atk: 1, d: 'Hold away and press {S} for the cape. If they hit it, you cut them.' }],
   calavera: [{ k: 'ghost', n: 2, d: 'Press {F} to call your ghost. Then hold away and keep pressing {A}' }, { k: 'gboom', t: 'Blow it up', n: 1, d: 'With the ghost out press {F} again. After 3 seconds it blows up.' }],
@@ -8886,7 +8886,7 @@ function drawTutorial(c) {
   c.fillStyle = '#d9ae3c'; c.fillRect(bx, by + bh - 3, bw, 3);
   c.textBaseline = 'alphabetic'; c.textAlign = 'left';
   c.font = `italic 900 30px ${HEAD}`; c.fillStyle = '#f6ecd0';
-  c.fillText((done ? TUT_COURSES[T.course].name + ' complete' : S.t).toUpperCase(), bx + pad, by + 35);
+  c.fillText((done ? TUT_COURSES[T.course].name + ' complete' : (!FINE_POINTER && S.tt) || S.t).toUpperCase(), bx + pad, by + 35);
   if (!done) {
     c.textAlign = 'right'; c.font = `700 18px ${HEAD}`; c.fillStyle = '#d9ae3c';
     c.fillText(`${T.i + 1}/${N}`, bx + bw - pad, by + 31);
@@ -10568,6 +10568,12 @@ function refreshInput() {
 }
 
 let padButtons = [];
+let padMp = -1;
+/* the rim of the Special button fills with the gauge */
+function padGauge(k) {
+  const n = Math.round(clamp(k, 0, 1) * 100);
+  if (n !== padMp) { padMp = n; $('spBtn').style.setProperty('--mp', n + '%'); }
+}
 let stickEl = null, stickKnob = null, stickRect = null;
 const stickAxis = { x: 0, y: 0 };
 let stickTouchId = null;
@@ -10601,13 +10607,17 @@ function inStickZone(x, y) {
   return !hitButton(x, y);
 }
 
+function placeStick(cx, cy, half) {
+  stickEl.style.left = `${(cx - half).toFixed(1)}px`;
+  stickEl.style.top = `${(cy - half).toFixed(1)}px`;
+}
+
 function showStickAt(x, y) {
   if (!stickEl || !stickKnob) return;
   const half = stickHalf();
-  const cx = clamp(x, half + 4, window.innerWidth * STICK_ZONE);
-  const cy = clamp(y, half + 4, window.innerHeight - half - 4);
-  stickEl.style.left = `${(cx - half).toFixed(1)}px`;
-  stickEl.style.top = `${(cy - half).toFixed(1)}px`;
+  /* the middle is exactly under the thumb, even at the edge of the screen: a thumb that only lands must not push */
+  const cx = x, cy = y;
+  placeStick(cx, cy, half);
   stickEl.classList.add('active');
   stickRect = { cx, cy, rad: half };
   stickAxis.x = stickAxis.y = 0;
@@ -10622,31 +10632,65 @@ function hideStick() {
   if (stickEl) stickEl.classList.remove('active');
 }
 
-function setStick(x, y, active) {
+function setStick(x, y, active, t) {
   if (!active || !stickRect || !stickKnob) {
     if (!active) hideStick();
     return;
   }
   let dx = x - stickRect.cx, dy = y - stickRect.cy;
   const max = stickRect.rad * 0.72;
-  const dist = Math.hypot(dx, dy) || 1;
+  const dist = Math.hypot(dx, dy) || 1, over = dist - max * STICK_SLACK;
+  if (dist < max * 0.5) stickRect.out = 0; else if (!stickRect.out) stickRect.out = t;
+  /* under a thumb that stays out the base slides along, so the way back to the middle is short. A quick flick comes back to where it began */
+  if (over > 0 && t - stickRect.out > STICK_STAY) {
+    stickRect.cx += dx / dist * over; stickRect.cy += dy / dist * over;
+    placeStick(stickRect.cx, stickRect.cy, stickRect.rad);
+  }
   if (dist > max) { dx = dx / dist * max; dy = dy / dist * max; }
   stickAxis.x = dx / max;
   stickAxis.y = dy / max;
   stickKnob.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
 }
 
+/* Up on the stick jumps. Each direction needs a clear push to start and a clear way back to end, so a resting or wobbling thumb
+ * changes nothing. Up starts at about 35 degrees above level: both upper corners jump forward or back, a sideways push never jumps. */
+const STICK_SLACK = 1.3, STICK_STAY = 250, STICK_DEAD = 0.28, STICK_UP = 0.5;
+const stickHeld = { l: false, r: false, j: false };
 function applyStickTo(held) {
-  const dead = 0.28;
-  held.l = stickAxis.x < -dead;
-  held.r = stickAxis.x > dead;
-  held.f = stickAxis.y < -dead;
-  held.b = stickAxis.y > Math.max(dead, Math.abs(stickAxis.x) * 0.5); /* a thumb pushing sideways drifts down a little: that is not a crouch */
+  const S = stickHeld, x = stickAxis.x, y = stickAxis.y, ax = Math.abs(x), up = -y;
+  S.j = S.j ? up > 0.32 && up > ax * 0.36 : up > STICK_UP && up > ax * 0.7;
+  const side = on => Math.max(on ? 0.2 : STICK_DEAD, S.j ? up * (on ? 0.3 : 0.4) : 0); /* nearly straight up is a jump on the spot */
+  S.l = x < -side(S.l);
+  S.r = x > side(S.r);
+  held.l = S.l; held.r = S.r; held.j = S.j;
+  held.b = y > Math.max(STICK_DEAD, ax * 0.5); /* a thumb pushing sideways drifts down a little: that is not a crouch */
+}
+
+/* Dash: two quick flicks to the same side, with or without lifting the thumb. Only far, level and short pushes count, so walking,
+ * blocking and small steps never dash. dir: the push under way, at: when it began, last, lastAt: the flick before it. */
+const FLICK = { far: 0.62, back: 0.3, hold: 220, pair: 400 };
+const flick = { dir: 0, at: 0, ok: false, last: 0, lastAt: 0 };
+function stickFlick(t) { /* t: when the thumb moved, not when a slow phone got round to it */
+  const F = flick, x = stickAxis.x;
+  if (F.dir) {
+    if (stickHeld.j) F.ok = false;
+    if (x * F.dir > FLICK.back) return 0;
+    F.last = F.ok && t - F.at < FLICK.hold ? F.dir : 0;
+    F.lastAt = F.at; F.dir = 0;
+  }
+  if (Math.abs(x) < FLICK.far || stickHeld.j || stickAxis.y > Math.abs(x) * 0.5) return 0;
+  F.dir = Math.sign(x); F.at = t; F.ok = true;
+  if (F.last !== F.dir || t - F.lastAt > FLICK.pair) return 0;
+  F.last = 0; F.ok = false;
+  return F.dir;
+}
+function stickDash(dir) {
+  if (dir && game) { localInput.dx = dir; pressCounter('d'); }
 }
 
 function onPadTouch(e) {
   e.preventDefault();
-  if (!padRects.length || (padRects[0] && padRects[0].x1 === 0)) cachePadRects();
+  if (e.type === 'touchstart' && e.touches.length === 1) cachePadRects(); /* the phone may have been turned since */
   const now = noKeys();
 
   /* 조이스틱을 잡던 손가락이 떨어지면 숨김 */
@@ -10682,10 +10726,12 @@ function onPadTouch(e) {
     if (k) now[k] = true;
   }
 
-  if (stickTouch) setStick(stickTouch.clientX, stickTouch.clientY, true);
+  if (stickTouch) setStick(stickTouch.clientX, stickTouch.clientY, true, e.timeStamp);
   applyStickTo(now);
   for (const k of KEYS) padHeld[k] = now[k];
+  const dash = stickFlick(e.timeStamp);
   refreshInput();
+  stickDash(dash);
 }
 
 function setupPad() {
@@ -10698,11 +10744,13 @@ function setupPad() {
   }
   let mouseDown = false, mouseOnStick = false;
   const mouseUpdate = e => {
+    let dash = 0;
     for (const k of KEYS) mouseHeld[k] = false;
     if (mouseDown) {
       if (mouseOnStick) {
-        setStick(e.clientX, e.clientY, true);
+        setStick(e.clientX, e.clientY, true, e.timeStamp);
         applyStickTo(mouseHeld);
+        dash = stickFlick(e.timeStamp);
       } else {
         const k = hitButton(e.clientX, e.clientY);
         if (k) mouseHeld[k] = true;
@@ -10710,8 +10758,11 @@ function setupPad() {
     } else if (mouseOnStick) {
       mouseOnStick = false;
       hideStick();
+      applyStickTo(mouseHeld);
+      stickFlick(e.timeStamp);
     }
     refreshInput();
+    stickDash(dash);
   };
   pad.addEventListener('mousedown', e => {
     mouseDown = true;
@@ -20483,6 +20534,7 @@ function renderAll(now, k) {
   if (me) {
     const ready = me.mp >= METER_MAX;
     if (ready !== spReady) { spReady = ready; $('spBtn').classList.toggle('ready', ready); }
+    if (!FINE_POINTER) padGauge(me.mp / METER_MAX);
   }
 
   if (g.mode === 'client' && performance.now() - g.lastRecv > 1500) {
@@ -20831,7 +20883,7 @@ function gameTick() {
     if (g.trailer) { trailerTick(g); return; }
     if (g.god) { godTick(g); return; }
     if (g.film) return; /* a story film is playing: the match waits */
-    if (trainOpen) { for (const p of g.players) { p.ox = p.x; p.oy = p.y; if (p.gho) p.gho.ox = p.gho.x; } return; } /* the training settings are open */
+    if (trainOpen || (phoneTall && g.mode === 'practice')) { for (const p of g.players) { p.ox = p.x; p.oy = p.y; if (p.gho) p.gho.ox = p.gho.x; } return; } /* the training settings are open, or a phone still has to be turned sideways */
     if (g.card && g.mode !== 'client') { cardTick(g); return; }
     if (g.saga && g.saga.hold) return; /* a story scene is playing: the fight waits */
     if (g.mode === 'story') {
@@ -20897,8 +20949,20 @@ const MENU_ARENA = 'gate'; /* the arena shown behind the menus */
 let curScreen = 'loading';
 let menuMode = 'browse'; /* what the hero screen is for right now: friend, cpu, story, tutorial, training or browse */
 
+/* Phones get calmer menus: body.phone, and body.tall while one is held upright. The menus work both ways up, a fight waits until the phone is turned.
+ * Tablets and computers never get these classes. */
+const onPhone = () => document.body.classList.contains('phone');
+let phoneTall = false;
+function syncPhone() {
+  if (!onPhone() || document.activeElement === $('codeInput')) return; /* the keyboard changes the height, not the way the phone is held */
+  phoneTall = innerHeight > innerWidth;
+  document.body.classList.toggle('tall', phoneTall);
+  sizePreviews();
+}
+
 function showScreen(name) {
   curScreen = name;
+  document.body.classList.toggle('ingame', name === 'game');
   for (const s of SCREENS) $(s).classList.toggle('hidden', s !== name);
   $('intro').classList.toggle('hidden', name !== 'intro');
   if (name === 'home') setOptions('');
@@ -20948,7 +21012,7 @@ function navStops(ctx) {
   const all = sel => [...document.querySelectorAll(sel)];
   const list = ctx === 'loading' ? [$('enterBtn')]
     : ctx === 'home' ? all('#homeMenu button')
-    : ctx === 'options' ? all(`#${$('home').dataset.sub} button`)
+    : ctx === 'options' ? all($('home').dataset.sub === 'more' ? '#homeMenu button' : `#${$('home').dataset.sub} button`)
     : ctx === 'heroes' ? [heroCard(selectedChar), $('colourBtn'), ...all('[data-skin]'), $('movesBtn'), ...all('#heroAction [data-nav]')]
     : ctx === 'saga' ? [...all('#sagaLadder li[data-nav]'), $('sagaFight'), $('sagaReset')]
     : ctx === 'lobby' ? [$('copyBtn'), $('cancelBtn')]
@@ -20991,8 +21055,18 @@ function closeSheet(id) {
   if (!topSheet() && shown(sheetFrom)) focusStop(sheetFrom); else focusStart();
 }
 
-/* the pages behind the main menu: 'options', 'tutorial' (basics or advanced), or '' for the menu itself */
+/* the pages behind the main menu: 'options', 'tutorial' (basics or advanced), 'more' (phones: the rest of the menu), or '' for the menu itself */
+const MORE = ['mTutorial', 'mHeroTut', 'mTraining', 'mHeroes', 'mOptions']; /* behind MORE on a phone */
+/* back to the part of the menu that holds this row */
+function menuRow(id) {
+  setOptions('');
+  if (!shown($(id))) setOptions('more');
+  focusStop($(id));
+}
 function setOptions(sub) {
+  let fresh = false;
+  try { fresh = !localStorage.getItem('sb_basics'); } catch (e) { /* private mode */ }
+  $('home').classList.toggle('fresh', fresh); /* a new player finds the tutorial on the first page */
   $('home').dataset.sub = sub;
   $('homeSub').textContent = sub || 'Arena of Nations';
   if (sub === 'tutorial') $('tutAdv').lastElementChild.textContent = `${tutPlace() + 1}/${tutAll(FIRST_HERO).length}`;
@@ -21071,7 +21145,7 @@ function menuNav(e) {
 
   if (esc) {
     if (ctx === 'sheet') closeSheet(topSheet());
-    else if (ctx === 'options') $($('home').dataset.sub === 'tutorial' ? 'tutBack' : 'optBack').click();
+    else if (ctx === 'options') $({ tutorial: 'tutBack', more: 'moreBack' }[$('home').dataset.sub] || 'optBack').click();
     else if (ctx === 'heroes') $('heroesBack').click();
     else if (ctx === 'saga') $('sagaBack').click();
     else if (ctx === 'lobby') $('cancelBtn').click();
@@ -21117,6 +21191,7 @@ function menuNav(e) {
 function setupNav() {
   document.body.classList.add(FINE_POINTER ? 'keys' : 'touch');
   if (FINE_POINTER) document.body.classList.add('nav');
+  else if (Math.min(screen.width, screen.height) <= 500) { document.body.classList.add('phone'); syncPhone(); window.addEventListener('resize', syncPhone); $('codeInput').addEventListener('blur', () => setTimeout(syncPhone, 0)); }
   document.addEventListener('focusin', e => setCur(e.target.closest('[data-nav]')));
   document.addEventListener('pointerdown', e => { if (!e.target.closest('button')) introSkip(); });
   $('matchCard').addEventListener('click', cardSkip);
@@ -21504,6 +21579,20 @@ function buildRoster() {
   resetPv(sagaPv, selectedChar);
 }
 
+/* phones: the hero screen only shows the heroes. 'info' is everything about the chosen one, 'match' what can be set for the match */
+const MATCH_PAGE = { friend: 'Code and map', cpu: 'Match', training: 'Dummy', browse: 'Play' };
+function setPanel(page) {
+  $('heroes').dataset.panel = page;
+  if (!onPhone()) return;
+  const name = MATCH_PAGE[menuMode], now = menuMode === 'cpu' ? AI_LEVELS[cpuLevel].label : menuMode === 'training' ? $('dumStep').querySelector('.val').textContent : '';
+  $('pMatch').classList.toggle('hidden', !name);
+  $('pMatch').firstChild.data = name || '';
+  $('pMatch').lastElementChild.textContent = now;
+  $('heroesTitle').textContent = page === 'info' ? 'Details' : page === 'match' ? name : MODE_NAME[menuMode];
+  sizePreviews();
+  if (document.body.classList.contains('nav')) focusStart(); /* by touch there is no cursor, and the room code must not open the keyboard by itself */
+}
+
 function openHeroes(mode) {
   menuMode = mode;
   menuMsg('');
@@ -21524,6 +21613,7 @@ function refreshHeroScreen() {
   }
   $('roster').querySelector('.start-here').classList.toggle('hidden', !localStorage.getItem('sb_new'));
   selectChar(selectedChar);
+  setPanel('');
 }
 
 function startCpuMatch() {
@@ -21556,17 +21646,26 @@ function buildMenu() {
   });
   go('tutAdv', () => { goFullscreen(); goAdvanced(); });
   go('tutBasics', () => { goFullscreen(); tutCourse = 'basics'; startTutorial(); });
-  go('tutBack', () => { setOptions(''); focusStop($('mTutorial')); });
+  go('tutBack', () => menuRow('mTutorial'));
   go('mHeroTut', () => openHeroes('tutorial'));
   go('mTraining', () => { openHeroes('training'); firstGameCard(); });
   go('mHeroes', () => openHeroes('browse'));
   go('mHow', () => openSheet('controlsGuide'));
   go('mOptions', () => { menuMsg(''); setOptions('options'); focusStart(); });
   go('optControls', () => openSheet('controlsGuide'));
-  go('optBack', () => { setOptions(''); focusStop($('mOptions')); });
+  go('optBack', () => menuRow('mOptions'));
+  go('mMore', () => { menuMsg(''); setOptions('more'); focusStart(); });
+  go('moreBack', () => { setOptions(''); focusStop($('mMore')); });
   for (const b of $('options').querySelectorAll('[data-opt]')) b.addEventListener('click', () => { Sound.init(); $(b.dataset.opt).click(); syncOpts(); });
   go('introBtn', () => startTrailer());
-  go('heroesBack', () => { menuMsg(''); showScreen('home'); });
+  go('heroesBack', () => {
+    menuMsg('');
+    if ($('heroes').dataset.panel) { setPanel(''); return; }
+    showScreen('home');
+    if (onPhone()) menuRow(homeLast);
+  });
+  go('pInfo', () => setPanel('info'));
+  go('pMatch', () => setPanel('match'));
 
   /* play a friend */
   go('hostBtn', () => { goFullscreen(); menuMsg(''); hostRoom(false); });
@@ -21775,7 +21874,7 @@ const keyWords = t => t.replace(/\{(\w)\}/g, (m, k) => (FINE_POINTER ? (k === 'F
 function showCharGuide(id) {
   const ch = CHAR[id], G = GUIDE[id];
   const K = FINE_POINTER ? { a: 'A', s: 'S', d: 'D', f: 'W' } : { a: 'Light', s: 'Heavy', d: 'Grab', f: 'Special' };
-  const kbd = t => `<kbd>${t}</kbd>`;
+  const kbd = t => `<kbd>${t}</kbd>`, up = kbd(FINE_POINTER ? 'Jump' : 'Up'); /* on a phone the stick jumps */
   const lvOf = mv => (mv.hits.length ? mv.hits[0].lv : mv.shotLv || '');
   const row = (keys, name, lv, note) => `<li><span class="keys">${keys}</span><b>${name}${note ? `<small>${note}</small>` : ''}</b><span class="lv ${lv || ''}">${LV_NAME[lv] || ''}</span></li>`;
   const nameOf = code => ch[MOVES[code]].name;
@@ -21788,17 +21887,17 @@ function showCharGuide(id) {
     add(kbd('Toward') + '+' + key, f);
     add(kbd('Away') + '+' + key, b, b === 'bh' && SHOT_LV[id]);
     add(kbd('Down') + '+' + key, d, d === 'la' && 'u');
-    add(kbd('Jump') + '+' + key, j);
+    add(up + '+' + key, j);
   };
   arrows(kbd(K.a), 'fa', 'ba', 'lp', 'j');
   add(kbd(K.s), 'n3');
   if (id === 'guanyu') {
-    const up = kbd(`Hold ${K.s}`);
-    rows += row(up + '+' + kbd(K.a), CLAY_MOVES.clayKick.name, 'm') + row(up + '+' + kbd(K.d), CLAY_TOSS.name, '', 'Long throw') + row(up + '<i>let go</i>', CLAY_MOVES.clayOver.name, 'r');
+    const held = kbd(`Hold ${K.s}`);
+    rows += row(held + '+' + kbd(K.a), CLAY_MOVES.clayKick.name, 'm') + row(held + '+' + kbd(K.d), CLAY_TOSS.name, '', 'Long throw') + row(held + '<i>let go</i>', CLAY_MOVES.clayOver.name, 'r');
   }
   arrows(kbd(K.s), 'fs', 'bh', 'la', 'as');
   if (ch.feints) rows += row(kbd(K.s) + kbd(K.d), 'Feint', '', `Then ${K.d} grabs, Down + ${K.a} goes low`);
-  if (ch.airGrab) rows += row(kbd('Jump') + '+' + kbd(K.d), ch.airGrab.name, 'g');
+  if (ch.airGrab) rows += row(up + '+' + kbd(K.d), ch.airGrab.name, 'g');
   if (ch.wall) rows += row(kbd(`Hold ${K.f}`), ch.wall.name, '', 'Gauge not full: shield up. Each hit it stops is an order') + row(kbd(`Hold ${K.f}`) + '+' + kbd(K.a), ch.wallSpears.name, 'm', 'Every order adds a spear');
   if (ch.swig) rows += row(kbd(K.f), ch.swig.name, '', 'Gauge not full: drink to fill the wine bar');
   rows += row(kbd(K.f), ch.special.name, '', G.sp);
@@ -21807,7 +21906,7 @@ function showCharGuide(id) {
   $('charGuideLand').textContent = ch.country;
   $('charGuideText').innerHTML = `<p class="mv-play">${keyWords(G.play)}</p>` + G.tips.map(t => `<p>${keyWords(t)}</p>`).join('')
     + (G.sig ? `<p><b>Signature</b>${G.sig} to fill the special gauge.</p>` : '')
-    + `<p class="mv-key">${FINE_POINTER ? 'TOWARD is the arrow that points at your opponent. AWAY is the other one.' : 'TOWARD: stick at your opponent. AWAY: the other way.'}</p>`;
+    + `<p class="mv-key">${FINE_POINTER ? 'TOWARD is the arrow that points at your opponent. AWAY is the other one.' : 'TOWARD: stick at your opponent. AWAY: the other way. UP: jump. Flick the stick twice to dash.'}</p>`;
   $('charGuideMoves').innerHTML = rows;
   resetPv(guidePv, id);
   openSheet('charGuide');
@@ -21830,6 +21929,7 @@ function selectChar(id) {
   $('infoFlag').src = flagURL(ch.flag);
   $('infoName').textContent = ch.name;
   $('infoCountry').textContent = ch.country;
+  $('infoFac').textContent = FACS[ch.fac].name;
   $('infoDesc').textContent = keyWords(GUIDE[id].play);
   const stats = $('infoStats');
   stats.innerHTML = '';
@@ -21916,7 +22016,7 @@ function drawHeroPreview(pv, now, k, stage) {
   const cr = !stage && CARD_ROOM[p.c];
   if (cr) { s = Math.min(chh / 178, cw / (cr[0] + cr[1])); x = cr[0] * s + (cw - (cr[0] + cr[1]) * s) / 2; }
   /* the START HERE strip takes the top of the first card; on phones it sits at the bottom */
-  if (!stage && pv.card && innerHeight > 470 && pv.card.querySelector('.start-here:not(.hidden)')) s *= 1 - 30 * cw / (cv.clientWidth || cw) / chh;
+  if (!stage && pv.card && innerHeight > 470 && !onPhone() && pv.card.querySelector('.start-here:not(.hidden)')) s *= 1 - 30 * cw / (cv.clientWidth || cw) / chh;
   if (tall) {
     drawStandard(c, CHAR[p.c].flag, cw, chh);
     s = Math.min(chh * 0.7 / 182, cw / 132); x = cw * 0.3;
@@ -22075,7 +22175,7 @@ const cardPv = { cv: $('cardCanvas') };
 function openCard(g, then) {
   const me = g.players[g.me] || g.players[0], foe = g.players[1 - me.idx], ch = CHAR[me.c], fo = CHAR[foe.c], chains = chainList(me.c), red = chains.find(C => C.red);
   const rows = red ? [[[...red.keys].map(k => `{${k}}`).join(' '), red.long ? 'Ends in red. Press {D} while it glows: a long grab' : 'Slide under their legs. They cannot block it'], ...OWN_MOVES[me.c]] : OWN_MOVES[me.c];
-  const online = g.mode !== 'practice', hold = FINE_POINTER ? { H: 'Hold S', W: 'Hold W' } : { H: 'Hold Heavy', W: 'Hold Special' };
+  const online = g.mode !== 'practice', hold = FINE_POINTER ? { H: 'Hold S', W: 'Hold W' } : { H: 'Hold Heavy', W: 'Hold Special', Jump: 'Up' };
   const caps = t => t.replace(/\{(\w+)\}/g, (m, k) => `<kbd>${hold[k] || (k.length > 1 ? k : keyWords(m))}</kbd>`);
   g.card = CARD_STEPS; g.cardThen = then; g.cardAt = performance.now();
   if (g.mode !== 'client') introWalk(g); /* nobody is on the sand yet when it closes */
