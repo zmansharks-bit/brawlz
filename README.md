@@ -65,6 +65,7 @@ On phones and tablets a touch pad appears: a floating stick on the left, Light, 
   - Highlander: takes one hit and answers with a bigger one. Grab him, or block.
   - Berserker: throws an axe on a cord, pulls you in and stuns you for one light. Duck, block or jump.
   - Matador: holds out a cape. Hit it and he cuts you, grab him and he cannot break free. It also catches shots, and their damage is added to his next cape cut.
+  - Every heavy the Matador lands sticks a dart in their back. The third brings the bull by itself. It turns round if they get past it, so block it or hit it.
   - Fool somebody three times, with a feint or the cape, and the Matador goes into a bull rage: six seconds of much faster attacks.
   - Enforcer, Reveler, David, Calavera and Centurion: a puck, an amphora, a stone from a sling, a dart, and archers in the crowd.
 - **The Highlander's raised sword:** hold `S` and he keeps the claymore up behind his shoulder for as long as you hold it. He can walk both ways with it and cannot block. `A` is a quick kick that staggers, `D` is a run into a long throw, and letting go of `S` is a red swing. Down lowers the sword. Holding `S` after a heavy that touched does the same. Against it: hit him at once. If you are late, duck or jump the throw, block the kick, and dash or jump the red swing.

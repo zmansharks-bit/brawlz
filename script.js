@@ -14,7 +14,7 @@ const W = 960, H = 540, GROUND = 462;
 const TICK_MS = 1000 / 60;
 /* the fight runs a little slower than the screen refresh so moves are easier to read and react to */
 const GAME_SPEED = 0.8, SIM_MS = TICK_MS / GAME_SPEED;
-const PEER_PREFIX = 'brawlz-duel-v22-';
+const PEER_PREFIX = 'brawlz-duel-v23-';
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const BASE_HP = 150;
 const GRAVITY = 0.8, MOVE_SPEED = 5, JUMP_V = 15.5;
@@ -345,7 +345,7 @@ const CHARACTERS = [
   },
   {
     id: 'matador', name: 'Matador', weapon: 'estoque', weaponName: 'Sword and Cape',
-    desc: 'Holds out a cape · swing at it and he cuts you · whistles for a bull that runs you over',
+    desc: 'Heavies stick darts in your back · three darts and the bull comes for you · swing at his cape and he cuts you',
     hp: 1.04, speed: 1.04, jump: 1.0, body: '#5b2a6e', accent: '#e0b43c', fx: '#d0342c',
     stats: { HP: 3, Speed: 3, Power: 3, 'Atk Spd': 4, Reach: 3 },
     idle: { main: [16, 10, -0.5], off: [-8, 25, 1.2], lean: -0.03 }, /* a hand on the hip under the cape he wears. Wide open and held high is only ever the bait */
@@ -2087,6 +2087,7 @@ function fooled(p) {
 }
 function bullStep(p, opp, ctrl) {
   if (p.tor > 0) p.tor--;
+  if (p.brb >= BARB.n && !game.projs.some(a => a.owner === p && a.hunt && !a.dead)) p.brb = 0; /* the bull has been: the darts are out */
   if (p.bull > 0 && (--p.bull <= 0 || !ctrl)) p.bull = 0;
   if (!(p.fkW > 0)) return;
   /* did they fall for it? Blocking, ducking, jumping, dashing, swinging at him or being caught all count. The first steps are still the old blow */
@@ -2114,8 +2115,17 @@ function callToro(p, opp) {
   game.projs.push({ kind: 'bull', x: d > 0 ? -80 : W + 80, y: GROUND - 30, z: 0, vx: d * TORO.speed, vy: 0, owner: p, dmg: TORO.dmg, life: 260, lv: 'm' });
   emit({ k: 'toro', p: p.idx, x: r1(p.x), y: r1(p.y - 150), s: 0 });
 }
+/* The Matador's darts: every heavy that lands leaves one in their back (p.brb counts them). The third brings the bull by itself, and that one turns round when they get past it */
+const BARB = { n: 3, turns: 2, past: 120 };
+function barb(p, opp) {
+  p.brA = p.an; p.brb = (p.brb | 0) + 1;
+  emit({ k: 'barb', p: p.idx, x: r1(opp.x), y: r1(opp.y - 150), n: p.brb });
+  if (p.brb < BARB.n) return;
+  const d = opp.x >= p.x ? 1 : -1;
+  game.projs.push({ kind: 'bull', x: d > 0 ? -80 : W + 80, y: GROUND - 30, z: 0, vx: d * TORO.speed, vy: 0, owner: p, dmg: TORO.dmg, life: 420, lv: 'm', hunt: BARB.turns + 1 });
+}
 function toroHome(a) {
-  a.spc = 1; a.vx = -Math.sign(a.vx) * TORO.home;
+  a.spc = 1; a.hunt = 0; a.vx = -Math.sign(a.vx) * TORO.home;
   emit({ k: 'toro', p: a.owner.idx, x: r1(a.x), y: r1(GROUND - 60), s: 2 });
 }
 function toroStep(a, over) {
@@ -2123,6 +2133,7 @@ function toroStep(a, over) {
   if (a.life % 11 === 0 && a.x > -20 && a.x < W + 20) emit({ k: 'toro', p: a.owner.idx, x: r1(a.x), y: GROUND, s: 3 });
   if (a.life <= 0 || (d > 0 ? a.x > W + 110 : a.x < -110)) { a.dead = true; return; }
   if (over || a.spc) return;
+  if (a.hunt > 1 && (a.x - t.x) * d > BARB.past) { a.hunt--; a.vx = -a.vx; a.met = 0; return; }
   /* a shot of theirs is enough to turn it */
   const shot = game.projs.find(q => q.owner === t && !q.dead && !q.half && q.kind !== 'bull' && q.x > box.x0 - 14 && q.x < box.x1 + 14 && q.y > box.y0 - 16);
   if (shot) { shot.dead = true; if (shot.kind === 'jar') emit({ k: 'shatter', x: r1(shot.x), y: r1(shot.y) }); toroHome(a); return; }
@@ -2139,10 +2150,10 @@ function toroStep(a, over) {
   /* a swing that was about to come out, or only just over, counts as a blow at it: the first A steps forward, so it would often meet the horns too early */
   const tm = t.st === ST.ATK && t.af >= 0 && t.f === -d ? moveOf(t) : null;
   if (tm && tm.hits.length && t.af >= firstActive(tm) - 8 && t.af <= tm.lastHitEnd + 2) { toroHome(a); return; }
-  if (capeOpen(t)) { a.met = 1; return; } /* another Matador: it goes through the cape, as bulls do */
+  if (capeOpen(t)) { a.met = 1; a.hunt = 0; return; } /* another Matador: it goes through the cape, as bulls do */
   const front = t.f === -d, pt = { x: t.x - d * 16, y: GROUND - 60 }, h = { dmg: a.dmg, kb: 4, up: 2, proj: 1, hv: true, stun: TORO.stun, toro: 1 };
   if (front && wallUp(t)) { wallStop(a.owner, t, h, pt); toroHome(a); return; }
-  a.met = 1;
+  a.met = 1; a.hunt = 0;
   if (front && !t.noGuard && t.g && t.af < 0 && t.hit <= 0 && !(t.tl > 0) && (t.st === ST.BLOCK || t.backT > 0)) { block(a.owner, t, h, pt); return; }
   damage(a.owner, t, h, pt);
   emit({ k: 'toro', p: a.owner.idx, x: r1(t.x), y: r1(t.y - 60), s: 1 });
@@ -3458,7 +3469,7 @@ function resetPlayer(p) {
   p.ad = false; p.bj = p.ba = p.bd = p.bsp = p.bu = 0; p.prevSeg = null; p.trails = {}; p.trailAf = -1; p.ghosts.length = 0;
   p.mount = null; p.lootWep = null; p.jTap = 0; p.mountHit = null; p.mountTip = 0;
   p.drunk = 0; p.drunkRage = 0; p.bnc = 0; p.spin = 0;
-  p.rev = p.fk = p.fkW = p.bull = 0; /* the Matador, see BULL */
+  p.rev = p.fk = p.fkW = p.bull = p.brb = 0; p.brA = -1; /* the Matador, see BULL */
   p.axe = p.fury = 0; /* the Berserker, see FURY */
   p.tor = p.ac = p.ach = p.acn = p.ace = p.flr = 0;
   p.ulted = p.ultUp = 0;
@@ -4661,6 +4672,7 @@ function damage(att, def, h, pt) {
   /* party: a light blow does not stop his heavy while it winds up. It still hurts */
   const merry = duelHit && dmv && partying(def) && def.g && def.hp > 0 && HEAVY_MOVES.has(def.mv) && def.af < firstActive(dmv) && att.st === ST.ATK && !h.hv && !h.proj && !h.ub;
   const armored = merry || dmv && dmv.armor && def.af >= dmv.armor[0] && def.af <= dmv.armor[1] && def.hp > 0 && !(dmv.once && def.abs && (att.mv === 's' || def.absA !== att.an));
+  if (duelHit && att.c === 'matador' && !armored && def.hp > 0 && att.st === ST.ATK && !h.proj && !h.cape && HEAVY_MOVES.has(att.mv) && att.brA !== att.an && (att.brb | 0) < BARB.n) barb(att, def);
   if (att.af >= 0 && !h.proj) { att.tc = 1; if (!armored) { att.cl = 1; att.clT = 0; att.kk = h.keepKb ? 1 : 0; } }
   if (armored) {
     def.vx += dir * 1.2;
@@ -11096,13 +11108,13 @@ function openMatch(d) {
 function packPlayer(p) {
   return [r1(p.x), r1(p.y), r1(p.z || 0), r2(p.vx), r2(p.vy), r2(p.vz || 0), p.f, r1(p.hp), p.st, p.af, p.an, p.df, p.inv > 0 ? 1 : 0, p.fl, p.wins, p.g ? 1 : 0, p.kt,
     Math.max(0, MOVE_CODES.indexOf(p.mv)), Math.round(p.mp), Math.round(p.gd), p.dz,
-    Math.round(p.drunk || 0), (p.drunkRage > 0 ? 1 : 0) | (p.tum ? 2 : 0), p.gp | 0, p.gt | 0, p.cr ? 1 : 0, p.fin ? 1 : 0, p.ex ? 1 : 0, p.sig | 0, p.lau ? 1 : 0, p.stl | 0, p.abs | 0, p.hb > 0 ? 1 : 0, p.sm | 0, p.smn | 0, p.stk | 0, p.rev | 0, p.fk | 0, p.bull | 0, (p.sun | 0) | (p.sund ? 4 : 0), p.axe | 0, p.straw | 0, (p.strT | 0) * (p.strF < 0 ? -1 : 1), (p.ord | 0) | (p.orn | 0) << 2, p.ordF | 0, p.tor | 0];
+    Math.round(p.drunk || 0), (p.drunkRage > 0 ? 1 : 0) | (p.tum ? 2 : 0), p.gp | 0, p.gt | 0, p.cr ? 1 : 0, p.fin ? 1 : 0, p.ex ? 1 : 0, p.sig | 0, p.lau ? 1 : 0, p.stl | 0, p.abs | 0, p.hb > 0 ? 1 : 0, p.sm | 0, p.smn | 0, p.stk | 0, p.rev | 0, p.fk | 0, p.bull | 0, (p.sun | 0) | (p.sund ? 4 : 0), p.axe | 0, p.straw | 0, (p.strT | 0) * (p.strF < 0 ? -1 : 1), (p.ord | 0) | (p.orn | 0) << 2, p.ordF | 0, p.tor | 0, p.brb | 0];
 }
 
 function unpackPlayer(p, a) {
   let mv, drunkOn;
   [p.x, p.y, p.z, p.vx, p.vy, p.vz, p.f, p.hp, p.st, p.af, p.an, p.df, p.inv, p.fl, p.wins, p.g, p.kt, mv, p.mp, p.gd, p.dz, p.drunk, drunkOn, p.gp, p.gt, p.cr, p.fin, p.ex] = a;
-  p.sig = a[28] | 0; p.lau = a[29] | 0; p.stl = a[30] | 0; p.abs = a[31] | 0; p.hb = a[32] | 0; p.sm = a[33] | 0; p.smn = a[34] | 0; p.stk = a[35] | 0; p.rev = a[36] | 0; p.fk = a[37] | 0; p.bull = a[38] | 0; p.sun = a[39] & 3; p.sund = a[39] & 4; p.axe = a[40] | 0; p.straw = a[41] | 0; p.strT = Math.abs(a[42] | 0); p.strF = a[42] < 0 ? -1 : 1; p.ord = a[43] & 3; p.orn = a[43] >> 2 & 3; p.ordF = a[44] | 0; p.tor = a[45] | 0;
+  p.sig = a[28] | 0; p.lau = a[29] | 0; p.stl = a[30] | 0; p.abs = a[31] | 0; p.hb = a[32] | 0; p.sm = a[33] | 0; p.smn = a[34] | 0; p.stk = a[35] | 0; p.rev = a[36] | 0; p.fk = a[37] | 0; p.bull = a[38] | 0; p.sun = a[39] & 3; p.sund = a[39] & 4; p.axe = a[40] | 0; p.straw = a[41] | 0; p.strT = Math.abs(a[42] | 0); p.strF = a[42] < 0 ? -1 : 1; p.ord = a[43] & 3; p.orn = a[43] >> 2 & 3; p.ordF = a[44] | 0; p.tor = a[45] | 0; p.brb = a[46] | 0;
   p.ex = p.ex | 0; p.gp = p.gp | 0; p.gt = p.gt | 0; p.cr = p.cr | 0; p.fin = p.fin | 0;
   p.g = !!p.g;
   p.mv = MOVE_CODES[mv] || 'n';
@@ -12829,6 +12841,13 @@ function handleEvent(ev) {
       fx.rings.push({ x: ev.x, y: ev.y, r: 8, grow: 5, life: 14, max: 14, col: '255,246,220', w: 5 });
       fx.shake = Math.max(fx.shake, 7);
       break;
+    case 'barb': {
+      const full = ev.n >= BARB.n;
+      Sound.noise(0.06, 2600, 900, 1.2, 0.35); knock(520 + ev.n * 90);
+      popText(clamp(ev.x, 90, W - 90), ev.y, full ? 'TORO!' : `DART ${ev.n}/${BARB.n}`, full ? 34 : 20, full ? RED : '#c98a12', full ? 60 : 46);
+      if (full) { Sound.tone(110, 60, 0.6, 'sawtooth', 0.26); Sound.noise(0.45, 420, 160, 0.9, 0.35); Crowd.cheer(0.5); }
+      break;
+    }
     case 'toro':
       if (!ev.s) { Sound.tone(900, 1500, 0.12, 'sine', 0.2); setTimeout(() => { Sound.tone(1500, 1000, 0.22, 'sine', 0.2); Sound.tone(110, 60, 0.5, 'sawtooth', 0.2); }, 110); popText(clamp(ev.x, 90, W - 90), ev.y, 'TORO!', 30, RED, 46); break; }
       if (ev.s === 3) { Sound.tone(92, 40, 0.1, 'sine', 0.5); Sound.tone(78, 38, 0.08, 'sine', 0.3); sand({ wx: x => ev.x + x }, 0, 4); break; }
@@ -19066,6 +19085,21 @@ function drawStuck(c, p, pose, now, ink, alpha) {
   if (second) blade(sh.x, sh.y + 10, up + Math.PI / 2 + 0.72, 27);
   c.restore();
 }
+/* the Matador's darts in their back: a barbed stick in red and yellow paper */
+function drawBarbs(c, p, pose, alpha) {
+  const o = game && game.players[p.idx] === p ? game.players[1 - p.idx] : null, n = o && o.c === 'matador' && p.st !== ST.KO ? o.brb | 0 : 0;
+  if (!n) return;
+  const { hip, sh } = pose, up = Math.atan2(sh.y - hip.y, sh.x - hip.x);
+  c.save(); c.globalAlpha = alpha;
+  for (let i = 0; i < n; i++) {
+    const u = [0.86, 0.6, 0.36][i], sway = Math.sin(renderFrame * 0.12 + i * 2) * 0.05;
+    at(c, mix(hip.x, sh.x, u), mix(hip.y, sh.y, u), up - [0.95, 1.2, 1.42][i] + sway, () => {
+      strokeLine(c, 2, 0, 35, 0, INK, 6.4); strokeLine(c, 3, 0, 34, 0, '#e8d3a2', 2.6);
+      for (let k = 0; k < 4; k++) shape(c, [[10 + k * 6, -2.6], [17 + k * 6, -5], [17 + k * 6, 5], [10 + k * 6, 2.6]], k % 2 ? '#e9b93a' : '#c8322b', 1);
+    });
+  }
+  c.restore();
+}
 /* ----------------------------- bodies in pieces (executions only) ----------------------------- */
 const BLOOD = '#a01c1c', BLOOD_DARK = '#6e1212';
 /* what is left of the loser right now, from the scene's cut keys */
@@ -19261,6 +19295,7 @@ function drawBody(c, p, now, ox, oy, alpha) {
   if (half) { const w = waist(pose), fat = ch.id === 'drunkfei' ? 3 : 0; stump(c, w.x + Math.cos(w.a) * fat, w.y + Math.sin(w.a) * fat, w.a + (part === 'top' ? Math.PI : 0), fat ? 15 : 5.4); } /* the Reveler's belly leaves a wide cut */
 
   if (p.stk > 0) drawStuck(c, p, pose, now, ink, alpha);
+  drawBarbs(c, p, pose, alpha);
 
   /* neck and head */
   if (part !== 'body' && part !== 'legs') {
@@ -19713,7 +19748,7 @@ function drawPlayerBar(c, p, left, isMe) {
     strip(dy, 5, 1, 2); c.fillStyle = empty; c.fill();
     strip(dy, 5, clamp(on ? p.bull / BULL.len : (p.fk | 0) / BULL.fakes, 0, 1), 2); c.fillStyle = on ? (renderFrame % 16 < 8 ? '#ff8a4c' : '#e0451f') : '#c98a12'; c.fill();
     c.font = `700 13px ${HEAD}`; c.fillStyle = on ? '#ffb08a' : '#f6ecd0'; c.textAlign = left ? 'left' : 'right';
-    c.fillText((on ? 'BULL RAGE' : `FOOLED ${p.fk | 0}/${BULL.fakes}   ${p.tor > 0 ? `BULL IN ${Math.ceil(p.tor / 48)}` : 'BULL READY'}`) + (p.rev ? `   REVENGE +${p.rev}` : ''), left ? bx : bx + bw, dy + 16);
+    c.fillText((on ? 'BULL RAGE' : `DARTS ${p.brb | 0}/${BARB.n}   FOOLED ${p.fk | 0}/${BULL.fakes}   ${p.tor > 0 ? `BULL IN ${Math.ceil(p.tor / 48)}` : 'BULL READY'}`) + (p.rev ? `   REVENGE +${p.rev}` : ''), left ? bx : bx + bw, dy + 16);
     extraY += 18;
   }
   if (duel && p.c === 'zhangfei') {
@@ -22873,7 +22908,7 @@ Object.assign(GUIDE, {
     play: 'Fool them three times, then rage.',
     sp: 'Three spinning cuts, moving forward',
     sig: 'Hit back after a block, or cut them with the cape, 3 times',
-    tips: ['{F} calls a bull from behind you. It does 10 damage and stuns them. They can jump it, dash through it, or hit it to chase it off.', 'AWAY and {S} holds out the cape. If they hit it, you cut them. Shots it catches make that cut stronger.', 'Feint with {S} {D}. Fool them 3 times for bull rage: much faster attacks.', 'In the air, {A} and {A} again springs you back out of reach.'],
+    tips: ['Every heavy that lands sticks a dart in their back. The third brings the bull by itself, and it turns round if they get past it.', '{F} calls a bull from behind you. It does 10 damage and stuns them. They can jump it, dash through it, or hit it to chase it off.', 'AWAY and {S} holds out the cape. If they hit it, you cut them. Shots it catches make that cut stronger.', 'Feint with {S} {D}. Fool them 3 times for bull rage: much faster attacks.', 'In the air, {A} and {A} again springs you back out of reach.'],
   },
   calavera: {
     play: 'Call your ghost, back up, shoot.',
@@ -23422,7 +23457,7 @@ const OWN_MOVES = {
   lubu: [['{Away}+{S}', 'Stop a jump or a charge'], ['{F}', 'Spin through their hits']],
   huangzhong: [['{A}×3', 'Two long pokes and a stone'], ['Jump, {S}', 'Sling from the air. Jump again up there'], ['{F}', 'Call Goliath. He grabs them from behind']],
   enforcer: [['{Toward}+{S}', 'Shove. Off a wall they bounce back to you'], ['{Away}+{S}', 'Shoot the puck. Hit it again when it comes back'], ['{F}', 'Charge through their hits, one big blow']],
-  matador: [['{Away}+{S}', 'Hold the cape. It catches blows and shots'], ['Jump, {A} {A}', 'Hit, then spring back out of reach'], ['{S} then {D}', 'Fake. Fool them 3 times for bull rage'], ['{F}', 'Call a bull. It runs them over'], ['{F} under 30% health', 'Three spinning cuts']],
+  matador: [['Land {S} 3 times', 'Three darts in their back, and the bull goes for them'], ['{Away}+{S}', 'Hold the cape. It catches blows and shots'], ['Jump, {A} {A}', 'Hit, then spring back out of reach'], ['{S} then {D}', 'Fake. Fool them 3 times for bull rage'], ['{F}', 'Call a bull. It runs them over'], ['{F} under 30% health', 'Three spinning cuts']],
   calavera: [['{Away}+{S}', 'Throw a dart'], ['{F}', 'Call a ghost. It strikes when you attack and shoves them off you'], ['{F} again', 'The ghost creeps at them and blows up']],
 };
 const BEAT_THEM = {
