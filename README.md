@@ -117,7 +117,7 @@ Factions share a perk:
 
 ## Playing online
 
-Matches are peer to peer over WebRTC, using [PeerJS](https://github.com/peers/peerjs) to connect the two browsers. The player who creates the room runs the fight and sends the state to the other player. The first to join is the opponent; up to eight more people can open the same link and watch.
+Matches are peer to peer over WebRTC, using [PeerJS](https://github.com/peers/peerjs) to connect the two browsers. The player who creates the room runs the fight and sends the state to the other player. The first to join is the opponent; up to eight more people can open the same link. They watch and stand in line: after a match the winner stays on, the loser goes to the back of the line and the next one steps in. The next fight starts by itself after about twelve seconds. "Sit out" on the win screen is for anyone who only wants to watch. The room lives in the browser of the player who made it, also while they watch, so it closes when they leave.
 
 The record against a friend is kept in each player's own browser. Every browser makes up one random number for itself, and the two players swap those numbers when they meet, so friends with the same name stay apart. A match counts once it is decided. If somebody leaves before that, it counts for nobody.
 
