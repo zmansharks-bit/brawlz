@@ -521,12 +521,15 @@ const COMBOS = {
       hits: [{ from: 8, to: 12, arm: 'off', dmg: 7, kb: 4, up: 2 }],
     },
     {
-      /* jar: he swings the amphora itself with both hands (see drawFighter). The jar survives */
-      name: 'Blessing of the Jar', total: 42, fin: true, jar: true, lunge: [[12, 6]],
-      main: [[6, 14, 8, 0], [12, -2, -40, 0], [16, 34, -20, 0], [20, 36, 12, 0], [28, 34, 12, 0]],
-      off: [[6, 10, 14, 0], [12, -8, -38, 0], [16, 28, -24, 0], [20, 29, 16, 0], [28, 27, 16, 0]],
-      lean: [[6, 0.16], [12, -0.24], [16, 0.26], [20, 0.46], [28, 0.4]],
-      hits: [{ from: 15, to: 20, arm: 'main', dmg: 18, kb: 10, up: 5 }],
+      /* a drop kick. He runs up on legs that do not agree, the jar hugged to his belly (jar: see drawFighter), and the landing is all his own */
+      name: 'Legless', total: 61, fin: true, noWeak: true, jar: 'hug', lunge: [[8, 0.8]], legBase: STANCE,
+      legs: [[5, 26, -20, -12, 0], [10, 30, 0, -32, -16], [14, 2, 0, 24, -22], [18, -20, -6, 28, 0], [21, 16, -10, 8, 0], [24, 34, -54, 26, -46], [27, 70, -78, 67, -70], [32, 70, -76, 67, -67], [36, 58, -46, 48, -60], [38, 62, -6, 52, -22], [41, 60, -14, 54, -5], [44, 58, -4, 50, -4], [49, 40, 0, 20, 0], [55, 20, 0, -14, 0]],
+      dip: [[5, 2], [10, 10], [14, 4], [18, 10], [21, 16], [24, -8], [27, -16], [32, -13], [37, 39], [39, 35], [41, 39], [45, 38], [49, 28], [55, 8]],
+      hx: [[10, 4], [18, 6], [24, 12], [27, 17], [32, 17], [37, 12], [45, 10], [55, 0]],
+      main: [[5, 17, 12, 0], [21, 17, 12, 0], [27, 18, -12, 0], [32, 18, -12, 0], [37, 20, -14, 0], [45, 20, -12, 0], [50, 17, 13, 0], [56, 18, 14, 0]],
+      off: [[5, 22, 18, 0], [21, 22, 18, 0], [27, 25, -8, 0], [32, 25, -8, 0], [35, -4, -34, 0], [38, -20, -6, 0], [43, -18, -6, 0], [47, 2, -24, 0], [50, 9, -20, 0], [56, 10, -18, 0]],
+      lean: [[5, -0.16], [10, 0.5], [14, 0.2], [18, 0.56], [21, 0.3], [24, -0.5], [27, -1.28], [32, -1.3], [37, -1.5], [44, -1.48], [49, -0.3], [52, 0.3], [56, 0.22]],
+      hits: [{ from: 27, to: 32, arm: 'foot', dmg: 18, kb: 10, up: 5 }],
     },
   ],
   caocao: [
@@ -539,12 +542,16 @@ const COMBOS = {
       hits: [{ from: 16, to: 19, arm: 'main', dmg: 7, kb: 4, up: 2 }],
     },
     {
-      /* blade up and palm out for silence, a long pause, then down it comes */
-      name: 'Decree', total: 60, fin: true, lunge: [[25, 7]], legBase: STANCE,
-      legs: [[8, 8, 0, -8, 0], [24, 8, 0, -8, 0], [27, 18, -14, -14, 0], [30, 32, 0, -26, 0], [52, 30, 0, -26, 0]], dip: [[8, -2], [24, -2], [30, 10], [34, 16], [52, 14]],
-      main: [[9, 4, -43, -1.5], [24, 2, -43, -1.62], [27, 8, -42, -1.4], [31, 38, -10, 0.1], [34, 32, 18, 1.0], [52, 30, 18, 1.0]],
-      off: [[9, 34, -10, 0], [24, 36, -12, 0], [31, -12, 14, 0], [52, -12, 16, 0]], lean: [[9, -0.06], [24, -0.12], [31, 0.28], [34, 0.36], [52, 0.3]],
-      hits: [{ from: 30, to: 35, arm: 'main', dmg: 18, kb: 9, up: 4 }],
+      /* takes hold of a collar, or of the air where one should be, leans a long way back, and the crest goes in first. Then he sees to his helmet */
+      name: 'Meeting of Minds', total: 64, fin: true, noWeak: true, lunge: [[12, 2.6]], legBase: STANCE,
+      legs: [[7, 24, -10, -16, 0], [11, 30, 0, -20, 0], [20, 28, 0, -26, 0], [25, 26, -12, -28, 0], [30, 44, 0, -32, 0], [37, 44, 0, -30, 0], [44, 20, 0, -18, 0], [50, 6, 0, -6, 0]],
+      dip: [[7, 4], [11, 8], [20, 14], [26, 14], [30, 2], [33, 16], [38, 14], [44, 4], [50, -2]],
+      hx: [[11, 2], [20, -8], [26, -10], [30, 29], [33, 24], [38, 22], [44, 6], [50, 0]],
+      ht: [[11, 0], [20, -0.3], [26, -0.34], [30, 0.3], [37, 0.34], [42, 0.4], [49, 0.4], [52, -0.06], [55, 0]],
+      main: [[7, -10, 24, 2.0], [11, -16, 22, 2.3], [20, -14, 24, 2.2], [26, -16, 22, 2.25], [30, -34, 8, 2.8], [37, -32, 10, 2.8], [46, -10, 24, 2.0], [54, -4, 24, 1.7]],
+      off: [[6, 30, 4, 0], [10, 42, -4, 0], [13, 40, -2, 0], [20, 42, 2, 0], [26, 42, 2, 0], [30, 18, 14, 0], [37, 16, 16, 0], [45, 16, -18, 0], [49, 14, -22, 0], [52, 9, -23, 0], [56, 10, -18, 0]],
+      lean: [[7, 0.12], [11, 0.06], [20, -0.5], [26, -0.58], [30, 0.62], [33, 0.9], [38, 0.8], [44, 0.1], [50, -0.06], [56, -0.05]],
+      hits: [{ from: 30, to: 35, arm: 'helm', dmg: 18, kb: 9, up: 4 }],
     },
   ],
   zhaoyun: [
@@ -716,6 +723,7 @@ function buildMoveKeys(ch, mv) {
     : fireEnd.length ? Math.max(...fireEnd)
     : mv.roar ? mv.roar.f : mv.call ? mv.call.f : mv.snatch ? mv.snatch[1] : mv.toss ? mv.toss.f : mv.puck ? mv.puck.f : mv.axe ? mv.axe.f : mv.cape ? mv.cape.off : mv.ghost ? mv.ghost.f : mv.bomb ? mv.bomb.f : mv.gol ? mv.gol.f : 0;
   mv.dipK = mv.dip ? [[0, 0], ...mv.dip, [mv.total, 0]] : null;
+  for (const k of ['hx', 'ht']) mv[k + 'K'] = mv[k] ? [[0, 0], ...mv[k], [mv.total, 0]] : null;
   mv.legK = mv.legs ? [[0, ...mv.legBase], ...mv.legs, [mv.total, ...mv.legBase]] : null;
   mv.arms = [...new Set(mv.hits.map(h => h.arm))];
   return mv;
@@ -786,7 +794,8 @@ const firstActive = mv => Math.min(999, ...mv.hits.map(h => h.from), ...fireFram
 
 /* Slow, readable wind-ups. `pre` extra frames go in before the swing: the fighter reaches the cocked pose early,
  * holds it, then swings at the old speed. `post` adds recovery at the end. Every frame number in the move shifts with it. */
-const MOVE_TRACKS = ['main', 'off', 'legs', 'lean', 'rot', 'dip'];
+/* hx: how far the hips are ahead of the spot he stands on. ht: the head tipped forward (+) or back (-) */
+const MOVE_TRACKS = ['main', 'off', 'legs', 'lean', 'rot', 'dip', 'hx', 'ht'];
 function retime(src, pre, post = 0) {
   const mv = JSON.parse(JSON.stringify(src));
   pre = Math.max(0, Math.round(pre));
@@ -3042,7 +3051,8 @@ const ACRO = {
     c3: { leap: [7, 20, 26], stomp: 20, legs: [[5, 6, 0, -16, 0], [10, 30, -26, 8, -14], [15, 40, -30, 16, -22]] },
     x1: { leap: [10, 19, 20], stomp: 19, dip: [[9, 18], [14, 0]], legs: [[9, 10, 0, -18, 0], [14, 26, -14, -24, -16], [17, 32, -8, -22, -8]] },
     x2: { leap: [20, 30, 24], stomp: 30, dip: [[19, 18], [25, 0]], legs: [[19, 16, 0, -22, 0], [24, 22, -30, -18, -8], [27, 32, -16, -26, -10]] },
-    n3: { leap: [21, 30, 16], stomp: 30, dip: [[20, 14], [26, 0]], legs: [[20, 14, 0, -18, 0], [25, 28, -14, -22, -18]] },
+    /* flat on his back */
+    n3: { air: [21, 37], stomp: 37 },
   },
   caocao: {
     /* a drill step: the knee comes up and the sandal comes down with the point */
@@ -3052,7 +3062,6 @@ const ACRO = {
     /* kicks off the back foot */
     x1: { air: [11, 25], dip: [[5, 8], [10, 16], [14, -8], [18, -16], [22, -10], [25, 10]], legs: [[5, 18, 0, -18, 0], [10, 8, 0, -16, 0], [14, 16, -44, -16, -16], [18, 54, -56, -18, -28], [22, 53, -54, -18, -18], [25, 26, -2, -14, 0]] },
     rd: { leap: [20, 30, 34], stomp: 30, dip: [[16, 12], [19, 22], [24, 2]], legs: [[16, 22, 0, -24, 0], [19, 18, 0, -24, 0], [24, 22, -24, -26, -20], [28, 38, -10, -36, -8]] },
-    n3: { leap: [23, 30, 14], dip: [[22, 12], [26, -2]], legs: [[19, 8, 0, -8, 0], [22, 12, 0, -14, 0], [26, 20, -22, -16, -8]] },
   },
   zhaoyun: {
     /* a dancer's leap, round once under the raised blade */
@@ -3248,12 +3257,12 @@ function computePose(p, now) {
     lean += IM.lean; crouch += IM.cr;
   }
 
-  const hip = { x: IM ? IM.hx : 0, y: -SK.hip + crouch + bob - (VP ? VP.hop : 0) };
+  const hip = { x: (IM ? IM.hx : 0) + (A && A.hxK ? sampleKeys(A.hxK, p.af)[0] : 0), y: -SK.hip + crouch + bob - (VP ? VP.hop : 0) };
   const sh = { x: hip.x + Math.sin(lean) * SK.torso, y: hip.y - Math.cos(lean) * SK.torso };
   const turned = GA && GA.rot ? GA.rot : 0;
   if (GA && GA.gm) m = gripOn(p, GA.gm, m, sh, hip, turned, now);
   if (GA && GA.go) o = gripOn(p, GA.go, o, sh, hip, turned, now);
-  const tilt = IM && IM.ht ? IM.ht : LP ? LP[10] : GA && GA.ht ? GA.ht : 0, nk = lean * 1.1 + tilt * 0.6;
+  const tilt = A && A.htK ? sampleKeys(A.htK, p.af)[0] : IM && IM.ht ? IM.ht : LP ? LP[10] : GA && GA.ht ? GA.ht : 0, nk = lean * 1.1 + tilt * 0.6;
   const hd = { x: sh.x + Math.sin(nk) * (SK.neck + SK.headR), y: sh.y - Math.cos(nk) * (SK.neck + SK.headR) };
 
   const mainArm = ik(sh.x, sh.y, sh.x + m[0], sh.y + m[1], SK.upper, SK.fore, 1);
@@ -3355,6 +3364,11 @@ function staffSlide(p) {
 function bladeSeg(p, pose, arm, ox = p.x, oy = p.y) {
   if (arm === 'foot') {
     return { ax: ox + p.f * pose.kf.x, ay: oy + pose.kf.y, bx: ox + p.f * pose.ff.x, by: oy + pose.ff.y, r: 9 * p.ws };
+  }
+  if (arm === 'helm') {
+    /* head first: from the collar to the front of the helmet */
+    const a = pose.lean * 1.1 + pose.ht * 0.6;
+    return { ax: ox + p.f * pose.sh.x, ay: oy + pose.sh.y, bx: ox + p.f * (pose.hd.x + Math.sin(a) * 6), by: oy + pose.hd.y - Math.cos(a) * 6, r: 12 * p.ws };
   }
   if (arm === 'fist') {
     return { ax: ox + p.f * pose.oe.x, ay: oy + pose.oe.y, bx: ox + p.f * pose.oh.x, by: oy + pose.oh.y, r: 8 * p.ws };
@@ -4196,7 +4210,7 @@ function updatePlayer(p, inp, opp, ctrl) {
           startMove(p, kind);
           if (duel) { if (path) setChain(p, path, ccl); p.chs = chainOK ? 1 : 0; p.cfl = cfl; }
           if (route || (hit && slow && moveOf(p).hits.length)) holdFor(p, opp, moveOf(p).hits[0].to + 5); /* a heavy that landed runs on into the next blow */ else if ((hit && ci > 0) || (opp.lau && !opp.g) || opp.sl === 1) p.lnk = 1;
-          emit({ k: 'sw', p: p.idx, c: p.c, kick: moveOf(p).arms[0] === 'foot' ? 1 : 0 });
+          emit({ k: 'sw', p: p.idx, c: p.c, kick: ['foot', 'helm'].includes(moveOf(p).arms[0]) ? 1 : 0 });
         }
       }
     }
@@ -19238,7 +19252,7 @@ function drawBody(c, p, now, ox, oy, alpha) {
   /* the Reveler's amphora leaves his hip when he swings or throws it */
   if (amv && amv.jar) {
     /* held by the neck, so the belly of the jar leads the swing */
-    const hx = (pose.mh.x + pose.oh.x) / 2, hy = (pose.mh.y + pose.oh.y) / 2, a = Math.atan2(hy - pose.sh.y, hx - pose.sh.x);
+    const hug = amv.jar === 'hug', hx = hug ? pose.mh.x : (pose.mh.x + pose.oh.x) / 2, hy = hug ? pose.mh.y : (pose.mh.y + pose.oh.y) / 2, a = Math.atan2(hy - pose.sh.y, hx - pose.sh.x);
     drawJar(c, { x: hx + Math.cos(a) * 13, y: hy + Math.sin(a) * 13, a: a - Math.PI / 2 }, 1.4, ch.wear);
   }
   if (amv && amv.gulp) {
@@ -24248,8 +24262,8 @@ function makeAppleIcon() {
   c.strokeStyle = '#d9ae3c'; c.lineWidth = 6; c.beginPath(); c.arc(90, 90, 76, 0, TAU); c.stroke();
   c.fillStyle = 'rgba(243,234,210,0.92)'; c.beginPath(); c.arc(90, 90, 70, 0, TAU); c.fill();
   const p = makePlayer(0, 'caocao');
-  p.mv = 'n3'; p.af = 22; p.st = ST.ATK;
-  c.setTransform(1.02, 0, 0, 1.02, 70, 158);
+  p.mv = 'n3'; p.af = 12; p.st = ST.ATK;
+  c.setTransform(1.02, 0, 0, 1.02, 92, 158);
   drawFighter(c, p, 0, 0, 0, 1);
   $('appleIcon').href = cv.toDataURL('image/png');
 }
