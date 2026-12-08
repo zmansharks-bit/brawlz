@@ -53,7 +53,7 @@ On every visit a short intro trailer plays after the loading screen. Skip it wit
 | Drink (Reveler, when the gauge is not full) | `W` |
 | Block | hold the arrow that points away from your opponent |
 
-On phones and tablets a touch pad appears: a floating stick on the left and attack buttons on the right. The game is played in landscape.
+On phones and tablets a touch pad appears: a floating stick on the left, Light, Heavy and Grab on the right, and Special on its own above them. Push the stick up to jump (hold it for a high jump) and flick it twice to one side to dash. Fights are played in landscape; on phones the menus also work upright.
 
 ## How fights work
 

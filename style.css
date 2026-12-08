@@ -405,13 +405,22 @@ button:disabled {
   position: absolute;
   bottom: max(3vh, env(safe-area-inset-bottom));
   pointer-events: none;
+  --b: clamp(54px, 19vh, 92px);
 }
 
 .cluster.right {
   right: max(3vw, env(safe-area-inset-right));
-  width: calc(var(--b) * 2.85);
-  height: calc(var(--b) * 2.85);
-  --b: clamp(54px, 19vh, 92px);
+  width: calc(var(--b) * 2.45);
+  height: calc(var(--b) * 2.45);
+}
+
+/* Special: alone under the opponent's health bar, where the thumb has to stretch for it. The second value is for screens with a band above the arena */
+.cluster.top {
+  top: calc(max(20vh, 50vh - 17.1vw) + 10px);
+  bottom: auto;
+  right: max(3vw, env(safe-area-inset-right));
+  width: calc(var(--b) * 0.95);
+  height: calc(var(--b) * 0.95);
 }
 
 /* 플로팅 조이스틱: 평소 숨김, 좌측 터치 지점에 작게 표시 */
@@ -480,61 +489,35 @@ button:disabled {
   transform: scale(0.93);
 }
 
-/* 우측: 점프 / 체술 / 무기를 한 덩어리로, 위쪽에 대시·필살 */
+/* light in the corner under the thumb, heavy beside it, grab above it */
 .cluster.right .btn.atk {
   right: 0;
   bottom: 0;
-  width: calc(var(--b) * 1.25);
-  height: calc(var(--b) * 1.25);
-  font-size: calc(var(--b) * 0.22);
+  width: calc(var(--b) * 1.3);
+  height: calc(var(--b) * 1.3);
+}
+
+.cluster.right .btn.body,
+.cluster.right .btn.grab {
+  width: calc(var(--b) * 1.03);
+  height: calc(var(--b) * 1.03);
 }
 
 .cluster.right .btn.body {
-  right: calc(var(--b) * 1.35);
+  right: calc(var(--b) * 1.42);
   bottom: 0;
-  width: calc(var(--b) * 0.95);
-  height: calc(var(--b) * 0.95);
-  font-size: calc(var(--b) * 0.22);
-}
-
-.cluster.right .btn.jump {
-  right: calc(var(--b) * 0.55);
-  bottom: calc(var(--b) * 1.3);
-  width: calc(var(--b) * 0.95);
-  height: calc(var(--b) * 0.95);
-  font-size: calc(var(--b) * 0.24);
-}
-
-.cluster.right .btn.dash {
-  right: calc(var(--b) * 1.6);
-  bottom: calc(var(--b) * 1.15);
-  width: calc(var(--b) * 0.85);
-  height: calc(var(--b) * 0.85);
-  font-size: calc(var(--b) * 0.24);
 }
 
 .cluster.right .btn.grab {
-  right: calc(var(--b) * 0.6);
-  bottom: calc(var(--b) * 2.32);
-  width: calc(var(--b) * 0.8);
-  height: calc(var(--b) * 0.8);
-  font-size: calc(var(--b) * 0.2);
+  right: calc(var(--b) * 0.14);
+  bottom: calc(var(--b) * 1.42);
 }
 
-.cluster.right .btn.sp {
-  right: calc(var(--b) * 1.55);
-  bottom: calc(var(--b) * 2.05);
-  width: calc(var(--b) * 0.85);
-  height: calc(var(--b) * 0.85);
-  font-size: calc(var(--b) * 0.17);
-  color: rgba(31, 26, 23, 0.35);
-  border-style: dashed;
-}
-
-.cluster.right .btn.sp.ready {
-  color: #fff8e8;
-  background: rgba(201, 138, 18, 0.7);
-  border: 3px solid rgba(120, 80, 10, 0.8);
+.cluster.top .btn {
+  right: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
 }
 
 #exitBtn {
@@ -1100,7 +1083,7 @@ kbd {
 
 @media (hover: hover) and (pointer: fine) {
   /* Computers play on the keyboard: no touch buttons over the fight. */
-  .cluster.right { display: none; }
+  .cluster { display: none; }
 }
 
 /* ---------- fighter info button + panel, CPU difficulty ---------- */
@@ -2288,12 +2271,23 @@ body.touch #exitBtn { width: 88px; height: calc(38px + env(safe-area-inset-top))
 }
 .stick-knob { background: var(--cream); }
 .btn { font-family: var(--head); font-weight: 800; letter-spacing: 0.02em; text-transform: uppercase; color: var(--cream); }
-.cluster.right .btn { font-size: calc(var(--b) * 0.25); }
-.cluster.right .btn.atk { font-size: calc(var(--b) * 0.32); }
-.cluster.right .btn.sp { font-size: calc(var(--b) * 0.22); bottom: calc(var(--b) * 2.1); border: 2px solid var(--dim); background: rgba(23, 17, 14, 0.5); color: var(--cream); }
-.cluster.right .btn.sp.ready { border: 2px solid var(--gold-hi); background: var(--gold); color: var(--ink); }
+.cluster.right .btn { font-size: calc(var(--b) * 0.27); }
+.cluster.right .btn.atk { font-size: calc(var(--b) * 0.34); }
+/* the rim of Special is the gauge (--mp). Full: solid gold with a hard ring that comes and goes */
+.btn.sp {
+  border: 0;
+  font-size: calc(var(--b) * 0.22);
+  background: radial-gradient(closest-side, #2e2622 calc(100% - 5px), transparent calc(100% - 4px)), conic-gradient(var(--gold) var(--mp, 0%), rgba(23, 17, 14, 0.72) 0);
+}
+.btn.sp.ready { background: var(--gold); color: var(--ink); box-shadow: 0 0 0 3px var(--ink), 0 0 0 6px var(--gold-hi); animation: spReady 0.9s steps(1) infinite; }
 .btn.on,
-.cluster.right .btn.sp.ready.on { background: var(--crimson); color: var(--cream); }
+.btn.sp.on { background: var(--crimson); color: var(--cream); }
+@keyframes spReady {
+  50% { box-shadow: 0 0 0 3px var(--ink), 0 0 0 6px var(--cream); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn.sp.ready { animation: none; }
+}
 
 #rotate { background: var(--night); color: var(--cream); font: italic 800 28px/1.1 var(--head); text-transform: uppercase; }
 .rotate-phone { width: 44px; height: 76px; margin: 0 auto 28px; border: 4px solid var(--gold); border-radius: 6px; animation: spin 2s ease-in-out infinite; }
@@ -2528,3 +2522,182 @@ body.god #pad, body.god #exitBtn, body.god #trainBtn, body.god #winUi { visibili
 /* a story film: nothing but the picture and Skip */
 body.film #pad,
 body.film #exitBtn { visibility: hidden; }
+
+/* ---------- phones (body.phone, and body.tall while held upright): one thing at a time ----------
+   main menu   three ways to play and MORE
+   hero screen the heroes, the chosen one and the main button; DETAILS and the match settings are pages of their own */
+.only-phone { display: none; }
+body.phone #rotate { display: none; }
+body.phone.tall.ingame:not(.film) #rotate { display: flex; }
+body.phone.tall.ingame:not(.film) #exitBtn { z-index: 101; background: #2e2622; }
+body.phone.tall.ingame:not(.film) #exitBtn.sure { background: var(--crimson); }
+/* the intro and the story films, held upright: nothing above and below the picture */
+body.phone.tall #intro::before,
+body.phone.tall #intro::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: calc(50% - 28.1vw); background: var(--night); }
+body.phone.tall #intro::after { top: auto; bottom: 0; }
+body.phone.tall #introSkip { z-index: 1; }
+body.phone { --side: max(20px, env(safe-area-inset-left), env(safe-area-inset-right)); }
+
+/* main menu */
+body.phone #home .home-col { width: 300px; }
+body.phone #home .logo { display: block; margin-left: 0; font-size: 78px; }
+body.phone #home .logo-sub { display: none; }
+body.phone #home .rows { margin-top: 16px; gap: 5px; }
+body.phone #home .rows button,
+body.phone #home .rows .quiet { height: 50px; margin: 0; font-size: 29px; color: var(--cream); }
+body.phone #home[data-sub="more"] #homeMenu { display: flex; }
+body.phone #home[data-sub=""] #homeMenu { display: flex; }
+body.phone #home[data-sub=""] #mMore,
+body.phone #home[data-sub="more"] #moreBack { display: inline-flex; }
+body.phone #home[data-sub=""] :is(#mHeroTut, #mTraining, #mHeroes, #mOptions),
+body.phone #home[data-sub=""]:not(.fresh) #mTutorial,
+body.phone #home[data-sub="more"] :is(#mFriend, #mCpu, #mStory, #mMore),
+body.phone #home[data-sub="more"].fresh #mTutorial { display: none; }
+body.phone:not(.tall) #home.fresh[data-sub=""] .rows button { height: 44px; font-size: 27px; }
+/* the pages behind it: their name in place of the logo. Sideways they need two columns */
+body.phone #home:not([data-sub=""]) .logo { display: none; }
+body.phone #home:not([data-sub=""]) .logo-sub { display: block; margin: 0; font: italic 900 44px/0.9 var(--head); letter-spacing: 0.01em; color: var(--cream); text-shadow: var(--slab); }
+body.phone:not(.tall) #home:is([data-sub="more"], [data-sub="options"]) .home-col { width: min(600px, 100%); }
+body.phone:not(.tall) #home[data-sub="more"] #homeMenu,
+body.phone:not(.tall) #home[data-sub="options"] #options { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
+body.phone #home #options button { font-size: 23px; }
+
+body.phone.tall #home { background: linear-gradient(180deg, rgba(14, 10, 8, 0.9) 0%, rgba(14, 10, 8, 0.25) 30%, rgba(14, 10, 8, 0.25) 46%, rgba(14, 10, 8, 0.92) 64%); }
+body.phone.tall #home .home-col { width: 100%; justify-content: flex-start; padding: 5vh 0 2vh; }
+body.phone.tall #home .logo { font-size: min(27vw, 120px); text-align: center; }
+body.phone.tall #home[data-sub=""] .logo-sub { display: block; margin: 12px 0 0; text-align: center; font-size: 17px; }
+body.phone.tall #home .rows { margin-top: auto; gap: 8px; }
+body.phone.tall #home .rows button { height: 58px; font-size: 32px; }
+body.phone.tall #home #options button { height: 52px; font-size: 26px; }
+body.phone.tall #home:not([data-sub=""]) { background: rgba(14, 10, 8, 0.86); }
+body.phone.tall #home:not([data-sub=""]) .logo-sub { margin-top: auto; font-size: 56px; }
+body.phone.tall #home:not([data-sub=""]) .rows { margin-top: 20px; }
+
+/* hero screen */
+body.phone #pInfo,
+body.phone #pMatch:not(.hidden) { display: inline-flex; background: rgba(246, 236, 208, 0.1); }
+body.phone #pMatch small { margin-left: 8px; font: inherit; color: var(--gold-hi); }
+body.phone #pMatch small:empty { display: none; }
+body.phone #pInfo:active,
+body.phone #pMatch:active { background: var(--crimson); }
+body.phone #heroes { display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 37fr) minmax(0, 63fr); gap: 8px 18px; }
+body.phone #heroes.hidden { display: none; }
+body.phone #heroes .h-head,
+body.phone #heroAction { grid-column: 1 / -1; }
+body.phone #heroes > #charInfo { grid-area: 2 / 1; flex-direction: column; gap: 8px; }
+body.phone #charInfo .stage { flex: 1 1 0; }
+body.phone #charInfo .info-main { flex: none; gap: 6px; }
+body.phone #infoName { font-size: 36px; }
+body.phone #infoDesc { display: block; font-size: 17px; line-height: 1.15; min-height: 2.3em; }
+body.phone #heroes:not([data-panel="info"]) :is(.info-land, #colourBtn, #skinRows, .info-side) { display: none; }
+/* two even rows of five */
+body.phone #heroes > #roster { grid-area: 2 / 2; height: auto; min-height: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 6px; padding-bottom: 8px; }
+body.phone :is(.fac-group, .fac-cards) { display: contents; }
+body.phone .fac-name,
+body.phone #roster .card img.flag,
+body.phone #roster .card .badge { display: none; }
+body.phone #roster .card .label { font-size: clamp(12px, 1.9vw, 16px); }
+body.phone #roster .card .start-here { top: auto; bottom: 22px; padding: 2px 0; font-size: 11px; }
+
+body.phone #heroAction { gap: 8px; }
+body.phone #heroes[data-mode="friend"]:not([data-panel="match"]) .act-friend,
+body.phone #heroes[data-mode="cpu"]:not([data-panel="match"]) .act-cpu,
+body.phone #heroes[data-mode="story"]:not([data-panel="match"]) .act-story,
+body.phone #heroes[data-mode="tutorial"]:not([data-panel="match"]) .act-tutorial,
+body.phone #heroes[data-mode="training"]:not([data-panel="match"]) .act-training,
+body.phone #heroes[data-mode="browse"]:not([data-panel="match"]) .act-browse { display: contents; }
+body.phone #heroes:not([data-panel="match"]) .act > :not(.primary):not(#storyProg),
+body.phone #heroes[data-panel="info"] :is(#roster, #heroAction),
+body.phone #heroes[data-panel="match"] :is(#roster, #charInfo, #pInfo, #pMatch) { display: none; }
+body.phone #heroAction .primary { flex: none; width: 230px; height: 100%; margin-left: auto; padding: 0 22px 0 16px; font-style: italic; font-size: 26px; }
+body.phone #storyProg { margin-left: 8px; font-size: 18px; }
+
+/* DETAILS: everything about the chosen hero */
+body.phone #heroes[data-panel="info"] > #charInfo { grid-area: 2 / 1 / 4 / -1; flex-direction: row; gap: 18px; padding-bottom: 12px; overflow-y: auto; touch-action: pan-y; }
+body.phone:not(.tall) #heroes[data-panel="info"] .stage { flex: 0 0 27%; align-self: center; aspect-ratio: 1; }
+body.phone #heroes[data-panel="info"] .info-main { flex: 1; gap: 8px; }
+body.phone #heroes[data-panel="info"] .info-land { position: static; }
+body.phone #heroes[data-panel="info"] #infoDesc { min-height: 0; }
+body.phone #infoFac { display: inline; font: 700 14px/1 var(--head); letter-spacing: 0.04em; text-transform: uppercase; color: var(--dim); }
+body.phone #skinRows { grid-template-columns: minmax(0, 250px); gap: 4px; }
+body.phone #skinRows .stepper { width: 100%; height: 38px; }
+body.phone #skinRows .bar-label { display: block; width: 60px; }
+body.phone #skinRows small { font-size: 14px; }
+body.phone #colourBtn { height: 36px; }
+body.phone .info-side { flex-direction: column; align-items: stretch; gap: 10px; }
+body.phone #heroProg { width: 100%; }
+body.phone #heroProg dl div:nth-child(n) { display: flex; }
+body.phone #infoStats { display: grid; grid-auto-rows: 17px; }
+body.phone #heroes #movesBtn { display: inline-flex; height: 44px; font-size: 22px; background: var(--cream); color: var(--ink); }
+body.phone #heroes #movesBtn:active { background: var(--crimson); color: var(--cream); }
+
+/* the match page: one setting per row, then the main button */
+body.phone #heroes[data-panel="match"] #heroAction { grid-area: 2 / 1 / 4 / -1; height: auto; align-items: center; background: none; border: 0; }
+body.phone #heroes[data-panel="match"] .act { flex-flow: row wrap; align-content: center; gap: 12px 10px; width: 100%; max-width: 560px; height: auto; margin: 0 auto; }
+body.phone #heroes[data-panel="match"] .act > :is(.cpu-level, .stepper) { flex: 1 0 100%; width: auto; height: 48px; padding-left: 16px; }
+body.phone #heroes[data-panel="match"] .act > .cpu-level { padding: 0; }
+body.phone #heroes[data-panel="match"] .cpu-level button { flex: 1; width: auto; font-size: 20px; }
+body.phone #heroes[data-panel="match"] .stepper .bar-label { display: block; width: 90px; font-size: 16px; }
+body.phone #heroes[data-panel="match"] .stepper .tri { width: 52px; font-size: 22px; }
+body.phone #heroes[data-panel="match"] .stepper :is(#foeName, .val) { font-size: 20px; }
+body.phone #heroes[data-panel="match"] .act > button { flex: 1 0 100%; height: 52px; margin: 0; font-size: 24px; }
+body.phone #heroes[data-panel="match"] #codeInput { flex: 1; min-width: 0; width: 0; height: 52px; font-size: 30px; }
+body.phone #heroes[data-panel="match"] #joinBtn { flex: 0 0 110px; width: 110px; padding: 0 14px 0 10px; }
+
+/* held upright: the hero on top, the heroes under the thumb */
+body.phone.tall #heroes { grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr); gap: 12px; }
+body.phone.tall #heroes > #charInfo { grid-area: 2 / 1; gap: 12px; }
+body.phone.tall #heroes .h-head { flex-wrap: wrap; gap: 8px 20px; height: auto; min-height: var(--head-h); }
+body.phone.tall #heroMsg { flex: 0 0 100%; margin: 0; text-align: left; color: var(--gold-hi); }
+body.phone.tall #heroMsg:empty { display: none; }
+body.phone.tall #infoName { font-size: 52px; }
+body.phone.tall #infoDesc { font-size: 20px; min-height: 0; }
+body.phone.tall #heroes > #roster { grid-area: 3 / 1; height: 27vh; padding: 0; }
+body.phone.tall #roster .card .start-here { bottom: 18px; }
+body.phone.tall #roster .card .label { font-size: min(3.05vw, 13px); letter-spacing: 0; }
+body.phone.tall #heroAction { flex-wrap: wrap; align-content: center; height: auto; padding-top: 10px; padding-bottom: max(14px, env(safe-area-inset-bottom)); }
+body.phone.tall #heroAction > button { flex: 1; }
+body.phone.tall #heroAction .primary { order: 1; flex: 1 0 100%; width: 100%; height: 60px; font-size: 32px; }
+body.phone.tall #storyProg { flex: 1.4; text-align: right; }
+body.phone.tall #heroes[data-panel="info"] > #charInfo { grid-area: 2 / 1 / 5 / 1; flex-direction: column; gap: 14px; }
+body.phone.tall #heroes[data-panel="info"] .stage { flex: 1 0 120px; }
+body.phone.tall #heroes[data-panel="info"] .info-main { flex: none; }
+body.phone.tall #skinRows { grid-template-columns: minmax(0, 1fr); }
+body.phone.tall #heroProg { width: 100%; font-size: 15px; }
+body.phone.tall #heroProg dl { grid-template-columns: 1fr 1fr; gap: 5px 24px; font-size: 15px; }
+body.phone.tall #infoStats { grid-template-columns: 1fr auto; grid-auto-rows: 20px; font-size: 15px; }
+body.phone.tall #heroes #movesBtn { height: 56px; font-size: 28px; }
+body.phone.tall #heroes[data-panel="match"] #heroAction { grid-area: 2 / 1 / 5 / 1; }
+body.phone.tall #heroes[data-panel="match"] .act > button.primary:not(#joinBtn) { order: 0; }
+body.phone.tall #heroes[data-panel="match"] #joinBtn { order: 0; flex: 0 0 96px; width: 96px; height: 52px; font-size: 24px; }
+
+/* the other pages, held upright */
+body.phone.tall #lobbyTurn { display: block; margin: 12px 0 0; font: 600 18px/1.2 var(--head); color: var(--gold-hi); }
+body.phone.tall #charGuideBody { display: block; }
+body.phone.tall .mv-side { margin-bottom: 14px; font-size: 18px; }
+body.phone.tall .mv-side .stage { flex: none; height: 200px; }
+body.phone.tall #charGuideLand { display: none; }
+body.phone.tall #charGuideMoves { padding: 0; }
+body.phone.tall .mv-list li { flex-wrap: wrap; gap: 6px 0; padding: 9px 24px 9px 10px; }
+body.phone.tall .mv-list li .keys,
+body.phone.tall .mv-list .chain .keys { flex: 0 0 100%; min-width: 0; padding: 0; font-size: 16px; }
+body.phone.tall .mv-list .keys i { font-size: 18px; }
+body.phone.tall .mv-list li b { margin-left: 3px; }
+body.phone.tall .mv-list b { font-size: 19px; }
+body.phone.tall .mv-list small { font-size: 15px; }
+body.phone.tall .mv-list .lv { font-size: 16px; letter-spacing: 0.02em; }
+body.phone.tall #charGuideTitle { font-size: 40px; }
+body.phone.tall .ctl-cols { grid-template-columns: 1fr; }
+body.phone.tall .ctl-cols li { min-height: 40px; white-space: normal; }
+body.phone.tall .ctl-cols b { flex-basis: 128px; font-size: 19px; }
+body.phone.tall .ctl-marks { gap: 4px 20px; font-size: 17px; }
+body.phone.tall #installGuide li { font-size: 22px; padding: 0 30px 0 16px; }
+body.phone.tall #installGuide li::before { font-size: 64px; }
+body.phone.tall .saga-hero { display: none; }
+body.phone.tall #sagaTitle { flex: 1 1 0; min-width: 0; font-size: 28px; white-space: normal; }
+body.phone.tall #sagaFight { flex: 1; width: auto; max-width: 70%; }
+body.phone.tall #sagaLadder li { padding: 0 16px 0 12px; }
+body.phone.tall #sagaLadder .no { flex-basis: 44px; font-size: 28px; }
+body.phone.tall #sagaLadder .nm { flex: 1; font-size: 24px; }
+body.phone.tall #sagaLadder .ti { display: none; }
+body.phone.tall #sagaLadder .state { font-size: 15px; }
