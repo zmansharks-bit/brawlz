@@ -23,9 +23,9 @@
     <path d="M106 256C190 232 290 230 374 250" fill="none" stroke-width="13"/>
     <path d="M150 300V346M188 306V362" fill="none" stroke-width="11" stroke-opacity=".7"/>
     <!-- an eye that has already decided -->
-    <path d="M276 274L348 296" fill="none" stroke-width="18"/>
-    <circle cx="316" cy="314" r="11" fill="#1a0f0c" stroke-width="10"/>
-    <path d="M286 368Q308 356 330 360" fill="none" stroke-width="13"/>
+    <path d="M272 272L352 306" fill="none" stroke-width="22"/>
+    <path d="M292 300L336 318Q322 340 300 326Z" fill="#1a0f0c" stroke-width="6"/>
+    <path d="M284 372L334 364" fill="none" stroke-width="13"/>
     </g>
     <g transform="translate(26 14)">
     <!-- sword -->

@@ -25458,7 +25458,6 @@ function runLoading() {
     }
     bgThemeId = MENU_ARENA;
     buildBackground();
-    try { makeAppleIcon(); } catch (e) { /* ignore */ }
     fill(1);
     /* loaded: the bar goes, the arena shows behind the logo, and the whole screen is the start button */
     $('loading').classList.add('ready');
