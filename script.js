@@ -10977,7 +10977,7 @@ function handleEvent(ev) {
       /* one word beside the number, the most important one */
       if (ev.hb) popText(clamp(ev.x, 70, W - 70), Math.min(ev.y - 50, GROUND - 184), 'HIT BACK', 24, '#c98a12', 50); /* above SIGNATURE, which comes with it */
       else if (ev.la) popText(ev.x, ev.y - 50, 'LAUNCH!', 26, '#c98a12', 50);
-      else if (ev.m) popText(ev.x, ev.y - 50, ev.m === 'l' ? 'DUCK TO BLOCK' : ev.m === 'x' ? 'STOPPED!' : 'STAND TO BLOCK', 20, RED, 46);
+      else if (ev.m) popText(ev.x, ev.y - 50, ev.m === 'l' ? 'LOW!' : ev.m === 'x' ? 'STOPPED!' : 'OVERHEAD!', 20, RED, 46);
       else if (ev.pu) popText(ev.x, ev.y - 50, 'PUNISH!', 22, '#c98a12', 46);
       fx.shake = Math.max(fx.shake, ev.fin ? 10 : ev.g ? 3 : ev.hv ? 12 : 5);
       if (ev.hv && !ev.g) fx.flash = 0.35;
@@ -18220,7 +18220,8 @@ function drawJar(c, a, s = 1, wear) {
 /* Attack marker shown in front of a fighter while an attack winds up: where the blow will land.
  * Above the head = overhead (block standing), feet = low (block crouching), chest/head = mid/high.
  * Ink, one arrow = light. Amber, two arrows = heavy (a trickster's may be a feint). Red is kept for what blocking cannot stop. */
-/* the words say what to do, the place of the arrow says where it lands */
+/* the place of the arrow says where it lands. What to do about it is only written out in the tutorial */
+const tellWords = () => !!game.tut;
 const TELL = { o: ['STAND + BLOCK', -160], h: ['BLOCK', -108], m: ['BLOCK', -74], l: ['DUCK + BLOCK', -20] };
 const AMBER = '#c98a12', AMBER_WORD = '#ffc53d', RED_HOT = '#e0201a';
 /* red is only a warning while they can still do something about it: a special out of a landed heavy is already a hit */
@@ -18239,9 +18240,10 @@ function toolTell(p, mv) {
   const o = game.players[1 - p.idx];
   if (mv.cape) return p.af <= mv.cape.off ? ['CAPE', 'GRAB OR WAIT', 'cape'] : ['OPEN', 'HIT HIM', 'open'];
   if (mv.arc) return ['FLIP', (p.af < mv.arc[0] ? (arcGoal(p, o) - o.x) * (p.x - o.x) < 0 : (p.x - o.x) * p.f > 0 || p.af < mv.arc[1] && Math.abs(p.vx) > 2) ? 'BLOCK THE OTHER WAY' : 'BLOCK', 'flip'];
-  if (mv.evade) return p.af <= mv.evade[1] ? ['MIRAGE', 'WAIT, THEN BLOCK'] : ['BLOCK', ''];
-  if (mv.once) return p.af <= mv.armor[1] && !p.abs ? ['ARMOUR', 'GRAB OR BLOCK', 'shield'] : ['BLOCK', ''];
-  return ['BLOCK', mv.cord ? 'OR DUCK' : 'OR STAY BACK'];
+  const block = tellWords() ? 'BLOCK' : '';
+  if (mv.evade) return p.af <= mv.evade[1] ? ['MIRAGE', 'WAIT, THEN BLOCK'] : [block, ''];
+  if (mv.once) return p.af <= mv.armor[1] && !p.abs ? ['ARMOUR', 'GRAB OR BLOCK', 'shield'] : [block, ''];
+  return [block, mv.cord ? 'OR DUCK' : 'OR STAY BACK'];
 }
 /* the first three matches in which this player meets a cape or a ghost, it also says what to do about it */
 function newTo(what) {
@@ -18280,6 +18282,7 @@ function drawTell(c, p) {
   if (redSeen(p)) { drawDodge(c, p, mv); return; }
   if (p.mv === 's' || p.mv === 'j' || p.mv === 'as' || p.mv === 'ag' || first > 900 || p.af >= (mv.cape ? 61 : mv.hits[0] && mv.hits[0].anti ? mv.lastHitEnd : first)) return;
   if (mv.ub) { /* a red finisher on its way: the word stands where DODGE will be */
+    if (!tellWords()) return;
     c.save(); c.translate(clamp(p.rx, 70, W - 70), Math.max(92, p.ry - 176));
     c.font = `italic 900 24px ${HEAD}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
     c.lineWidth = 7; c.strokeStyle = INK; c.strokeText('RED', 0, 0); c.fillStyle = '#ff7a63'; c.fillText('RED', 0, 0);
@@ -18288,7 +18291,7 @@ function drawTell(c, p) {
   }
   const hit = mv.hits[0], lv = hit ? hit.lv || 'm' : 'm', heavy = p.ghost ? HEAVY_MOVES.has(p.mv) || p.mv === 'c3' : hit ? !!hit.hv : p.mv !== 'c3' && p.mv !== 'dl';
   const tool = p.mv === 'bh' && HERO_TOOL[p.c] ? toolTell(p, mv) : null, icon = tool && tool[2];
-  const label = tool ? tool[0] : hit ? TELL[lv][0] : mv.puck ? 'DUCK + BLOCK' : mv.call ? 'ARROWS' : mv.toss ? 'STAND + BLOCK' : 'BLOCK', dy = tool ? (p.c === 'zhangfei' ? -186 : p.c === 'guanyu' || p.c === 'lubu' ? -214 : mv.cape ? -172 : -160) : hit ? TELL[lv][1] : mv.puck ? -20 : -100;
+  const label = tool ? tool[0] : !tellWords() ? '' : hit ? TELL[lv][0] : mv.puck ? 'DUCK + BLOCK' : mv.call ? 'ARROWS' : mv.toss ? 'STAND + BLOCK' : 'BLOCK', dy = tool ? (p.c === 'zhangfei' ? -186 : p.c === 'guanyu' || p.c === 'lubu' ? -214 : mv.cape ? -172 : -160) : hit ? TELL[lv][1] : mv.puck ? -20 : -100;
   const k = clamp(p.af / first, 0, 1), s = (heavy ? 12 : 9) * (0.75 + 0.45 * k);
   const open = icon === 'open', col = open ? '#4f9e45' : heavy ? AMBER : INK, word = open ? '#b5ee9a' : heavy ? AMBER_WORD : INK, edge = heavy ? INK : PAPER_LIGHT;
   const lean = p.mv === 'fs' && p.c !== 'enforcer'; /* head down and forward: keep the marker off the face */
@@ -18320,12 +18323,12 @@ function drawTell(c, p) {
   c.lineWidth = heavy ? 4 : 3; c.strokeStyle = edge; c.strokeText(label, 0, ty);
   c.fillStyle = word; c.fillText(label, 0, ty);
   /* against the Easy CPU and in the tutorial: what to do about it */
-  const coach = (easyHelp() && p.idx === 1 || (mv.cape && p.idx !== game.me && !game.trailer && capeNew())) && !mv.walk && tool && tool[1];
+  const coach = (easyHelp() && p.idx === 1 || (mv.cape && p.idx !== game.me && !game.trailer && capeNew())) && !mv.walk && tool && (mv.cape || tellWords()) && tool[1];
   if (coach) { c.globalAlpha = 1; c.lineWidth = 4; c.strokeText(coach, 0, s + 12); c.fillText(coach, 0, s + 12); }
   c.restore();
 }
 
-/* the last half second before a red blow: a ring that closes on the attacker and the word DODGE, so it does not hang on the colour */
+/* the last half second before a red blow: a ring that closes on the attacker, so it does not hang on the colour. In the tutorial also the word DODGE */
 function drawDodge(c, p, mv) {
   const k = clamp((p.af - mv.flash) / Math.max(1, mv.red - mv.flash), 0, 1), rad = 104 - 74 * k;
   c.save();
@@ -18337,6 +18340,7 @@ function drawDodge(c, p, mv) {
   dodgeWord(c, p.rx, p.ry - 196, k, easyHelp() && p.idx === 1);
 }
 function dodgeWord(c, x, y, k, hint) {
+  if (!tellWords()) return;
   const s = 1 + 0.25 * (1 - Math.min(1, k * 4));
   c.save();
   c.translate(clamp(x, 70, W - 70), Math.max(92, y)); c.scale(s, s);
@@ -18687,7 +18691,7 @@ function drawCallsBelow(c, g) {
   /* the thumb is out: the ring still follows them */
   for (const p of g.players) {
     const mv = p.af >= 10 && p.st === ST.ATK ? moveOf(p) : null, o = g.players[1 - p.idx];
-    if (mv && mv.call && mv.call.kind === 'stone' && p.af < mv.call.f && o && !o.fin) drawMark(c, o.rx, mv.call.half, 0, '#9c2018', 'CATAPULT', easyHelp() && p.idx === 1 ? 'WAIT FOR DODGE' : '');
+    if (mv && mv.call && mv.call.kind === 'stone' && p.af < mv.call.f && o && !o.fin) drawMark(c, o.rx, mv.call.half, 0, '#9c2018', 'CATAPULT', tellWords() && p.idx === 1 ? 'WAIT FOR DODGE' : '');
   }
 }
 /* over the fighters: arrows, the stone, and DODGE over the red ring */
@@ -19404,7 +19408,7 @@ const WHY = [
   ['grab', n => `Grabbed ${n} times.`, 'Duck it, or press {D} early to break free.'],
   ['low', n => `Hit low ${n} times.`, 'Hold down and away to block.'],
   ['over', n => `Hit by ${n} overheads.`, 'Block them standing up.'],
-  ['red', n => `Hit by red ${n} times.`, 'Jump or dash at DODGE.'],
+  ['red', n => `Hit by red ${n} times.`, 'Jump or dash when the red ring closes in.'],
   ['jump', n => `Hit by ${n} jump attacks.`, 'Block them standing up.'],
   ['shot', n => `Shot ${n} times.`, 'Block standing up, then move in.'],
   ['puck', n => `Hit by the puck ${n} times.`, 'Jump over it.'],
