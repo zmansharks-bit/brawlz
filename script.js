@@ -34,7 +34,7 @@ const CARD_STEPS = 360; /* the loading screen with the hero's own moves: 7.5 sec
 const introLen = g => (g.round === 1 && g.mode !== 'story' ? INTRO1_FRAMES : INTRO_FRAMES);
 const inIntro1 = () => !!game && game.mode !== 'story' && game.phase === PHASE.INTRO && game.round === 1;
 /* stamina cost of each action (the blue bar): mashing empties it and leaves you winded */
-const STA = { n: 12, n2: 12, n3: 24, lp: 12, sw: 18, j: 8, k: 12, p: 6, bh: 20, ax: 20, grab: 14, dash: 8 };
+const STA = { n: 12, n2: 12, n3: 24, lp: 12, sw: 18, j: 8, k: 12, p: 6, bh: 20, ax: 20, st: 18, grab: 14, dash: 8 };
 const KO_SLOW = 30; /* the first sim frames after a knockout run at half speed (slow-motion finish) */
 const HURT_W = 70, HURT_H = 114, BODY_GAP = 80; /* BODY_GAP: where attacks and runs that close in stop */
 /* two fighters on their feet can step in to BODY_SOFT. Closer than that they drift apart, and BODY_HARD is solid */
@@ -107,7 +107,7 @@ const STANCE = [14, 0, -12, 0];
 const CHARACTERS = [
   {
     id: 'liubei', name: 'Shinobi', weapon: 'twin', weaponName: 'Twin Ninjato',
-    desc: 'Long chains that mix in lows · can fake a heavy · quickest attacks in the arena · short reach',
+    desc: 'Leaves a straw double, and whoever hits it finds him behind them · long chains that mix in lows · can fake a heavy · short reach',
     hp: 1.0, speed: 1.18, jump: 1.06, body: '#27324a', accent: '#c0392b', fx: '#4a5fd0',
     stats: { HP: 2, Speed: 4, Power: 2, 'Atk Spd': 5, Reach: 2 },
     idle: { main: [18, 14, -0.9], off: [10, 18, -0.4], lean: 0 },
@@ -669,6 +669,7 @@ const MOVE_PROP = {
   hs: 'clayStance', hk: 'clayKick', ho: 'clayOver', /* the Highlander's raised sword */
   sg: 'swig', /* the Reveler drinks */
   ax: 'axeThrow', /* the Berserker lets go of one */
+  st: 'strawSet', /* the Shinobi leaves a straw double */
   x1: 'chainLight', x2: 'chainHeavy', /* only ever come out inside a chain: CHAINS */
 };
 /* fire: 프레임 숫자 | {f} | [프레임...] — 시위를 놓는 순간(들) */
@@ -848,7 +849,7 @@ const SIG = {
 };
 /* feint: D calls off a heavy. Only the two tricksters can */
 const KITS = {
-  liubei:     { style: 'Rushdown', sta: 0.75, feint: true },
+  liubei:     { style: 'Tricks and rushdown', sta: 0.75, feint: true },
   guanyu:     { style: 'Bruiser' },
   zhangfei:   { style: 'Fury' },
   drunkfei:   { style: 'Drunk bar fighter' },
@@ -1781,6 +1782,68 @@ function furyStep(p) {
   if (p.axe > 0 && p.g && Math.abs(p.x - p.axe) < FURY.pick && ![ST.HIT, ST.KO, ST.DOWN, ST.HELD, ST.GRAB].includes(p.st) && !(p.af >= 0 && p.mv === 'ax')) { emit({ k: 'axeup', p: p.idx, x: p.axe }); p.axe = 0; }
 }
 
+/* The Shinobi, duels only. W without a full gauge: he stands up a straw double and slips back behind it (move st). p.straw is its place (0: none), strF the way it looks,
+ * strT the steps until the next one, counted from when it was set. It is not solid. It does nothing until somebody hits it.
+ *   at     the step of the move it stands on. Any blow before that stops him, and there is no double
+ *   len    how long it stands. rest: from one to the next. room: how far he should end up behind it
+ *   open   a blow or a shot meets it: it bursts, he is behind them (`back` away), and they stand there this long. A light lands, and the A chain after it. A heavy, a link into one, or a grab does not (opp.stw)
+ *   stop   the freeze on top of that, so a person has time to see it
+ * A swing that had begun, or a shot that had left, before it stood only knocks it over: it is a trap, not a way out of an attack. A swing that has found him goes past it, and so does everything while he is being hit */
+const STRAW = { at: 14, len: 168, rest: 336, room: 76, open: 20, back: 78, stop: 12 };
+const STRAW_SET = {
+  name: 'Straw Double', total: 32, straw: STRAW.at, lunge: [[STRAW.at, -11.5]], legBase: STANCE,
+  legs: [[6, 22, 0, -20, 0], [12, 24, 0, -20, 0], [16, 16, -14, -26, -6], [21, 20, -4, -32, 0], [26, 22, 0, -26, 0]], dip: [[6, 16], [12, 22], [16, 4], [21, 16], [26, 12]],
+  main: [[5, -16, 14, 2.6], [10, 8, 22, 1.5], [14, 30, -6, -1.2], [18, 22, -10, -1.6], [25, 18, 10, -1.0]], off: [[5, -18, 8, 2.8], [10, 12, 26, 1.4], [14, 32, 10, -0.6], [18, 12, 0, -2.2], [25, 10, 16, -0.6]],
+  lean: [[6, 0.22], [11, 0.34], [14, 0.1], [18, -0.2], [26, 0]], hits: [],
+};
+const strawBox = p => ({ x0: p.straw - 24, x1: p.straw + 24, y0: GROUND - 112, y1: GROUND });
+function setStraw(p, opp) {
+  const d = p.f, wall = d > 0 ? p.x - 24 : W - 24 - p.x, gap = (opp.x - p.x) * d;
+  p.straw = Math.round(p.x + d * clamp(STRAW.room - wall, 0, Math.max(0, gap - 50))); /* his back to the wall: it stands a step in front of him instead */
+  p.strF = d; p.strT = STRAW.rest; p.strN = p.an;
+  p.strA = opp.af >= 0 ? opp.an : -1;
+  for (const a of game.projs) if (a.owner === opp) a.late = 0;
+  emit({ k: 'straw', p: p.idx, x: p.straw, s: 0 });
+}
+function strawStep(p, opp, ctrl) {
+  if (p.strT > 0) p.strT--;
+  if (!p.straw) return;
+  if (!ctrl || p.fin || opp.fin || p.sm > 0 || p.st === ST.KO) p.straw = 0;
+  else if (p.strT <= STRAW.rest - STRAW.len) { emit({ k: 'straw', p: p.idx, x: p.straw, s: 2 }); p.straw = 0; }
+}
+/* may it be hit at all right now */
+const strawOn = p => p.straw > 0 && !p.fin && p.bs <= 0 && ![ST.HIT, ST.HELD, ST.DOWN, ST.KO].includes(p.st) && !(p.st === ST.GRAB && p.gp !== GP.REACH);
+/* it stands between them, with him well behind it: a blow meets the straw first. Otherwise it only gets what did not hit him */
+const strawFirst = (p, opp) => p.straw > 0 && (p.straw - p.x) * Math.sign(opp.x - p.x) >= 40 && (opp.x - p.straw) * Math.sign(opp.x - p.x) > 0;
+/* a blow of theirs touches it */
+function strawContact(p, opp) {
+  for (const a of game.projs) if (a.owner === opp && a.late == null) a.late = opp.an === p.strA ? 0 : 1; /* a throw that was already winding up */
+  if (!strawOn(p) || opp.af < 0 || opp.st !== ST.ATK || opp.hm[p.idx]) return;
+  let pose = null;
+  for (const h of moveOf(opp).hits) {
+    if (opp.af < h.from || opp.af > h.to || !sweepHits(opp, pose = pose || computePose(opp, 0), h.arm, strawBox(p))) continue;
+    strawBurst(p, opp, opp.an !== p.strA);
+    return;
+  }
+}
+function strawBurst(p, opp, swap) {
+  const x = p.straw, was = p.x;
+  p.straw = 0;
+  if (!swap || opp.fin || riding(opp) || [ST.HIT, ST.HELD, ST.DOWN, ST.KO].includes(opp.st) || (opp.st === ST.GRAB && opp.gp !== GP.REACH)) { emit({ k: 'straw', p: p.idx, x, s: 2 }); return; }
+  for (const q of [p, opp]) {
+    if (q.st === ST.GRAB) dropGrab(q);
+    Object.assign(q, { af: -1, mv: 'n', vx: 0, vy: 0, df: 0, dz: 0, cr: 0, cw: 0, cs: -1, ck: '', tl: 0, lk: 0, fw: 0, fq: 0, fn: '', spc: 0, pas: 0, inv: 0, prevSeg: null });
+  }
+  /* behind their back. No room there: they are pulled a step out of the corner */
+  const d = opp.f, to = opp.x - d * STRAW.back;
+  p.x = clamp(to, 24, W - 24); p.y = GROUND; p.g = true; p.st = ST.IDLE; p.f = d; p.ak = p.ad = false; p.hopped = false; p.airT = 0;
+  Object.assign(opp, { st: ST.HIT, hit: STRAW.open, f: d, ch: 0, bs: 0, lau: 0, und: 0, sl: 0, stw: 1, vy: opp.g ? 0 : Math.max(opp.vy, 8), tow: 0 });
+  if (p.x !== to) { opp.tow = 8; opp.towX = p.x + d * STRAW.back; }
+  game.side = 0; /* they have changed sides */
+  game.hitstop = Math.max(game.hitstop, STRAW.stop);
+  emit({ k: 'straw', p: p.idx, x, s: 1, ax: r1(was), bx: r1(p.x) });
+}
+
 /* The Medjay, duels only. Every swing that lands leaves a sun on them (p.sun, kept by him), and they all go out `fade` steps after the last one.
  * With `full` suns a dash toward them from within `reach` is the Sun Dash: he crouches, and for the last `go` of its `len` steps he goes through them and the suns burst.
  * A block or a parry stops the burst, a jump goes over it. Hit, blocked or missed, the suns are gone. `lag`: steps he stands there after one that did not land */
@@ -2336,6 +2399,7 @@ for (const ch of [...CHARACTERS, ...SOLDIERS]) {
     if (ch.special.ghost) { ch.dartLight = buildMoveKeys(ch, ghostDart(18, 52, 4, 'Dart')); ch.dartHeavy = buildMoveKeys(ch, ghostDart(28, 64, 6, 'Heavy Dart')); }
     if (ch.drunk) ch.swig = buildMoveKeys(ch, { ...SWIG });
     if (ch.id === 'zhangfei') ch.axeThrow = buildMoveKeys(ch, THROW_AXE);
+    if (ch.id === 'liubei') ch.strawSet = buildMoveKeys(ch, STRAW_SET);
     if (AIR_GRABS[ch.id]) ch.airGrab = buildMoveKeys(ch, AIR_GRABS[ch.id]);
     /* a trickster's heavy can be feinted (cancelled with the grab key) until just before it swings or leaps */
     if (kit.feint) for (const mv of [ch.attack3, ch.fwdHeavy, ch.backHeavy, ch.launcher, ch.chainHeavy, ch.finisher]) if (mv && !mv.evade && !mv.cape) mv.feintEnd = Math.min(firstActive(mv) - 4, mv.hop ? mv.hop[0] : 999, mv.arc ? mv.arc[0] : 999, mv.drive ? mv.drive[0] + 6 : 999);
@@ -2365,7 +2429,7 @@ const inRoster = id => CHARACTERS.some(ch => ch.id === id);
 
 const MOVES = MOVE_PROP;
 /* sent over the network by index: only ever append */
-const MOVE_CODES = ['n', 's', 'k', 'j', 'p', 'n2', 'n3', 'lp', 'sw', 'bh', 'la', 'fa', 'ba', 'fs', 'as', 'c3', 'c4', 'rd', 'ag', 'dl', 'dh', 'hs', 'hk', 'ho', 'x1', 'x2', 'sg', 'ax'];
+const MOVE_CODES = ['n', 's', 'k', 'j', 'p', 'n2', 'n3', 'lp', 'sw', 'bh', 'la', 'fa', 'ba', 'fs', 'as', 'c3', 'c4', 'rd', 'ag', 'dl', 'dh', 'hs', 'hk', 'ho', 'x1', 'x2', 'sg', 'ax', 'st'];
 const COMBO_MOVES = new Set(['n', 'n2', 'n3', 'k']);
 
 /* 루팅 무기: 비주얼만이 아니라 공격 모션·콤보도 무기 종류에 맞춤 */
@@ -2918,6 +2982,7 @@ function resetPlayer(p) {
   p.drunk = 0; p.drunkRage = 0; p.bnc = 0; p.spin = 0;
   p.rev = p.fk = p.fkW = p.bull = 0; /* the Matador, see BULL */
   p.axe = p.fury = 0; /* the Berserker, see FURY */
+  p.straw = p.strT = p.strN = p.stw = 0; p.strF = 1; p.strA = -1; /* the Shinobi, see STRAW. stw: they hit it and he is behind them, 2 once a blow of his has landed */
   p.sun = p.sunT = p.sund = 0; p.sunA = -1; /* the Medjay, see SUN */
   p.wb = p.wbn = 0; /* the Enforcer's shove, see BOARDS */
   p.jmp2 = p.sto = p.goat = p.und = 0; /* David, see SKY and UNDER */
@@ -3000,7 +3065,7 @@ function simStep() {
   if (g.tut) tutorialStep(g);
   else if (g.trailer) trailerStep(g);
   else if (g.train) trainStep(g);
-  else if (g.mode === 'practice') updateAI(g.ai, P[1], P[0], g.inputs[1]);
+  else if (g.mode === 'practice') { const q = g.inputs[1], was = [q.ac, q.uc, q.sc]; updateAI(g.ai, P[1], P[0], q); strawWary(g.ai, P[1], P[0], q, was); }
   const one = equalFirst(g); /* who moves and hits first: online it takes turns, so ties are shared. Offline it is always player 1 */
   updatePlayer(P[one], g.inputs[one], P[1 - one], ctrl);
   updatePlayer(P[1 - one], g.inputs[1 - one], P[one], ctrl);
@@ -3019,9 +3084,11 @@ function simStep() {
   for (const p of [P[one], P[1 - one]]) if (p.gol) updateGol(p, P[1 - p.idx]);
 
   if (g.phase === PHASE.FIGHT) {
+    for (const p of P) if (strawFirst(p, P[1 - p.idx])) strawContact(p, P[1 - p.idx]);
     checkHits(P[one], P[1 - one]);
     checkHits(P[1 - one], P[one]);
     for (const p of P) if (p.gho && g.phase === PHASE.FIGHT) ghostContact(p, P[1 - p.idx]);
+    for (const p of P) if (p.straw && g.phase === PHASE.FIGHT) strawContact(p, P[1 - p.idx]);
     /* a blow that just decided the round also stops everything still in the air */
     if (g.story) updateProjs();
     else if (g.phase === PHASE.FIGHT) { airGrabs(P[0], P[1]); updateProjs(); }
@@ -3119,7 +3186,7 @@ const ARROW_LIGHTS = { f: ['fa', 1], b: ['ba', 2], d: ['lp', 4] };
 const reeling = (p, opp) => !!p.cl && !p.kk && opp.st === ST.HIT && opp.hit > 0 && !opp.fin && !opp.lau && !opp.sl && !(opp.dz > 0);
 /* tricks that are no plain blow (cape, flip, shots, calls) are never a sure hit */
 const plainBlow = mv => mv.hits.length > 0 && !mv.arc && !mv.evade && !mv.cape && !mv.call && !mv.toss && !mv.puck && !mv.axe && !mv.arrow && !mv.hop;
-const canLink = (p, opp, kind) => reeling(p, opp) && (opp.cln | 0) < LINKS_MAX && ['n3', 'fs', 'la', 'bh', 'x2', 'rd'].includes(kind) && plainBlow(CHAR[p.c][MOVES[kind]]) && !CHAR[p.c][MOVES[kind]].ub;
+const canLink = (p, opp, kind) => reeling(p, opp) && !opp.stw && (opp.cln | 0) < LINKS_MAX && ['n3', 'fs', 'la', 'bh', 'x2', 'rd'].includes(kind) && plainBlow(CHAR[p.c][MOVES[kind]]) && !CHAR[p.c][MOVES[kind]].ub;
 /* they reel on the spot until the next blow reaches them */
 function holdFor(p, opp, steps) { opp.hit = Math.max(opp.hit, steps); opp.vx *= 0.2; p.lnk = 1; }
 
@@ -3184,7 +3251,7 @@ function pickLight(p, opp, chainOK) {
   p.nck = '';
   if (!p.g) return [p.ak ? null : 'j', -1];
   if (ghostCopies(p, opp, chainOK)) { p.gho.want = GHOST_BLOWS.a[d]; return ['dl', -1]; }
-  const at = chainAt(p, chainOK), R = chainOK && at[0] === 'A' && !at.includes('S') && reeling(p, opp) && ARROW_LIGHTS[d];
+  const at = chainAt(p, chainOK), R = chainOK && at[0] === 'A' && !at.includes('S') && reeling(p, opp) && !opp.stw && ARROW_LIGHTS[d];
   if (R && !(opp.cru & R[1])) { opp.cru |= R[1]; p.nck = at; return [R[0], p.cs, 1]; }
   if (d === 'd') return [chainOK && at.endsWith('S') ? null : 'lp', -1];
   if (at && map[at + 'A']) { p.nck = at + 'A'; return [map[p.nck], at.length]; }
@@ -3304,7 +3371,7 @@ function updatePlayer(p, inp, opp, ctrl) {
     if (ctrl) p.bsp = KEEP_PRESS;
     /* the special key always answers: without a full gauge it says so, once a second at most */
     if (ctrl && p.gol && !opp.fin && !(game.frame < p.nfT)) { p.nfT = game.frame + 48; emit({ k: 'nofull', p: p.idx, x: r1(p.x), y: r1(p.y - 150), go: 1 }); }
-    if (ctrl && !game.story && !ch.drunk && p.mp < METER_MAX && !p.sm && !p.gol && !opp.fin && !p.fin && !(game.frame < p.nfT) && !(p.af >= 0 && p.mv === 's')) { p.nfT = game.frame + 48; emit({ k: 'nofull', p: p.idx, x: r1(p.x), y: r1(p.y - 150), g: ghostOn(p) ? 1 : 0 }); }
+    if (ctrl && !game.story && !ch.drunk && p.c !== 'liubei' && p.mp < METER_MAX && !p.sm && !p.gol && !opp.fin && !p.fin && !(game.frame < p.nfT) && !(p.af >= 0 && p.mv === 's')) { p.nfT = game.frame + 48; emit({ k: 'nofull', p: p.idx, x: r1(p.x), y: r1(p.y - 150), g: ghostOn(p) ? 1 : 0 }); }
   }
   if ((inp.uc | 0) !== p.luc) { p.luc = inp.uc | 0; if (ctrl) { p.bu = KEEP_PRESS; if (!game.story) p.bud = readArrow(p, inp, inp.uh); p.bg = p.bgn = p.pl = 0; } }
   /* grab presses are counted, two at most: S, D, D typed fast is a feint and then a grab, even if both arrive in one step */
@@ -3317,12 +3384,14 @@ function updatePlayer(p, inp, opp, ctrl) {
   if (p.fl > 0) p.fl--;
   if (p.dz > 0) p.dz--;
   if (p.sl && p.st !== ST.HIT) { p.sl = 0; p.ngb = game.frame + 16; } /* out of a parry: a grab that was already on its way misses */
+  if (p.stw && p.st !== ST.HIT) { p.stw = 0; p.ngb = game.frame + 16; } /* the same after a straw double */
   if (p.cw > 0) p.cw--;
   if (p.mountTip > 0) p.mountTip--;
   if (ch.drunk && !game.story) revelStep(p, opp, ctrl); else if (p.drunkRage > 0) p.drunkRage--;
   if (p.c === 'matador' && !game.story) bullStep(p, opp, ctrl);
   if (p.c === 'zhaoyun' && !game.story) sunStep(p);
   if (p.c === 'zhangfei' && !game.story) furyStep(p);
+  if (p.c === 'liubei' && !game.story) strawStep(p, opp, ctrl);
   if (p.lk > 0) p.lk--;
   if (p.ccd > 0) p.ccd--;
   if (p.hb > 0 && p.bs <= 0) p.hb--;
@@ -3391,7 +3460,7 @@ function updatePlayer(p, inp, opp, ctrl) {
       if (p.g) for (const [f, v] of mv.lunges) if (p.af === f) p.vx = p.f * v * ch.speed;
       /* the first A walks itself in: up to STEP_IN further than its own reach, but never closer than it needs to be */
       if (p.mv === 'n' && p.g && !game.story && p.idx < 2 && p.af >= 3 && p.af < firstActive(mv)) {
-        const gap = (opp.x - p.x) * p.f;
+        const gap = ((strawFirst(opp, p) ? opp.straw : opp.x) - p.x) * p.f;
         if (gap > 90 && gap < 280) p.x += p.f * Math.min(gap - 90, STEP_IN / (firstActive(mv) - 3));
       }
       /* party: every blow on the ground carries him further */
@@ -3420,6 +3489,7 @@ function updatePlayer(p, inp, opp, ctrl) {
       if (mv.toss && p.af === mv.toss.f) tossJar(p, mv.toss);
       if (mv.puck && p.af === mv.puck.f) slapPuck(p, mv.puck);
       if (mv.axe && p.af === mv.axe.f) throwAxe(p, mv.axe);
+      if (mv.straw && p.af === mv.straw && duel && ctrl) setStraw(p, opp);
       if (mv.cape && p.af >= mv.cape.turn) capeCut(p, opp, mv.cape);
       if (mv.ghost && p.af === mv.ghost.f) callGhost(p, opp);
       if (mv.bomb && p.af === mv.bomb.f && !game.story) startSmoke(p);
@@ -3522,7 +3592,7 @@ function updatePlayer(p, inp, opp, ctrl) {
       if (duel && p.dd === toward && sunReady(p, opp)) { p.sund = 1; p.df = SUN.len; p.inv = 0; emit({ k: 'sunup', p: p.idx, x: r1(p.x), y: r1(p.y - 80) }); }
       else emit({ k: 'dash', p: p.idx, x: r1(p.x), y: r1(p.y) });
     }
-    if (duel && ctrl && p.bj > 0 && p.g && p.af >= 0 && p.af <= 3 && !p.chs && p.mv !== 's' && p.mv !== 'sg') {
+    if (duel && ctrl && p.bj > 0 && p.g && p.af >= 0 && p.af <= 3 && !p.chs && p.mv !== 's' && p.mv !== 'sg' && p.mv !== 'st') {
       /* Up right after the button: they meant the air attack. The jump goes first and the button is kept */
       if (HEAVY_MOVES.has(p.mv)) p.bu = 8; else p.ba = 8;
       p.af = -1; p.mv = 'n'; p.cs = -1; mv = ch.attack;
@@ -3565,6 +3635,10 @@ function updatePlayer(p, inp, opp, ctrl) {
         /* no full gauge: the Reveler takes a swig instead */
         if (!partying(p) && p.swg <= 0) startMove(p, 'sg');
         else if (!(game.frame < p.nfT)) { p.nfT = game.frame + 48; emit({ k: 'nofull', p: p.idx, x: r1(p.x), y: r1(p.y - 150), j: partying(p) ? 2 : 1 }); }
+      } else if (p.c === 'liubei' && duel) {
+        /* and the Shinobi leaves a straw double */
+        if (p.strT <= 0 && !opp.fin) { startMove(p, 'st'); emit({ k: 'sw', p: p.idx, c: p.c, kick: 1 }); }
+        else if (!(game.frame < p.nfT)) { p.nfT = game.frame + 48; emit({ k: 'nofull', p: p.idx, x: r1(p.x), y: r1(p.y - 150), w: 1 }); }
       }
     }
     /* winded: no attacking until the stamina bar has partly refilled (finishing a helpless opponent is still allowed) */
@@ -4021,6 +4095,7 @@ function damage(att, def, h, pt) {
   /* out of the smoke: the first hit of a swing does more, and each swing that lands uses one up */
   if (duelHit && att.sm > 0 && att.st === ST.ATK && !h.proj && att.smA !== att.an) { att.smA = att.an; att.smn--; dmg += SMOKE.dmg; }
   if (duelHit) tallyHit(att, def, h, dmg, dmv);
+  if (def.stw) def.stw = 2;
   def.hp = Math.max(0, def.hp - dmg);
   def.fl = 10;
   if (h.call ? h.call !== 'stone' : att.mv !== 's' && !h.gol) fillGiven(att, def, h, dmg, hb);
@@ -4145,7 +4220,7 @@ function knockDown(def, vx, vy) {
 /* a grab is a high move: it goes over a crouching fighter, blocking or not */
 const ducksGrab = o => !!o.cr && o.g && o.hit <= 0 && !o.fin && !(o.dz > 0);
 function grabReach(p, opp) {
-  if (opp.st === ST.KO || opp.st === ST.DOWN || opp.st === ST.HELD || !opp.g || opp.mount || ((opp.sl || game.frame < opp.ngb) && !opp.fin)) return false;
+  if (opp.st === ST.KO || opp.st === ST.DOWN || opp.st === ST.HELD || !opp.g || opp.mount || ((opp.sl || opp.stw || game.frame < opp.ngb) && !opp.fin)) return false;
   if (opp.inv > 0 && !opp.fin) return false;
   if (opp.st === ST.HIT && !(opp.dz > 0) && !opp.fin) return false; /* no grabbing someone who is reeling from a hit */
   const far = opp.fin || opp.dz > 0;
@@ -7588,6 +7663,10 @@ function updateAI(ai, me, opp, inp) {
   if (!ai.h) { ai.h = []; ai.rdo = ai.fol = null; ai.fb = ai.keep = 0; ai.pun = false; }
   ai.h.unshift(aiSnap(opp));
   if (unseenBy(opp)) Object.assign(ai.h[0], { x: opp.smx, y: GROUND, g: true, st: ST.IDLE, vx: 0, df: 0, cr: 0 }); /* it only knows where he was last seen */
+  if (opp.straw && ai.swn !== opp.strN) { ai.swn = opp.strN; ai.sws = Math.random() < 0.2 + L.read * 0.6 + (ai.swb | 0) * 0.15; } /* one roll a double: it sees the straw, or takes it for him. Every time it was wrong makes it wiser */
+  if (strawFools(ai, me, opp)) Object.assign(ai.h[0], { x: opp.straw, y: GROUND, g: true, st: ST.IDLE, af: -1, vx: 0, df: 0, cr: 0 });
+  if (me.stw && !ai.swo) ai.swb = (ai.swb | 0) + 1;
+  ai.swo = me.stw;
   if (ai.h.length > 32) ai.h.length = 32;
   const past = n => ai.h[Math.min(n, ai.h.length - 1)], o = past(L.see), om = o.af >= 0 ? moveOf(o) : null;
   const dx = past(Math.min(L.see, 8)).x - me.x, adx = Math.abs(dx), dir = dx >= 0 ? 1 : -1, dist = adx;
@@ -7621,6 +7700,7 @@ function updateAI(ai, me, opp, inp) {
   ai.thr = null;
   /* a beaten or dazed opponent: walk in and grab for the execution / punish */
   if (opp.sl === 1 && opp.st === ST.HIT && me.af < 0) { aiPress(me, opp, inp, 'a'); return; }
+  if (opp.stw === 1 && opp.st === ST.HIT && me.af < 0) { if (Math.random() < L.punish * 1.4) aiPress(me, opp, inp, 'a'); return; } /* they hit its straw double */
   if (opp.fin || (opp.dz > 0 && past(5).dz > 0 && opp.st === ST.HIT)) { /* its own parry or wall throw did that, so it knows at once */
     inp.l = dir < 0 && dist > BODY_GAP + 4; inp.r = dir > 0 && dist > BODY_GAP + 4;
     if (opp.fin) {
@@ -7900,6 +7980,12 @@ function updateAI(ai, me, opp, inp) {
     if (!me.axe && dist > FURY.far + 15 && !tired && !calm && !wary && o.st !== ST.DOWN && Math.random() < L.proj) { inp.b = false; aiPress(me, opp, inp, 'u', 'b'); }
     else if (me.axe > 0 && !wary && dist > 170 && (Math.abs(me.axe - me.x) < Math.abs(me.axe - o.x) || o.st === ST.DOWN)) { inp.b = false; inp.l = me.axe < me.x; inp.r = me.axe > me.x; }
   }
+  /* the Shinobi sets a straw double when they are coming, with room behind him, and then he waits behind it. The Easy one forgets to wait */
+  if (me.c === 'liubei' && me.af < 0 && me.g && me.df <= 0 && me.hit <= 0 && me.bs <= 0 && !opp.fin && !me.sm) {
+    const far = (me.straw - me.x) * dir;
+    if (!me.straw) { if (me.strT <= 0 && me.mp < METER_MAX && !calm && !wary && dist > 115 && dist < 280 && o.af < 0 && o.st !== ST.HIT && o.st !== ST.DOWN && (dir > 0 ? me.x > 110 : me.x < W - 110) && Math.random() < (L.tool[0] + 0.005) * (o.vx * dir < -0.6 ? 2.5 : 0.8)) inp.sc++; }
+    else if (!L.rest && far > -10 && far < 150 && dist > far + 20 && dist > 95) { inp.l = far < 66 && dir > 0; inp.r = far < 66 && dir < 0; inp.b = false; }
+  }
   /* the Medjay's Sun Dash, his own and somebody else's: one roll, block it or not */
   if (sunReady(me, opp) && me.af < 0 && me.df <= 0 && me.dcd <= 0 && me.hit <= 0 && me.bs <= 0 && !calm && !wary && dist > 70 && o.st !== ST.HIT && Math.random() < L.dodge * (guarded ? 0.4 : 1.2)) { inp.l = dir < 0; inp.r = dir > 0; inp.b = false; inp.dc++; }
   if (opp.sund === 1 && me.af < 0 && me.g) {
@@ -7945,6 +8031,18 @@ function updateAI(ai, me, opp, inp) {
   if (o.g || o.st === ST.HIT) ai.aa = null;
   else if (ai.aa == null) ai.aa = Math.random() < L.antiAir;
   if (ai.aa && me.g && me.af < 0 && !calm && !wary && dist < 110 && !opp.g) { ai.aa = false; aiPress(me, opp, inp, 'u', 'd'); }
+}
+
+/* Somebody's straw double. fooled: it goes for the straw as long as that is nearer and he stands still.
+ * wary: it has seen what it is, holds back every blow that would meet it and walks past */
+const strawFools = (ai, me, opp) => !!opp.straw && !ai.sws && opp.af < 0 && (opp.straw - me.x) * (opp.x - me.x) > 0 && Math.abs(opp.straw - me.x) < Math.abs(opp.x - me.x);
+function strawWary(ai, me, opp, inp, was) {
+  if (!opp.straw || !ai.sws || ai.swn !== opp.strN || opp.fin || STRAW.rest - opp.strT < (AI_LEVELS[ai.lvl] || AI_LEVELS.normal).see) return;
+  const d = opp.x >= me.x ? 1 : -1, at = (opp.straw - me.x) * d, gap = Math.abs(opp.x - me.x);
+  if (at < -30 || at > Math.max(gap, AI_RANGE[me.c] + 40) || gap < at - 10) return;
+  if (inp.ac === was[0] && inp.uc === was[1] && inp.sc === was[2] && at > 110) return;
+  [inp.ac, inp.uc, inp.sc] = was;
+  if (me.af < 0 && me.g && opp.af < 0 && me.df <= 0) { inp.l = d < 0; inp.r = d > 0; inp.b = false; }
 }
 
 /* the Calavera with his ghost out: backs up and throws. The Hard one looks at how they block */
@@ -8084,7 +8182,7 @@ const TUT_COURSES = {
 const AIR_GRAB_STEP = { k: 'airg', t: 'Air grab', n: 1, d: 'When the dummy jumps, press {^} then {D} in the air.', dt: 'When the dummy jumps, press {JUMP} then {D}' };
 /* atk: the dummy swings at the player. hop: it jumps on the spot */
 const HERO_STEPS = {
-  liubei: [{ k: 'chain', n: 1, d: 'Your chain has 4 hits and the third is LOW. Land them all with {A}' }, { k: 'away', n: 1, d: 'Hold away and press {S} to flip over them and cut from behind.' }],
+  liubei: [{ k: 'straw', t: 'Straw double', n: 1, d: 'Press {F} when the dummy comes. Let it hit the straw.' }, { k: 'chain', n: 1, d: 'Your chain has 4 hits and the third is LOW. Land them all with {A}' }, { k: 'away', n: 1, d: 'Hold away and press {S} to flip over them and cut from behind.' }],
   guanyu: [{ k: 'clay', t: 'Sword up', n: 1, d: 'Hold {S} until the sword is up. Let go for a red swing.' }, { k: 'clayk', t: 'Kick and throw', n: 2, d: 'Keep holding {S} and press {A} to kick. Then again with {D} to throw.' }, { k: 'stand', n: 1, atk: 1, d: 'When it swings, hold away and press {S} to take the hit and hit back.' }],
   zhangfei: [{ k: 'axe', t: 'Throw and fetch', n: 1, d: 'From far off hold away and press {S}. Then walk over the axe.' }, { k: 'away', n: 1, d: 'Closer, hold away and press {S} to hook them in. Then press {A}' }, AIR_GRAB_STEP],
   drunkfei: [{ k: 'swig', t: 'Drink', n: 1, d: 'Press {F} to drink. Drinking and hitting fill your wine bar.' }, { k: 'party', t: 'Party time', n: 1, d: 'The bar is full. Dash at the dummy to roll past it.' }, { k: 'away', n: 1, d: 'Hold away and press {S} to throw a wine jar.' }, AIR_GRAB_STEP],
@@ -8220,6 +8318,7 @@ function tutEvent(ev) {
     case 'chain': if (hit && mv === CHAR[g.players[0].c].chainSeq[CHAR[g.players[0].c].chainSeq.length - 1]) tutCount(g); break;
     case 'awayhit': if (hit && mv === 'bh') tutCount(g); break;
     case 'axe': if (ev.k === 'axeup' && ev.p === 0) tutCount(g); break;
+    case 'straw': if (ev.k === 'straw' && ev.p === 0 && ev.s === 1) tutCount(g); break;
     case 'sund': if (ev.k === 'sunburst' && ev.p === 0) tutCount(g); break;
     case 'boards': if (ev.k === 'boards' && ev.t === 1) tutCount(g); break;
     case 'slap': if (ev.k === 'puckfx' && ev.p === 0 && ev.s) tutCount(g); break;
@@ -8238,7 +8337,7 @@ function tutorialStep(g) {
   me.hp = me.maxHp; d.mp = 0; d.gd = GUARD_MAX; d.ex = 0;
   if (S.k !== 'exec') d.hp = d.maxHp;
   if ((S.k === 'spc' || S.k === 'sp' || S.k === 'ghost') && me.af < 0 && !me.gho && !me.sm && !me.gol) me.mp = METER_MAX;
-  if (S.k === 'sig' || S.k === 'swig' || S.k === 'party') me.mp = Math.min(me.mp, METER_MAX - 1);
+  if (S.k === 'sig' || S.k === 'swig' || S.k === 'party' || S.k === 'straw') me.mp = Math.min(me.mp, METER_MAX - 1);
   if (S.k === 'swig' && !T.ok && !T.c && !me.drunkRage) me.drunk = Math.min(me.drunk, DRUNK_MAX - PARTY.sip - 1); /* not full yet: the party is the next lesson */
   if (S.k === 'party' && !T.ok && !T.c) { if (me.drunkRage > 0) me.drunkRage = PARTY.len; else me.drunk = DRUNK_MAX; }
   if (T.ok > 0) { if (--T.ok === 0) tutNext(g); return; }
@@ -8278,6 +8377,13 @@ function tutorialStep(g) {
       break;
     case 'grab': case 'lows': case 'tow': case 'fgrab': case 'fin': case 'lgrab': /* it blocks standing up, but only just before the hit: it would walk away */
       if (dist < 190 && (me.af >= firstActive(moveOf(me)) - 8 || d.bs > 0 || (me.st === ST.GRAB && me.gp === GP.REACH && me.gt >= 8))) { inp.l = dir > 0; inp.r = dir < 0; d.backT = Math.max(d.backT, PARRY_WINDOW + 1); } /* a plain block, never a parry */
+      break;
+    case 'straw': /* it comes at the player, stops out of reach, and hits the straw when there is some */
+      if (!me.straw) { me.strT = Math.min(me.strT, 20); if (idle && ready && dist > 190) close(190); T.cd = 30; }
+      else if (idle && d.f === (me.straw >= d.x ? 1 : -1)) {
+        const gap = Math.abs(me.straw - d.x);
+        if (gap > 88) { inp.l = me.straw < d.x; inp.r = me.straw > d.x; } else if (T.cd <= 0) { startMove(d, 'n3'); emit({ k: 'sw', p: 1, c: d.c, kick: 0 }); T.cd = 60; }
+      }
       break;
     case 'airg': /* it hops on the spot */
       if (idle && T.cd <= 0) { inp.jc++; T.cd = 40; }
@@ -9154,6 +9260,16 @@ function updateProjs() {
           break;
         }
       }
+      if (!g.story && strawOn(t)) {
+        /* the Shinobi's straw double catches it */
+        const sb = strawBox(t);
+        if (a.x > sb.x0 - 6 && a.x < sb.x1 + 6 && a.y > sb.y0 - 6 && a.y <= sb.y1) {
+          a.dead = true;
+          if (a.kind === 'jar') emit({ k: 'shatter', x: r1(a.x), y: r1(a.y) });
+          strawBurst(t, a.owner, a.late !== 0);
+          break;
+        }
+      }
       const cut = activeCutSegs(t);
       if (cut && cut.some(s => distToSeg(a.x, a.y, s) < s.r + 8)) {
         a.dead = true;
@@ -9807,13 +9923,13 @@ function startWatch(d) {
 function packPlayer(p) {
   return [r1(p.x), r1(p.y), r1(p.z || 0), r2(p.vx), r2(p.vy), r2(p.vz || 0), p.f, r1(p.hp), p.st, p.af, p.an, p.df, p.inv > 0 ? 1 : 0, p.fl, p.wins, p.g ? 1 : 0, p.kt,
     Math.max(0, MOVE_CODES.indexOf(p.mv)), Math.round(p.mp), Math.round(p.gd), p.dz,
-    Math.round(p.drunk || 0), (p.drunkRage > 0 ? 1 : 0) | (p.tum ? 2 : 0), p.gp | 0, p.gt | 0, p.cr ? 1 : 0, p.fin ? 1 : 0, p.ex ? 1 : 0, p.sig | 0, p.lau ? 1 : 0, p.stl | 0, p.abs | 0, p.hb > 0 ? 1 : 0, p.sm | 0, p.smn | 0, p.stk | 0, p.rev | 0, p.fk | 0, p.bull | 0, (p.sun | 0) | (p.sund ? 4 : 0), p.axe | 0];
+    Math.round(p.drunk || 0), (p.drunkRage > 0 ? 1 : 0) | (p.tum ? 2 : 0), p.gp | 0, p.gt | 0, p.cr ? 1 : 0, p.fin ? 1 : 0, p.ex ? 1 : 0, p.sig | 0, p.lau ? 1 : 0, p.stl | 0, p.abs | 0, p.hb > 0 ? 1 : 0, p.sm | 0, p.smn | 0, p.stk | 0, p.rev | 0, p.fk | 0, p.bull | 0, (p.sun | 0) | (p.sund ? 4 : 0), p.axe | 0, p.straw | 0, (p.strT | 0) * (p.strF < 0 ? -1 : 1)];
 }
 
 function unpackPlayer(p, a) {
   let mv, drunkOn;
   [p.x, p.y, p.z, p.vx, p.vy, p.vz, p.f, p.hp, p.st, p.af, p.an, p.df, p.inv, p.fl, p.wins, p.g, p.kt, mv, p.mp, p.gd, p.dz, p.drunk, drunkOn, p.gp, p.gt, p.cr, p.fin, p.ex] = a;
-  p.sig = a[28] | 0; p.lau = a[29] | 0; p.stl = a[30] | 0; p.abs = a[31] | 0; p.hb = a[32] | 0; p.sm = a[33] | 0; p.smn = a[34] | 0; p.stk = a[35] | 0; p.rev = a[36] | 0; p.fk = a[37] | 0; p.bull = a[38] | 0; p.sun = a[39] & 3; p.sund = a[39] & 4; p.axe = a[40] | 0;
+  p.sig = a[28] | 0; p.lau = a[29] | 0; p.stl = a[30] | 0; p.abs = a[31] | 0; p.hb = a[32] | 0; p.sm = a[33] | 0; p.smn = a[34] | 0; p.stk = a[35] | 0; p.rev = a[36] | 0; p.fk = a[37] | 0; p.bull = a[38] | 0; p.sun = a[39] & 3; p.sund = a[39] & 4; p.axe = a[40] | 0; p.straw = a[41] | 0; p.strT = Math.abs(a[42] | 0); p.strF = a[42] < 0 ? -1 : 1;
   p.ex = p.ex | 0; p.gp = p.gp | 0; p.gt = p.gt | 0; p.cr = p.cr | 0; p.fin = p.fin | 0;
   p.g = !!p.g;
   p.mv = MOVE_CODES[mv] || 'n';
@@ -11370,8 +11486,8 @@ function handleEvent(ev) {
       break;
     case 'nofull': {
       Sound.tone(150, 110, 0.16, 'triangle', 0.22);
-      popText(clamp(ev.x, 90, W - 90), ev.y, ev.go ? 'GOLIATH IS OUT' : ev.j ? (ev.j > 1 ? 'ENOUGH WINE' : 'JAR IS EMPTY') : ev.c ? 'CROWD NOT READY' : ev.g ? 'GHOST IS OUT' : 'NOT FULL YET', 20, INK, 44);
-      const np = !ev.c && !ev.go && !ev.j && game && game.players[ev.p];
+      popText(clamp(ev.x, 90, W - 90), ev.y, ev.go ? 'GOLIATH IS OUT' : ev.j ? (ev.j > 1 ? 'ENOUGH WINE' : 'JAR IS EMPTY') : ev.w ? 'NO STRAW YET' : ev.c ? 'CROWD NOT READY' : ev.g ? 'GHOST IS OUT' : 'NOT FULL YET', 20, INK, 44);
+      const np = !ev.c && !ev.go && !ev.j && !ev.w && game && game.players[ev.p];
       if (np) np.shk = 18; /* the gauge shakes */
       break;
     }
@@ -11436,6 +11552,15 @@ function handleEvent(ev) {
       Sound.noise(ev.c ? 0.5 : 0.25, 900, 180, 0.6, ev.c ? 0.6 : 0.3);
       if (ev.c) { Sound.tone(150, 60, 0.2, 'sine', 0.4); fx.shake = Math.max(fx.shake, 4); }
       else popText(clamp(ev.x, 90, W - 90), GROUND - 168, ev.h ? 'FOUND!' : 'SMOKE GONE', 24, '#4a5060', 50);
+      break;
+    case 'straw':
+      if (!ev.s) { Sound.noise(0.14, 1500, 600, 0.8, 0.3); Sound.tone(170, 110, 0.08, 'triangle', 0.2); strawBits(ev.x, 7, 2); sand({ wx: x => ev.x + x }, 0, 5); break; }
+      Sound.noise(0.3, 3400, 700, 0.7, ev.s > 1 ? 0.3 : 0.55); Sound.noise(0.12, 5200, 2600, 1.4, 0.25);
+      strawBits(ev.x, ev.s > 1 ? 18 : 44, ev.s > 1 ? 3 : 7);
+      if (ev.s > 1) break;
+      Sound.tone(210, 90, 0.14, 'triangle', 0.3); Sound.swing(true);
+      smokeBurst(ev.ax, 6); smokeBurst(ev.bx, 4, GROUND - 24);
+      fx.shake = Math.max(fx.shake, 4);
       break;
     case 'drip':
       Sound.tone(300, 180, 0.08, 'triangle', 0.12);
@@ -17428,6 +17553,49 @@ function drawOutfit(c, ch, p, pose, now, ink) {
 function smokeBurst(x, n, y = GROUND - 50) {
   for (let i = 0; i < n; i++) fx.parts.push({ x: x + (Math.random() - 0.5) * 50, y: y + (Math.random() - 0.5) * 90, vx: (Math.random() - 0.5) * 3.4, vy: -0.4 - Math.random() * 1.2, r: 9 + Math.random() * 14, life: 44, max: 44, col: i % 3 ? 'rgba(92,96,108,' : 'rgba(150,154,166,', g: -0.015 });
 }
+/* what is left of a straw double */
+function strawBits(x, n, v) {
+  for (let i = 0; i < n; i++) { const life = 34 + Math.random() * 22; fx.parts.push({ x: x + (Math.random() - 0.5) * 22, y: GROUND - 8 - Math.random() * 94, vx: (Math.random() - 0.5) * v * 2, vy: -Math.random() * v, r: 3.5 + Math.random() * 4.5, life, max: life, col: STRAW_COL[i % 3], g: 0.28, ln: 1 + Math.random() * 5 }); }
+}
+const STRAW_COL = ['#e3bf62', '#cfa146', '#f0d88a'];
+/* a bundle of straw from one point to another, tied near its end, with the loose ends sticking out */
+function straws(c, x0, y0, x1, y1, w, ink) {
+  const L = Math.hypot(x1 - x0, y1 - y0), q = w / 2;
+  at(c, x0, y0, Math.atan2(y1 - y0, x1 - x0), () => {
+    c.beginPath(); c.moveTo(0, -q); c.lineTo(L - 5, -q * 0.8); c.lineTo(L + 2, -q - 2.4); c.lineTo(L + 1, -q * 0.3); c.lineTo(L + 5, 0); c.lineTo(L + 1, q * 0.4); c.lineTo(L + 2, q + 2.4); c.lineTo(L - 5, q * 0.8); c.lineTo(0, q); c.closePath();
+    c.fillStyle = STRAW_COL[0]; c.fill(); c.strokeStyle = ink; c.lineWidth = 2; c.stroke();
+    strokeLine(c, 2, -q * 0.25, L - 1, -q * 0.2, '#b98a34', 1.1); strokeLine(c, 3, q * 0.4, L - 4, q * 0.3, STRAW_COL[2], 1.2);
+    strokeLine(c, L - 6, -q - 0.4, L - 6, q + 0.4, '#6b4a22', 2.4);
+  });
+}
+/* The Shinobi's straw double: his stance, his hood, headband and jacket, on a body of straw. It has no eyes. Near the end of its time it starts to sag */
+function drawStraw(c, p, now) {
+  const ch = dressed(p), wear = ch.wear || CHAR.liubei.wear, ink = INK, age = STRAW.rest - p.strT, left = STRAW.len - age, up = ease01(age / 7), sag = 1 - clamp(left / 40, 0, 1);
+  const fl = Math.sin(now * 0.005) * 2;
+  c.fillStyle = 'rgba(31,26,23,0.2)'; c.beginPath(); c.ellipse(p.straw, GROUND + 2, 24, 4.5, 0, 0, TAU); c.fill();
+  c.save(); c.translate(p.straw, GROUND); c.scale(p.strF, 0.3 + 0.7 * up); c.rotate((1 - up) * -0.3 + Math.sin(now * 0.004) * 0.012 + sag * (0.1 + Math.sin(now * 0.03) * 0.03));
+  c.lineCap = c.lineJoin = 'round';
+  /* the stake that holds it up */
+  strokeLine(c, -3, 2, -1, -96, ink, 6); strokeLine(c, -3, 2, -1, -96, '#8a5f35', 3);
+  straws(c, -1, -46, -17, -1, 8, ink); straws(c, 1, -46, 16, -1, 8, ink);
+  straws(c, -1, -80, 18, -62, 7, ink);
+  /* jacket with straw coming out of the collar, and the sash */
+  c.beginPath(); c.moveTo(-8, -88); c.lineTo(8, -88); c.lineTo(10, -66); c.lineTo(8, -42); c.lineTo(-8, -42); c.lineTo(-9, -66); c.closePath();
+  c.fillStyle = ch.body; c.fill(); c.strokeStyle = ink; c.lineWidth = 2.4; c.stroke();
+  strokeLine(c, -7, -86, 4, -58, 'rgba(246,236,208,0.45)', 1.6);
+  strokeLine(c, -8, -53, 8.5, -53.5, ink, 6.4); strokeLine(c, -8, -53, 8.5, -53.5, ch.accent, 3.8);
+  for (const [x, y] of [[-7, -93], [-3, -95], [4, -94], [8, -92]]) { strokeLine(c, x * 0.5, -86, x, y, ink, 3.4); strokeLine(c, x * 0.5, -86, x, y, STRAW_COL[2], 1.7); }
+  straws(c, 1, -82, 27, -70, 7, ink);
+  /* head: a ball of straw in his hood, two stitches where the eyes would be */
+  c.translate(1, -105); c.rotate(0.06 + sag * 0.25);
+  c.strokeStyle = ch.accent; c.lineWidth = 3; c.beginPath(); c.moveTo(-10, -6); c.quadraticCurveTo(-18, -7 + fl, -29, -1 + fl * 1.4); c.moveTo(-10, -5); c.quadraticCurveTo(-16, 0 + fl * 0.5, -24, 7 + fl); c.stroke();
+  for (const a of [-2.1, -1.7, -1.3]) { strokeLine(c, Math.cos(a) * 9, Math.sin(a) * 9, Math.cos(a) * 17, Math.sin(a) * 17, ink, 3.2); strokeLine(c, Math.cos(a) * 9, Math.sin(a) * 9, Math.cos(a) * 17, Math.sin(a) * 17, STRAW_COL[0], 1.6); }
+  c.beginPath(); c.arc(0, 0, SK.headR, 0, TAU); c.fillStyle = wear.hood || ch.body; c.fill(); c.strokeStyle = ink; c.lineWidth = 3; c.stroke();
+  c.beginPath(); c.roundRect(-3, -4.8, SK.headR + 2, 8.4, 3); c.fillStyle = STRAW_COL[0]; c.fill(); c.strokeStyle = ink; c.lineWidth = 1.2; c.stroke();
+  for (const x of [0.6, 6]) { strokeLine(c, x - 1.5, -2.2, x + 1.5, 1.6, ink, 1.4); strokeLine(c, x + 1.5, -2.2, x - 1.5, 1.6, ink, 1.4); }
+  strokeLine(c, -10.3, -6.4, 10.3, -7.4, ch.accent, 3);
+  c.restore();
+}
 /* how much of somebody shows on this screen */
 function smokeAlpha(g, p) {
   if (!(p.sm > 0)) return 1;
@@ -17978,7 +18146,7 @@ function drawPlayerBar(c, p, left, isMe) {
   const edge = (x, w) => (left ? x : x - w); /* left edge of something w wide that starts at x and runs towards the middle */
 
   /* night plate behind the bars, from the screen edge to a slanted inner end */
-  const bull = duel && p.c === 'matador', top = 1, ph = 83 + (revel || bull || (duel && (p.c === 'zhaoyun' || p.c === 'zhangfei')) ? 22 : 0) + (p.mount ? 18 : p.lootWep ? 16 : 0), in0 = ax + dir * (bw + 14), out0 = left ? -600 : W + 600;
+  const bull = duel && p.c === 'matador', top = 1, ph = 83 + (revel || bull || (duel && (p.c === 'zhaoyun' || p.c === 'zhangfei' || p.c === 'liubei')) ? 22 : 0) + (p.mount ? 18 : p.lootWep ? 16 : 0), in0 = ax + dir * (bw + 14), out0 = left ? -600 : W + 600;
   c.fillStyle = 'rgba(23,17,14,0.86)';
   c.beginPath(); c.moveTo(out0, top); c.lineTo(in0, top); c.lineTo(in0 - dir * 16, top + ph); c.lineTo(out0, top + ph); c.closePath(); c.fill();
   c.fillStyle = '#d9ae3c'; c.fillRect(Math.min(out0, in0 - dir * 16), top + ph - 2, Math.abs(in0 - dir * 16 - out0), 2);
@@ -18069,6 +18237,15 @@ function drawPlayerBar(c, p, left, isMe) {
     strip(dy, 5, n / 3, 2); c.fillStyle = n > 2 && renderFrame % 16 < 8 ? '#ffc27a' : '#f07a24'; c.fill();
     c.font = `700 13px ${HEAD}`; c.fillStyle = n > 2 ? '#ffc27a' : '#f6ecd0'; c.textAlign = left ? 'left' : 'right';
     c.fillText(`FURY ${n}/3${p.axe ? '   ONE AXE' : ''}`, left ? bx : bx + bw, dy + 16);
+    extraY += 18;
+  }
+  if (duel && p.c === 'liubei') {
+    /* how soon he can leave the next straw double */
+    const on = !(p.strT > 0), dy = extraY;
+    strip(dy, 5, 1, 2); c.fillStyle = empty; c.fill();
+    strip(dy, 5, clamp(1 - (p.strT | 0) / STRAW.rest, 0, 1), 2); c.fillStyle = on ? '#f0d88a' : '#b08a3c'; c.fill();
+    c.font = `700 13px ${HEAD}`; c.fillStyle = on ? '#f0d88a' : '#f6ecd0'; c.textAlign = left ? 'left' : 'right';
+    c.fillText(on ? 'STRAW READY' : p.straw ? 'STRAW OUT' : 'STRAW', left ? bx : bx + bw, dy + 16);
     extraY += 18;
   }
   if (duel && p.c === 'zhaoyun') {
@@ -19492,6 +19669,7 @@ function renderAll(now, k) {
   if (wall) drawWall(ctx, wall, now);
   if (xs) drawScene(ctx, xs, false, now);
   if (!xs && !wall) drawLyingAxes(ctx, g, now);
+  if (!xs && !wall && !g.story) for (const p of g.players) if (p.straw && p.c === 'liubei') drawStraw(ctx, p, now);
 
   // 그림자 (발 밑: 점프 높이와 z 깊이 반영)
   for (const p of g.players) {
@@ -19645,6 +19823,14 @@ function renderAll(now, k) {
     ctx.beginPath(); ctx.moveTo(s.x + c * d0, s.y + sn * d0); ctx.lineTo(s.x + c * d1, s.y + sn * d1); ctx.stroke();
   }
   for (const p of fx.parts) {
+    if (p.ln) {
+      /* a straw, turning as it flies */
+      const a = p.y > GROUND + 3 ? 0.1 * p.ln : p.ln + p.life * 0.3, x = Math.cos(a) * p.r, y = Math.sin(a) * p.r;
+      ctx.lineCap = 'round'; ctx.globalAlpha = Math.min(1, p.life / 14);
+      strokeLine(ctx, p.x - x, p.y - y, p.x + x, p.y + y, INK, 3.6); strokeLine(ctx, p.x - x, p.y - y, p.x + x, p.y + y, p.col, 1.9);
+      ctx.globalAlpha = 1;
+      continue;
+    }
     ctx.fillStyle = p.col + (p.life / p.max).toFixed(2) + ')';
     ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
   }
@@ -20887,10 +21073,10 @@ function setupInstallGuide() {
 /* Menu text for each hero: the one plan (play), what the special does (sp), what fills its gauge (sig), two tips. */
 const GUIDE = {
   liubei: {
-    play: 'Get close and keep pressing {A}.',
+    play: 'Make them hit the straw, then cut them from behind.',
     sp: 'Vanish. Land two stronger hits, or one grab that calls two more shinobi',
     sig: 'Land the last chain hit 3 times',
-    tips: ['The third hit is LOW.', 'AWAY and {S} flips over them and cuts from behind.'],
+    tips: ['{F} without a full gauge leaves a straw double. If they hit it, you are behind them: press {A}.', 'It only works on attacks that start after it is up, so set it early.', 'The third hit is LOW. AWAY and {S} flips over them.'],
   },
   guanyu: {
     play: 'Hold {S}, keep the sword up, make them guess.',
@@ -21238,7 +21424,7 @@ function drawMenuScene(now, k) {
  * ends it. Online the host counts and every state packet carries the number, so both screens change over together and nobody waits
  * for an answer. {H} is the heavy button held down; the rest is as in the tutorial. */
 const OWN_MOVES = {
-  liubei: [['{A}×4', 'Four cuts. The third one is low'], ['{Away}+{S}', 'Flip over them and cut from behind'], ['{F}', 'Vanish. Your next two hits are stronger'], ['{F} then {D}', 'A grab with two more shinobi']],
+  liubei: [['{A}×4', 'Four cuts. The third one is low'], ['{Away}+{S}', 'Flip over them and cut from behind'], ['{F}', 'Leave a straw double. If they hit it, you are behind them'], ['{F} gauge full', 'Vanish. Two stronger hits, or one big grab']],
   guanyu: [['{H} then {A}', 'Raise the sword, then kick'], ['{H} then {D}', 'Raise the sword, then throw them far'], ['{H} let go', 'Raise the sword, then a red swing'], ['{F}', 'Spin through their hits, then cut down']],
   zhangfei: [['{Away}+{S}', 'Hook them in. From far off: throw an axe, then go and get it'], ['{Jump} then {D}', 'Catch them in the air'], ['{F}', 'A red war cry. It dazes anyone near']],
   drunkfei: [['{Away}+{S}', 'Throw a wine jar'], ['{Jump} then {D}', 'Catch them in the air'], ['{F}', 'Drink. Hits and drinks start the party'], ['{F} gauge full', 'Whirling fists, then a red roar']],
@@ -21251,7 +21437,7 @@ const OWN_MOVES = {
   calavera: [['{Away}+{S}', 'Throw a dart'], ['{F}', 'Call a ghost that fights for you'], ['{A} or {S}', 'Ghost out: you throw darts, the ghost strikes']],
 };
 const BEAT_THEM = {
-  liubei: 'When he vanishes, watch the sand. One hit clears the smoke.',
+  liubei: 'Do not hit the straw double, walk past it. When he vanishes, watch the sand.',
   guanyu: 'Sword held up? Hit him at once. He cannot block.',
   zhangfei: 'Duck the axe. The lower his health, the faster he swings.',
   drunkfei: 'Hit him while he drinks. When he glows, back off.',
@@ -21280,7 +21466,7 @@ function openCard(g, then) {
   key.push(`<b>Chains</b> ${chains.map(C => (FINE_POINTER ? C.keys : C.keys.replace(/./g, k => (k === 'A' ? 'L' : 'H')))).join(', ')}${FINE_POINTER ? '' : ' (L light, H heavy)'}`);
   if (uses('Away')) key.push(FINE_POINTER ? '<b>Away</b> the arrow that points away from them' : '<b>Away</b> push the stick away from them');
   if (uses('Toward')) key.push(FINE_POINTER ? '<b>Toward</b> the arrow that points at them' : '<b>Toward</b> push it at them');
-  if (!CHAR[me.c].drunk) key.push(`<b>${keyWords('{F}')}</b> needs a full gauge`); /* the Reveler's has two rows of its own */
+  if (!CHAR[me.c].drunk && me.c !== 'liubei') key.push(`<b>${keyWords('{F}')}</b> needs a full gauge`); /* the Reveler's and the Shinobi's have two rows of their own */
   $('cardKey').innerHTML = key.map(t => `<span>${t}</span>`).join('');
   $('cardFoe').textContent = fo.name;
   $('cardFoeFlag').src = flagURL(fo.flag);
@@ -21866,7 +22052,7 @@ const SAGA = {
 
 /* what to try after losing to each hero */
 const LOSS_TIPS = {
-  liubei: 'When the Shinobi vanishes, watch the sand. One hit and the smoke is gone.',
+  liubei: 'Walk past the straw double. When the Shinobi vanishes, watch the sand.',
   guanyu: 'When the Highlander keeps his sword up, hit him at once. He cannot block.',
   zhangfei: 'Duck the thrown axe. When grabbed, press {D} at once.',
   drunkfei: 'Hit the Reveler while he drinks. At party time, back off until it ends.',

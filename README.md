@@ -68,6 +68,7 @@ On phones and tablets a touch pad appears: a floating stick on the left and atta
   - Fool somebody three times, with a feint or the cape, and the Matador goes into a bull rage: six seconds of much faster attacks.
   - Enforcer, Reveler, David, Calavera and Centurion: a puck, an amphora, a stone from a sling, a dart, and archers in the crowd.
 - **The Highlander's raised sword:** hold `S` and he keeps the claymore up behind his shoulder for up to a second and a half. He walks slowly and cannot block. `A` is a quick kick that staggers, `D` is a run into a long throw, and letting go of `S` is a red swing. Away or down lowers the sword. Holding `S` after a heavy that touched does the same. Against it: hit him at once. If you are late, duck or jump the throw, block the kick, and dash or jump the red swing.
+- **The Shinobi's straw double:** `W` without a full gauge leaves a straw dummy in his clothes, and he slips back behind it. It stands for 3.5 seconds, and he can set one every 7. Hit it, with a weapon or a shot, and it bursts: he is behind you, and one chain of lights lands. A swing that began before it stood only knocks it over. Walk past it, or hit him while he sets it up.
 - **The Shinobi's smoke bomb:** his special makes him invisible to the other player for 6 seconds, even while he swings. Only a small trail of sand at his feet gives him away. Two attacks that land do extra damage and end it. Or he can grab: two more shinobi stab you and leave their swords in, which costs a little more health for 6 seconds. Duck or jump the grab, because you cannot break free of it. Any hit ends the smoke at once.
 - **The Reveler's party:** `W` without a full gauge is a drink from his jar. It takes half a second, any hit stops it, and the jar needs 3 to 4 seconds before the next one. Drinks and hits fill his wine bar. When it is full it is party time for 6 seconds: he glows, walks faster, hits a little harder and lunges further, light hits do not stop his heavies, and a dash at you rolls past and ends behind you. Hit him while he drinks. When he glows, keep away, and after a roll block the other way.
 - **The Calavera's ghost:** his special calls a ghost with 20 health that fights in front of him for 7 seconds. While it is out, every `A` or `S` from range is a dart from him and a blow from the ghost. It copies the arrow you hold, too. To get past it, jump over it and stay close to him, dash through it once it has been out for a second, or hit it until it is gone. A grab or a parry takes half its health.
@@ -102,7 +103,7 @@ On phones and tablets a touch pad appears: a floating stick on the left and atta
 | Centurion | Italy | Gladius | Ranged | Tactician |
 | David | Judea | Sling | Ranged | Slinger |
 | Calavera | Mexico | Darts and Club | Ranged | Ghost caller |
-| Shinobi | Japan | Twin Ninjato | Skirmishers | Rushdown |
+| Shinobi | Japan | Twin Ninjato | Skirmishers | Tricks and rushdown |
 | Medjay | Egypt | Khopesh | Skirmishers | Hit and run |
 | Matador | Spain | Sword and Cape | Brawlers | Counter fighter |
 
