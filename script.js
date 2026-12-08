@@ -5022,6 +5022,226 @@ function drawMedCoffin(c, lid, t) {
   c.restore();
 }
 
+/* ---- the Highlander's two: a fighter folded into bagpipes, and a head by the hair ---- */
+Object.assign(LOSER, {
+  hlSnap: [-18, 34, -30, 22, -1.75, 8, 14, 0, -4, 0, -0.5],
+  hlBall: [8, 20, 14, 16, 1.05, 12, 24, -34, 16, -30, 0.5],
+  hlOpen: [0, -44, 0, -44, 0, 0, 52, -74, -52, -74, 0],
+  hlFeel: [4, -20, -6, 38, 0.03, 0, 9, 0, -8, 0, 0],
+  hlFee2: [9, -14, -10, -13, 0.03, 2, 9, 0, -8, 0, 0],
+});
+/* the tune: frame, pitch */
+const HL_TUNE = [[76, 440], [82, 554], [88, 659], [94, 587], [100, 740], [105, 659], [110, 554], [116, 494], [121, 440]];
+/* an arm or a leg of the loser on its own, in their own clothes: root, joint, end */
+function hlLimb(c, s, kind, a, b, e) {
+  const ch = dressed(s.q), id = ch.id;
+  limb(c, a, b, e, INK, 4.8);
+  if (kind === 'leg') {
+    if (id === 'enforcer') drawSkate(c, b, e, INK);
+    else if (id === 'huangzhong') davidSandal(c, b, e);
+    else if (OFF_GEAR[id]) drawTrouser(c, ch, a, b, e, INK);
+    else blob(c, e.x, e.y, 3, 3, INK, 0);
+  } else {
+    if (OFF_GEAR[id]) drawSleeve(c, ch, a, b, e, INK, true); else if (id === 'huangzhong') davidSleeve(c, ch, a, b, INK);
+    blob(c, e.x, e.y, 3.4, 3.4, id === 'enforcer' ? ch.wear.glove : INK, 0);
+  }
+}
+/* The loser as a set of bagpipes round the middle of the bag: the body is the bag, two legs and an arm are the drones, the other arm is
+ * the blowpipe, and the neck is the chanter with the head at the end of it. o: a turn, k air in the bag 0 to 1, sag 1 = everything hangs,
+ * sing how wide the mouth is open, jig a shake, lip where the blowpipe goes (in the bag's space). layer 0 is behind the piper, 1 in front */
+function hlPipes(c, s, x, y, layer, o) {
+  const k = o.k, sag = o.sag || 0, rx = 17 + 14 * k, ry = 6.5 + 14 * k, jig = o.jig || 0, P = (px, py) => ({ x: px, y: py });
+  c.save(); c.translate(x, y); c.rotate(o.a || 0); c.lineCap = c.lineJoin = 'round';
+  if (layer !== 1) {
+    /* drones: crooked, with a cord and tassels between them */
+    const tips = [[-rx * 0.7, -0.62, 'leg', 1], [-rx * 0.4, -0.3, 'arm', -1], [-rx * 0.1, 0.02, 'leg', 1]].map(([bx, a0, kind, d], i) => {
+      const a = mix(a0 + Math.sin(i * 2 + jig * 5) * 0.07 * Math.min(1, Math.abs(jig)), i === 2 ? 1.75 : -1.75 - i * 0.12, sag), L = (kind === 'leg' ? 33 : 30) * (1 - sag * 0.2), by = -ry * 0.8;
+      const j = P(bx + Math.sin(a - 0.16 * d) * L, by - Math.cos(a - 0.16 * d) * L), e = P(j.x + Math.sin(a + 0.24 * d) * L, j.y - Math.cos(a + 0.24 * d) * L);
+      hlLimb(c, s, kind, P(bx, by), j, e);
+      for (const q of [0.35, 0.8]) { const mx = mix(bx, j.x, q), my = mix(by, j.y, q), n = a - 0.16 * d; strokeLine(c, mx - Math.cos(n) * 4.4, my - Math.sin(n) * 4.4, mx + Math.cos(n) * 4.4, my + Math.sin(n) * 4.4, INK, 4.6); strokeLine(c, mx - Math.cos(n) * 3.8, my - Math.sin(n) * 3.8, mx + Math.cos(n) * 3.8, my + Math.sin(n) * 3.8, '#f3e7c8', 2.4); }
+      return j;
+    });
+    c.strokeStyle = '#b3261e'; c.lineWidth = 2; c.beginPath(); c.moveTo(tips[0].x, tips[0].y);
+    for (let i = 1; i < 3; i++) c.quadraticCurveTo((tips[i - 1].x + tips[i].x) / 2, (tips[i - 1].y + tips[i].y) / 2 + 9, tips[i].x, tips[i].y);
+    c.stroke();
+    for (const q of [tips[0], tips[2]]) { strokeLine(c, q.x, q.y, q.x - 1 + jig, q.y + 8, '#b3261e', 2); strokeLine(c, q.x - 1 + jig, q.y + 8, q.x - 1 + jig * 1.6, q.y + 12, '#e8b62e', 3.6); }
+  }
+  if (layer !== 0) {
+    /* the chanter: a neck pulled long, with finger holes */
+    const a = mix(mix(0.5, 1.25, sag * 0.4), 0.06, o.lie || 0) + jig * 0.04, nx = rx + 3, ny = 3, L = 27 + 3 * (o.sing || 0), hx = nx + Math.cos(a) * (L + 9), hy = ny + Math.sin(a) * (L + 9), rot = a + Math.PI / 2;
+    drawPiece(c, s, 'head', hx, hy, rot, { f: -1, pose: 'stiff' });
+    const ex = nx + Math.cos(a) * L, ey = ny + Math.sin(a) * L;
+    strokeLine(c, nx - 6, ny - 3, ex, ey, INK, 7.4); strokeLine(c, nx - 4, ny - 2, ex, ey, PAPER_LIGHT, 4.2);
+    for (let i = 0; i < 4; i++) blob(c, mix(nx, ex, 0.2 + i * 0.22), mix(ny, ey, 0.2 + i * 0.22), 1.1, 1.1, INK, 0);
+    at(c, hx, hy, rot, () => {
+      c.scale(-1, 1); const m = o.sing || 0, skull = s.q.c === 'calavera', mask = s.q.c === 'liubei';
+      if (!skull && !mask) { blob(c, 6.6, 5.4, 1.4 + 2 * m, 1 + 3.2 * m, '#6b1620', 1); if (sag > 0.5) blob(c, 7.6, 8.6, 1.9, 3.2, '#e0707a', 0.9, -0.3); }
+      if (sag > 0.5 && !skull) { blob(c, 5, -0.5, 2.6, 2.6, mask ? '#f3ead2' : PAPER_LIGHT, 0); strokeLine(c, 3, -2.4, 7, 1.4, INK, 1.5); strokeLine(c, 7, -2.4, 3, 1.4, INK, 1.5); }
+      else if (m > 0.2 && !skull) { blob(c, 5.4, -0.8, 3.4, 3.6, '#fff', 1.1); blob(c, 5.8, -0.6, 1.3, 1.3, INK, 0); }
+    });
+    /* the blowpipe */
+    if (o.lip) { const b = P(rx * 0.55, -ry * 0.55), e = P(o.lip.x, o.lip.y), j = P((b.x + e.x) / 2 + 9, (b.y + e.y) / 2 + 1); hlLimb(c, s, 'arm', b, j, e); }
+    else { const b = P(rx * 0.55, -ry * 0.55), g = mix(-0.5, 2.1, sag), j = P(b.x + Math.sin(g) * 20, b.y - Math.cos(g) * 20); hlLimb(c, s, 'arm', b, j, P(j.x + Math.sin(g + 0.5) * 20, j.y - Math.cos(g + 0.5) * 20)); }
+    /* the bag: their own clothes, stretched over too much air or too little */
+    const bag = () => { c.beginPath(); c.moveTo(rx + 5, 0); c.bezierCurveTo(rx * 0.7, -ry * 1.2, -rx * 0.25, -ry * 1.45, -rx, -ry * 0.35); c.bezierCurveTo(-rx * 1.3, ry * 0.65, -rx * 0.2, ry * 1.35, rx + 5, 6); c.closePath(); };
+    c.save(); bag(); c.fillStyle = s.q.body || dressed(s.q).body; c.fill(); c.clip();
+    drawPiece(c, s, 'body', -72 * (rx / 21), 0, Math.PI / 2, { f: 1, pose: 'hlOpen', kx: (ry + 4) / 8.5, ky: rx / 21 });
+    c.restore();
+    bag(); c.strokeStyle = INK; c.lineWidth = 2.6; c.stroke();
+    c.strokeStyle = 'rgba(31,26,23,0.75)'; c.lineWidth = 1.5; /* creases: more of them when it is empty */
+    for (let i = 0; i < 5; i++) { const q = -rx * 0.75 + i * rx * 0.38, h = ry * (0.3 + 0.5 * (1 - k)); c.beginPath(); c.moveTo(q, -h * (i % 2 ? 1 : 0.5)); c.lineTo(q + 3.5, 0); c.lineTo(q - 1, h * (i % 2 ? 0.5 : 1)); c.stroke(); }
+  }
+  c.restore();
+}
+/* three strokes and a star where something has just snapped */
+function hlCrack(c, x, y, n) {
+  if (n < 0 || n > 7) return;
+  for (let i = 0; i < 8; i++) { const a = i * TAU / 8 + 0.3, r = 12 + n * 3.4, l = i % 2 ? 8 : 15; strokeLine(c, x + Math.cos(a) * r, y + Math.sin(a) * r, x + Math.cos(a) * (r + l * (1 - n / 8)), y + Math.sin(a) * (r + l * (1 - n / 8)), i % 2 ? '#b3261e' : INK, 3); }
+}
+const hlSnapSound = f => { Sound.noise(0.06, 3400, 1100, 1.6, 0.6); Sound.tone(f, f * 0.4, 0.07, 'square', 0.16); Sound.noise(0.14, 900, 300, 0.8, 0.3); };
+/* how far above the middle of the head his fist closes: hair, or whatever they wear */
+const HL_TUFT = { liubei: 15, guanyu: 18, zhangfei: 20, drunkfei: 15, caocao: 19, zhaoyun: 15, lubu: 22, huangzhong: 14, enforcer: 15, matador: 16, calavera: 18 };
+const HL_HAIR = { liubei: '#1b171c', zhaoyun: '#1b171c', drunkfei: '#3a2a20', huangzhong: '#6b3f22', enforcer: '#5a3a22', calavera: '#1b171c', caocao: '#b3261e' };
+/* the head hanging from a fist at x, y */
+function hlTrophy(c, s, x, y, sw, f, k = 1) {
+  const d = HL_TUFT[s.q.c] || 15, hair = HL_HAIR[s.q.c];
+  at(c, x, y, sw, () => {
+    c.scale(k, k);
+    if (hair) for (const i of [-2, -1, 0, 1, 2]) { strokeLine(c, i * 0.8, 0, i * 2.6, d - 8, INK, 3.4); }
+    if (hair) for (const i of [-2, -1, 0, 1, 2]) { strokeLine(c, i * 0.8, 0, i * 2.6, d - 8, hair, 1.8); strokeLine(c, 0, 0, i * 1.7, -5, hair, 1.8); }
+    drawPiece(c, s, 'head', 0, d, 0, { f, pose: 'stiff' });
+    if (s.q.c !== 'calavera' && s.q.c !== 'liubei') { c.save(); c.translate(0, d); c.scale(f, 1); blob(c, 5, -0.5, 2.5, 2.5, PAPER_LIGHT, 0); strokeLine(c, 3, -2.4, 7, 1.4, INK, 1.5); strokeLine(c, 7, -2.4, 3, 1.4, INK, 1.5); blob(c, 7, 6.6, 1.8, 3, '#e0707a', 0.9, -0.3); c.restore(); }
+  });
+}
+
+/* ---- the Berserker's two: a ship on a flooded arena, and a very long flight ---- */
+/* the flood: k 0 is dry, 1 is right up to the far wall. Drawn behind everybody, and once more, see-through, over feet and keel */
+function bzWater(c, s, over, k) {
+  if (k <= 0) return;
+  const t = s.t, top = over ? 5 : mix(88, -54, k);
+  c.save(); c.scale(s.dir, 1); c.translate(-s.org, 0);
+  c.beginPath(); c.rect(SIDE_WALL, -60, W - SIDE_WALL * 2, 500); c.clip();
+  const edge = (y, h, p) => { c.beginPath(); c.moveTo(0, y); for (let x = 0; x <= W; x += 24) c.lineTo(x, y + Math.sin(x * 0.045 + t * 0.2 + p) * h + Math.sin(x * 0.017 - t * 0.13 + p) * h); };
+  if (over) {
+    if (top > mix(88, -54, k)) { edge(top, 1.6, 0); c.lineTo(W, 500); c.lineTo(0, 500); c.closePath(); c.fillStyle = `rgba(38,116,150,${(0.62 * Math.min(1, k * 1.6)).toFixed(3)})`; c.fill(); edge(top, 1.6, 0); c.strokeStyle = `rgba(232,248,252,${(0.8 * k).toFixed(3)})`; c.lineWidth = 2; c.stroke(); }
+    c.restore(); return;
+  }
+  const flat = k > 0.96 ? 0.4 : 3;
+  edge(top, flat, 1); c.lineTo(W, 500); c.lineTo(0, 500); c.closePath(); c.fillStyle = '#3f94b4'; c.fill();
+  edge(Math.max(top + 14, -32), 2, 2); c.lineTo(W, 500); c.lineTo(0, 500); c.closePath(); c.fillStyle = '#3487a8'; c.fill();
+  edge(Math.max(top + 30, -10), 2.4, 4); c.lineTo(W, 500); c.lineTo(0, 500); c.closePath(); c.fillStyle = '#2b789a'; c.fill();
+  edge(top, flat, 1); c.strokeStyle = '#eef9fb'; c.lineWidth = k > 0.96 ? 2 : 5; c.stroke();
+  /* short crests that drift */
+  c.strokeStyle = 'rgba(222,244,250,0.75)'; c.lineWidth = 2;
+  for (let i = 0; i < 34; i++) {
+    const y = -44 + (i % 8) * 16, x = ((i * 137 - t * (1.2 + (i % 8) * 0.25)) % W + W) % W, w = 9 + (i % 8) * 2.2;
+    if (y < top + 8) continue;
+    c.beginPath(); c.moveTo(x - w, y); c.quadraticCurveTo(x - w / 2, y - 4, x, y); c.quadraticCurveTo(x + w / 2, y + 3, x + w, y); c.stroke();
+  }
+  c.restore();
+}
+/* water thrown up at x, n steps ago */
+function bzSplash(c, x, n, pow = 1, dir = 0) {
+  if (n < 0 || n > 17) return;
+  const k = n / 8;
+  if (k < 1) for (const [col, g] of [['#7cc3d8', 2], ['#e6f6fa', 0]]) for (let i = -2; i <= 2; i++) { /* a crown of five tongues */ const h = (26 - Math.abs(i) * 5) * pow * Math.sin(Math.PI * Math.min(1, 0.25 + k * 0.75)), bx = x + i * 5 * pow, ex = bx + i * (3 + k * 8) * pow + dir * 8; c.fillStyle = col; c.beginPath(); c.moveTo(bx - 5 * pow - g, 5); c.quadraticCurveTo(bx - 2 * pow - g, -h * 0.5, ex, -h - g); c.quadraticCurveTo(bx + 4 * pow + g, -h * 0.4, bx + 5 * pow + g, 5); c.closePath(); c.fill(); }
+  for (let i = 0; i < 12; i++) { const a = -1 + i * 0.18 + dir, v = (5 + i * 5 % 4) * Math.sqrt(pow), q = tossed(x, -4, Math.sin(a) * v, -Math.cos(a) * v, n, 0); if (q[1] < -1) blob(c, q[0], q[1], 2 + i % 3 * 0.8, 2.6 + i % 3 * 0.8, i % 3 ? '#e6f6fa' : '#7cc3d8', 0.8); }
+}
+/* a small longship seen from the side, the deck's back end at x and the waterline at y. Oak planks, shields on the rail, a carved beast at the bow */
+function bzShip(c, x, y, rot) {
+  const oak = '#a86a35', dark = '#7a4722', lit = '#c98a4a', gold = '#e8b62e';
+  c.save(); c.translate(x + 60, y); c.rotate(rot); c.translate(-60, 0); c.lineJoin = c.lineCap = 'round';
+  /* the curl at the back */
+  for (const [col, w] of [[INK, 9], [oak, 5.6]]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(-18, -8); c.quadraticCurveTo(-38, -20, -38, -42); c.quadraticCurveTo(-38, -54, -29, -52); c.quadraticCurveTo(-24, -49, -29, -44); c.stroke(); }
+  /* hull */
+  const hull = () => { c.beginPath(); c.moveTo(-32, -24); c.quadraticCurveTo(40, -15, 106, -22); c.quadraticCurveTo(124, -28, 130, -44); c.lineTo(139, -42); c.quadraticCurveTo(138, -8, 104, 8); c.quadraticCurveTo(40, 13, -8, 8); c.quadraticCurveTo(-28, 0, -32, -24); c.closePath(); };
+  hull(); c.fillStyle = oak; c.fill();
+  c.save(); hull(); c.clip();
+  c.fillStyle = dark; c.fillRect(-60, 2, 260, 30);
+  for (let i = 0; i < 3; i++) { c.strokeStyle = i % 2 ? dark : INK; c.lineWidth = 1.5; c.beginPath(); c.moveTo(-40, -17 + i * 8); c.quadraticCurveTo(44, -8 + i * 8, 108, -14 + i * 8); c.quadraticCurveTo(130, -22 + i * 6, 136, -44); c.stroke(); for (let n = 0; n < 8; n++) blob(c, -20 + n * 17 + i * 5, -10.6 + i * 8 - Math.abs(n - 3.5) * 0.7, 0.9, 0.9, INK, 0); }
+  c.restore();
+  hull(); c.strokeStyle = INK; c.lineWidth = 2.6; c.stroke();
+  c.strokeStyle = lit; c.lineWidth = 2.6; c.beginPath(); c.moveTo(-29, -22); c.quadraticCurveTo(40, -13, 106, -20); c.stroke();
+  /* shields */
+  for (const [sx, a, b] of [[0, '#b3261e', '#f3e7c8'], [27, '#f3e7c8', '#2a5db0'], [54, '#b3261e', '#f3e7c8'], [81, '#2a5db0', '#e8b62e']]) {
+    blob(c, sx, -9, 9.6, 9.6, a, 2); c.beginPath(); for (const q of [0, Math.PI]) { c.moveTo(sx, -9); c.arc(sx, -9, 8.6, q, q + Math.PI / 2); } c.fillStyle = b; c.fill(); blob(c, sx, -9, 2.8, 2.8, '#aeb6bf', 1.3);
+  }
+  /* the neck of the beast, carved all the way up */
+  const neck = () => { c.beginPath(); c.moveTo(126, -32); c.bezierCurveTo(132, -58, 116, -74, 128, -94); c.lineTo(146, -90); c.bezierCurveTo(134, -72, 152, -56, 138, -30); c.closePath(); };
+  neck(); c.fillStyle = oak; c.fill(); c.save(); neck(); c.clip(); for (let i = 0; i < 7; i++) { c.strokeStyle = i % 2 ? gold : dark; c.lineWidth = 2.4; c.beginPath(); c.moveTo(116, -34 - i * 9); c.quadraticCurveTo(134, -46 - i * 9, 152, -36 - i * 9); c.stroke(); } c.restore(); neck(); c.strokeStyle = INK; c.lineWidth = 2.6; c.stroke();
+  for (let i = 0; i < 4; i++) { const u = [[127, -50], [124, -62], [122, -74], [125, -86]][i]; shape(c, [[u[0], u[1] + 5], [u[0] - 9, u[1] - 4], [u[0] + 1, u[1] - 4]], '#b3261e', 1.4); }
+  /* head: horn, brow, open jaw with teeth, tongue */
+  shape(c, [[132, -104], [121, -118], [119, -126], [130, -120], [140, -108]], '#f3e7c8', 2);
+  c.strokeStyle = INK; c.lineWidth = 5; c.beginPath(); c.moveTo(146, -93); c.quadraticCurveTo(160, -90, 166, -98); c.stroke(); c.strokeStyle = '#b3261e'; c.lineWidth = 2.4; c.stroke();
+  c.beginPath(); c.moveTo(126, -92); c.quadraticCurveTo(126, -110, 142, -110); c.quadraticCurveTo(152, -113, 162, -108); c.quadraticCurveTo(172, -108, 172, -100); c.lineTo(148, -97); c.lineTo(144, -92); c.lineTo(164, -84); c.quadraticCurveTo(154, -78, 142, -82); c.quadraticCurveTo(130, -84, 126, -92); c.closePath(); c.fillStyle = oak; c.fill(); c.strokeStyle = INK; c.lineWidth = 2.6; c.stroke();
+  for (const q of [152, 158, 164]) shape(c, [[q - 2.4, -97.6], [q + 2.4, -98.4], [q + 0.4, -92.6]], '#fffbe8', 1);
+  for (const q of [151, 157]) shape(c, [[q - 2, -89.6], [q + 2.4, -87.6], [q + 0.8, -93.4]], '#fffbe8', 1);
+  blob(c, 144, -102.5, 3.8, 3.6, '#ffe27a', 1.5); blob(c, 145.2, -102, 1.5, 1.9, INK, 0); strokeLine(c, 138, -108, 150, -105, INK, 2.6); blob(c, 167, -104, 1.2, 1, INK, 0);
+  c.restore();
+}
+/* a herring that was not asked */
+function bzFish(c, x, y, rot, k) {
+  at(c, x, y, rot, () => { shape(c, [[-9, 0], [-17, -5 - k], [-15, 0], [-17, 5 + k]], '#7f9fb4', 1.3); blob(c, 0, 0, 11, 4.6, '#b9cfdb', 1.5); strokeLine(c, -7, -1.6, 6, -1.8, '#4f7690', 2); blob(c, 7, -0.8, 1.2, 1.2, INK, 0); });
+}
+/* where somebody kicked over the stands is, n steps after the kick: [x, y, size]. tx, ty: the spot in the sky */
+function bzFlight(n, tx, ty) {
+  const k = clamp(n / 36, 0, 1), e = 1 - Math.pow(1 - k, 2.1);
+  return [mix(158, tx, k * 0.55 + e * 0.45), mix(-70, ty, e) - Math.sin(k * Math.PI) * 26, Math.max(0.035, Math.pow(1 - k, 1.7))];
+}
+
+/* ---- the Reveler's two: a chair from the taverna, and a bottle ---- */
+/* a ladder-back chair with a straw seat. 0, 0 is the middle of the backrest, where he holds it */
+const REV_BLUE = '#3b7fc4';
+function revChair(c) {
+  const bar = (x0, y0, x1, y1, w = 4) => { strokeLine(c, x0, y0, x1, y1, INK, w + 2.8); strokeLine(c, x0, y0, x1, y1, REV_BLUE, w); };
+  bar(14, -20, 14, 44, 3.4); bar(36, 22, 37, 44, 3.4);
+  for (const y of [-12, 2]) bar(-9, y, 13, y - 4, 5);
+  bar(-10, -16, -8, 50); bar(12, 30, 14, 50);
+  bar(-7, 40, 13, 41, 2.4);
+  shape(c, [[-12, 21], [15, 15], [40, 21], [13, 31]], '#e9c66a', 2.4);
+  for (let i = 0; i < 5; i++) { strokeLine(c, -5 + i * 5, 21.5 - i * 1.1, 16 + i * 5, 28 - i * 1.5, '#b98a34', 1.3); strokeLine(c, -2 + i * 5.4, 25 + i * 1, 15 + i * 5, 18.5 + i * 1, '#b98a34', 1.1); }
+}
+/* the pieces it ends up as: shape, speed, spin */
+const REV_BITS = [[0, 30, 2.4, -7.5, 0.3], [0, 26, -2.2, -6, -0.4], [1, 22, 4.2, -5, 0.5], [1, 20, -3.4, -8, 0.36], [0, 34, 5, -8.6, -0.3], [1, 24, 1, -10, 0.46], [2, 0, 3, -4.4, 0.22], [0, 16, -4.2, -4, 0.6], [0, 12, 6, -6, 0.7]];
+function revBits(c, n, x, y) {
+  if (n < 0) return;
+  REV_BITS.forEach(([kind, L, vx, vy, w], i) => {
+    const q = tossed(x, y, vx, vy, n, 3), flat = part01(n, q[2], q[2] + 0.01), a = flat ? (i % 3 - 1) * 0.12 : q[2] * w + i;
+    at(c, q[0], q[1], a, () => {
+      if (kind === 2) { c.scale(1, flat ? 0.5 : 1); shape(c, [[-17, -3], [-2, -10], [17, -3], [12, 6], [4, 3], [-4, 8]], '#e9c66a', 2); strokeLine(c, -8, -2, 8, -3, '#b98a34', 1.4); return; }
+      shape(c, [[-L / 2, -2.4], [L / 2 - 4, -2.4], [L / 2, -0.6], [L / 2 - 5, 0.4], [L / 2 - 1, 2.4], [-L / 2, 2.4]], REV_BLUE, 1.7); strokeLine(c, L / 2 - 4, 0.4, L / 2 - 1, -0.6, '#f0d9a8', 1.6);
+    });
+  });
+}
+/* stars going round a head */
+function revStars(c, x, y, t, a) {
+  if (a <= 0) return;
+  c.save(); c.globalAlpha *= Math.min(1, a);
+  for (let i = 0; i < 4; i++) { const b = t * 0.3 + i * TAU / 4; at(c, x + Math.cos(b) * 21, y + Math.sin(b) * 6, b, () => { c.beginPath(); for (let n = 0; n < 10; n++) { const r = n % 2 ? 2.2 : 5.2, q = n * Math.PI / 5; c.lineTo(Math.cos(q) * r, Math.sin(q) * r); } c.closePath(); c.fillStyle = '#ffd23e'; c.fill(); c.strokeStyle = INK; c.lineWidth = 1.3; c.stroke(); }); }
+  c.restore();
+}
+/* the wine in a whole bottle tilted by a: the surface stays level, v is how much is left */
+function revBottle(c, a, v, glug) {
+  const body = () => { c.beginPath(); c.moveTo(-3, 7); c.lineTo(3, 7); c.lineTo(3, -9); c.quadraticCurveTo(8.5, -12, 8.5, -18); c.lineTo(8.5, -42); c.lineTo(-8.5, -42); c.lineTo(-8.5, -18); c.quadraticCurveTo(-8.5, -12, -3, -9); c.closePath(); };
+  c.lineJoin = 'round'; body(); c.fillStyle = '#8fcf9f'; c.fill();
+  c.save(); body(); c.clip(); c.translate(0, -22); c.rotate(-a);
+  c.fillStyle = '#7d1535'; c.fillRect(-60, mix(27, -24, v) + glug * 1.5, 120, 80); c.fillStyle = '#b8406a'; c.fillRect(-60, mix(27, -24, v) + glug * 1.5, 120, 1.8); c.restore();
+  if (glug > 0) for (let i = 0; i < 3; i++) blob(c, -2 + i * 2, -10 - glug * 20 - i * 5, 1.8, 1.8, 'rgba(255,255,255,0.85)', 0);
+  body(); c.strokeStyle = INK; c.lineWidth = 1.8; c.stroke();
+  c.fillStyle = '#f3e7c8'; c.fillRect(-7.6, -33, 8, 10); blob(c, -3.6, -28, 2.4, 2.4, '#8e1f3c', 0);
+  strokeLine(c, 5.6, -19, 5.6, -38, 'rgba(255,255,255,0.6)', 1.6);
+}
+const REV_GULPS = [13, 19, 25, 31, 37, 43, 49];
+/* blood out of the neck of the bottle: from x, y, thrown towards a (0 is up), pw 1 is a full pour */
+function revPour(c, x, y, a, pw, t) {
+  if (pw <= 0.04) return;
+  const vx = Math.sin(a) * 3.4 * pw, vy = -Math.cos(a) * 3.4 * pw, pts = [];
+  for (let i = 0; i < 40; i++) { const q = i * 0.6, py = y + vy * q + 0.375 * q * q; pts.push([x + vx * q, Math.min(0, py)]); if (py >= 0) break; }
+  for (const [col, w] of [[BLOOD_DARK, 6.4], [BLOOD, 4.4]]) { c.strokeStyle = col; c.lineJoin = c.lineCap = 'round'; pts.forEach((p, i) => { if (!i) return; c.lineWidth = Math.max(1.2, (w + Math.sin(i * 1.1 - t * 1.6) * 1.2) * (0.35 + 0.65 * pw)); c.beginPath(); c.moveTo(...pts[i - 1]); c.lineTo(...p); c.stroke(); }); }
+  const e = pts[pts.length - 1];
+  for (let i = 0; i < 5; i++) { const k = (t * 0.22 + i / 5) % 1; blob(c, e[0] + (i - 2) * 5 * k * 1.6, e[1] - Math.sin(k * Math.PI) * 9 * pw, 1.7, 1.9, BLOOD, 0); }
+}
+
 const EXEC = {
   liubei: [
     /* gone in a puff of smoke; three strokes of ink; he kneels behind them and they fall on the click of the scabbard */
@@ -5272,167 +5492,266 @@ const EXEC = {
   huangzhong: GOL_EXEC,
 
   zhangfei: [
-    /* boots them flat, climbs aboard and rows. The ship sails on without him */
-    { name: 'Longship', len: 128, ext: 330, air: 1,
-      m: [[6, 12, 0, -1.2], [20, 18, 4, 0.6], [26, 34, 0, 1.0], [32, 26, 34, 1.35], [38, -6, 30, 1.9], [42, 0, 2, 1.4], [46, 34, 0, 1.0], [51, 26, 34, 1.35], [57, -6, 30, 1.9], [61, 0, 2, 1.4], [65, 34, 0, 1.0], [70, 26, 34, 1.35], [76, -6, 30, 1.9], [82, 10, -20, -0.8], [92, 14, 22, 0.4], [118, 14, 22, 0.4]],
-      o: [[6, 24, 0, -1.2], [20, 12, 4, 0.6], [26, 36, 4, 1.1], [32, 22, 36, 1.45], [38, -12, 30, 2.0], [42, -4, 4, 1.4], [46, 36, 4, 1.1], [51, 22, 36, 1.45], [57, -12, 30, 2.0], [61, -4, 4, 1.4], [65, 36, 4, 1.1], [70, 22, 36, 1.45], [76, -12, 30, 2.0], [82, -18, -20, -2.2], [92, 8, -10, -1.4], [97, 22, -36, -0.9], [101, 8, -38, -2.0], [105, 22, -36, -0.9], [109, 8, -38, -2.0], [113, 22, -36, -0.9], [120, 12, 10, -1]],
-      lean: [[6, -0.1], [9, -0.3], [16, 0.1], [26, 0.42], [38, -0.36], [46, 0.42], [57, -0.36], [65, 0.42], [76, -0.4], [84, 0], [94, -0.04]],
-      ff: [[0, 14, 0], [5, 10, -20], [9, 46, -50], [14, 20, -4], [20, 16, -14], [24, 30, 0], [76, 30, 0], [82, 14, -14], [90, 14, 0], [128, 14, 0]], fb: [[0, -16, 0], [16, -16, 0], [20, -8, -18], [24, -13, 0], [76, -13, 0], [82, -8, -16], [90, -14, 0], [128, -14, 0]],
-      cr: [[0, 0], [16, 8], [24, 30], [76, 30], [82, 0], [89, 10], [95, 0]],
-      ax: [[0, 0], [12, 4], [24, 88], [30, 90], [38, 134], [44, 142], [49, 144], [57, 188], [63, 196], [68, 198], [76, 238], [90, 230], [128, 230]], ay: [[0, 0], [14, 0], [19, 44], [24, 16], [76, 16], [82, 46], [89, 0]],
-      v: [STAND, [8, 42, 60, 0, 60], [9, 44, 6, 0.1, 6], [18, 46, 10, 1.571, 8], [24, 46, 10, 1.571, 8], [30, 48, 10, 1.571, 8], [38, 92, 10, 1.571, 8], [44, 100, 10, 1.571, 8], [49, 102, 10, 1.571, 8], [57, 146, 10, 1.571, 8], [63, 154, 10, 1.571, 8], [68, 156, 10, 1.571, 8], [76, 196, 10, 1.571, 8], [88, 236, 10, 1.571, 8]],
-      tag: [[8, 'gut', 2], [14, 'flat', 5]],
-      hits: [[9, 0, 'bonk', 0, 60], [24, 0, 'dust', 0, 8]], end: [88, 8, -2, 'dust', 10],
+    /* boots them flat and climbs aboard. The arena floods, a longship comes up under them, and he rows it until the water runs out */
+    { name: 'Longship', len: 134, ext: 392, air: 1, stay: 1, laid: [20, -3],
+      m: [[6, 12, 0, -1.2], [20, 18, 4, 0.6], [28, 34, 0, 1.0], [36, 30, 34, 1.35], [42, -6, 34, 1.9], [46, 0, 2, 1.4], [50, 34, 0, 1.0], [55, 30, 34, 1.35], [61, -6, 34, 1.9], [65, 0, 2, 1.4], [69, 34, 0, 1.0], [74, 30, 34, 1.35], [80, -6, 34, 1.9], [86, 10, -20, -0.8], [98, 14, 22, 0.4], [124, 14, 22, 0.4]],
+      o: [[6, 24, 0, -1.2], [20, 12, 4, 0.6], [28, 36, 4, 1.1], [36, 26, 36, 1.45], [42, -12, 34, 2.0], [46, -4, 4, 1.4], [50, 36, 4, 1.1], [55, 26, 36, 1.45], [61, -12, 34, 2.0], [65, -4, 4, 1.4], [69, 36, 4, 1.1], [74, 26, 36, 1.45], [80, -12, 34, 2.0], [86, -18, -20, -2.2], [98, 8, -10, -1.4], [106, 22, -36, -0.9], [110, 8, -38, -2.0], [114, 22, -36, -0.9], [118, 8, -38, -2.0], [122, 22, -36, -0.9], [128, 12, 10, -1]],
+      lean: [[6, -0.1], [9, -0.3], [16, 0.1], [24, 0.06], [30, 0.4], [36, 0.46], [42, -0.36], [50, 0.42], [55, 0.46], [61, -0.36], [69, 0.42], [74, 0.46], [80, -0.4], [88, 0.1], [93, 0.3], [100, -0.04]],
+      ff: [[0, 14, 0], [5, 10, -20], [9, 46, -50], [14, 20, -4], [20, 16, -14], [24, 30, 0], [80, 30, 0], [85, 14, -16], [92, 16, 0], [134, 14, 0]], fb: [[0, -16, 0], [16, -16, 0], [20, -8, -18], [24, -13, 0], [80, -13, 0], [85, -8, -18], [92, -16, 0], [134, -14, 0]],
+      cr: [[0, 0], [16, 8], [24, 30], [80, 30], [85, 0], [92, 18], [100, 0]],
+      ax: [[0, 0], [12, 4], [24, 84], [34, 88], [42, 128], [48, 138], [53, 141], [61, 180], [67, 190], [72, 193], [80, 226], [92, 174], [134, 174]], ay: [[0, 0], [14, 0], [19, 44], [26, 16], [35, 35], [80, 35], [85, 66], [92, 0]],
+      v: [STAND, [8, 42, 60, 0, 60], [9, 44, 6, 0.1, 6], [18, 42, 10, 1.571, 8], [26, 42, 10, 1.571, 8], [35, 46, 29, 1.571, 8], [42, 86, 29, 1.571, 8], [48, 96, 29, 1.571, 8], [53, 99, 29, 1.571, 8], [61, 138, 29, 1.571, 8], [67, 148, 29, 1.571, 8], [72, 151, 29, 1.571, 8], [80, 188, 29, 1.571, 8], [94, 236, 25, 1.571, 8]],
+      tag: [[8, 'gut', 2], [14, 'flat', 5], [86, 'flail', 6]],
+      hits: [[9, 0, 'bonk', 0, 60], [24, 0, 'dust', 0, 8]], end: [94, 9, -8, 'bonk', 24],
       draw(c, s, over) {
-        const t = s.t;
-        if (!over || t < 28 || t > 96) return;
-        /* bow wave and wake, in sand */
-        const x = s.v('hip').x - 52, k = [[30, 44], [49, 63], [68, 92]].reduce((m, r) => Math.max(m, t > r[0] && t < r[1] ? Math.sin(part01(t, r[0], r[1]) * Math.PI) : 0), 0), bx = x + 150;
-        c.lineCap = 'round';
-        for (let i = 0; i < 3; i++) {
-          c.strokeStyle = i % 2 ? 'rgba(176,130,76,0.9)' : 'rgba(240,212,160,0.95)'; c.lineWidth = 5 - i;
-          c.beginPath(); c.moveTo(bx - 14 - i * 8, 5); c.quadraticCurveTo(bx + 4 - i * 6, 4 - 6 * k, bx + 6 + i * 4, -(5 + i * 4) * k); c.quadraticCurveTo(bx - 2, -(11 + i * 4) * k, bx - 12 - i * 4, -(8 + i * 4) * k); c.stroke();
-          c.beginPath(); c.moveTo(x - 10 - i * 26, 6); c.quadraticCurveTo(x - 20 - i * 26, 6 - 9 * k, x - 32 - i * 26, 6); c.stroke();
+        const t = s.t, k = Math.min(ease01(part01(t, 14, 27)), 1 - ease01(part01(t, 86, 106)));
+        const X = sampleKeys(s.S.v, Math.min(t, 94))[0], up = ease01(part01(t, 25, 35)), dry = part01(t, 94, 104), go = [[36, 46], [55, 65], [74, 92]].reduce((m, r) => Math.max(m, t > r[0] && t < r[1] ? Math.sin(part01(t, r[0], r[1]) * Math.PI) : 0), 0);
+        if (!over) {
+          /* wet sand and puddles where the sea was */
+          if (t > 92) { const a = part01(t, 92, 106); for (const [px, w] of [[40, 34], [128, 50], [214, 26], [330, 44]]) { blob(c, px, 6, w * a, 5 * a, 'rgba(70,52,34,0.35)', 0); blob(c, px + 3, 6, w * 0.7 * a, 3.2 * a, '#6fb4cc', 0); strokeLine(c, px - w * 0.3 * a, 5, px + w * 0.1 * a, 5, 'rgba(240,250,252,0.8)', 1.4); } }
+          bzWater(c, s, false, k);
+          /* wake */
+          if (k > 0.5 && t > 36) for (let i = 0; i < 5; i++) { c.strokeStyle = `rgba(238,249,251,${(0.85 - i * 0.15).toFixed(2)})`; c.lineWidth = 3.4 - i * 0.4; for (const d of [-1, 1]) { c.beginPath(); c.moveTo(X - 26 - i * 24, 6 + d * (3 + i * 4)); c.quadraticCurveTo(X - 38 - i * 24, 4 + d * (6 + i * 4) - 5 * go, X - 52 - i * 24, 6 + d * (6 + i * 4)); c.stroke(); } }
+          return;
         }
-        for (const r of [31, 50, 69]) if (t >= r && t < r + 12) sceneText(c, s, 'HEAVE!', s.a('hd').x, -176, 20, INK, (r + 12 - t) / 5);
+        if (t >= 25) {
+          /* up out of the water it comes, and it stops where the water stops */
+          const rock = t < 94 ? Math.sin(t * 0.33) * 0.02 - go * 0.035 : mix(0.05 * Math.exp(-(t - 94) * 0.2) * Math.cos((t - 94) * 1.1), 0.045, dry), sink = mix(0, 1, dry);
+          c.save(); if (up < 1) { c.beginPath(); c.rect(-400, -600, 1600, 606); c.clip(); }
+          if (t > 92) blob(c, X + 50, 9, 92, 7, `rgba(40,28,16,${(0.25 * part01(t, 92, 100)).toFixed(3)})`, 0);
+          bzShip(c, X, 118 * (1 - up) + Math.sin(t * 0.3) * 1.2 * (1 - dry) - sink * 2, rock - 0.42 * (1 - up)); c.restore();
+          if (up < 1) { bzSplash(c, X + 126, t - 26, 1.5); bzSplash(c, X - 24, t - 28, 1); }
+        }
+        bzWater(c, s, true, k);
+        if (k > 0.6 && t > 32) {
+          /* the bow wave curls off the stem */
+          const b = X + 128, h = 8 + 24 * go;
+          c.beginPath(); c.moveTo(b - 74, 10); c.quadraticCurveTo(b - 30, 6, b - 8, -h * 0.7); c.quadraticCurveTo(b + 4, -h * 1.15, b + 18, -h); c.quadraticCurveTo(b + 27, -h * 0.8, b + 20, -h * 0.5); c.quadraticCurveTo(b + 13, -h * 0.62, b + 12, -h * 0.35); c.quadraticCurveTo(b + 16, 4, b + 40, 10); c.closePath(); c.fillStyle = '#5fb2cd'; c.fill();
+          for (let i = 0; i < 5; i++) blob(c, b + 2 + i * 5, -h * (0.95 - Math.abs(i - 2) * 0.06) - 1, 4.2, 3.8, '#f2fbfd', 0); c.strokeStyle = '#e6f6fa'; c.lineWidth = 2.4; for (const d of [0, 14]) { c.beginPath(); c.moveTo(b - 46 + d, 8); c.quadraticCurveTo(b - 14 + d * 0.6, 4, b - 1 + d * 0.5, -h * 0.5 + d * 0.3); c.stroke(); }
+          if (go > 0.1) for (let i = 0; i < 7; i++) { const q = (t * 0.13 + i / 7) % 1; blob(c, b + 10 + q * 26 - i, -h - Math.sin(q * Math.PI) * (12 + i * 2) * go + q * 18, 2.4, 2.8, '#e6f6fa', 0.9); }
+        }
+        /* a splash where the axes go in and where they come out, and where he lands */
+        [[36, 88, 36], [55, 141, 55], [74, 193, 74]].forEach(([t0, ox]) => { bzSplash(c, ox + 42, t - t0, 0.85, 0.2); bzSplash(c, ox + 20, t - t0 - 6, 1.1, -0.6); });
+        bzSplash(c, 176, t - 91, 1.5);
+        for (const r of [35, 54, 73]) if (t >= r && t < r + 13) sceneText(c, s, 'HEAVE!', s.a('hd').x - 6, -206, 24, INK, (r + 13 - t) / 5);
+        if (t >= 96) { /* left behind by the tide */ const n = t - 96, j = Math.max(0, 1 - n / 32), h = Math.abs(Math.sin(n * 0.42)) * 20 * j; bzFish(c, 94 + Math.min(n, 30) * 0.5, -5 - h, n < 32 ? Math.sin(n * 0.84) * 0.7 * j : 0, Math.sin(n * 1.2) * 2 * j); }
       },
-      cue: [[18, s => { Sound.hit(false); sand(s, 100, 10); }], ...[31, 50, 69].map(t => [t, () => { Sound.noise(0.5, 600, 1800, 0.6, 0.4); Sound.tone(130, 98, 0.3, 'sawtooth', 0.12); }]), [98, () => Sound.tone(392, 523, 0.2, 'triangle', 0.14)]] },
-    /* a notch on one side, a notch on the other, and a warning for the stands */
-    { name: 'Timber', len: 126, ext: 190, bk: -60, turn: [[24, -1], [34, 1]], walk: [[14, 24], [30, 42], [72, 79]], under: [[14, 41]],
-      m: [[6, -4, -10, -2.2], [9, -10, -16, -2.6], [12, 30, 30, 0.5], [16, 20, 24, 0.2], [24, -10, -16, -2.6], [28, 30, 30, 0.5], [32, 18, 26, 0.3], [44, 10, 28, 0.6], [50, 17, -17, -2.6], [72, 17, -17, -2.6], [78, 6, 30, 0.8], [116, 6, 30, 0.8]],
-      o: [[8, 10, 22, 0.8], [40, 8, 26, 0.8], [43, 34, -22, -1.5], [47, 34, -22, -1.5], [50, 20, -12, -1.9], [72, 20, -12, -1.9], [78, 24, -8, -2.8], [81, 43, -14, -3.1], [92, 40, -10, -3.1], [100, 4, 28, 1]],
-      lean: [[9, -0.1], [12, 0.28], [18, 0.05], [24, -0.1], [28, 0.28], [34, 0], [44, -0.12], [50, -0.05], [54, -0.28], [70, -0.28], [78, 0.04], [81, 0.14], [94, 0.1], [104, -0.08]],
-      ht: [[0, 0], [40, 0], [44, 0.3], [48, 0.3], [52, -0.2], [70, -0.2], [78, 0], [126, 0]],
-      ax: [[0, 0], [14, 0], [24, 92], [30, 92], [42, -32], [72, -32], [79, 6], [126, 6]],
-      v: [STAND, [8, 46, 4, 0, 4], [12, 46, 4, 0.04, 4], [15, 46, 4, 0, 4], [28, 46, 4, -0.04, 4], [31, 46, 4, 0, 4], [81, 46, 4, 0, 4], [85, 46, 5, 0.3, 5], [88, 46, 6, 0.95, 6], [90, 46, 8, 1.571, 8]],
-      tag: [[4, 'stiff', 6]],
-      hits: [[12, 0, 'tap', 0, 44], [28, 0, 'tap', 0, 44]], end: [90, 1, -2, 'dust', 10],
+      cue: [[18, s => { Sound.hit(false); sand(s, 100, 10); Sound.noise(1.1, 260, 900, 0.5, 0.5); }], [25, () => { Sound.noise(0.8, 1400, 400, 0.6, 0.5); Sound.tone(60, 120, 0.7, 'sawtooth', 0.14); }], [30, () => Crowd.cheer(0.6)],
+        ...[36, 55, 74].map(t => [t, () => { Sound.noise(0.3, 1800, 500, 0.7, 0.5); Sound.noise(0.6, 500, 1500, 0.6, 0.3); Sound.tone(130, 98, 0.3, 'sawtooth', 0.12); }]), ...[42, 61, 80].map(t => [t, () => Sound.noise(0.22, 900, 2200, 0.8, 0.28)]),
+        [88, () => Sound.noise(1.3, 1100, 160, 0.6, 0.5)], [92, () => Sound.noise(0.3, 1500, 400, 0.7, 0.45)], [94, s => { fx.shake = 20; Sound.noise(0.3, 300, 90, 0.8, 0.8); Sound.tone(110, 50, 0.3, 'square', 0.14); sand(s, 330, 12); sand(s, 280, 10); }], ...[100, 107, 114].map(t => [t, () => Sound.noise(0.05, 1300, 700, 1.4, 0.2)]), [106, () => Sound.tone(392, 523, 0.2, 'triangle', 0.14)]] },
+    /* a long run-up, both boots, and they are a star over the stands. One boot comes back */
+    { name: 'Out of Sight', len: 158, ext: 215, bk: -100, air: 1, gone: 1, stay: 1, away: [10, 150], turn: [[18, -1], [33, 1]], walk: [[18, 32], [49, 65]], laid: [186, -3],
+      m: [[5, 10, 4, 0], [9, 38, 0, 0], [14, 20, 14, 0], [20, 8, 30, 0], [34, 8, 28, 0], [38, 16, -6, 0], [43, 24, 8, 0], [48, 12, 14, 0], [52, 22, 2, 0], [56, -14, 18, 0], [60, 22, 2, 0], [64, -14, 18, 0], [68, -22, -30, 0], [78, -8, -40, 0], [86, 7, -38, 0], [104, 7, -38, 0], [112, -14, 30, 0], [122, 10, 28, 0], [128, 16, 4, 0], [132, 12, 12, 0], [136, 9, -14, 0], [150, 9, -14, 0]],
+      o: [[5, 12, 4, 0], [9, 40, -4, 0], [14, 22, 12, 0], [20, -8, 28, 0], [34, -8, 28, 0], [38, 22, 4, 0], [43, 14, -4, 0], [48, -8, 16, 0], [52, -14, 18, 0], [56, 22, 2, 0], [60, -14, 18, 0], [64, 22, 2, 0], [68, 20, -32, 0], [78, 26, -28, 0], [86, 12, 34, 0], [104, 12, 34, 0], [112, -18, 30, 0], [122, -6, 30, 0], [128, 14, 14, 0], [132, 17, 6, 0], [138, -8, 28, 0], [150, -8, 28, 0]],
+      lean: [[6, -0.1], [9, 0.36], [16, 0.04], [32, 0.06], [38, 0.3], [47, 0.42], [52, 0.36], [64, 0.36], [67, 0.1], [71, 0], [78, 0], [86, 0], [104, 0], [109, 0.5], [114, 0.6], [124, 0.04], [140, -0.06]],
+      ht: [[0, 0], [36, 0], [40, 0.2], [48, 0], [84, 0], [92, 0.3], [104, 0.3], [110, 0], [132, 0], [137, -0.3], [146, -0.3], [149, 0.35], [158, 0.2]],
+      rot: [[0, 0], [66, 0], [71, -1.5], [78, -1.6], [84, -1.57], [103, -1.57], [112, -0.35], [119, 0]],
+      cr: [[0, 0], [34, 0], [38, 16], [48, 18], [52, 6], [64, 8], [66, 14], [70, 0], [78, 0], [84, 44], [104, 44], [112, 38], [124, 0]],
+      ff: [[0, 14, 0], [33, 18, 0], [36, 18, 0], [38, 6, -10], [40, -6, 0], [42, 18, -6], [44, 6, -10], [46, -6, 0], [48, 16, 0], [65, 16, 0], [67, 14, -30], [69, 12, -26], [71, 3, 2], [77, 5, 0], [81, 12, -4], [84, 14, 34], [103, 14, 34], [112, 18, 12], [116, 16, 0], [158, 14, 0]],
+      fb: [[0, -16, 0], [48, -18, 0], [65, -16, 0], [67, 6, -26], [69, 6, -24], [71, -4, 2], [77, -4, 0], [81, 2, -8], [84, -5, 42], [103, -5, 42], [112, -10, 10], [116, -14, 0], [158, -12, 0]],
+      ax: [[0, 0], [18, 0], [32, -66], [49, -66], [65, 66], [71, 96], [76, 94], [84, 74], [158, 74]], ay: [[0, 0], [65, 0], [70, 26], [74, 27], [84, 0]],
+      v: [STAND, [8, 40, 4, 0, 4], [20, 152, 4, 0, 4], [30, 154, 4, 0.06, 4], [42, 152, 4, -0.05, 4], [54, 154, 4, 0.04, 4], [70, 154, 4, 0, 4], [71.5, 158, 8, 0.1, 4], [72, 92, 500, 0, 4], [84, 76, 500, 0, 4]], vw: [9, 20],
+      tag: [[8, 'reel', 2], [20, 'dizzy', 6], [52, 'look', 5], [60, 'lean', 6], [70, 'gut', 2]], quake: [50, 70], cut: [[71.5, 'none']],
+      hits: [[9, 0, 'tap', 0, 80], [71, 0, 'bonk', 1, 72]], end: [114, 0, 0, 'soft', 8],
       draw(c, s, over) {
-        const t = s.t;
-        if (!over) return;
-        for (const [t0, d] of [[12, -1], [28, 1]]) for (let i = 0; i < 5; i++) if (t >= t0) { const q = tossed(46 + d * 6, -44, d * (1.2 + i * 0.7), -5 + i * 0.9, t - t0); at(c, q[0] + (i * 7) % 4, q[1], q[2] * (0.3 + i * 0.13) + i, () => shape(c, [[-5, -2], [4, -3], [5, 2], [-4, 2]], '#e0b878', 1)); }
-        if (t >= 52 && t < 80) {
-          const k = part01(t, 52, 57), h = s.a('hd');
-          for (let i = 0; i < 3; i++) { c.strokeStyle = `rgba(31,26,23,${(0.75 - ((t * 0.08 + i / 3) % 1) * 0.75).toFixed(3)})`; c.lineWidth = 3; c.beginPath(); c.arc(h.x + 10, h.y - 4, 18 + ((t * 0.08 + i / 3) % 1) * 46, -1.1, 0.2); c.stroke(); }
-          sceneText(c, s, 'TIMBER!', 36, -178, 46 * (0.6 + 0.4 * k), '#b3261e', (80 - t) / 6);
+        const t = s.t, n = t - 71.5, tx = (clamp(s.wx(300), 310, 650) - s.org) * s.dir, ty = -328;
+        if (!over) {
+          if (n < 0 || n > 60) return;
+          /* a trail that thins out with the distance, and the star at the end of it */
+          const fade = 1 - part01(n, 34, 54), m = Math.min(n, 36);
+          for (let i = 1; i < m; i += 1.1) { const q = bzFlight(i, tx, ty), old = part01(m - i, 0, 24); const r = 2.2 + 15 * q[2] * (0.6 + old * 0.6); for (const [col, g, a] of [['96,104,124', 1.6, 0.3], ['255,255,255', 0, 0.85]]) { c.fillStyle = `rgba(${col},${(a * fade * (1 - old * 0.7)).toFixed(3)})`; c.beginPath(); c.arc(q[0], q[1], r + g, 0, TAU); c.fill(); } }
+          if (n < 36 && n > 5) { const q = bzFlight(n, tx, ty); drawPiece(c, s, 'all', q[0], q[1] + 60 * q[2] * Math.cos(n * 0.75), n * 0.75, { pose: 'flail', k: q[2] }); }
+          if (n >= 34) { const k = (n - 34) / 9; if (k < 1) { drawGlint(c, tx, ty, 46 * Math.sin(Math.PI * k)); at(c, tx, ty, Math.PI / 8, () => drawGlint(c, 0, 0, 24 * Math.sin(Math.PI * k))); } }
+          return;
         }
+        if (n >= 0 && n <= 5) { /* the first moment, in front of everything, with lines of speed */
+          const q = bzFlight(n, tx, ty); c.save();
+          for (let i = 0; i < 6; i++) strokeLine(c, 150 + i * 4, -104 + i * 13, mix(150, q[0], 0.85), mix(-104 + i * 13, q[1] - 24 + i * 9, 0.85), i % 2 ? INK : '#fff', 3);
+          drawPiece(c, s, 'all', q[0] + 34 * Math.sin(n * 0.1), q[1] + 60 * Math.cos(n * 0.15), 0.1 + n * 0.15, { pose: n < 2.5 ? 'sack' : 'flail', k: 1 }); c.restore();
+          if (n < 3) { c.save(); c.globalAlpha = 1 - n / 3; drawGlint(c, 152, -72, 56); c.restore(); }
+        }
+        if (inSpan([36, 48], t)) for (const q of [0, 1, 2]) { const h = s.a('hd'), k = ((t - 36) * 0.16 + q / 3) % 1; blob(c, h.x + 15 + k * 18, h.y + 6 + q, 2 + k * 5, 2 + k * 4, `rgba(255,255,255,${(0.8 * (1 - k)).toFixed(3)})`, 0); }
+        /* one boot comes home */
+        if (t >= 138) { const k = part01(t, 138, 148), x = 112, hop = t > 148 ? Math.abs(Math.sin((t - 148) * 0.6)) * 12 * Math.max(0, 1 - (t - 148) / 7) : 0; blob(c, x, 2, 4 + 10 * k, 1 + 2 * k, 'rgba(40,28,16,0.25)', 0); at(c, x, mix(-470, -2, k * k) - hop, t < 148 ? t * 0.7 : 0, () => { shape(c, [[-6, -19], [4, -20], [4, -9], [13, -5], [14, 0], [-6, 0]], '#7a4a26', 2); strokeLine(c, -5, -15, 4, -16, '#e9c66a', 2.4); strokeLine(c, -6, 0.6, 14, 0.6, INK, 2.4); }); }
       },
-      cue: [[12, () => knock(520)], [28, () => knock(440)], [53, () => { Sound.tone(196, 220, 0.3, 'sawtooth', 0.2); Sound.tone(262, 165, 0.8, 'sawtooth', 0.16); Sound.roar(); }], [82, () => Sound.tone(260, 90, 0.35, 'sawtooth', 0.12)], [90, s => { fx.shake = 26; for (let i = 0; i < 5; i++) sand(s, 50 + i * 24, 6); }]] },
+      cue: [[38, s => { sand(s, -70, 6); Sound.noise(0.16, 500, 900, 0.8, 0.3); }], [44, s => { sand(s, -70, 6); Sound.noise(0.16, 500, 900, 0.8, 0.3); }], [49, () => Sound.roar()], ...[52, 56, 60, 64].map((t, i) => [t, s => { sand(s, -50 + i * 36, 4); Sound.tone(110, 55, 0.1, 'sine', 0.4); }]), [66, whoosh],
+        [71, () => { fx.shake = 26; Sound.tone(120, 40, 0.35, 'sine', 0.6); Sound.noise(0.25, 500, 120, 0.7, 0.7); }], [73, () => Sound.tone(1250, 260, 1.5, 'sine', 0.2)], [84, s => { fx.shake = 14; sand(s, 50, 12); sand(s, 90, 10); Sound.noise(0.16, 260, 90, 0.7, 0.6); }], [106, () => { Sound.tone(1300, 1380, 0.5, 'sine', 0.18); Sound.tone(990, 1040, 0.6, 'triangle', 0.08); Crowd.cheer(1); }],
+        [128, () => Sound.noise(0.06, 1400, 800, 1, 0.2)], [132, () => Sound.noise(0.06, 1400, 800, 1, 0.2)], [138, () => Sound.tone(900, 300, 0.4, 'sine', 0.1)], [148, s => { knock(220); sand(s, 112, 6); }]] },
   ],
 
   drunkfei: [
-    /* an arm round the shoulders, the bill, a disagreement */
-    { name: 'The Bill', len: 124, ext: 170,
-      m: [[8, 14, 20, 0], [28, 6, 24, 0], [35, 13, -38, 0], [40, 12, -33, 0], [45, 13, -38, 0], [50, 12, -33, 0], [55, 13, -38, 0], [66, 13, -36, 0], [72, 4, 10, 0], [80, -18, 6, 0], [84, 43, -12, 0], [89, 41, -10, 0], [96, 14, 4, 0], [101, 18, -8, 0], [108, 14, 10, 0]],
-      o: [[8, 38, -6, 0], [16, 41, -2, 0], [66, 41, -2, 0], [74, 24, -6, 0], [80, 26, -6, 0], [84, -10, 10, 0], [96, -4, 20, 0]],
-      lean: [[10, 0.04], [20, 0.14], [34, 0.06], [50, 0.14], [66, 0.06], [80, -0.28], [84, 0.5], [90, 0.42], [98, -0.04], [112, 0.04]], ht: [[0, 0], [30, 0], [36, -0.1], [64, -0.1], [72, 0.2], [80, 0], [124, 0]],
-      ax: [[0, 0], [74, 0], [80, -12], [84, 16], [124, 16]],
-      v: [STAND, [10, 42, 4, 0, 4], [20, 42, 4, -0.04, 4], [34, 42, 4, 0.04, 4], [50, 42, 4, -0.04, 4], [68, 42, 4, 0, 4], [80, 46, 4, 0, 4], [84, 54, 60, 0.15, 60]], vf: [[10, -1], [70, 1]],
-      tag: [[4, 'stand'], [56, 'shrug', 7], [76, 'look', 4]], shake: [56, 70],
-      hits: [], end: [84, 10, -2, 'bonk', 98],
+    /* somebody in the stands lends him a chair. It goes over their head, they see stars, and he takes them over backwards */
+    { name: 'Tavern Rules', len: 158, ext: 120, bk: -108, stay: 1, turn: [[11, -1], [33, 1]], walk: [[78, 86]], laid: [104, -3],
+      m: [[5, 34, 2, 0], [10, 14, 14, 0], [18, 26, 32, 0], [22, 26, 34, 0], [29, 14, -34, 0], [33, 2, -42, 0], [38, -4, -40, 0], [46, -20, -34, 0], [50, -22, -33, 0], [53, 38, -14, 0], [57, 36, -8, 0], [63, 22, -8, 0], [71, 22, -8, 0], [75, -24, 10, 0], [79, 10, 14, 0], [86, 26, 14, 0], [112, -10, -18, 0], [124, 10, 22, 0], [134, 8, 28, 0], [140, 30, -14, 0], [148, 32, -10, 0]],
+      o: [[5, 38, -4, 0], [10, 10, 10, 0], [18, 30, 30, 0], [22, 30, 32, 0], [29, 20, -30, 0], [33, 8, -42, 0], [38, 4, -42, 0], [46, -14, -38, 0], [50, -15, -38, 0], [53, 40, -8, 0], [57, 36, 0, 0], [63, -6, 24, 0], [75, 16, 12, 0], [79, 20, 8, 0], [86, 28, 10, 0], [112, -14, -14, 0], [124, -10, 22, 0], [134, -8, 26, 0], [140, -30, -10, 0], [148, -30, -6, 0]],
+      gm: [[84, 107, 'mid']], go: [[84, 107, 'mid']],
+      lean: [[5, 0.24], [10, 0], [18, 0.4], [22, 0.44], [30, -0.06], [38, -0.1], [46, -0.34], [50, -0.4], [53, 0.52], [58, 0.42], [64, 0], [72, 0.04], [78, 0.2], [86, 0.3], [91, 0.22], [96, -0.5], [100, -1.35], [103, -2.12], [112, -2.12], [118, -1.3], [125, 0.35], [132, 0.02], [140, 0.5], [146, 0.5], [152, -0.06]],
+      ht: [[0, 0], [60, 0], [65, 0.3], [71, 0.3], [75, 0], [96, 0], [103, -0.35], [112, -0.35], [120, 0], [158, 0]],
+      cr: [[0, 0], [10, 0], [18, 12], [22, 16], [30, 0], [46, 10], [50, 14], [53, 8], [62, 0], [84, 8], [91, 26], [96, 4], [100, 2], [103, 8], [112, 10], [119, 34], [128, 4], [134, 0]],
+      ff: [[0, 14, 0], [50, 14, 0], [53, 26, 0], [62, 22, 0], [74, 14, 0], [87, 18, 0], [96, 18, 0], [103, 20, 0], [112, 20, 0], [120, 20, 0], [132, 14, 0], [158, 14, 0]], fb: [[0, -14, 0], [87, -10, 0], [96, -6, 0], [103, 2, 0], [112, 2, 0], [120, -10, 0], [132, -14, 0], [158, -14, 0]],
+      ax: [[0, 0], [78, 0], [86, 26], [158, 26]],
+      v: [STAND, [6, 42, 4, 0, 4], [14, 58, 4, 0, 4], [52, 58, 4, 0, 4], [54, 60, 2, 0.05, 4], [58, 62, 4, 0.12, 4], [65, 60, 4, -0.12, 4], [72, 62, 4, 0.14, 4], [79, 60, 4, -0.1, 4], [86, 52, 4, 0, 4], [91, 48, 60, 0.02, 62], [96, 30, 100, -0.55, 62], [100, -6, 94, -1.75, 62], [103, -34, 55, -2.85, 62], [108, -34, 54, -2.95, 62]],
+      tag: [[5, 'reel', 4], [16, 'stand', 6], [28, 'look', 5], [40, 'lean', 8], [52, 'squash', 2], [57, 'dizzy', 5], [86, 'sack', 5], [90, 'gut', 4], [95, 'flail', 5], [103, 'stiff', 2]], quake: [36, 51],
+      hits: [[6, 0, 'tap', 0, 84], [53, 0, 'bonk', 1, 116], [103, 0, 'dust', 1, 6]], end: [108, -2.4, -1, 'dust', 8],
       draw(c, s, over) {
-        const t = s.t;
-        if (!over) return;
-        if (t >= 32 && t < 70) {
-          /* fingers, and what they stand for */
-          const h = s.a('mh'), n = t < 42 ? 1 : t < 52 ? 2 : 3;
-          for (let i = 0; i < n; i++) for (const [col, w] of [[PAPER_LIGHT, 5], [INK, 2.8]]) strokeLine(c, h.x + 2, h.y - 4, h.x - 5 + i * 7, h.y - 21, col, w);
-          const bx = 70, by = -166, a = Math.min(1, (t - 31) / 4, (70 - t) / 4);
-          c.save(); c.globalAlpha *= a; c.fillStyle = PAPER_LIGHT; c.strokeStyle = INK; c.lineWidth = 2;
-          c.beginPath(); c.roundRect(bx - 45, by - 21, 90, 42, 8); c.fill(); c.stroke();
-          shape(c, [[bx - 34, by + 20], [bx - 20, by + 20], [bx - 42, by + 34]], PAPER_LIGHT, 2); c.fillStyle = PAPER_LIGHT; c.fillRect(bx - 34, by + 16, 14, 5);
-          for (let i = 0; i < n; i++) drawJar(c, { x: bx - 27 + i * 27, y: by + 2 }, 1.05);
-          c.restore();
+        const t = s.t, m = s.a('mh'), o = s.a('oh'), x = (m.x + o.x) / 2, y = (m.y + o.y) / 2;
+        if (!over) {
+          if (t >= 4 && t < 20) { /* out of the stands, one bounce, on its feet */
+            const k = part01(t, 4, 13), b = t > 13 ? Math.sin(part01(t, 13, 18) * Math.PI) * 9 : 0;
+            blob(c, -40, 3, 10 + 12 * k, 2 + 2 * k, 'rgba(40,28,16,0.25)', 0); at(c, mix(-190, -46, k), mix(-330, -53, k * k) - b, mix(-5.2, 0, k), () => revChair(c));
+          }
+          if (t >= 103) { /* a dent in the arena */ const k = part01(t, 103, 106); blob(c, -36, 3, 36 * k, 6 * k, 'rgba(92,64,38,0.4)', 0); blob(c, -36, 4, 22 * k, 3.4 * k, 'rgba(60,40,24,0.5)', 0); for (let i = 0; i < 7; i++) { const a = i * 0.9 + 0.2; strokeLine(c, -36 + Math.cos(a) * 20, 3 + Math.sin(a) * 3, -36 + Math.cos(a) * (36 + i % 3 * 12) * k, 3 + Math.sin(a) * (6 + i % 3 * 2) * k, 'rgba(60,40,24,0.75)', 2); } }
+          return;
         }
-        if (t >= 96) {
-          /* his change */
-          const from = s.mark('coin', () => s.a('mh')), to = s.v('hip'), k = part01(t, 98, 112), x = mix(from.x, to.x, k), y = k >= 1 ? Math.min(to.y - 6, -5) : mix(from.y - 4, to.y - 6, k) - Math.sin(k * Math.PI) * 74;
-          blob(c, x, y, k >= 1 ? 7 : Math.max(1.4, 7 * Math.abs(Math.cos(t * 0.9))), k >= 1 ? 3.4 : 7, '#e8c15a', 1.6);
+        if (t >= 20 && t < 53) {
+          const PI = Math.PI, a = sampleKeys([[20, 0], [24, 0], [33, -PI], [38, -PI - 0.1], [46, -PI - 0.65], [50, -PI - 0.75], [53, -PI + 1.3]], t)[0];
+          at(c, x, t < 24 ? Math.min(y, -53) : y, a, () => revChair(c));
+          if (t >= 50) for (let i = 0; i < 3; i++) { c.strokeStyle = `rgba(255,255,255,${0.8 - i * 0.2})`; c.lineWidth = 7 - i * 2; c.beginPath(); c.arc(0, -92, 78 + i * 9, -2.2, mix(-2.2, -0.35, part01(t, 50, 53))); c.stroke(); }
         }
+        revBits(c, (t - 53) * 1.5, 60, -122);
+        if (t >= 53 && t < 60) hlCrack(c, 60, -118, t - 53);
+        if (t >= 53 && t < 98) { /* he still has one leg of it. Then he does not */
+          const draw = () => { shape(c, [[-2.4, 8], [2.4, 8], [2.4, -14], [0.4, -19], [-0.4, -14], [-2.4, -17]], REV_BLUE, 1.7); };
+          if (t < 75) at(c, m.x, m.y, sampleKeys([[53, 1.3], [58, 1.2], [64, 0.1], [71, 0.1], [75, -1.6]], t)[0], draw);
+        }
+        if (t >= 75) { const q = tossed(-24, -86, -4, -5, (t - 75) * 1.5, 3); at(c, q[0], q[1], q[1] > -3.1 ? 1.57 : -q[2] * 0.5 - 1.6, () => shape(c, [[-2.4, 8], [2.4, 8], [2.4, -14], [0.4, -19], [-0.4, -14], [-2.4, -17]], REV_BLUE, 1.7)); }
+        const h = s.v('hd');
+        revStars(c, h.x, h.y - 17, t, Math.min((t - 55) / 3, (93 - t) / 4));
+        if (t >= 66 && t < 75) sceneText(c, s, '?', m.x + 6, m.y - 40, 26, INK, (75 - t) / 3);
+        if (t >= 95 && t < 103) for (let i = 0; i < 3; i++) { c.strokeStyle = `rgba(255,255,255,${0.7 - i * 0.2})`; c.lineWidth = 6 - i * 1.5; c.beginPath(); c.arc(20, -56, 96 + i * 8, mix(-0.9, -2.2, part01(t, 97, 103)), mix(-0.92, -3.3, part01(t, 95, 102)), true); c.stroke(); }
       },
-      cue: [...[33, 43, 53].map((t, i) => [t, () => Sound.tone(440 + i * 110, 440 + i * 110, 0.12, 'triangle', 0.16)]), [58, () => Sound.tone(220, 180, 0.16, 'square', 0.06)], [65, () => Sound.tone(200, 160, 0.16, 'square', 0.06)], [98, () => Sound.tone(1900, 2400, 0.35, 'sine', 0.16)], [112, () => Sound.tone(2500, 2300, 0.25, 'triangle', 0.18)]] },
-    /* one last sip, the bottle over their head, and then the sharp end. They take their time falling over */
-    { name: 'Last Call', len: 182, ext: 215, jug: [-1, -1],
-      m: [[8, 18, -10, 0], [13, 17, -11, 0], [24, 17, -13, 0], [34, -4, -38, 0], [41, -12, -36, 0], [44, 32, -27, 0], [49, 31, -22, 0], [56, 24, -8, 0], [66, 24, -8, 0], [74, -20, 16, 0], [78, 25, 24, 0], [88, 25, 24, 0], [98, 16, 4, 0], [102, 20, 12, 0], [106, 16, 4, 0], [110, 20, 12, 0], [120, 8, 26, 0], [160, 8, 26, 0], [168, 22, -32, 0], [176, 22, -32, 0]],
-      o: [[8, 12, 22, 0], [34, 30, 4, 0], [44, -10, 18, 0], [56, 6, 26, 0], [74, 34, 4, 0], [78, -14, 14, 0], [90, -6, 20, 0], [98, 20, 12, 0], [102, 16, 4, 0], [106, 20, 12, 0], [110, 16, 4, 0], [120, -4, 26, 0]],
-      lean: [[8, -0.12], [14, -0.3], [24, -0.34], [34, -0.12], [41, -0.26], [44, 0.36], [50, 0.28], [58, 0], [66, 0], [74, -0.24], [78, 0.42], [88, 0.38], [98, 0], [116, -0.05], [126, 0.08], [138, -0.08], [150, 0.06], [160, -0.06]], ht: [[0, 0], [10, -0.4], [24, -0.45], [32, 0], [52, 0.1], [58, 0.3], [66, 0.3], [72, 0], [130, 0], [146, 0.25], [156, 0], [182, 0]],
-      ff: [[0, 14, 0], [41, 14, 0], [44, 22, 0], [74, 18, 0], [78, 32, 0], [90, 32, 0], [100, 14, 0], [182, 14, 0]], fb: [[0, -14, 0], [182, -14, 0]],
-      v: [STAND, [10, 52, 4, 0, 4], [43, 52, 4, 0, 4], [46, 53, 4, 0.1, 4], [56, 53, 4, -0.06, 4], [66, 53, 4, 0.07, 4], [73, 60, 4, 0, 4], [77, 67, 4, 0, 4], [80, 69, 4, 0.02, 4], [90, 71, 4, -0.05, 4], [102, 80, 4, 0.1, 4], [112, 84, 4, -0.07, 4], [124, 86, 4, 0.08, 4], [134, 86, 4, -0.1, 4], [148, 87, 3, 0.45, 3], [162, 88, 2, 1.48, 2]], vw: [88, 106],
-      tag: [[4, 'stand'], [44, 'dizzy', 5], [78, 'clutch', 4], [110, 'kneel', 14], [144, 'flat', 18]],
-      hits: [[44, 0, 'bonk', 0, 116], [78, 0, 'stab', 1, 64]], end: [162, 0.5, 0, 'soft', 10],
+      cue: [[4, whoosh], [13, s => { knock(330); sand(s, -44, 5); }], [17, () => knock(420)], [22, () => Sound.grab()], [50, whoosh], [53, () => { fx.shake = 18; knock(260); knock(520); if (!Sound.play('wood')) Sound.noise(0.3, 1900, 300, 0.9, 0.8); Crowd.cheer(0.7); }], ...[60, 66, 72, 78].map((t, i) => [t, () => Sound.tone(i % 2 ? 880 : 1050, i % 2 ? 1050 : 880, 0.2, 'sine', 0.06)]), [75, whoosh], [86, () => Sound.grab()], [92, () => Sound.tone(90, 190, 0.4, 'sawtooth', 0.16)], [97, whoosh],
+        [103, s => { fx.shake = 30; sand(s, -40, 18); sand(s, -80, 12); sand(s, 0, 10); Sound.tone(80, 32, 0.45, 'sine', 0.7); Sound.noise(0.3, 240, 70, 0.7, 0.8); Crowd.cheer(0.9); }], [142, () => Crowd.cheer(0.4)]] },
+    /* drinks the whole bottle first, breaks it over their head, and then the sharp end. It pours again, but not wine */
+    { name: 'Last Call', len: 190, ext: 215, bk: -36, stay: 1, jug: [-1, -1],
+      m: [[6, 18, -8, 0], [11, 9, -18, 0], ...REV_GULPS.flatMap((t, i) => [[t, 9 - i * 0.8, -18, 0], [t + 2, 8.6 - i * 0.8, -20.5, 0]]), [53, 4, -18, 0], [57, 24, 0, 0], [64, 26, 2, 0], [70, 24, -4, 0], [77, -6, -38, 0], [83, -14, -36, 0], [86, 32, -27, 0], [91, 31, -22, 0], [95, 24, -8, 0], [101, 24, -8, 0], [106, -20, 16, 0], [110, 25, 24, 0], [118, 25, 24, 0], [125, 16, 4, 0], [128, 20, 12, 0], [131, 16, 4, 0], [134, 20, 12, 0], [142, 8, 26, 0], [168, 8, 26, 0], [176, 22, -32, 0], [185, 22, -32, 0]],
+      o: [[8, 12, 22, 0], [24, -10, 20, 0], [54, -10, 20, 0], [58, 8, -8, 0], [61, 17, -9, 0], [65, 8, -8, 0], [70, 12, 10, 0], [78, 30, 4, 0], [86, -10, 18, 0], [95, 6, 26, 0], [106, 34, 4, 0], [110, -14, 14, 0], [118, -6, 20, 0], [125, 20, 12, 0], [128, 16, 4, 0], [131, 20, 12, 0], [134, 16, 4, 0], [142, -4, 26, 0]],
+      lean: [[7, -0.1], [12, -0.24], [30, -0.34], [46, -0.46], [53, -0.46], [57, 0.02], [66, 0.06], [77, -0.12], [83, -0.28], [86, 0.36], [91, 0.28], [96, 0], [101, 0], [106, -0.24], [110, 0.42], [118, 0.38], [125, 0], [138, -0.05], [146, 0.08], [156, -0.08], [166, 0.06], [176, -0.06]], ht: [[0, 0], [10, -0.4], [46, -0.55], [53, -0.5], [57, 0.05], [72, 0], [92, 0.1], [96, 0.3], [101, 0.3], [105, 0], [146, 0], [154, 0.25], [164, 0], [190, 0]],
+      ff: [[0, 14, 0], [83, 14, 0], [86, 22, 0], [106, 18, 0], [110, 32, 0], [119, 32, 0], [127, 14, 0], [190, 14, 0]], fb: [[0, -14, 0], [190, -14, 0]],
+      v: [STAND, [10, 54, 4, 0, 4], [85, 54, 4, 0, 4], [88, 54, 4, 0.1, 4], [95, 54, 4, -0.06, 4], [101, 54, 4, 0.07, 4], [105, 60, 4, 0, 4], [109, 67, 4, 0, 4], [112, 69, 4, 0.02, 4], [119, 71, 4, -0.05, 4], [127, 80, 4, 0.1, 4], [134, 84, 4, -0.07, 4], [142, 86, 4, 0.06, 4], [150, 86, 4, -0.08, 4], [158, 87, 3, 0.45, 3], [168, 88, 2, 1.48, 2]], vw: [117, 130],
+      tag: [[4, 'stand'], [22, 'look', 8], [40, 'shrug', 6], [50, 'stand', 6], [86, 'dizzy', 5], [110, 'clutch', 4], [132, 'kneel', 10], [154, 'flat', 14]],
+      hits: [[86, 0, 'bonk', 0, 116], [110, 0, 'stab', 1, 64]], end: [168, 0.5, 0, 'soft', 10],
       draw(c, s, over) {
         const t = s.t;
-        if (!over) { /* spilled wine soaks into the sand */ const k = part01(t, 50, 64); if (k > 0) blob(c, 62, 1, 26 * k, 4 * k, 'rgba(110,20,44,0.5)', 0); return; }
-        const m = s.a('mh'), a = sampleKeys([[0, 0], [8, 0.6], [13, 0.95], [24, 0.8], [34, -0.7], [41, -1], [44, 1.75], [49, 1.75], [56, 0.25], [66, 0.25], [74, 1.5], [78, 1.571]], t)[0];
-        if (t > 3 && t < 78) at(c, m.x, m.y, a, () => drawBottle(c, t >= 44));
-        else if (t >= 78) {
-          /* it stays where he put it, and goes down with them */
-          const h = s.v('hip'), n = s.v('sh'), L = Math.hypot(n.x - h.x, n.y - h.y) || 1, ux = (n.x - h.x) / L, uy = (n.y - h.y) / L;
-          at(c, mix(h.x, n.x, 0.4) + uy * 23, mix(h.y, n.y, 0.4) - ux * 23, Math.atan2(uy, ux) + Math.PI, () => drawBottle(c, true, true));
+        let P = null; /* the bottle in their stomach: where, its turn, and where its mouth is */
+        if (t >= 110) { const h = s.v('hip'), n = s.v('sh'), L = Math.hypot(n.x - h.x, n.y - h.y) || 1, ux = (n.x - h.x) / L, uy = (n.y - h.y) / L, a = Math.atan2(uy, ux) + Math.PI; P = { x: mix(h.x, n.x, 0.4) + uy * 23, y: mix(h.y, n.y, 0.4) - ux * 23, a }; P.mx = P.x - Math.sin(a) * 8; P.my = P.y + Math.cos(a) * 8; }
+        if (!over) {
+          const k = part01(t, 92, 106); if (k > 0) blob(c, 62, 1, 26 * k, 4 * k, 'rgba(110,20,44,0.5)', 0); /* spilled wine soaks into the sand */
+          const g = part01(t, 113, 172); if (g > 0) { pool(c, 44, Math.sqrt(g), 44); pool(c, 84, Math.sqrt(part01(t, 140, 186)), 40); pool(c, 132, Math.sqrt(part01(t, 168, 188)), 38); }
+          return;
         }
-        if (t >= 44) for (let i = 0; i < 12; i++) { /* glass, then wine */
-          const b = i * 0.55, q = tossed(54 + Math.cos(b) * 8, -120 + Math.sin(b) * 5, Math.cos(b) * 3.4 + 1, Math.sin(b) * 2 - 4, t - 44), z = 3 + i % 3 * 1.6;
+        const m = s.a('mh'), a = sampleKeys([[0, 0], [7, 0.4], [12, 0.8], [30, 0.6], [53, 0.4], [57, 0.35], [64, 0.2], [70, 0.2], [77, -0.7], [83, -1], [86, 1.75], [91, 1.75], [95, 0.25], [101, 0.25], [106, 1.5], [110, 1.571]], t)[0];
+        const gulp = REV_GULPS.reduce((q, g) => (t >= g && t < g + 5 ? (t - g) / 5 : q), -1);
+        if (t > 3 && t < 86) {
+          const left = sampleKeys([[0, 1], ...REV_GULPS.flatMap((g, i) => [[g, 1 - i * 0.125], [g + 4, 1 - (i + 1) * 0.125]])], t)[0];
+          at(c, m.x, m.y, a, () => revBottle(c, a, left, Math.max(0, gulp)));
+        } else if (t >= 86 && t < 110) at(c, m.x, m.y, a, () => drawBottle(c, true));
+        else if (P) {
+          const pw = sampleKeys([[110, 0], [112, 0.5], [115, 1], [134, 0.85], [150, 0.7], [158, 0.6], [168, 0.5], [180, 0.14], [186, 0]], t)[0] * (0.82 + 0.18 * Math.sin(t * 0.8));
+          at(c, P.x, P.y, P.a, () => { drawBottle(c, true, true); const e = 13 * part01(t, 172, 184); /* the glass empties at the end */ c.fillStyle = BLOOD; c.beginPath(); c.moveTo(-1.4, 7 - e * 1.1); c.lineTo(1.4, 7 - e * 1.1); c.lineTo(1.4, -8); c.lineTo(5.2, -15); c.lineTo(5.2, -20); c.lineTo(-5.2, -20); c.lineTo(-5.2, -15); c.lineTo(-1.4, -8); c.closePath(); if (t > 111) c.fill(); strokeLine(c, 5.4, -13, 6.4, -18, '#8fd6a0', 1.4); blob(c, 0, 7.4, 3.6, 1.6, BLOOD_DARK, 1.2); });
+          const up = Math.cos(P.a + Math.PI); /* 1 when they lie on their back and it stands on end */
+          if (t > 111) { if (up > 0.6) for (const d of [-1, 1]) revPour(c, P.mx + d, P.my, d * 0.45, pw * 0.9, t + d); else revPour(c, P.mx, P.my, Math.atan2(-Math.sin(P.a), -Math.cos(P.a)), pw, t); }
+          if (up > 0.6) for (const d of [-1, 1]) strokeLine(c, P.mx + d * 3.2, P.my + 1, P.mx + d * 4.4, P.my + 15, BLOOD, 2.4);
+        }
+        const hd = s.a('hd'), sh = s.a('sh');
+        if (gulp >= 0) { blob(c, mix(hd.x, sh.x, 0.5 + gulp * 0.5) + 3, mix(hd.y, sh.y, 0.5 + gulp * 0.5), 3.4, 3.2, '#8e1f3c', 1.2); if (t > 18) sceneText(c, s, 'glug', hd.x - 36 - (Math.floor(t / 6) % 2) * 14, hd.y - 18 - gulp * 14, 17, '#8e1f3c', (1 - gulp) * 2); }
+        for (let i = 0; i < 6; i++) { /* it runs down his chin */ const n = t - 20 - i * 6; if (n < 0 || t > 64 + i) continue; const q = tossed(hd.x + 9, hd.y + 10, 0.3, 0, n % 18, 0); if (q[1] < -1) blob(c, q[0], q[1], 1.8, 2.7, '#8e1f3c', 0); }
+        if (t > 20 && t < 61) strokeLine(c, hd.x + 9, hd.y + 4, hd.x + 8, hd.y + 11, '#8e1f3c', 2.2);
+        if (t >= 64 && t < 76) sceneText(c, s, 'AHHH', hd.x + 4, hd.y - 34, 22, '#8e1f3c', Math.min((t - 63) / 3, (76 - t) / 4));
+        if (t >= 86) for (let i = 0; i < 12; i++) { /* glass, then the last of the wine */
+          const b = i * 0.55, q = tossed(56 + Math.cos(b) * 8, -120 + Math.sin(b) * 5, Math.cos(b) * 3.4 + 1, Math.sin(b) * 2 - 4, t - 86), z = 3 + i % 3 * 1.6;
           at(c, q[0], q[1], q[2] * 0.4 * (i % 2 ? 1 : -1) + i, () => shape(c, [[-z, -z * 0.5], [z * 0.9, -z], [z * 0.5, z]], i % 4 ? '#3d9457' : '#f3e7c8', 1.1));
-          const w = tossed(54, -118, Math.cos(b) * 2.6 + 0.6, Math.sin(b) * 1.5 - 2.5, t - 44, 0);
-          if (w[1] < 0) blob(c, w[0], w[1], 2.6 + i % 3, 3.4 + i % 3, '#8e1f3c', 0);
+          const w = tossed(56, -118, Math.cos(b) * 2.6 + 0.6, Math.sin(b) * 1.5 - 2.5, t - 86, 0);
+          if (i % 2 && w[1] < 0) blob(c, w[0], w[1], 2.6 + i % 3, 3.4 + i % 3, '#8e1f3c', 0);
         }
-        if (t >= 124 && t < 142) sceneText(c, s, 'HIC!', -6, -150 - (t - 124) * 0.5, 24, '#8e1f3c', Math.min((t - 123) / 3, (142 - t) / 4));
+        if (t >= 144 && t < 160) sceneText(c, s, 'HIC!', -6, -150 - (t - 144) * 0.5, 24, '#8e1f3c', Math.min((t - 143) / 3, (160 - t) / 4));
       },
-      cue: [[6, () => Sound.tone(260, 620, 0.06, 'sine', 0.3)], ...[14, 18, 22].map(t => [t, () => Sound.tone(320, 190, 0.14, 'sine', 0.2)]), [42, whoosh], [44, () => { if (!Sound.play('shatter')) Sound.noise(0.35, 4200, 900, 0.8, 0.7); Sound.tone(1300, 900, 0.2, 'triangle', 0.14); }], [76, whoosh], [112, s => { knock(150); sand(s, 86, 6); }], [124, () => Sound.tone(420, 640, 0.09, 'sine', 0.2)], [161, s => { Sound.tone(90, 45, 0.25, 'sine', 0.5); sand(s, 118, 10); sand(s, 158, 10); }]] },
+      cue: [[6, () => Sound.tone(260, 620, 0.06, 'sine', 0.3)], ...REV_GULPS.map((t, i) => [t, () => { Sound.tone(300 + i * 22, 170 + i * 16, 0.14, 'sine', 0.24); Sound.tone(150, 240, 0.08, 'sine', 0.14); }]), [61, () => Sound.noise(0.16, 1500, 700, 0.9, 0.16)], [64, () => Sound.noise(0.5, 900, 400, 0.6, 0.2)], [84, whoosh], [86, () => { if (!Sound.play('shatter')) Sound.noise(0.35, 4200, 900, 0.8, 0.7); Sound.tone(1300, 900, 0.2, 'triangle', 0.14); }], [108, whoosh],
+        ...[113, 119, 125, 131, 138, 145, 153, 161].map((t, i) => [t, () => { Sound.tone(210 - i * 8, 130, 0.12, 'sine', 0.16); Sound.noise(0.28, 700, 420, 1.2, 0.2); }]), [134, s => { knock(150); sand(s, 86, 6); }], [144, () => Sound.tone(420, 640, 0.09, 'sine', 0.2)], [167, s => { Sound.tone(90, 45, 0.25, 'sine', 0.5); sand(s, 118, 10); sand(s, 158, 10); }]] },
   ],
 
   guanyu: [
-    /* lifts them upright like a log, staggers three steps and heaves. The stands give marks */
-    { name: 'Caber Toss', len: 130, ext: 290, back: [3, 124], walk: [[42, 70]],
-      m: [[8, 24, 26, 0], [16, 27, 42, 0], [22, 27, 42, 0], [36, 25, 31, 0], [68, 25, 31, 0], [72, 26, 40, 0], [77, 34, -26, 0], [84, 26, -34, 0], [96, 8, 24, 0], [102, 10, -20, 0], [116, 10, -20, 0]],
-      o: [[8, 22, 28, 0], [16, 24, 44, 0], [22, 24, 44, 0], [36, 22, 34, 0], [68, 22, 34, 0], [72, 22, 42, 0], [77, 30, -28, 0], [84, 20, -34, 0], [96, -10, 24, 0], [116, -12, 26, 0]],
-      lean: [[8, 0.2], [16, 0.34], [22, 0.3], [36, -0.2], [46, -0.04], [54, -0.26], [62, 0.02], [70, -0.12], [73, 0.16], [77, -0.3], [86, -0.2], [98, 0]], ht: [[0, 0], [30, -0.3], [72, -0.3], [96, 0], [102, -0.35], [120, -0.35], [130, 0]],
-      cr: [[0, 0], [8, 12], [16, 32], [22, 32], [36, 4], [68, 4], [73, 20], [77, -3], [88, 0]],
-      ax: [[0, 0], [40, 0], [48, 26], [52, 24], [60, 54], [64, 50], [71, 76], [130, 76]],
-      v: [STAND, [14, 30, 4, 0, 4], [22, 30, 5, 0, 4], [36, 28, 54, 0.02, 4], [46, 46, 54, -0.12, 4], [54, 54, 54, 0.14, 4], [62, 82, 54, -0.12, 4], [70, 104, 52, 0, 4], [73, 106, 36, 0, 4], [74, 106, 92, 0, 52], [77, 114, 136, 0.6, 52], [84, 152, 206, 3.6, 52], [90, 188, 124, 6.2, 52], [94, 214, 10, 7.854, 52]],
-      tag: [[6, 'stiff', 8]],
-      hits: [], end: [94, 2, -3, 'dust', 10],
+    /* three cracks and they are a set of bagpipes: the body is the bag, the limbs stick out of it and the head does the singing. He plays them up the sand until the air runs out */
+    { name: 'Pipe Tune', len: 188, ext: 180, bk: -40, gone: 1, stay: 1, back: [3, 182], walk: [[75, 124]], laid: [-70, -3],
+      m: [[7, 33, 0, 0], [11, 32, -4, 0], [14, 30, 20, 0], [20, 30, -8, 0], [24, 30, 26, 0], [29, 28, 18, 0], [33, 40, 4, 0], [37, 38, 10, 0], [44, 30, 18, 0], [50, 21, 19, 0], [56, 22, 17, 0], [66, 22, 16, 0], [69, 14, 24, 0], ...HL_TUNE.flatMap(([t]) => [[t - 1, 22, 17, 0], [t + 1.5, 13, 25, 0]]), [127, 23, 15, 0], [132, 18, 20, 0], [142, 10, 27, 0], [149, 12, 26, 0], [152, 24, 24, 0], [157, 10, 26, 0], [164, 10, 30, 0]],
+      o: [[7, 36, -4, 0], [11, 34, -8, 0], [14, 22, 30, 0], [20, 36, -12, 0], [24, 36, 22, 0], [29, 34, 22, 0], [33, 16, 26, 0], [37, 18, 24, 0], [44, 34, 22, 0], [50, 41, 18, 0], ...[60, 68, 76, 84, 92, 100, 108, 116, 124].flatMap((t, i) => [[t, 42 - i % 2 * 4, 18 - i % 2 * 2, 0]]), [142, 40, 24, 0], [151, 38, 24, 0], [156, -10, 24, 0], [164, -8, 14, 0], [182, -8, 14, 0]],
+      lean: [[7, 0.2], [11, 0.02], [14, 0.44], [20, -0.04], [24, 0.46], [29, 0.3], [33, -0.1], [38, 0], [50, -0.04], [53, 0.1], [57, -0.14], [61, 0.1], [66, -0.16], [69, 0.06], [76, -0.08], [124, -0.08], [129, -0.14], [142, 0.4], [149, 0.34], [156, 0], [162, 0.22], [168, 0.1], [180, 0.04]],
+      ht: [[0, 0], [52, 0.15], [57, -0.2], [61, 0.15], [66, -0.2], [72, -0.1], [124, -0.1], [142, 0.3], [152, 0.1], [160, 0.5], [176, 0.45], [188, 0]], cr: [[0, 0], [11, 0], [14, 14], [20, 0], [24, 18], [29, 12], [33, 2], [40, 0], [56, 0], [69, 5], [73, 0], [130, 0], [142, 12], [152, 2], [160, 0]],
+      ff: [[0, 14, 0], [66, 14, 0], [68, 16, -7], [70, 14, 0], [72, 16, -7], [74, 14, 0], [126, 14, 0], [165, 14, 0], [169, 20, -16], [172, 40, -8], [174, 34, -9], [180, 14, 0], [188, 14, 0]], fb: [[0, -14, 0], [188, -13, 0]],
+      ax: [[0, 0], [75, 0], [124, 57], [188, 57]],
+      v: [STAND, [10, 36, 62, 0, 60], [14, 38, 50, -0.1, 52], [20, 38, 58, 0.1, 52], [24, 38, 40, 0, 52], [33, 38, 60, 0, 52], [50, 12, 60, 0, 52], [75, 12, 60, 0, 52], [124, 69, 60, 0, 52], [150, 69, 60, 0, 52], [157, 116, 10, 0, 52]],
+      tag: [[0, 'grab'], [8, 'look', 3], [13, 'hlSnap', 2], [23, 'hlBall', 3]], quake: [4, 13], cut: [[24, 'none']],
+      hits: [[14, 0, 'tap', 0, 62], [24, 0, 'tap', 0, 56], [33, 0, 'tap', 0, 70]], end: [157, 0, 0, 'soft', 10],
       draw(c, s, over) {
-        const t = s.t;
-        if (over || t < 100) return;
-        /* marks from the front row */
-        [['IX', 150], ['X', 192], ['IX', 234]].forEach(([n, x], i) => {
-          const k = ease01(part01(t, 100 + i * 5, 106 + i * 5));
-          if (k <= 0) return;
-          c.save(); c.globalAlpha *= Math.min(1, k * 2); c.translate(x, -128 + 26 * (1 - k)); strokeLine(c, 0, 14, 0, 40, '#7a5a34', 3.4);
-          c.fillStyle = PAPER_LIGHT; c.strokeStyle = INK; c.lineWidth = 2; c.beginPath(); c.roundRect(-17, -16, 34, 32, 3); c.fill(); c.stroke(); c.restore();
-          if (k > 0.5) sceneText(c, s, n, x, -127 + 26 * (1 - k), 22, '#b3261e');
-        });
+        const t = s.t, sh = s.a('sh'), hd = s.a('hd');
+        if (over) { hlCrack(c, 34, -66, t - 14); hlCrack(c, 36, -58, t - 24); hlCrack(c, 38, -72, t - 33); for (const [t0, w] of [[14, 'CRACK'], [24, 'CRUNCH'], [33, 'POP']]) if (t >= t0 && t < t0 + 9) sceneText(c, s, w, 78, -140 + (t0 - 14), 26, '#b3261e', (t0 + 9 - t) / 4); }
+        if (t < 24) return;
+        if (t < 33) { if (over) { const q = part01(t, 24, 27), j = t > 28 ? Math.sin(t * 5) * 1.5 : 0; drawPiece(c, s, 'all', 26 + j, -20 - 14 * part01(t, 28, 33), 0, { f: 1, pose: 'hlBall', kx: mix(1.3, 1, q), ky: mix(0.5, 0.72, q) }); for (const [e, h] of [['me', 'mh'], ['oe', 'oh']]) { const d = s.a(h); limb(c, sh, s.a(e), d, INK, 4.6); blob(c, d.x, d.y, 3.4, 3.4, INK, 0); } } return; }
+        /* air: two big breaths, a squeeze for every note, and one long squeeze at the end */
+        const sq = HL_TUNE.reduce((m, [a]) => (t >= a ? 1 - part01(t, a + 1, a + 6) : m), 0), full = sampleKeys([[33, 0.1], [53, 0.1], [57, 0.5], [60, 0.46], [66, 1], [69, 0.7], [73, 1], [128, 1], [143, 0], [157, 0.05], [159, 0.3], [162, 0.05], [171, 0.05], [172.5, 0.22], [175, 0]], t)[0];
+        const play = t >= 68 && t < 126, k = full * (play ? 1 - 0.5 * sq : 1), tuck = ease01(part01(t, 40, 50)), sag = t < 128 ? 1 - ease01(part01(t, 33, 36)) : ease01(part01(t, 132, 150));
+        let x = mix(38, sh.x + 13, tuck), y = mix(-70 - Math.sin(part01(t, 38, 48) * Math.PI) * 12, sh.y + 23, tuck), a = mix(0, 0.08, tuck), lip = null;
+        if (t >= 151) { const q = part01(t, 151, 157), from = s.mark('drop', () => ({ x: sh.x + 13, y: sh.y + 23 })); x = mix(from.x, 116, q); y = mix(from.y, -8, q * q); a = mix(0.08, 0, q); }
+        const jig = play ? Math.sin(t * 1.1) * (0.4 + sq) : t > 171 && t < 178 ? Math.sin(t * 3) : t >= 33 && t < 37 ? Math.sin(t * 4) * 2 : 0, sing = play ? 0.25 + 0.75 * sq : t >= 128 && t < 146 ? 0.9 * (1 - part01(t, 132, 146)) + 0.1 : t > 171 && t < 176 ? 0.5 : 0.1;
+        if (t >= 48 && t < 150) { const px = hd.x + 11 - x, py = hd.y + 5 - y, ca = Math.cos(a), sa = Math.sin(a); lip = { x: px * ca + py * sa, y: py * ca - px * sa }; }
+        const ground = t >= 157, o = { a, k, sag, sing, jig, lip, lie: part01(t, 152, 157) };
+        if (!over) { if (ground) blob(c, x, 2, 46, 5, 'rgba(40,28,16,0.25)', 0); hlPipes(c, s, x, y, 0, o); return; }
+        hlPipes(c, s, x, y, 1, o);
+        if (t >= 48 && t < 150) { /* cheeks full of air */ const puff = t < 69 ? Math.max(part01(t, 51, 54) - part01(t, 55, 58), part01(t, 59, 62) - part01(t, 64, 68)) : t < 128 ? 1 - sq * 0.8 : 0; blob(c, hd.x + 6, hd.y + 4.5, 2.6 + 3.6 * puff, 2.2 + 3.2 * puff, '#e79a7c', 1.3); }
+        if (t < 151) { /* his near arm lies over the bag */ const u = s.a('me'), d = s.a('mh'); limb(c, sh, u, d, INK, 5.4); blob(c, d.x, d.y, 3.6, 3.6, INK, 0); const g = s.a('oh'); blob(c, g.x, g.y, 3.4, 3.4, INK, 0); }
+        HL_TUNE.forEach(([t0], i) => { const q = part01(t, t0, t0 + 26); if (q > 0 && q < 1) noteMark(c, s, 74 + (t0 - 76) * 1.16 + Math.sin(q * 7 + i) * 8 + q * (14 + i % 3 * 34), -64 - (i % 2) * 10 - q * 92, (1 - q) * 2.5); });
+        if (play) for (let i = 0; i < 2; i++) { const q = (t * 0.06 + i / 2) % 1; c.strokeStyle = `rgba(31,26,23,${(0.5 * (1 - q)).toFixed(3)})`; c.lineWidth = 2.4; c.beginPath(); c.arc(sh.x - 34, sh.y - 48, 8 + q * 26, -2.9, -1.3); c.stroke(); }
+        if (t >= 132 && t < 152) puffs(c, x + 66, y + 24, part01(t, 132, 152), 15, '255,255,255');
+        if (t >= 172 && t < 184) { noteMark(c, s, x + 46, -26 - (t - 172) * 2, (184 - t) / 6); sceneText(c, s, 'toot', x + 72, -34 - (t - 172), 17, INK, (184 - t) / 5); }
       },
-      cue: [[24, () => Sound.tone(90, 150, 0.4, 'sawtooth', 0.14)], [48, s => { Sound.tone(90, 50, 0.14, 'sine', 0.4); sand(s, 30, 4); }], [58, s => { Sound.tone(90, 50, 0.14, 'sine', 0.4); sand(s, 54, 4); }], [70, s => { Sound.tone(90, 50, 0.14, 'sine', 0.4); sand(s, 76, 4); }], [75, () => { whoosh(); Sound.tone(140, 260, 0.3, 'sawtooth', 0.16); }], [94, s => { fx.shake = 22; sand(s, 190, 8); sand(s, 240, 8); }], ...[102, 107, 112].map((t, i) => [t, () => Sound.tone(523 + i * 130, 523 + i * 130, 0.14, 'triangle', 0.16)])] },
-    /* tucks them under one arm and plays them */
-    { name: 'Pipe Tune', len: 128, ext: 100, bk: -70, back: [3, 122],
-      m: [[8, 32, 10, 0], [18, 26, 30, 0], [28, 21, 27, 0], [34, 21, 24, 0], [37, 18, 34, 0], [48, 21, 24, 0], [52, 18, 34, 0], [63, 21, 24, 0], [67, 18, 34, 0], [80, 20, 26, 0], [88, 18, 36, 0], [93, 22, 34, 0], [102, 6, 28, 0]],
-      o: [[8, 28, 18, 0], [20, 30, 22, 0], [28, 36, 18, 0], [86, 36, 18, 0], [94, 10, 26, 0], [102, 8, 12, 0], [118, 8, 12, 0]],
-      lean: [[8, 0.3], [18, 0.26], [28, -0.06], [37, 0.04], [46, -0.1], [52, 0.04], [61, -0.1], [67, 0.04], [78, -0.08], [90, 0.1], [98, 0], [106, 0.16], [118, 0.16]],
-      ht: [[0, 0], [28, -0.05], [84, 0], [96, 0.1], [104, 0.55], [118, 0.55], [128, 0]], cr: [[0, 0], [10, 14], [18, 16], [28, 0], [37, 4], [46, 0], [52, 4], [61, 0], [67, 4], [78, 0]],
-      v: [STAND, [8, 30, 60, -0.1, 52], [12, 20, 56, -0.5, 52], [26, -22, 66, -1.45, 52], [37, -22, 64, -1.42, 52], [46, -22, 67, -1.46, 52], [52, -22, 64, -1.42, 52], [61, -22, 67, -1.46, 52], [67, -22, 64, -1.42, 52], [80, -22, 66, -1.46, 52], [88, -22, 62, -1.5, 52], [94, -18, 8, -1.571, 52]], vf: [[9, -1]],
-      tag: [[6, 'gut', 3], [16, 'pipes', 8], [35, 'pipes2', 3], [42, 'pipes', 8], [50, 'pipes2', 3], [57, 'pipes', 8], [65, 'pipes2', 3], [74, 'pipes', 8], [82, 'limp', 10]],
-      hits: [], end: [94, 0.5, -1, 'soft', 10],
+      cue: [[14, () => hlSnapSound(300)], [24, () => { hlSnapSound(220); hlSnapSound(420); }], [33, () => { hlSnapSound(360); Sound.tone(200, 700, 0.12, 'sine', 0.25); Crowd.cheer(0.5); }], [53, () => Sound.noise(0.28, 500, 1300, 0.8, 0.25)], [61, () => Sound.noise(0.32, 500, 1500, 0.8, 0.3)],
+        [68, () => { Sound.tone(70, 117, 0.4, 'sawtooth', 0.14); Sound.tone(150, 440, 0.35, 'sawtooth', 0.1); }], ...[74, 90, 106].map(t => [t, () => { Sound.tone(110, 110, 1.1, 'sawtooth', 0.1); Sound.tone(220, 221, 1.1, 'sawtooth', 0.045); }]),
+        ...HL_TUNE.map(([t, f], i) => [t, () => { const d = i === 8 ? 0.5 : 0.28; Sound.tone(f * 1.06, f, d, 'sawtooth', 0.12); Sound.tone(f * 2, f * 2, d, 'square', 0.025); }]), [100, () => Crowd.cheer(0.5)],
+        [130, () => { Sound.tone(560, 50, 1.1, 'sawtooth', 0.13); Sound.tone(117, 36, 1.1, 'sawtooth', 0.11); }], [157, s => { Sound.noise(0.16, 300, 100, 0.7, 0.5); Sound.tone(260, 120, 0.14, 'sawtooth', 0.08); sand(s, 116, 10); }], [172, () => Sound.tone(520, 610, 0.13, 'sawtooth', 0.1)]] },
+    /* one slow wind-up, one swing. The body has a feel for what is missing, the head comes down by the hair into his fist, and then it hangs from his belt */
+    { name: 'Heads Up', len: 158, ext: 190, bk: -70, stay: 1, two: [9, 62], away: [49.3, 53], turn: [[102, -1], [114, 1]], laid: [122, -3],
+      m: [[5, 18, 6, -1.4], [8, 36, 4, -1.4], [12, 28, 8, -1.3], [20, 16, 6, -1.3], [30, 0, -6, -1.9], [40, -18, -10, -2.7], [47, -26, -5, -3.05], [49.3, -28, -4, -3.12], [53, 40, -3, 0.06], [57, 38, 4, 0.2], [61, 26, 14, 0.1], [68, 14, 16, -2.2], [150, 14, 16, -2.2]],
+      o: [[8, 34, 8, 0], [62, 16, 20, 0], [70, 14, 4, 0], [77, 31, -31, 0], [80, 33, -29, 0], [83, 36, -10, 0], [89, 33, -29, 0], [93, 36, -22, 0], [97, 33, -29, 0], [102, 3, -43, 0], [105, 33, -29, 0], [108, 36, -22, 0], [111, 33, -29, 0], [114, 3, -43, 0], [117, 33, -29, 0], [121, 36, -22, 0], [125, 33, -29, 0], [129, 33, -29, 0], [136, 15, 22, 0], [140, 9, 36, 0], [144, 10, 33, 0], [147, 10, 38, 0], [152, 4, 30, 0]],
+      lean: [[5, -0.06], [8, 0.3], [14, 0.1], [22, 0.02], [32, -0.16], [42, -0.32], [49.3, -0.4], [53, 0.42], [58, 0.36], [66, 0], [78, -0.06], [83, 0.1], [90, -0.06], [128, -0.06], [138, 0.12], [150, 0.04]],
+      ht: [[0, 0], [54, 0], [60, -0.4], [70, -0.45], [78, -0.2], [84, 0], [132, 0], [138, 0.35], [148, 0.35], [154, 0]], cr: [[0, 0], [14, 2], [30, 6], [49, 18], [53, 10], [58, 8], [66, 0], [80, 0], [83, 8], [89, 0], [140, 2], [158, 0]],
+      ff: [[0, 14, 0], [30, 14, 0], [36, 4, -6], [42, 2, 0], [49.5, 2, 0], [53, 34, 0], [62, 34, 0], [70, 14, 0], [158, 14, 0]], fb: [[0, -14, 0], [26, -14, 0], [32, -24, -5], [38, -30, 0], [62, -26, 0], [70, -14, 0], [158, -14, 0]],
+      v: [STAND, [8, 42, 4, 0, 4], [18, 92, 4, 0, 4], [52, 92, 4, 0, 4], [54, 93, 4, 0.07, 4], [58, 92, 4, -0.03, 4], [62, 92, 4, 0, 4], [104, 92, 4, 0, 4], [112, 93, 4, -0.06, 4], [120, 94, 3, 0.5, 3], [126, 96, 3, 1.48, 3]], vw: [8, 18],
+      tag: [[7, 'reel', 3], [19, 'dizzy', 5], [32, 'look', 6], [44, 'lean', 6], [52, 'stiff', 2], [66, 'hlFeel', 6], [73, 'hlFee2', 5], [79, 'hlFeel', 4], [85, 'hlFee2', 4], [92, 'shrug', 5], [104, 'knees', 7], [116, 'flat', 8]], quake: [34, 51], cut: [[52, 'body']],
+      hits: [[8, 0, 'tap', 0, 78], [52, 0, 'slash', 1, 98]], end: [126, 0.5, 0, 'soft', 10],
       draw(c, s, over) {
-        const t = s.t;
-        if (!over || t < 18) return;
-        const h = s.a('hd'), sh = s.v('sh'), on = t >= 26 && t < 92;
-        if (on) {
-          /* the blowpipe, and cheeks full of air until a squeeze lets it out */
-          const sq = [37, 52, 67].some(q => t >= q && t < q + 9) ? 0.35 : t > 80 ? 0.2 : 1, mx = h.x + 10, my = h.y + 5;
-          for (const [col, w] of [[INK, 5], ['#d9c49a', 2.8]]) strokeLine(c, mx + 1, my, sh.x - 4, sh.y - 5, col, w);
-          blob(c, h.x + 6.5, h.y + 4, 3 + 3.4 * sq, 2.6 + 3 * sq, '#e79a7c', 1.3);
+        const t = s.t, n = t - 52, sg = s.p.f * s.dir;
+        if (!over) { const k = part01(t, 56, 112); pool(c, 92, Math.sqrt(k) * 0.8, 30); const j = part01(t, 124, 150); if (j > 0) pool(c, s.v('sh').x + 8, Math.sqrt(j), 40); return; }
+        const m = s.a('mh');
+        if (inSpan([49.3, 53], t)) {
+          /* the blade comes round towards us, flat */
+          const q = part01(t, 49.3, 53), b = Math.PI * (1 - q * q), sx = Math.cos(b), y = m.y + Math.sin(b) * 10;
+          c.fillStyle = 'rgba(255,255,255,0.8)'; c.beginPath(); c.ellipse(m.x, m.y, 100, 24, 0, b, Math.PI); c.ellipse(m.x, m.y + 1, 84, 12, 0, Math.PI, b, true); c.closePath(); c.fill();
+          c.save(); c.translate(m.x, y); c.scale(Math.abs(sx) < 0.16 ? 0.16 : sx, 1); drawWeapon(c, 'claymore', 0, 0, 0.1 * Math.sin(b), 1, performance.now(), INK); c.restore();
         }
-        if (t < 90) {
-          /* his near arm goes over the top of them */
-          const a = s.a('sh'), b = s.a('me'), d = s.a('mh');
-          limb(c, a, b, d, INK, 5.2); blob(c, d.x, d.y, 3.4, 3.4, INK, 0);
+        if (inSpan([41, 49.3], t)) { const b = -3.05, r = 78; drawGlint(c, m.x + Math.cos(b) * r, m.y + Math.sin(b) * r, 22 * Math.sin(Math.PI * part01(t, 41, 49))); }
+        if (n >= 0 && n < 9) { const k = 1 - n / 9; c.globalAlpha = k; shape(c, [[10, -92], [100, -97], [224, -93], [100, -90]], '#fff', 0); c.globalAlpha = 1; }
+        if (n < 0) return;
+        /* the neck: one tall burst, then with the heartbeat */
+        const sh = s.v('sh'), a = s.va, nx = sh.x + Math.sin(a) * 4, ny = sh.y - Math.cos(a) * 4;
+        spurt(c, nx, ny, a, n, 1.5, 24); [[10, 1.2, 14], [20, 1, 12], [31, 0.85, 10], [42, 0.7, 9], [54, 0.5, 7], [74, 0.4, 6]].forEach(([d, pw, cnt]) => spurt(c, nx, ny, a + 0.15, n - d, pw, cnt));
+        /* up, round and round, and down into his hand */
+        const tuft = HL_TUFT[s.q.c] || 15;
+        if (t < 80) {
+          const q = n / 28, hx = mix(93, 33, q), hy = -108 - 4 * 196 * q * (1 - q) + 4 * q, w = -TAU * 4 * (1 - Math.pow(1 - q, 1.3));
+          for (let i = 1; i < 6; i++) { const u = Math.max(0, q - i * 0.035), r = 3.6 - i * 0.5; blob(c, mix(93, 31, u) + Math.sin(i * 5) * 5, -108 - 4 * 196 * u * (1 - u) + i * 2, r, r, BLOOD, 0); }
+          drawPiece(c, s, 'head', hx, hy, w, { f: -1, pose: 'stiff' });
+        } else if (t < 141) {
+          const o = s.a('oh'), sw = 0.75 * Math.exp(-(t - 80) * 0.09) * Math.cos((t - 80) * 0.55) + (t > 102 ? 0.6 * Math.exp(-(t - 102) * 0.16) * Math.sin((t - 102) * 0.6) : 0) + (t > 114 ? -0.6 * Math.exp(-(t - 114) * 0.16) * Math.sin((t - 114) * 0.6) : 0);
+          hlTrophy(c, s, o.x, o.y, sw, sg); blob(c, o.x, o.y, 4, 3.8, INK, 0);
+          for (let i = 0; i < 3; i++) { const k = ((t - 80) * 0.07 + i / 3) % 1; if (t < 128) blob(c, o.x - Math.sin(sw) * 26, mix(o.y + tuft + 12, 0, k * k), 1.8, 2.8, BLOOD, 0); }
+        } else {
+          /* a sporran */
+          const h = s.a('hip'), j = t < s.S.len ? Math.exp(-(t - 141) * 0.2) * Math.sin((t - 141) * 0.9) * 0.4 : 0;
+          strokeLine(c, h.x + sg * 2, h.y - 4, h.x + sg * 7, h.y, '#6b3f22', 2.6); hlTrophy(c, s, h.x + sg * 7, h.y - 2, j, sg, 0.86);
         }
-        [36, 41, 51, 56, 66, 71].forEach((t0, i) => { const k = part01(t, t0, t0 + 30); if (k > 0 && k < 1) noteMark(c, s, sh.x + 20 + (i % 3) * 18 + k * 26, -112 - (i % 2) * 14 - k * 62, (1 - k) * 2.5); });
-        if (t >= 80 && t < 94) puffs(c, sh.x + 24, sh.y + 8, part01(t, 80, 94), 13, '255,255,255');
+        if (t >= 80 && t < 86) for (let i = 0; i < 6; i++) { const o = s.a('oh'), k = (t - 80) / 6, b = -2.9 + i * 0.52; strokeLine(c, o.x + Math.cos(b) * (9 + k * 9), o.y + Math.sin(b) * (9 + k * 9), o.x + Math.cos(b) * (16 + k * 14), o.y + Math.sin(b) * (16 + k * 14), INK, 2.6); }
       },
-      cue: [[28, () => { Sound.tone(117, 117, 1.45, 'sawtooth', 0.1); Sound.tone(233, 233, 1.45, 'sawtooth', 0.05); }], ...[[36, 466], [51, 587], [66, 523]].map(([t, f]) => [t, () => { Sound.tone(f, f, 0.32, 'sawtooth', 0.12); Sound.tone(f * 2, f * 2, 0.3, 'square', 0.03); }]), [80, () => { Sound.tone(520, 60, 0.75, 'sawtooth', 0.13); Sound.tone(117, 40, 0.75, 'sawtooth', 0.1); }]] },
+      cue: [[22, () => Sound.tone(62, 120, 1.15, 'sawtooth', 0.07)], [42, () => Sound.tone(1200, 1390, 0.3, 'sine', 0.07)], [49, () => { whoosh(); Sound.noise(0.3, 300, 2400, 0.8, 0.5); }], [52, () => { fx.shake = 22; Sound.tone(150, 50, 0.25, 'sine', 0.5); }], [54, () => Sound.tone(420, 1150, 0.55, 'sine', 0.12)], [67, () => Sound.tone(1150, 420, 0.5, 'sine', 0.12)], [80, () => { Sound.grab(); Crowd.cheer(1); }], ...[66, 73, 79, 85].map(t => [t, () => Sound.tone(300, 260, 0.05, 'triangle', 0.16)]), [110, s => { knock(140); sand(s, 92, 5); }], [125, s => { Sound.tone(90, 45, 0.25, 'sine', 0.5); sand(s, 130, 10); sand(s, 170, 8); }], [141, () => { Sound.grab(); knock(300); }]] },
   ],
 
   lubu: [
@@ -5576,7 +5895,7 @@ const EXEC = {
 
   matador: [
     /* steps aside, shakes the cape, and lets a real bull past him. They are standing right behind it */
-    { name: 'Wrong Cape', len: 178, ext: 235, bk: -290, gone: 1, laid: [214, -3], cut: [[90, 'none']],
+    { name: 'Wrong Cape', stay: 1, len: 178, ext: 235, bk: -290, gone: 1, laid: [214, -3], cut: [[90, 'none']],
       m: [[6, 30, 2, 1.2], [12, 38, 4, 1.2], [20, -14, 18, 2.2], [78, -14, 18, 2.2], [88, -18, 12, 2.4], [104, -12, 20, 2.2], [140, -12, 20, 2.2], [148, -20, 10, 2.5], [162, -20, 10, 2.5], [172, -12, 18, 2.2]],
       o: [[6, 36, -2, 0], [11, 42, 2, 0], [20, 14, 20, 0.3], [27, 34, -10, -0.1], [46, 36, -6, 0], ...[50, 56, 62, 68].flatMap(t => [[t, 42, -12, -0.14], [t + 3, 33, 0, 0.14]]), [76, 40, -4, 0], [82, 40, -6, 0], [85, 30, -28, -0.7], [87, 2, -43, -1.5], [89, 24, -35, -1.0], [95, 38, -14, -0.2], [106, 26, 12, 0.3], [136, 24, 14, 0.3], [146, 32, -20, -0.5], [152, 12, 24, 0.5], [164, 12, 24, 0.5], [172, 24, 8, 0.1]],
       lean: [[6, 0.1], [12, 0.34], [20, 0], [30, -0.1], [72, -0.12], [82, -0.2], [88, -0.3], [96, -0.12], [110, -0.04], [138, -0.06], [146, -0.12], [153, 0.62], [163, 0.62], [172, 0]],
@@ -5618,7 +5937,7 @@ const EXEC = {
         ...[74, 76, 79, 81, 83, 85, 87, 89].map(t => [t, () => { Sound.tone(96, 40, 0.1, 'sine', 0.6); fx.shake = Math.max(fx.shake, 4); }]), [84, whoosh], [86, () => Crowd.cheer(0.7)],
         [91, s => { Sound.tone(130, 60, 0.5, 'sawtooth', 0.24); sand(s, 192, 14); }], [97, whoosh], [101, () => Sound.tone(210, 90, 0.6, 'sawtooth', 0.2)], ...[107, 110, 113, 115, 118, 120, 123, 125, 128, 130, 133, 136].map((t, i) => [t, () => { Sound.tone(96, 40, 0.1, 'sine', 0.6 - i * 0.04); fx.shake = Math.max(fx.shake, 5 - i * 0.3); }]), [146, whoosh], [153, () => Crowd.cheer(1)]] },
     /* holds the cape open like a door. They go in whole */
-    { name: 'The Door', len: 146, ext: 225, bk: -245, gone: 1, laid: [176, -3], cut: [[61, 'none']],
+    { name: 'The Door', stay: 1, len: 146, ext: 225, bk: -245, gone: 1, laid: [176, -3], cut: [[61, 'none']],
       m: [[6, 30, 2, 1.2], [12, 38, 4, 1.2], [20, -14, 18, 2.2], [28, 26, 16, 0.5], [40, 26, 16, 0.5], [47, -14, 20, 2.2], [72, -14, 20, 2.2], [84, -14, 18, 2.2], [92, 10, -14, -1.2], [104, 10, -14, -1.2], [116, -12, 20, 2.2]],
       o: [[6, 36, -2, 0], [11, 42, 2, 0], [20, 14, 20, 0.3], [27, 34, -22, -0.06], [76, 34, -22, -0.06], [83, 20, 8, 0.4], [104, 18, 12, 0.5], [120, 18, 12, 0.5], [124, 34, -18, -0.4], [128, 16, 18, 0.5]],
       lean: [[6, 0.1], [12, 0.34], [20, 0], [28, 0.2], [40, 0.2], [48, -0.12], [76, -0.12], [86, 0.02], [106, -0.06], [122, -0.1], [128, 0.06], [140, 0]],
@@ -5662,7 +5981,7 @@ const EXEC = {
 
   calavera: [
     /* lights a candle, snaps his fingers, and the whole family comes up to meet them. Grandmother has the last word */
-    { name: 'Meet the Family', len: 172, ext: 245, bk: -165, away: [6, 167.5], gone: 1, laid: [232, -3], cut: [[DEAD_END, 'none']], walk: [[26, 48]],
+    { name: 'Meet the Family', stay: 1, len: 172, ext: 245, bk: -165, away: [6, 167.5], gone: 1, laid: [232, -3], cut: [[DEAD_END, 'none']], walk: [[26, 48]],
       m: [[6, 34, 4, 0], [9, 42, 2, 0], [16, 20, 2, 0], [20, 22, -14, 0], [134, 20, -8, 0], [168, 20, -8, 0]],
       o: [[6, 36, -2, 0], [9, 42, 6, 0], [16, 24, -2, 0], [19, 30, -22, 0], [21, 34, -26, 0], [28, 8, 24, 0], ...[60, 72, 84, 96].flatMap(t => [[t, 10, 16, 0], [t + 6, 14, 10, 0]]), [112, 8, 26, 0], [144, 8, 26, 0], [152, 12, 12, 0], [160, 8, 26, 0]],
       lean: [[6, 0.14], [9, 0.36], [16, 0], [46, 0], [112, -0.02], [123, -0.02], [125, -0.16], [134, 0], [148, 0], [153, 0.4], [160, 0.4], [168, 0]], ht: [[0, 0], [50, 0], [60, 0.08], [72, -0.08], [84, 0.08], [96, -0.08], [108, 0], [123, 0], [125, -0.2], [134, 0], [172, 0]],
@@ -5699,7 +6018,7 @@ const EXEC = {
         [67, () => { for (const f of [196, 247, 330, 415]) Sound.tone(f, f * 0.8, 0.5, 'triangle', 0.14); Sound.noise(0.18, 1500, 400, 1, 0.5); }], [76, () => knock(500)], [101, () => knock(700)], ...[96, 101, 106, 111].map(t => [t, () => Sound.tone(150, 90, 0.07, 'triangle', 0.2)]),
         [114, whoosh], [DEAD_END, () => { for (const f of [311, 466, 740]) Sound.tone(f, f * 0.98, 0.9, 'triangle', 0.18); fx.shake = 20; Crowd.cheer(0.8); }], ...[133, 136, 139, 142].map(t => [t, () => Sound.noise(0.05, 2200, 1200, 1.2, 0.2)]), [144, () => Sound.tone(660, 620, 0.2, 'sine', 0.14)], [159, s => { Sound.noise(0.4, 420, 130, 0.8, 0.4); for (const x of [30, 90, 160]) petalBurst(s.wx(x), GROUND - 14, 7); }]] },
     /* knocks on the sand. Somebody is in. They take them down a piece at a time and leave a flower */
-    { name: 'Six Feet Under', len: 190, ext: 170, bk: -100, away: [6, 186], gone: 1, laid: [150, -3], cut: [[22, 'none']], walk: [[26, 40]],
+    { name: 'Six Feet Under', stay: 1, len: 190, ext: 170, bk: -100, away: [6, 186], gone: 1, laid: [150, -3], cut: [[22, 'none']], walk: [[26, 40]],
       m: [[6, 34, 4, 0], [9, 42, 2, 0], [13, 26, 34, 0], [15, 24, 28, 0], [16.5, 27, 35, 0], [18, 24, 28, 0], [19.5, 27, 35, 0], [26, 10, 24, 0], [104, 10, 24, 0], [108, 22, -14, 0], [111, 29, -14, 0], [114, 20, -14, 0], [117, 29, -14, 0], [121, 10, 22, 0], [168, 10, 22, 0], [174, 12, 10, 0], [184, 10, 22, 0]],
       o: [[6, 36, -2, 0], [9, 42, 6, 0], [14, 0, 30, 0], [26, 4, 28, 0], [170, 4, 28, 0], [176, 12, 12, 0], [184, 4, 26, 0]],
       lean: [[6, 0.14], [9, 0.36], [13, 1.05], [20, 1.05], [26, 0], [60, 0], [66, -0.16], [74, 0], [88, 0], [92, -0.18], [102, 0.04], [120, 0.04], [170, 0], [176, 0.42], [183, 0.42], [188, 0]], cr: [[0, 0], [9, 0], [13, 24], [20, 24], [26, 0], [190, 0]],
@@ -20929,6 +21248,7 @@ const TRAILER = [
   { k: 'fight', beats: 6, a: 'liubei', b: 'caocao', arena: 'kyoto', x: [325, 590], run: shotSmoke, from: (s, A) => A.mv === 's' && A.af >= moveOf(A).bomb.f - 8, cam: camSmoke, ease: 0.1 },
   { k: 'fight', beats: 3, a: 'guanyu', b: 'caocao', arena: 'glen', x: [430, 530], run: shotClaymore, from: (s, A) => A.mv === 'hs' && A.af >= 14, cam: camPair },
   { k: 'fight', a: 'liubei', b: 'zhangfei', arena: 'kyoto', x: [400, 456], run: shotExec, from: (s, A) => inScene(A, S => sceneCuts(S)[0] - 16), over: (s, A) => inScene(A, S => sceneCuts(S).pop() + 24), cam: camExec },
+  { k: 'fight', a: 'guanyu', b: 'matador', arena: 'glen', x: [400, 456], ex2: 1, run: shotExec, from: (s, A) => inScene(A, S => S.cut[0][0] - 22), over: (s, A) => inScene(A, S => S.cut[0][0] + 50), cam: camExec },
   { k: 'cover', beats: 6, arena: 'gate' },
 ];
 const COVER_HIT = Math.round(BEAT * 2); /* the logo lands on the third beat */
