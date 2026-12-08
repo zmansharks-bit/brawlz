@@ -22132,11 +22132,7 @@ const SAGA_ARENAS = ['dusk', 'gate', 'dusk', 'gate', 'market', 'night'];
 const SAGA_LEVELS = ['easy', 'easy', 'normal', 'normal', 'normal', 'hard'];
 const SAGA = {
   liubei: {
-    title: 'The Silent Oath',
-    intro: [
-      'Once in a generation, the Arena of Nations opens its gates. Every land sends one champion, and the last one standing carries home the Golden Laurel.',
-      'From the mountains of Japan comes the Shinobi, bound by an oath sworn at a master\'s grave: to win in the open, under the sun, where every eye can see.',
-    ],
+    title: 'The Silent Oath', /* opened and closed by the films in story/liubei.js */
     fights: [
       { foe: 'drunkfei', name: 'Wine and Shadows',
         pre: [['', 'The first draw of the games. The crowd is still finding its seats, and the Reveler of Greece is already on a second amphora.'],
@@ -22159,19 +22155,14 @@ const SAGA = {
           ['liubei', 'Then I will not be slow.']],
         post: [['liubei', 'Strength with no patience is only a falling tree.']] },
       { foe: 'zhaoyun', name: 'The Other Blade in the Dark', arena: 'market',
-        pre: [['', 'The semi-final. Across the sand waits the Medjay of Egypt, the one fighter here as fast as the Shinobi. Ten years ago, the Medjay\'s teacher broke the Shinobi\'s master on this very ground.'],
-          ['zhaoyun', 'Your master fought with honor. I was there, a child carrying the water. I have waited to see what was passed down.'],
-          ['liubei', 'Everything was passed down. Come and count it.']],
-        post: [['zhaoyun', 'The debt is paid, shadow. Go and finish what the old one started.']] },
+        pre: [['liubei', 'Ten years I was ashamed of him. Tell me whose child it was.'],
+          ['zhaoyun', 'After. First show me what he passed down.']],
+        post: [['zhaoyun', 'All of it was passed down. Win the last one, shadow. Then ask me again.']] },
       { foe: 'caocao', name: 'Under Every Eye',
         pre: [['', 'Torchlight. Fifty thousand voices. The Centurion of Rome has held the Laurel for three games running, and has never once been made to step back.'],
           ['caocao', 'They tell me you fight from hiding. There is nowhere to hide here.'],
           ['liubei', 'I did not come to hide. I came to be seen.']],
         post: [['caocao', '…Well fought. Rome salutes you.']] },
-    ],
-    end: [
-      'The Shinobi lifts the Golden Laurel in the open air, in front of every eye in the world.',
-      'At a mountain grave in Japan, a single leaf of gold is left on the stone. The oath is kept.',
     ],
   },
   guanyu: {
@@ -22338,11 +22329,7 @@ const SAGA = {
     ],
   },
   zhaoyun: {
-    title: 'Guardian of the Sands',
-    intro: [
-      'Once in a generation, the Arena of Nations opens its gates. Its trophy vault holds treasures from every land the Empire ever marched through.',
-      'One of them is the Eye of the Sun, taken from a tomb the Medjay is sworn to guard. The champion may claim one prize from the vault. The Medjay has come for that, and nothing else.',
-    ],
+    title: 'Guardian of the Sands', /* opened and closed by the films in story/zhaoyun.js */
     fights: [
       { foe: 'guanyu', name: 'The Giant from the Cold',
         pre: [['', 'The first bout. The Highlander of Scotland is the largest person the Medjay has ever seen, holding the largest sword.'],
@@ -22365,19 +22352,14 @@ const SAGA = {
           ['zhaoyun', 'It is not a trophy. But yes.']],
         post: [['enforcer', 'Go get it back, bud. You don\'t keep another team\'s cup. That\'s just wrong.']] },
       { foe: 'liubei', name: 'Two Winds', arena: 'market',
-        pre: [['', 'The semi-final. Ten years ago, the Medjay\'s teacher beat the Shinobi\'s master on this sand. The Shinobi has carried that loss across the world.'],
-          ['liubei', 'My master lost here to yours. I am not here for the Laurel. I am here for you.'],
-          ['zhaoyun', 'Then we both guard something for the dead. Let them watch.']],
-        post: [['liubei', '…My master lost to a worthy school. That, I can carry home.']] },
+        pre: [['zhaoyun', 'He put his swords down for me. I have never put mine down.'],
+          ['liubei', 'Good. He would want to see what he saved.']],
+        post: [['liubei', '…He chose well. That, I can carry home.']] },
       { foe: 'caocao', name: 'The Hand of the Empire',
         pre: [['', 'The final. It was the Centurion\'s own legion that carried the Eye of the Sun out of Egypt.'],
           ['caocao', 'I remember that tomb. A fine campaign. You were not there to stop us.'],
           ['zhaoyun', 'I was a child. I am not a child now.']],
-        post: [['caocao', '…Open the vault. Give the guardian what was taken.']] },
-    ],
-    end: [
-      'The Medjay asks for no gold, no crown and no laurel. Only one small amulet, wrapped in linen.',
-      'In a tomb beneath the western cliffs, the Eye of the Sun is set back in its place and the door is sealed again. The watch goes on.',
+        post: [['caocao', '…Open the vault.']] },
     ],
   },
   lubu: {
