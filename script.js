@@ -159,7 +159,7 @@ const CHARACTERS = [
   },
   {
     id: 'zhangfei', name: 'Berserker', weapon: 'haxe', weaponName: 'Twin Hand Axes',
-    desc: 'The less health he has, the faster he swings · throws an axe and has to pick it up · stronger grabs',
+    desc: 'The less health he has, the faster he swings · throws an axe and has to pick it up · breaks blocks',
     hp: 1.08, speed: 1.12, jump: 1.05, body: '#b9ab8e', accent: '#8fb8d8', fx: '#5aa0d8',
     stats: { HP: 4, Speed: 4, Power: 3, 'Atk Spd': 3, Reach: 2 },
     idle: { main: [24, 18, -0.7], off: [-15, 20, -2.2], lean: 0.04 },
@@ -9998,7 +9998,7 @@ function clayHold(C, me, inp, pick) {
   inp.u = true;
   if (me.af >= (C.cly || 24)) {
     const w = pick();
-    if (w === 'a') inp.ac++; else if (w === 'g') inp.gc++; else if (w === 'x') inp.b = true; else if (w) inp.u = false;
+    if (w === 'a' || w === 'g') inp.ac++; else if (w === 'x') inp.b = true; else if (w) inp.u = false;
     if (w) C.cly = 0;
   }
   return true;
@@ -10929,7 +10929,7 @@ function drawKeyText(c, text, x, y, maxW) {
 
 function drawTutorial(c) {
   const T = game.tut, N = tutSteps().length, S = tutSteps()[Math.min(T.i, N - 1)];
-  const K = FINE_POINTER ? { A: 'A', S: 'S', D: 'D', F: 'W' } : { A: 'LIGHT', S: 'HEAVY', D: 'GRAB', F: 'SPECIAL' };
+  const K = FINE_POINTER ? { A: 'A', S: 'S', D: 'D', F: 'W' } : { A: 'LIGHT', S: 'HEAVY', D: 'DASH', F: 'SPECIAL' };
   const done = T.fin || game.phase === PHASE.KO;
   if (fx.exec > 0) T.exd = 1; /* they got the execution, so there is nothing left to say */
   if (game.phase === PHASE.KO && game.pt < 80) return; /* the K.O. banner has the screen */
@@ -21338,7 +21338,7 @@ function drawControlsHint(c) {
   const lines = [
     '← → move · ↑ jump · ↓ crouch · hold away from your opponent to block',
     'Z Light combo · X Heavy (overhead) · ↓+Z low poke · ↓+X sweep · C Dash · V Special',
-    'B Grab (beats blocking) · stand to block overheads, crouch to block lows',
+    'B Dash · stand to block overheads, crouch to block lows',
   ];
   c.save();
   c.font = `700 14px ${SANS}`; c.textAlign = 'center'; c.textBaseline = 'middle';
@@ -21777,8 +21777,8 @@ function clayTell(c, p) {
   if (help && !mine) { c.font = `800 16px ${HEAD}`; c.lineWidth = 5; c.strokeText('HIT HIM', 0, 23); c.fillText('HIT HIM', 0, 23); }
   if (help && mine) {
     c.font = `800 15px ${HEAD}`;
-    const K = FINE_POINTER ? ['A', 'D', 'S'] : ['LIGHT', 'GRAB', 'HEAVY'], row = [[K[0], 'KICK'], [K[1], 'THROW'], [K[2], 'LET GO: RED']];
-    const wide = row.map(([k, t]) => capWidth(c, k) + 6 + c.measureText(t).width), w = wide[0] + wide[1] + wide[2] + 44;
+    const K = FINE_POINTER ? ['A', 'S'] : ['LIGHT', 'HEAVY'], row = [[K[0], 'KICK'], [K[1], 'LET GO: RED']];
+    const wide = row.map(([k, t]) => capWidth(c, k) + 6 + c.measureText(t).width), w = wide[0] + wide[1] + 30;
     let x = -w / 2;
     c.fillStyle = 'rgba(23,17,14,0.9)'; c.fillRect(x, -46, w, 30); x += 8;
     row.forEach(([k, t], i) => { const kw = capWidth(c, k); drawCap(c, x, -31, kw, k); c.textAlign = 'left'; c.fillStyle = '#f6ecd0'; c.fillText(t, x + kw + 6, -31); c.textAlign = 'center'; x += wide[i] + 14; });
@@ -24008,7 +24008,7 @@ function syncProgress() {
 
 /* how hard a hero is to play: easy, medium or hard. A hero without a rank shows no label */
 const RANK = { liubei: 'easy', caocao: 'medium', huangzhong: 'medium', guanyu: 'hard', matador: 'easy' };
-const FAC_ONE = { heavy: 'Heavy hitter', grappler: 'Grappler', ranged: 'Ranged', skirmisher: 'Skirmisher', brawler: 'Brawler' };
+const FAC_ONE = { heavy: 'Heavy hitter', grappler: 'Wrecker', ranged: 'Ranged', skirmisher: 'Skirmisher', brawler: 'Brawler' };
 /* the roster: one face per hero, those of a class side by side, and last a random one */
 function buildRoster() {
   const list = $('roster');
@@ -24330,7 +24330,7 @@ const keyWords = t => t.replace(/\{(\w)\}/g, (m, k) => (FINE_POINTER ? (k === 'F
 /* the hero's attacks, the chains, then one row for every arrow with light and with heavy. Grabs and defence are on the controls sheet */
 function showCharGuide(id) {
   const ch = CHAR[id], G = GUIDE[id];
-  const K = FINE_POINTER ? { a: 'A', s: 'S', d: 'D', f: 'W' } : { a: 'Light', s: 'Heavy', d: 'Grab', f: 'Special' };
+  const K = FINE_POINTER ? { a: 'A', s: 'S', d: 'D', f: 'W' } : { a: 'Light', s: 'Heavy', d: 'Dash', f: 'Special' };
   const kbd = t => `<kbd>${t}</kbd>`, up = kbd(FINE_POINTER ? 'Jump' : 'Up'); /* on a phone the stick jumps */
   const lvOf = mv => (mv.hits.length ? mv.hits[0].lv : mv.shotLv || '');
   const row = (keys, name, lv, note) => `<li><span class="keys">${keys}</span><b>${name}${note ? `<small>${note}</small>` : ''}</b><span class="lv ${lv || ''}">${LV_NAME[lv] || ''}</span></li>`;
@@ -24354,7 +24354,7 @@ function showCharGuide(id) {
     rows += row(held + '+' + kbd(K.a), CLAY_MOVES.clayKick.name, 'm') + row(held + '+' + kbd(K.d), CLAY_TOSS.name, '', 'Long throw') + row(held + '<i>let go</i>', CLAY_MOVES.clayOver.name, 'r');
   }
   arrows(kbd(K.s), 'fs', 'bh', 'la', T ? 'au' : 'as'); air(kbd(K.s), 'ah', 'as', 'ab');
-  if (ch.feints) rows += row(kbd(K.s) + kbd(K.d), 'Feint', '', `Then ${K.d} grabs, Down + ${K.a} goes low`);
+  if (ch.feints) rows += row(kbd(K.s) + kbd(K.d), 'Feint', '', `Then Down + ${K.a} goes low`);
   if (ch.airGrab) rows += row(up + '+' + kbd(K.d), ch.airGrab.name, 'g');
   if (ch.wall) rows += row(kbd(`Hold ${K.f}`), ch.wall.name, '', 'Shield up. Each hit it stops is an order') + row(kbd(`Hold ${K.f}`) + '+' + kbd(K.a), ch.wallSpears.name, 'm', 'Every order adds a spear');
   if (ch.swig) rows += row(kbd(K.f), ch.swig.name, '', 'Drink to fill the wine bar');
@@ -25439,12 +25439,12 @@ const LOSS_TIPS = {
   guanyu: 'When the Highlander keeps his sword up, hit him at once. He cannot block.',
   zhangfei: 'Duck the thrown axe. Do not keep blocking: his heavies break a block fast.',
   drunkfei: 'Hit the Reveler while he drinks. At party time, back off until it ends.',
-  caocao: 'Do not hit the Centurion\'s shield. Grab him or go low. Step out of the ring.',
+  caocao: 'Do not hit the Centurion\'s shield. Go low. Step out of the ring.',
   zhaoyun: 'The third hit of his chain is low. Crouch and block it.',
   lubu: 'Get inside. Up close the first two chain hits are weak.',
   huangzhong: 'Duck the stones and get close. Block low when he kneels with the staff.',
   enforcer: 'Jump the puck. Punish the slow swings.',
-  matador: 'Never hit the cape. Grab him.',
+  matador: 'Never hit the cape. Wait for it to drop.',
   calavera: 'Hit the ghost until it is gone, or it shoves you off him. If it glows red, hit it or dash away.',
 };
 
