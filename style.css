@@ -1387,7 +1387,14 @@ kbd.ar.d::before { transform: rotate(90deg); }
   justify-content: center;
   background: var(--night);
 }
-#loading.ready { background: rgba(14, 10, 8, 0.55); }
+#loading.ready { background: none; align-items: flex-start; }
+#loading.ready .load-inner { margin-top: max(4.5vh, env(safe-area-inset-top)); }
+#loading.ready .logo { font-size: min(27vh, 21vw, 250px); }
+#loading.ready .logo-sub { display: inline-block; margin-top: 0.5em; padding: 0.3em 1em 0.34em; text-shadow: none; background: #17110e; clip-path: polygon(0.4em 0, 100% 0, calc(100% - 0.4em) 100%, 0 100%); }
+@media (orientation: portrait) {
+  #loading.ready .load-inner { margin-top: 13vh; }
+  #loading.ready .logo { font-size: 27vw; }
+}
 .load-inner { text-align: center; }
 .load-bar {
   position: absolute;
@@ -1413,18 +1420,18 @@ kbd.ar.d::before { transform: rotate(90deg); }
 }
 #enterLabel {
   position: absolute;
-  top: 74%;
-  font: italic 800 clamp(20px, 4vh, 30px)/1 var(--head);
-  letter-spacing: 0.08em;
-  color: var(--gold-hi);
-  animation: hardBlink 1.2s steps(1) infinite;
+  left: 50%;
+  bottom: max(4.5vh, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  padding: 0.42em 1.5em 0.46em;
+  font: italic 900 clamp(20px, 4.4vh, 36px)/1 var(--head);
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  color: #1c1310;
+  background: #f6ecd0;
+  clip-path: polygon(0.5em 0, 100% 0, calc(100% - 0.5em) 100%, 0 100%);
 }
-@keyframes hardBlink {
-  50% { opacity: 0; }
-}
-@media (prefers-reduced-motion: reduce) {
-  #enterLabel { animation: none; }
-}
+#enterBtn:hover #enterLabel { background: var(--gold-hi); }
 
 /* ---------- intro trailer layer ---------- */
 #intro {
@@ -1460,17 +1467,19 @@ kbd.ar.d::before { transform: rotate(90deg); }
 /* on a touch screen the rows are plates: the title lines up with their words, and the first one leads */
 body.touch .home-col .logo,
 body.touch .home-col .logo-sub { margin-left: 22px; }
-body.touch:not(.nav) #mFriend:not(:active) { background: var(--cream); color: var(--ink); }
+body.touch:not(.nav) #mPlay:not(:active) { background: var(--cream); color: var(--ink); }
 #home:not([data-sub=""]) #homeMenu,
 #home:not([data-sub="options"]) #options { display: none; }
-/* the tutorials fold out under their row */
+/* Play and Tutorial fold out under their row */
 #homeMenu { position: relative; }
+#mPlay::after,
 #mTutorial::after { content: ""; margin-left: 14px; border: 8px solid transparent; border-top: 10px solid var(--gold-hi); border-bottom: 0; }
-#home.drop #mTutorial::after { transform: scaleY(-1); }
-#tutDrop { display: none; flex-direction: column; gap: 2px; margin-left: 6px; padding-left: 16px; border-left: 4px solid var(--gold); }
-#home.drop #tutDrop { display: flex; }
-#tutDrop button { height: clamp(32px, 5.2vh, 42px); font-size: clamp(20px, 3.6vh, 29px); }
-@media (max-height: 660px) { #home.drop .logo { font-size: clamp(40px, 12vh, 80px); } }
+#homeMenu [aria-expanded="true"]::after { transform: scaleY(-1); }
+.fold { display: none; flex-direction: column; gap: 2px; margin-left: 6px; padding-left: 16px; border-left: 4px solid var(--gold); }
+#home[data-drop="play"] #playDrop,
+#home[data-drop="tut"] #tutDrop { display: flex; }
+#homeMenu .fold button { height: clamp(32px, 5.2vh, 42px); font-size: clamp(20px, 3.6vh, 29px); }
+@media (max-height: 660px) { #home:is([data-drop="play"], [data-drop="tut"]) .logo { font-size: clamp(40px, 12vh, 80px); } }
 #tutDrop b { margin-left: 14px; font-weight: 800; color: var(--gold-hi); }
 #options button { height: 48px; font-size: 30px; }
 #options b {
@@ -1502,8 +1511,10 @@ body.keys #optControls { display: none; }
   #home[data-sub=""] #homeMenu { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; align-items: center; }
   #homeMenu button:not(.quiet) + .quiet { margin-top: 0; }
   #homeMenu { grid-auto-flow: dense; }
-  #tutDrop { grid-column: 1 / -1; flex-direction: row; gap: 8px; margin: 0; padding: 0; border: 0; }
-  #tutDrop button { flex: 1; width: auto; white-space: nowrap; }
+  #homeMenu .fold { grid-column: 1 / -1; flex-direction: row; gap: 8px; margin: 0; padding: 0; border: 0; }
+  #homeMenu .fold button { flex: 1; width: auto; white-space: nowrap; }
+  #homeMenu #playDrop { flex-wrap: wrap; }
+  #homeMenu #playDrop button { flex: 1 0 45%; }
   #home .logo { font-size: clamp(40px, 14vh, 58px); }
   #home .logo-sub { display: none; }
   #home .rows { margin-top: 14px; }
@@ -1743,7 +1754,7 @@ img.flag {
   width: 100%;
   height: 100%;
 }
-#heroes[data-mode="friend"] .act-friend,
+#heroes:is([data-mode="friend"], [data-mode="party"]) .act-friend,
 #heroes[data-mode="cpu"] .act-cpu,
 #heroes[data-mode="story"] .act-story,
 #heroes[data-mode="tutorial"] .act-tutorial,
@@ -1896,7 +1907,7 @@ body.touch .mv-list .chain .keys { flex-basis: auto; min-width: 250px; }
 body.keys .k-pad,
 body.touch .k-keys,
 body.touch .ctl-top { display: none; }
-.ctl-top { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: center; justify-items: start; margin: 6px 0 14px; --cap: 64px; }
+.ctl-top { display: flex; gap: 24px 5vw; align-items: center; margin: 6px 0 14px; --cap: 64px; }
 .ctl-top div,
 .ctl-top span { font: 800 22px/1 var(--head); letter-spacing: 0.04em; text-transform: uppercase; }
 .ctl-top kbd { width: var(--cap); height: var(--cap); margin: 0; font-size: calc(var(--cap) * 0.5); border-bottom-width: 6px; }
@@ -1909,16 +1920,9 @@ body.touch .ctl-top { display: none; }
 .ctl-move span:not(.up):not(.down) { margin-right: 8px; }
 .ctl-move .d ~ span:not(.down) { margin: 0 0 0 8px; }
 .ctl-move .up + kbd + span { grid-column: 1; }
-.ctl-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 48px; }
-.ctl-cols li { min-height: clamp(30px, 4vh, 50px); padding: 1px 0; white-space: nowrap; }
-.ctl-cols b { flex: 0 0 170px; }
-.ctl-cols span { color: var(--dim); }
-.ctl-marks { display: flex; flex-wrap: wrap; gap: 4px 48px; padding-top: 10px !important; font-size: 20px; }
-.ctl-marks b { margin-right: 6px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: var(--gold-hi); }
 /* the first time it opens by itself: only what a new player needs */
 #controlsGuide.first .more,
 #controlsGuide:not(.first) .ctl-rest { display: none; }
-#controlsGuide.first .ctl-cols ul { display: contents; } /* the few rows left share both columns */
 
 /* ---------- full-screen sheet (iOS) ---------- */
 #installGuide ol { height: 100%; display: grid; grid-template-rows: repeat(3, minmax(64px, 180px)); align-content: center; gap: 8px; counter-reset: step; }
@@ -1961,10 +1965,6 @@ body.touch .ctl-top { display: none; }
   .ctl-top div,
   .ctl-top span { font-size: 14px; }
   .ctl-top kbd { border-bottom-width: 4px; }
-  .ctl-cols { gap: 0 24px; }
-  .ctl-cols li { min-height: 30px; padding: 2px 0; }
-  .ctl-cols b { flex-basis: 104px; font-size: 16px; }
-  .ctl-marks { gap: 4px 24px; padding-top: 8px !important; font-size: 15px; }
 }
 
 /* ---------- story hub ---------- */
@@ -2029,13 +2029,9 @@ button.sure { background: var(--crimson); color: var(--cream); }
 
 /* narrow screens: long rows may wrap, and the story rows tighten */
 @media (max-width: 760px) {
-  .ctl-cols li { white-space: normal; }
 }
 @media (max-width: 900px) and (min-height: 471px) {
   .ctl-top { --cap: 48px; }
-  .ctl-cols { gap: 0 24px; }
-  .ctl-cols b { flex-basis: 130px; font-size: 20px; }
-  .ctl-cols li { white-space: normal; }
   .mv-list .keys { flex-basis: 130px; }
   .mv-list b { font-size: 24px; }
   #sagaLadder .no { flex-basis: 54px; font-size: 34px; }
@@ -2561,9 +2557,9 @@ body.phone #home[data-sub="more"] #homeMenu { display: flex; }
 body.phone #home[data-sub=""] #homeMenu { display: flex; }
 body.phone #home[data-sub=""] #mMore,
 body.phone #home[data-sub="more"] #moreBack { display: inline-flex; }
-body.phone #home[data-sub=""] :is(#mTraining, #mHeroes, #mOptions),
+body.phone #home[data-sub=""] :is(#mHeroes, #mOptions),
 body.phone #home[data-sub=""]:not(.fresh) #mTutorial,
-body.phone #home[data-sub="more"] :is(#mFriend, #mCpu, #mStory, #mMore),
+body.phone #home[data-sub="more"] :is(#mPlay, #mStory, #mMore),
 body.phone #home[data-sub="more"].fresh #mTutorial { display: none; }
 body.phone:not(.tall) #home.fresh[data-sub=""] .rows button { height: 44px; font-size: 27px; }
 /* the pages behind it: their name in place of the logo. Sideways they need two columns */
@@ -2573,12 +2569,12 @@ body.phone:not(.tall) #home:is([data-sub="more"], [data-sub="options"]) .home-co
 body.phone:not(.tall) #home[data-sub="more"] #homeMenu,
 body.phone:not(.tall) #home[data-sub="options"] #options { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
 body.phone #home #options button { font-size: 23px; }
-body.phone #home #tutDrop button { height: 46px; font-size: 25px; }
-body.phone.tall #home #tutDrop { flex-direction: column; gap: 6px; margin-left: 6px; padding-left: 14px; border-left: 4px solid var(--gold); }
-body.phone.tall #home #tutDrop button { flex: none; width: 100%; height: 50px; }
+body.phone #home #homeMenu .fold button { height: 46px; font-size: 25px; }
+body.phone.tall #home #homeMenu .fold { flex-direction: column; gap: 6px; margin-left: 6px; padding-left: 14px; border-left: 4px solid var(--gold); }
+body.phone.tall #home #homeMenu .fold button { flex: none; width: 100%; height: 50px; }
 /* a new player's first page is full when the phone lies sideways: there they open beside it */
-body.phone:not(.tall) #home[data-sub=""] #tutDrop { position: absolute; left: calc(100% + 12px); bottom: 0; width: 230px; flex-direction: column; gap: 5px; }
-body.phone:not(.tall) #home[data-sub=""] #tutDrop button { flex: none; width: 100%; }
+body.phone:not(.tall) #home[data-sub=""] #homeMenu .fold { position: absolute; left: calc(100% + 12px); bottom: 0; width: 230px; flex-direction: column; gap: 5px; }
+body.phone:not(.tall) #home[data-sub=""] #homeMenu .fold button { flex: none; width: 100%; }
 
 body.phone.tall #home { background: linear-gradient(180deg, rgba(14, 10, 8, 0.9) 0%, rgba(14, 10, 8, 0.25) 30%, rgba(14, 10, 8, 0.25) 46%, rgba(14, 10, 8, 0.92) 64%); }
 body.phone.tall #home .home-col { width: 100%; justify-content: flex-start; padding: 5vh 0 2vh; }
@@ -2618,7 +2614,7 @@ body.phone #roster .card .label { font-size: clamp(12px, 1.9vw, 16px); }
 body.phone #roster .card .start-here { top: auto; bottom: 22px; padding: 2px 0; font-size: 11px; }
 
 body.phone #heroAction { gap: 8px; }
-body.phone #heroes[data-mode="friend"]:not([data-panel="match"]) .act-friend,
+body.phone #heroes:is([data-mode="friend"], [data-mode="party"]):not([data-panel="match"]) .act-friend,
 body.phone #heroes[data-mode="cpu"]:not([data-panel="match"]) .act-cpu,
 body.phone #heroes[data-mode="story"]:not([data-panel="match"]) .act-story,
 body.phone #heroes[data-mode="tutorial"]:not([data-panel="match"]) .act-tutorial,
@@ -2705,10 +2701,6 @@ body.phone.tall .mv-list b { font-size: 19px; }
 body.phone.tall .mv-list small { font-size: 15px; }
 body.phone.tall .mv-list .lv { font-size: 16px; letter-spacing: 0.02em; }
 body.phone.tall #charGuideTitle { font-size: 40px; }
-body.phone.tall .ctl-cols { grid-template-columns: 1fr; }
-body.phone.tall .ctl-cols li { min-height: 40px; white-space: normal; }
-body.phone.tall .ctl-cols b { flex-basis: 128px; font-size: 19px; }
-body.phone.tall .ctl-marks { gap: 4px 20px; font-size: 17px; }
 body.phone.tall #installGuide li { font-size: 22px; padding: 0 30px 0 16px; }
 body.phone.tall #installGuide li::before { font-size: 64px; }
 body.phone.tall .saga-hero { display: none; }
@@ -2738,7 +2730,14 @@ body.phone #roster .card:has(.start-here:not(.hidden)) .rank { top: 3px; }
 
 /* a random hero, and your name for a friend's screen */
 #randBtn { flex: none; display: none; height: 40px; margin-left: auto; font-size: 20px; background: rgba(246, 236, 208, 0.1); }
-#heroes:is([data-mode="friend"], [data-mode="cpu"]) #randBtn { display: inline-flex; }
+#heroes:not([data-mode="party"]) #partyStep { display: none; }
+#partyStep .val { white-space: nowrap; }
+/* one control more than a duel: the rest moves closer together */
+body:not(.phone) #heroes[data-mode="party"] .act-friend .bar-label[for="codeInput"] { display: none; }
+body:not(.phone) #heroes[data-mode="party"] #nameInput { width: 124px; }
+body:not(.phone) #heroes[data-mode="party"] #codeInput { width: 112px; }
+body:not(.phone) #heroes[data-mode="party"] #hostBtn { width: 210px; }
+#heroes:is([data-mode="friend"], [data-mode="party"], [data-mode="cpu"]) #randBtn { display: inline-flex; }
 #heroes #randBtn.on { background: var(--gold); color: var(--ink); }
 #heroMsg:not(:empty) + #randBtn { margin-left: 0; }
 #heroes > #charInfo { position: relative; }
@@ -2766,3 +2765,31 @@ body.phone #heroes[data-panel="match"] #nameInput { flex: 1 0 100%; height: 48px
 body.phone #heroes:not([data-panel=""]) #randBtn,
 body.phone #heroes.lucky #pInfo { display: none; }
 body.phone.tall #heroes #randBtn { margin-left: 0; }
+
+/* ---------- the Controls page: short lists under a heading, three columns ---------- */
+#controlsGuide { background: #17110e; }
+.ctl-top div { flex: none; }
+.ctl-side { display: flex; flex-direction: column; gap: 10px; }
+.ctl-top .ctl-side span,
+.ctl-side span { font: 600 20px/1.25 var(--head); letter-spacing: 0; text-transform: none; color: var(--cream); }
+.ctl-side b { display: inline-block; min-width: 92px; font-weight: 800; text-transform: uppercase; color: var(--gold-hi); }
+.ctl-cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 44px; align-items: start; }
+.ctl-cols section { break-inside: avoid; margin-bottom: 12px; }
+.ctl-cols h3 { margin: 0 0 4px; padding: 6px 12px 7px; font: italic 900 24px/1 var(--head); text-transform: uppercase; color: var(--cream); background: #8f1c1c; }
+.ctl-cols li { display: flex; align-items: center; gap: 0; min-height: clamp(32px, 4vh, 44px); padding: 1px 0 1px 12px; }
+.ctl-cols li b { flex: 0 0 136px; font: 800 20px/1.1 var(--head); letter-spacing: 0.02em; text-transform: none; color: var(--gold-hi); }
+.ctl-cols li span { font: 600 20px/1.35 var(--head); color: var(--cream); }
+.ctl-cols small { display: block; font: 600 16px/1.2 var(--head); color: #cbbf9f; }
+.ctl-rest { font: 600 20px/1.3 var(--head); color: var(--cream); }
+@media (max-width: 1100px) {
+  .ctl-top { flex-wrap: wrap; }
+  .ctl-cols { display: block; columns: 2; column-gap: 32px; }
+  .ctl-cols > div { display: contents; }
+}
+body.phone .ctl-cols li { min-height: 38px; }
+body.phone .ctl-cols h3 { font-size: 21px; }
+body.phone .ctl-cols li b { flex-basis: 116px; font-size: 18px; }
+body.phone .ctl-cols li span,
+body.phone .ctl-side span { font-size: 18px; }
+body.phone .ctl-side { margin-bottom: 12px !important; gap: 4px; }
+body.phone.tall .ctl-cols { columns: 1; }

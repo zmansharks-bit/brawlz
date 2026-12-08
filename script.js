@@ -6226,7 +6226,7 @@ const EXEC = {
       lean: [[4, 0.12], [14, 0.4], [27, 0.46], [31, 0.5], [52, 0.46], [62, 0.08], [74, 0], [140, 0]], ht: [[0, 0], [14, 0.1], [52, 0], [72, 0.1], [82, 0.3], [140, 0.3], [148, 0]],
       cr: [[0, 0], [4, 2], [14, 21], [27, 24], [31, 25], [52, 23], [66, 3], [140, 0]], ff: [[0, 14, 0], [12, 24, 0], [27, 26, 0], [31, 38, 0], [52, 38, 0], [62, 10, 0], [148, 10, 0]], fb: [[0, -14, 0], [12, -26, 0], [31, -38, -1], [52, -38, -1], [60, -12, 0], [148, -10, 0]],
       ax: [[0, 0], [4, 0], [12, -26], [28, -26], [31, 176], [148, 176]],
-      v: [STAND, [8, 50, 4, 0, 4], [90, 50, 4, 0, 4]], quake: [12, 27], cut: [[88, 'none']],
+      v: [STAND, [8, 50, 4, 0, 4], [28.5, 50, 4, 0, 4], [30.5, 57, 4, 0.13, 4], [38, 48, 4, -0.04, 4], [44, 50, 4, 0, 4], [90, 50, 4, 0, 4]], quake: [12, 27], cut: [[88, 'none']],
       tag: [[3, 'numb', 5], [54, 'numb2', 9]],
       hits: [[30, 0, 'ink', 0, 66]], end: [98, 0, 0, 'soft', 60],
       draw(c, s, over) {
@@ -6238,21 +6238,30 @@ const EXEC = {
           stump(c, 0, 0, A + (top ? Math.PI : 0), 7 * z); c.restore();
         };
         /* the top half: a little at first, then all at once */
-        const k = part01(t, 88, 105), d = 25 * k * k * k, n = t - 105, x1 = X - d * Math.cos(A), y1 = Y - d * Math.sin(A);
-        const q = n > 0 ? tossed(x1, y1, -2.3, 1.6, n, 8) : [x1, y1, 0], q1 = n > 0 ? clamp(n / 9, 0, 1) : 0, rock = n > 9 ? 0.16 * Math.sin((n - 9) * 0.8) * Math.exp((9 - n) * 0.22) : 0, tr = -0.1 * k * k - 1.4 * q1 * q1 + rock;
+        const k = part01(t, 88, 106), d = 46 * k ** 2.4, n = t - 106, x1 = X - d * Math.cos(A), y1 = Y - d * Math.sin(A);
+        const q = n > 0 ? tossed(x1, y1, -3.4, 2.4, n, 8) : [x1, y1, 0], q1 = n > 0 ? clamp(n / 9, 0, 1) : 0, rock = n > 9 ? 0.16 * Math.sin((n - 9) * 0.8) * Math.exp((9 - n) * 0.22) : 0, tr = -0.16 * k * k - 1.34 * ease01(q1) + rock, limp = LOSER.numb2.map((v, i) => mix(v, LOSER.fling[i], ease01(part01(t, 99, 109)) * (1 - 0.6 * part01(t, 115, 122))));
         /* the legs find out last, and stay on their knees */
         const kn = part01(t, 119, 124) ** 2, lr = t < 124 ? 0 : 0.09 * Math.sin((t - 124) * 0.7) * Math.exp((124 - t) * 0.2), dip = 25 * kn, legs = LOSER.numb2.map((v, i) => mix(v, LOSER.knees[i], kn)), lh = (66 - dip) * z;
         if (!over) {
+          /* he goes through them too fast to see: five of him, each one fainter than the next */
+          if (t > 28 && t < 42) for (let i = 0; i < 5; i++) {
+            const born = 28.4 + i * 0.6, a = 0.62 * (1 - part01(t, born + 1.5, born + 9));
+            if (t < born || a <= 0) continue;
+            const g = inkDash || (inkDash = makePlayer(0, 'liubei'));
+            Object.assign(g, { idx: s.p.idx, look: s.p.look, osk: s.p.osk, wsk: s.p.wsk, f: 1, st: ST.ATK, mv: 'fs', g: true, vx: 0, inv: 0, fl: 0 });
+            g.af = firstActive(moveOf(g)) - 4 + i * 1.6;
+            drawFighter(c, g, performance.now(), -26 + i * 42, 0, a);
+          }
           pool(c, 10, part01(t, 112, 136), 34); pool(c, 62, part01(t, 106, 136), 30);
           if (t >= 88) half(false, X + Math.sin(lr) * lh, -Math.cos(lr) * lh, lr, legs, dip);
           return;
         }
         if (t > 28 && t < 46) {
           /* the cut: one line of ink across the whole picture */
-          const g = part01(t, 28, 30.5), a = 1 - part01(t, 33, 45);
+          const g = part01(t, 28, 30.5), a = 1 - part01(t, 32, 39);
           c.save(); c.translate(X, Y); c.rotate(A); c.globalAlpha *= a;
-          const L = 640, e = -L + 2 * L * g;
-          for (const [col, w] of [['#15110f', 7], ['#fffdf4', 2.6]]) { c.fillStyle = col; c.beginPath(); c.moveTo(-L, 0); c.quadraticCurveTo((e - L) / 2, -w, e, 0); c.quadraticCurveTo((e - L) / 2, w, -L, 0); c.fill(); }
+          const L = 330, e = -L + 2 * L * g;
+          for (const [col, w] of [['#15110f', 17], ['#e2231a', 11], ['#fffdf4', 6]]) { c.fillStyle = col; c.beginPath(); c.moveTo(-L, 0); c.quadraticCurveTo((e - L) / 2, -w, e, 0); c.quadraticCurveTo((e - L) / 2, w, -L, 0); c.fill(); }
           c.restore();
           const b = 1 - part01(t, 30, 37); if (b > 0) for (let i = 0; i < 5; i++) strokeLine(c, -20 + i * 14, -18 - i * 14, mix(-20, 140, part01(t, 28, 31)) - i * 4, -18 - i * 14, `rgba(21,17,15,${(0.5 * b).toFixed(2)})`, 3 - i * 0.4);
         }
@@ -6262,12 +6271,12 @@ const EXEC = {
         if (t >= 78 && t < 88) at(c, X, Y, A, () => { const g = part01(t, 78, 84); strokeLine(c, 15 * z, 0, (15 - 30 * g) * z, 0, BLOOD_DARK, 2.8); strokeLine(c, 15 * z, 0, (15 - 30 * g) * z, 0, '#e2231a', 1.5); });
         if (t >= 84 && t < 100) for (const [x, n0] of [[-9, 84], [-3, 87]]) { const g = Math.min(14, (t - n0) * 1.1); if (g > 0) strokeLine(c, X + x * z, Y - x * 0.7, X + x * z, Y - x * 0.7 + g, BLOOD, 1.7); }
         if (t >= 88) {
-          half(true, q[0], q[1], tr, 'numb2', 0);
+          half(true, q[0], q[1], tr, limp, 0);
           for (const n0 of [103, 108, 114]) if (t < n0 + 40) spurt(c, X, Y - 2, 0.15 * (n0 % 3 - 1), t - n0, n0 === 103 ? 0.95 : 0.6, 11);
         }
-        if (s.q.st === ST.KO) { shinobiLeft(s, 'top', q[0], q[1], tr, { pose: 'numb2' }); if (t > 112) { shinobiStain(s, 'st', 12, 34); shinobiStain(s, 'st2', 62, 28); } }
+        if (s.q.st === ST.KO) { shinobiLeft(s, 'top', q[0], q[1], tr, { pose: limp }); if (t > 112) { shinobiStain(s, 'st', 12, 34); shinobiStain(s, 'st2', 62, 28); } }
       },
-      cue: [[3, () => knock(500)], [28, () => { whoosh(); Sound.noise(0.16, 6000, 2400, 1.2, 0.5); Sound.tone(2600, 3400, 0.3, 'sine', 0.1); fx.flash = Math.max(fx.flash, 0.3); shinobiHush(3); }], [66, () => Sound.noise(0.22, 2600, 5200, 3, 0.1)],
+      cue: [[3, () => knock(500)], [28, () => { whoosh(); Sound.noise(0.16, 6000, 2400, 1.2, 0.5); Sound.tone(2600, 3400, 0.3, 'sine', 0.1); fx.flash = Math.max(fx.flash, 0.3); shinobiHush(3); }], [29, s => { sand(s, -20, 12); sand(s, 60, 12); }], [31, s => sand(s, 176, 14)], [66, () => Sound.noise(0.22, 2600, 5200, 3, 0.1)],
         [70, () => { Sound.tone(2300, 2100, 0.1, 'triangle', 0.3); Sound.tone(900, 700, 0.05, 'square', 0.12); }], [80, () => Sound.tone(1900, 1750, 0.35, 'sine', 0.05)], [90, () => Sound.noise(0.5, 500, 240, 2, 0.22)],
         [103, shinobiWet], [114, s => { Sound.hit(false); sand(s, 0, 9); }], [123.5, s => { knock(200); Sound.noise(0.12, 260, 100, 0.7, 0.5); sand(s, 50, 6); }]] },
     /* he is gone. His red sash comes in from the side, and they are gone too. Their weapon comes back. So does their head */
@@ -7132,14 +7141,15 @@ const EXEC = {
   ],
 };
 
+let inkDash = null; /* for Quiet Ink */
 /* the grab out of the smoke: he holds them, one shinobi runs in from behind, one drops from the sky, and both leave their swords.
  * in: when the first one starts running, when the second one drops */
 const SHADOWS = { name: 'Three Shadows', len: 88, ext: 190, in: [8, 30],
-  m: [[6, 34, -4, -1.5], [54, 34, -2, -1.5], [60, 8, 4, -1.8], [64, 40, 0, -1.5], [72, 30, 8, -1.2]],
-  o: [[6, 38, 4, -1.4], [54, 38, 6, -1.4], [60, 10, 10, -1.6], [64, 40, 8, -1.4], [72, 28, 14, -1.0]],
-  lean: [[6, 0.2], [24, 0.12], [54, 0.14], [60, -0.16], [64, 0.36], [74, 0.12]],
-  v: [[0, 38, 60, 0, 60], [10, 46, 60, 0, 60], [23, 46, 60, 0, 60], [25, 43, 60, -0.1, 60], [32, 46, 60, 0, 60], [43, 46, 60, 0, 60], [45, 46, 56, 0.08, 60], [60, 46, 58, 0, 60], [64, 50, 60, 0.12, 60]],
-  tag: [[24, 'gut']],
+  m: [[6, 42, -8, -1.5], [54, 42, -6, -1.5], [60, 8, 4, -1.8], [64, 40, 0, -1.5], [72, 30, 8, -1.2]],
+  o: [[6, 43, 0, -1.4], [54, 43, 2, -1.4], [60, 10, 10, -1.6], [64, 40, 8, -1.4], [72, 28, 14, -1.0]],
+  lean: [[6, 0.12], [24, 0.02], [54, 0.02], [60, -0.2], [64, 0.36], [74, 0.12]],
+  v: [[0, 44, 60, 0, 60], [6, 72, 60, 0.06, 60], [23, 72, 60, 0.06, 60], [25, 67, 60, -0.08, 60], [32, 73, 60, 0.04, 60], [43, 73, 60, 0.04, 60], [45, 73, 52, 0.12, 60], [52, 74, 58, 0.06, 60], [60, 74, 58, 0.06, 60], [64, 76, 60, 0.16, 60]],
+  tag: [[3, 'held', 3], [24, 'faint', 2], [30, 'clutch', 6], [44, 'faint', 2], [52, 'dizzy', 6]],
   hits: [[24, 0.4, 'stab'], [44, 0.4, 'stab']], end: [64, 8, -5, 'bam'] };
 
 /* ----------------------------- throws: an own one forward (f) and an own one back (b) for every hero -----------------------------
@@ -10543,16 +10553,20 @@ function peerAvailable() {
   return true;
 }
 
+/* What a room is for. A duel: the same two keep fighting. A party is either King of the Hill (winner stays on, see below) or
+ * Spectate (the same two fight, the rest watch). Guests need not know: without a line the host never sends one */
+let partyHill = true;
 function hostRoom(retry) {
   if (!peerAvailable()) return;
-  if (!retry) net.hostTries = 0;
+  if (!retry) { net.hostTries = 0; net.party = menuMode === 'party'; net.hill = net.party && partyHill; }
+  $('lobbyWatch').textContent = !net.party ? '' : net.hill ? 'Same link for everyone. The first friend fights you, the rest line up. The winner stays on.' : 'Same link for everyone. The first friend fights you, the rest watch.';
   const code = genCode();
   net.role = 'host'; net.code = code;
   showLobby(code, 'Connecting.', false);
   startNatProbe();
   const peer = new Peer(PEER_PREFIX + code, { debug: 1, config: { iceServers: ICE_SERVERS } });
   net.peer = peer;
-  const waitingMsg = 'Waiting for your friend.';
+  const waitingMsg = net.party ? 'Waiting for your friends.' : 'Waiting for your friend.';
   peer.on('open', () => {
     if (net.peer !== peer) return;
     if (game) return; /* only the line to the meeting server came back */
@@ -10637,7 +10651,8 @@ function onHostData(d, M, i) {
 /* ----------------------------- winner stays on -----------------------------
  * Everybody in the room is a member; the host has one too, without a line of its own (c: null). Two of them have a seat, the rest
  * watch and wait. After a match the winner keeps the seat, the loser goes to the back of the line and the first in line steps in.
- * The host runs the fight whether he is in it or not. If he is, he is always player 1. With nobody waiting there is only the rematch. */
+ * The host runs the fight whether he is in it or not. If he is, he is always player 1. With nobody waiting there is only the rematch.
+ * Only in a King of the Hill room (net.hill). In the others nobody is ever in line, but if a fighter leaves, somebody watching steps in */
 const NEXT_AT = 600; /* steps on the win screen until the next fight starts by itself */
 function newMember(c, d) {
   return { c, hero: inRoster(d.c) ? d.c : CHARACTERS[0].id, id: goodId(d.id), n: playerName(d.n), k: lookNum(d.k), sk: d.sk, x: d.x === 1 ? 1 : 0,
@@ -10645,7 +10660,7 @@ function newMember(c, d) {
 }
 const memberName = M => M.n || CHAR[M.hero].name;
 const waiting = () => (net.seat.includes(net.self) || !net.self ? [...net.fans] : [...net.fans, net.self]).sort((a, b) => a.q - b.q);
-const inLine = () => waiting().filter(M => !M.out);
+const inLine = () => (net.hill ? waiting().filter(M => !M.out) : []);
 /* everybody hears who is waiting, and their own place */
 function tellLine() {
   if (!game || net.role !== 'host') return;
@@ -18798,7 +18813,7 @@ function drawShades(c, p, now) {
     g.g = !i;
     const at0 = firstActive(moveOf(g));
     g.af = Math.round(at0 * Math.min(1, 0.4 + 0.6 * k)) + (t > hit ? 1 : 0);
-    drawFighter(c, g, now, v.rx + dir * (i ? mix(70, 30, k) : mix(170, 62, k)), GROUND - (i ? mix(330, 74, k * k) : 0), fade);
+    drawFighter(c, g, now, v.rx + dir * (i ? mix(96, 40, k) : mix(190, 74, ease01(k))), GROUND - (i ? mix(330, 84, k * k) : 0), fade);
   }
 }
 /* the swords they left: one through the body, one down through the shoulder */
@@ -21583,7 +21598,7 @@ let cpuLosses = 0; /* matches lost in a row to the Normal or Hard CPU */
 /* a match was finished: the START HERE mark goes */
 /* Random hero, for a friend or CPU match: nobody is shown, and the hero is drawn when the match starts */
 let surprise = false;
-const surpriseOn = () => surprise && (menuMode === 'friend' || menuMode === 'cpu');
+const surpriseOn = () => surprise && ['friend', 'party', 'cpu'].includes(menuMode);
 const pickedHero = () => (surpriseOn() ? CHARACTERS[(Math.random() * CHARACTERS.length) | 0].id : selectedChar);
 function syncSurprise() {
   const on = surpriseOn();
@@ -21594,11 +21609,11 @@ function syncSurprise() {
 function matchDone() { try { localStorage.removeItem('sb_new'); } catch (e) { /* private mode */ } }
 const previews = [];
 const SCREENS = ['loading', 'home', 'heroes', 'saga', 'lobby'];
-const MODE_NAME = { friend: 'Play a Friend', cpu: 'Versus CPU', story: 'Story', tutorial: 'Hero Tutorials', training: 'Training', browse: 'Heroes' };
+const MODE_NAME = { friend: 'Duel a Friend', party: 'Party', cpu: 'Quick Play', story: 'Story', tutorial: 'Hero Tutorials', training: 'Training Grounds', browse: 'Heroes' };
 const FAC_ORDER = ['heavy', 'grappler', 'ranged', 'skirmisher', 'brawler'];
 const MENU_ARENA = 'gate'; /* the arena shown behind the menus */
 let curScreen = 'loading';
-let menuMode = 'browse'; /* what the hero screen is for right now: friend, cpu, story, tutorial, training or browse */
+let menuMode = 'browse'; /* what the hero screen is for right now: friend, party, cpu, story, tutorial, training or browse */
 
 /* Phones get calmer menus: body.phone, and body.tall while one is held upright. The menus work both ways up, a fight waits until the phone is turned.
  * Tablets and computers never get these classes. */
@@ -21639,7 +21654,7 @@ function showScreen(name) {
  * body has the class `nav` (computers, or a tablet once an arrow key is pressed).
  * navCtx says which menu is on top, navStops lists what the arrows visit there, navStart is where it begins. */
 const SHEETS = { installGuide: 'guideClose', charGuide: 'charGuideClose', controlsGuide: 'controlsClose' }; /* full-screen pages and their BACK buttons, lowest first */
-let homeLast = 'mFriend';  /* the mode picked last: the home cursor returns to it */
+let homeLast = 'mPlay';  /* the mode picked last: the home cursor returns to it */
 let sheetFrom = null;      /* what had the cursor before a sheet opened */
 let resultKeys = false;    /* the story result takes keys only after a short wait, so mashing through dialogue cannot press a button */
 
@@ -21720,14 +21735,15 @@ function setOptions(sub) {
   $('home').classList.toggle('fresh', fresh); /* a new player finds the tutorial on the first page */
   $('home').dataset.sub = sub;
   $('homeSub').textContent = sub || 'Arena of Nations';
-  dropTut(false);
+  dropFold('');
 }
-/* the three tutorials fold out under their row */
-const tutDropped = () => $('home').classList.contains('drop');
-function dropTut(on) {
-  $('home').classList.toggle('drop', on);
-  $('mTutorial').setAttribute('aria-expanded', on);
-  if (on) $('tutAdv').lastElementChild.textContent = `${tutPlace() + 1}/${tutAll(FIRST_HERO).length}`;
+/* Play and Tutorial fold out under their row, one at a time. which: 'play', 'tut' or '' */
+const FOLDS = { play: 'mPlay', tut: 'mTutorial' };
+const folded = () => $('home').dataset.drop || '';
+function dropFold(which) {
+  $('home').dataset.drop = which;
+  for (const k in FOLDS) $(FOLDS[k]).setAttribute('aria-expanded', k === which);
+  if (which === 'tut') $('tutAdv').lastElementChild.textContent = `${tutPlace() + 1}/${tutAll(FIRST_HERO).length}`;
 }
 /* writes On or Off on the switch rows */
 function syncOpts() {
@@ -21803,7 +21819,7 @@ function menuNav(e) {
 
   if (esc) {
     if (ctx === 'sheet') closeSheet(topSheet());
-    else if (curScreen === 'home' && tutDropped()) { dropTut(false); focusStop($('mTutorial')); }
+    else if (curScreen === 'home' && folded()) { const row = $(FOLDS[folded()]); dropFold(''); focusStop(row); }
     else if (ctx === 'options') $($('home').dataset.sub === 'more' ? 'moreBack' : 'optBack').click();
     else if (ctx === 'heroes') $('heroesBack').click();
     else if (ctx === 'saga') $('sagaBack').click();
@@ -22271,7 +22287,7 @@ function buildRoster() {
 }
 
 /* phones: the hero screen only shows the heroes. 'info' is everything about the chosen one, 'match' what can be set for the match */
-const MATCH_PAGE = { friend: 'Name and code', cpu: 'Match', training: 'Dummy', browse: 'Play' };
+const MATCH_PAGE = { friend: 'Name and code', party: 'Game and code', cpu: 'Match', training: 'Dummy', browse: 'Play' };
 function setPanel(page) {
   $('heroes').dataset.panel = page;
   if (!onPhone()) return;
@@ -22329,14 +22345,15 @@ function buildMenu() {
   const go = (id, fn) => $(id).addEventListener('click', () => { Sound.init(); fn(); });
 
   /* main menu */
-  for (const id of ['mFriend', 'mCpu', 'mStory', 'mTutorial', 'mTraining', 'mHeroes']) $(id).addEventListener('click', () => { homeLast = id; });
+  for (const id of ['mPlay', 'mStory', 'mTutorial', 'mHeroes']) $(id).addEventListener('click', () => { homeLast = id; });
   go('mFriend', () => { openHeroes('friend'); firstGameCard(); });
+  go('mParty', () => { openHeroes('party'); firstGameCard(); });
   go('mCpu', () => { openHeroes('cpu'); firstGameCard(); });
   go('mStory', () => { openHeroes('story'); firstGameCard(); });
-  go('mTutorial', () => {
+  for (const [k, first] of [['play', 'mCpu'], ['tut', 'tutBasics']]) go(FOLDS[k], () => {
     menuMsg('');
-    dropTut(!tutDropped());
-    if (tutDropped() && document.body.classList.contains('nav')) focusStop($('tutBasics'));
+    dropFold(folded() === k ? '' : k);
+    if (folded() && document.body.classList.contains('nav')) focusStop($(first));
   });
   go('tutAdv', () => { goFullscreen(); goAdvanced(); });
   go('tutBasics', () => { goFullscreen(); tutCourse = 'basics'; startTutorial(); });
@@ -22394,6 +22411,7 @@ function buildMenu() {
   }
   $('foePrev').addEventListener('click', () => stepFoe(-1));
   for (const id of ['foeName', 'foeNext']) $(id).addEventListener('click', () => stepFoe(1));
+  for (const b of $('partyStep').querySelectorAll('button')) b.addEventListener('click', () => { partyHill = !partyHill; $('partyStep').querySelector('.val').textContent = partyHill ? 'King of the Hill' : 'Spectate'; });
   go('randBtn', () => { surprise = !surprise; syncSurprise(); });
   go('practiceBtn', () => { goFullscreen(); startCpuMatch(); });
   const setCpu = lv => {
@@ -22432,7 +22450,7 @@ function buildMenu() {
   });
   $('winSit').addEventListener('click', sitOut);
   $('winAdv').addEventListener('click', goAdvanced);
-  $('winPlay').addEventListener('click', () => { leaveGame('home'); homeLast = 'mCpu'; openHeroes('cpu'); });
+  $('winPlay').addEventListener('click', () => { leaveGame('home'); homeLast = 'mPlay'; openHeroes('cpu'); });
   $('winHero').addEventListener('click', () => leaveGame('heroes'));
   $('winMenu').addEventListener('click', () => leaveGame('home'));
 
@@ -22820,8 +22838,59 @@ function menuBout(dt) {
   } catch (err) { console.error('[Brawlz]', err); bout = null; } finally { game = null; Sound.enabled = snd; }
 }
 
+/* ----------------------------- title screen -----------------------------
+ * A low sun over the arena and two heroes about to hit each other, close up and in slow motion. The blow lands, and the next two are there.
+ * [hero, move, hero, move]. Drawn in screen units, so it fills a phone held upright as well */
+const TITLE_PAIRS = [['guanyu', 'n3', 'zhangfei', 'n3'], ['caocao', 'n3', 'zhaoyun', 'n3'], ['liubei', 'n3', 'enforcer', 'n3'], ['calavera', 'n3', 'matador', 'n3'], ['drunkfei', 'n3', 'huangzhong', 'n3']];
+const TITLE = { len: 4200, i: -1, t0: 0, p: [] };
+function drawTitle(now) {
+  if (!$('loading').classList.contains('ready')) return;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (TITLE.i < 0 || now - TITLE.t0 > TITLE.len && !calm) {
+    TITLE.i = TITLE.i < 0 ? 0 : (TITLE.i + 1) % TITLE_PAIRS.length; TITLE.t0 = now;
+    const [a, am, b, bm] = TITLE_PAIRS[TITLE.i];
+    TITLE.p = [[a, am, 1], [b, bm, -1]].map(([c, mv, f], i) => { const p = makePlayer(i, c); Object.assign(p, { st: ST.ATK, mv, f, g: true, af: 0 }); return p; });
+  }
+  const c = ctx, w = canvas.width / view.dpr, h = canvas.height / view.dpr, tall = h > w, t = now - TITLE.t0, u = calm ? 0.5 : clamp(t / TITLE.len, 0, 1);
+  const z = Math.min(h * 0.5 / 135, w / 300), x0 = w / 2, y0 = h * (tall ? 0.78 : 0.85), sun = z * 92, sy = y0 - z * 74;
+  c.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+  c.fillStyle = 'rgba(58,18,10,0.5)'; c.fillRect(0, 0, w, h);
+  const glow = c.createRadialGradient(x0, sy, sun * 0.6, x0, sy, sun * 2.6);
+  glow.addColorStop(0, 'rgba(255,176,64,0.75)'); glow.addColorStop(1, 'rgba(255,120,30,0)');
+  c.fillStyle = glow; c.fillRect(0, 0, w, h);
+  const disc = c.createLinearGradient(0, sy - sun, 0, sy + sun);
+  disc.addColorStop(0, '#ffe9a8'); disc.addColorStop(0.55, '#ffb545'); disc.addColorStop(1, '#e8622a');
+  c.save(); c.beginPath(); c.rect(0, 0, w, y0 - z * 4); c.clip(); c.fillStyle = disc; c.beginPath(); c.arc(x0, sy, sun, 0, TAU); c.fill(); c.restore();
+  /* the sand they stand on, dark towards the front */
+  const floor = c.createLinearGradient(0, y0 - z * 5, 0, h);
+  floor.addColorStop(0, '#7a3d1e'); floor.addColorStop(1, '#1c0f0a');
+  c.fillStyle = floor; c.fillRect(0, y0 - z * 5, w, h);
+  const top = c.createLinearGradient(0, 0, 0, h * 0.5);
+  top.addColorStop(0, 'rgba(18,8,6,0.9)'); top.addColorStop(1, 'rgba(18,8,6,0)');
+  c.fillStyle = top; c.fillRect(0, 0, w, h * 0.5);
+  /* they come in fast, hang there, and let go at the end */
+  const come = calm ? 1 : 1 - (1 - clamp(t / 260, 0, 1)) ** 3, go = calm ? 0 : clamp((t - TITLE.len + 240) / 240, 0, 1);
+  for (const p of TITLE.p) {
+    const first = firstActive(moveOf(p)), d = p.f, x = x0 - d * (z * (72 - 14 * u - 12 * go) + (1 - come) * w * 0.6);
+    p.af = mix(first - 13, first - 6, u) + go * 7;
+    c.save(); c.translate(x, y0); c.scale(z, z);
+    c.fillStyle = 'rgba(20,8,4,0.45)'; c.beginPath(); c.ellipse(0, 3, 34, 5, 0, 0, TAU); c.fill();
+    drawFighter(c, p, now, 0, 0, 1);
+    c.restore();
+  }
+  /* sand in the wind */
+  if (!calm) for (let i = 0; i < 46; i++) {
+    const q = (i * 0.618 + now * (0.00004 + (i % 5) * 0.000016)) % 1, r = 1 + i % 3;
+    c.fillStyle = i % 3 ? 'rgba(255,214,140,0.55)' : 'rgba(255,140,60,0.6)';
+    c.beginPath(); c.arc(q * (w + 40) - 20, h * (0.35 + (i * 0.377 % 1) * 0.62) + Math.sin(now * 0.0012 + i) * 12, r, 0, TAU); c.fill();
+  }
+  const hit = calm ? 0 : Math.max(go > 0.8 ? (go - 0.8) * 4 : 0, TITLE.i || t < 0 ? 0.8 - t / 160 : 0);
+  if (hit > 0) { c.fillStyle = `rgba(255,246,220,${Math.min(0.8, hit).toFixed(3)})`; c.fillRect(0, 0, w, h); }
+}
+
 /* with Reduce Motion on: your hero in the arena while their rival looks on */
 function drawMenuScene(now, k) {
+  if (curScreen === 'loading') { drawTitle(now); return; }
   if (curScreen !== 'home' || topSheet()) return;
   if (!homeA.p || homeA.p.c !== selectedChar) {
     resetPv(homeA, selectedChar);

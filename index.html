@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,600;0,700;0,800;1,700;1,800;1,900&display=swap">
 
-  <link rel="stylesheet" href="style.css?v=115">
+  <link rel="stylesheet" href="style.css?v=116">
   <script src="https://unpkg.com/peerjs@1.5.1/dist/peerjs.min.js"></script>
 </head>
 <body>
@@ -90,16 +90,20 @@
         <h1 class="logo">Brawlz</h1>
         <p class="logo-sub" id="homeSub">Arena of Nations</p>
         <nav class="rows home-menu" id="homeMenu">
-          <button id="mFriend" type="button" data-nav>Play a Friend</button>
-          <button id="mCpu" type="button" data-nav>Versus CPU</button>
+          <button id="mPlay" type="button" aria-expanded="false" aria-controls="playDrop" data-nav>Play</button>
+          <div id="playDrop" class="fold">
+            <button id="mCpu" type="button" data-nav>Quick Play</button>
+            <button id="mFriend" type="button" data-nav>Duel a Friend</button>
+            <button id="mParty" type="button" data-nav>Party</button>
+            <button id="mTraining" type="button" data-nav>Training Grounds</button>
+          </div>
           <button id="mStory" type="button" data-nav>Story</button>
           <button id="mTutorial" type="button" aria-expanded="false" aria-controls="tutDrop" data-nav>Tutorial</button>
-          <div id="tutDrop">
+          <div id="tutDrop" class="fold">
             <button id="tutBasics" type="button" data-nav>Basics</button>
             <button id="tutAdv" type="button" data-nav>Advanced <b></b></button>
             <button id="mHeroTut" type="button" data-nav>Hero Tutorials</button>
           </div>
-          <button id="mTraining" type="button" data-nav>Training</button>
           <button id="mHeroes" type="button" data-nav>Heroes</button>
           <button id="mHow" class="quiet" type="button" data-nav>Controls</button>
           <button id="mOptions" class="quiet" type="button" data-nav>Options</button>
@@ -180,8 +184,14 @@
         <div class="act act-friend">
           <input id="nameInput" type="text" maxlength="10" autocomplete="off" spellcheck="false" placeholder="Your name" aria-label="Your name" data-nav>
           <label class="bar-label" for="codeInput">Room code</label>
-          <input id="codeInput" type="text" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Room code" data-nav>
+          <input id="codeInput" type="text" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Code" aria-label="Room code" data-nav>
           <button id="joinBtn" type="button" data-nav>Join</button>
+          <div class="stepper" id="partyStep" role="group" aria-label="Party game" tabindex="0" data-nav>
+            <span class="bar-label">Game</span>
+            <button class="tri l" type="button" tabindex="-1" aria-label="Previous game"></button>
+            <button class="val" type="button" tabindex="-1" aria-live="polite">King of the Hill</button>
+            <button class="tri r" type="button" tabindex="-1" aria-label="Next game"></button>
+          </div>
           <div class="stepper map-step" role="group" aria-label="Map" tabindex="0" data-nav>
             <span class="bar-label">Map</span>
             <button class="tri l" type="button" tabindex="-1" aria-label="Previous map"></button>
@@ -227,7 +237,7 @@
         </div>
         <div class="act act-browse">
           <button id="browseStory" type="button" data-nav>Story</button>
-          <button id="browseCpu" type="button" data-nav>Versus CPU</button>
+          <button id="browseCpu" type="button" data-nav>Quick Play</button>
           <button id="browseMoves" type="button" data-nav>Moves</button>
           <button id="browseTrain" class="go primary" type="button" data-nav>Training</button>
         </div>
@@ -256,7 +266,7 @@
         <h2 id="lobbyTitle">Room code</h2>
         <div id="roomCode">----</div>
         <p id="lobbyMsg" role="status"></p>
-        <p id="lobbyWatch" class="hidden">Same link for everyone. With three or more, the winner stays on and the loser goes to the back of the line.</p>
+        <p id="lobbyWatch" class="hidden"></p>
         <p id="lobbyTurn" class="only-phone">Turn your phone sideways for the fight.</p>
         <p id="netInfo"></p>
         <div class="lobby-actions">
@@ -379,43 +389,61 @@
           <div class="ctl-move">
             <span class="up">Jump</span><kbd class="ar u" aria-label="Up"></kbd><span>Move</span><kbd class="ar l" aria-label="Left"></kbd><kbd class="ar d" aria-label="Down"></kbd><kbd class="ar r" aria-label="Right"></kbd><span>Move</span><span class="down">Crouch</span>
           </div>
+          <p class="ctl-side"><span><b>Toward</b> the arrow that points at your opponent</span><span><b>Away</b> the arrow that points away from them</span><span><b>Gamepad</b> X light, Y heavy, B grab, A jump, RB special, LB dash</span></p>
         </div>
+        <p class="ctl-side k-pad"><span><b>Toward</b> push the stick at your opponent</span><span><b>Away</b> push it away from them</span></p>
         <div class="ctl-cols">
-          <ul>
-            <li class="k-pad"><b>Jump</b><span>push the stick <kbd>Up</kbd></span></li>
-            <li><b>Chain</b><span class="k-keys"><kbd>A</kbd> then <kbd>A</kbd> then <kbd>A</kbd></span><span class="k-pad"><kbd>Light</kbd> then <kbd>Light</kbd> then <kbd>Light</kbd></span></li>
-            <li class="more"><b>Low poke</b><span class="k-keys"><kbd class="ar d" aria-label="Down"></kbd> + <kbd>A</kbd></span><span class="k-pad"><kbd>Down</kbd> + <kbd>Light</kbd></span></li>
-            <li class="more"><b>Launcher</b><span class="k-keys"><kbd class="ar d" aria-label="Down"></kbd> + <kbd>S</kbd> then <kbd>A</kbd></span><span class="k-pad"><kbd>Down</kbd> + <kbd>Heavy</kbd> then <kbd>Light</kbd></span></li>
-            <li class="more"><b>High jump</b><span class="k-keys">hold <kbd class="ar u" aria-label="Up"></kbd></span><span class="k-pad">hold the stick up</span></li>
-            <li class="more"><b>Jump attack</b><span class="k-keys"><kbd class="ar u" aria-label="Up"></kbd> then <kbd>A</kbd></span><span class="k-pad"><kbd>Up</kbd> then <kbd>Light</kbd></span></li>
-            <li class="more"><b>Step-in hit</b><span class="k-keys"><kbd>Toward</kbd> + <kbd>A</kbd></span><span class="k-pad"><kbd>Toward</kbd> + <kbd>Light</kbd></span></li>
-            <li class="more"><b>Step-back hit</b><span class="k-keys"><kbd>Away</kbd> + <kbd>A</kbd></span><span class="k-pad"><kbd>Away</kbd> + <kbd>Light</kbd></span></li>
-            <li class="more"><b>Charge</b><span class="k-keys"><kbd>Toward</kbd> + <kbd>S</kbd></span><span class="k-pad"><kbd>Toward</kbd> + <kbd>Heavy</kbd></span></li>
-            <li class="more"><b>Hero trick</b><span class="k-keys"><kbd>Away</kbd> + <kbd>S</kbd></span><span class="k-pad"><kbd>Away</kbd> + <kbd>Heavy</kbd></span></li>
-            <li class="more"><b>Plunge</b><span class="k-keys"><kbd class="ar u" aria-label="Up"></kbd> then <kbd>S</kbd></span><span class="k-pad"><kbd>Up</kbd> then <kbd>Heavy</kbd></span></li>
-            <li class="more"><b>Combo</b><span class="k-keys">land <kbd>A</kbd> then <kbd>S</kbd> then dash, <kbd>A</kbd></span><span class="k-pad">land <kbd>Light</kbd> <kbd>Heavy</kbd> then dash, <kbd>Light</kbd></span></li>
-            <li class="more"><b>More chains</b><span>mix <span class="k-keys"><kbd>A</kbd> and <kbd>S</kbd></span><span class="k-pad"><kbd>Light</kbd> and <kbd>Heavy</kbd></span>. See Moves</span></li>
-            <li class="more"><b>Special finish</b><span class="k-keys">land <kbd>S</kbd> then <kbd>W</kbd></span><span class="k-pad">land <kbd>Heavy</kbd> then <kbd>Special</kbd></span></li>
-          </ul>
-          <ul>
-            <li><b>Block</b><span>hold <kbd>Away</kbd></span></li>
-            <li class="more"><b>Hit back</b><span class="k-keys">block, then <kbd>A</kbd> or <kbd>D</kbd></span><span class="k-pad">block, then <kbd>Light</kbd> or <kbd>Grab</kbd></span></li>
-            <li class="more"><b>Parry</b><span>one clean tap <kbd>Away</kbd> just before the hit</span></li>
-            <li class="more"><b>Feint</b><span class="k-keys"><kbd>S</kbd> then <kbd>D</kbd> Shinobi and Matador only</span><span class="k-pad"><kbd>Heavy</kbd> then <kbd>Grab</kbd> Shinobi and Matador only</span></li>
-            <li class="more"><b>Long grab</b><span class="k-keys"><kbd>D</kbd> while your chain glows red</span><span class="k-pad"><kbd>Grab</kbd> while your chain glows red</span></li>
-            <li><b>Dash</b><span class="k-keys"><kbd class="ar l" aria-label="Left"></kbd> or <kbd class="ar r" aria-label="Right"></kbd> twice</span><span class="k-pad">flick the stick twice, left or right</span></li>
-            <li><b>Throw</b><span class="k-keys"><kbd>D</kbd> then <kbd class="ar l" aria-label="Left"></kbd> or <kbd class="ar r" aria-label="Right"></kbd></span><span class="k-pad"><kbd>Grab</kbd> then stick</span></li>
-            <li class="more"><b>Grab strike</b><span class="k-keys"><kbd>D</kbd> then <kbd>D</kbd></span><span class="k-pad"><kbd>Grab</kbd> then <kbd>Grab</kbd></span></li>
-            <li class="more"><b>Air grab</b><span class="k-keys"><kbd class="ar u" aria-label="Up"></kbd> then <kbd>D</kbd> Grapplers only</span><span class="k-pad"><kbd>Up</kbd> then <kbd>Grab</kbd> Grapplers only</span></li>
-            <li><b>Break free</b><span class="k-keys"><kbd>D</kbd> when grabbed</span><span class="k-pad"><kbd>Grab</kbd> when grabbed</span></li>
-            <li><b>Execute</b><span class="k-keys"><kbd>D</kbd> or <kbd class="ar d" aria-label="Down"></kbd> + <kbd>D</kbd> after a heavy finish. Win story chapter III for the second one</span><span class="k-pad"><kbd>Grab</kbd> or <kbd>Down</kbd> + <kbd>Grab</kbd> after a heavy finish. Win story chapter III for the second one</span></li>
-          </ul>
+          <div>
+            <section><h3>Attack</h3><ul>
+              <li class="k-pad"><b>Jump</b><span>push the stick <kbd>Up</kbd></span></li>
+              <li><b>Chain</b><span class="k-keys"><kbd>A</kbd> <kbd>A</kbd> <kbd>A</kbd></span><span class="k-pad"><kbd>Light</kbd> <kbd>Light</kbd> <kbd>Light</kbd></span></li>
+              <li class="more"><b>Low poke</b><span class="k-keys"><kbd class="ar d" aria-label="Down"></kbd> + <kbd>A</kbd></span><span class="k-pad"><kbd>Down</kbd> + <kbd>Light</kbd></span></li>
+              <li class="more"><b>Step-in hit</b><span class="k-keys"><kbd>Toward</kbd> + <kbd>A</kbd></span><span class="k-pad"><kbd>Toward</kbd> + <kbd>Light</kbd></span></li>
+              <li class="more"><b>Step-back hit</b><span class="k-keys"><kbd>Away</kbd> + <kbd>A</kbd></span><span class="k-pad"><kbd>Away</kbd> + <kbd>Light</kbd></span></li>
+              <li class="more"><b>Charge</b><span class="k-keys"><kbd>Toward</kbd> + <kbd>S</kbd></span><span class="k-pad"><kbd>Toward</kbd> + <kbd>Heavy</kbd></span></li>
+              <li class="more"><b>Hero trick</b><span class="k-keys"><kbd>Away</kbd> + <kbd>S</kbd></span><span class="k-pad"><kbd>Away</kbd> + <kbd>Heavy</kbd></span></li>
+              <li class="more"><b>Jump attack</b><span class="k-keys"><kbd class="ar u" aria-label="Up"></kbd> then <kbd>A</kbd></span><span class="k-pad"><kbd>Up</kbd> then <kbd>Light</kbd></span></li>
+              <li class="more"><b>Plunge</b><span class="k-keys"><kbd class="ar u" aria-label="Up"></kbd> then <kbd>S</kbd></span><span class="k-pad"><kbd>Up</kbd> then <kbd>Heavy</kbd></span></li>
+            </ul></section>
+            <section><h3>Execute</h3><ul>
+              <li><b>First</b><span class="k-keys"><kbd>D</kbd> after a heavy finish</span><span class="k-pad"><kbd>Grab</kbd> after a heavy finish</span></li>
+              <li><b>Second</b><span class="k-keys"><kbd class="ar d" aria-label="Down"></kbd> + <kbd>D</kbd> <small>Win story chapter III</small></span><span class="k-pad"><kbd>Down</kbd> + <kbd>Grab</kbd> <small>Win story chapter III</small></span></li>
+            </ul></section>
+          </div>
+          <div>
+            <section><h3>Defend</h3><ul>
+              <li><b>Block</b><span>hold <kbd>Away</kbd></span></li>
+              <li class="more"><b>Hit back</b><span class="k-keys">block, then <kbd>A</kbd> or <kbd>D</kbd></span><span class="k-pad">block, then <kbd>Light</kbd> or <kbd>Grab</kbd></span></li>
+              <li class="more"><b>Parry</b><span>tap <kbd>Away</kbd> just before the hit</span></li>
+              <li><b>Dash</b><span class="k-keys"><kbd class="ar l" aria-label="Left"></kbd> or <kbd class="ar r" aria-label="Right"></kbd> twice</span><span class="k-pad">flick the stick twice</span></li>
+              <li class="more"><b>High jump</b><span class="k-keys">hold <kbd class="ar u" aria-label="Up"></kbd></span><span class="k-pad">hold the stick up</span></li>
+            </ul></section>
+            <section><h3>How to stop each hit</h3><ul>
+              <li><b>High</b><span>block or crouch</span></li>
+              <li><b>Mid</b><span>block</span></li>
+              <li><b>Low</b><span>block crouching</span></li>
+              <li><b>Overhead</b><span>block standing</span></li>
+              <li><b>Red</b><span>jump or dash</span></li>
+            </ul></section>
+          </div>
+          <div>
+            <section><h3>Grab</h3><ul>
+              <li><b>Throw</b><span class="k-keys"><kbd>D</kbd> then <kbd class="ar l" aria-label="Left"></kbd> or <kbd class="ar r" aria-label="Right"></kbd></span><span class="k-pad"><kbd>Grab</kbd> then stick</span></li>
+              <li class="more"><b>Grab strike</b><span class="k-keys"><kbd>D</kbd> <kbd>D</kbd></span><span class="k-pad"><kbd>Grab</kbd> <kbd>Grab</kbd></span></li>
+              <li><b>Break free</b><span class="k-keys"><kbd>D</kbd> when grabbed</span><span class="k-pad"><kbd>Grab</kbd> when grabbed</span></li>
+              <li class="more"><b>Long grab</b><span class="k-keys"><kbd>D</kbd> while your chain glows red</span><span class="k-pad"><kbd>Grab</kbd> while your chain glows red</span></li>
+              <li class="more"><b>Air grab</b><span class="k-keys"><kbd class="ar u" aria-label="Up"></kbd> then <kbd>D</kbd> <small>Grapplers only</small></span><span class="k-pad"><kbd>Up</kbd> then <kbd>Grab</kbd> <small>Grapplers only</small></span></li>
+            </ul></section>
+            <section class="more"><h3>Combos</h3><ul>
+              <li class="more"><b>Launcher</b><span class="k-keys"><kbd class="ar d" aria-label="Down"></kbd> + <kbd>S</kbd> then <kbd>A</kbd></span><span class="k-pad"><kbd>Down</kbd> + <kbd>Heavy</kbd> then <kbd>Light</kbd></span></li>
+              <li class="more"><b>Combo</b><span class="k-keys"><kbd>A</kbd> <kbd>S</kbd> then dash, <kbd>A</kbd></span><span class="k-pad"><kbd>Light</kbd> <kbd>Heavy</kbd> then dash, <kbd>Light</kbd></span></li>
+              <li class="more"><b>Special finish</b><span class="k-keys"><kbd>S</kbd> then <kbd>W</kbd></span><span class="k-pad"><kbd>Heavy</kbd> then <kbd>Special</kbd></span></li>
+              <li class="more"><b>More chains</b><span class="k-keys">mix <kbd>A</kbd> and <kbd>S</kbd>. See Moves</span><span class="k-pad">mix <kbd>Light</kbd> and <kbd>Heavy</kbd>. See Moves</span></li>
+              <li class="more"><b>Fake hit</b><span class="k-keys"><kbd>S</kbd> then <kbd>D</kbd> <small>Shinobi and Matador only</small></span><span class="k-pad"><kbd>Heavy</kbd> then <kbd>Grab</kbd> <small>Shinobi and Matador only</small></span></li>
+            </ul></section>
+          </div>
         </div>
-        <p class="ctl-marks k-keys"><span class="more"><b>Toward</b> the arrow that points at your opponent</span><span><b>Away</b> the arrow that points away from your opponent</span></p>
-        <p class="ctl-marks k-pad"><span><b>Toward</b> push the stick at your opponent</span><span><b>Away</b> push it away from them</span></p>
-        <p class="ctl-marks"><span><b>High</b> duck or block</span><span><b>Mid</b> any block</span><span><b>Low</b> block crouching</span><span><b>Overhead</b> block standing</span><span><b>Red</b> jump or dash</span></p>
-        <p class="ctl-marks k-keys"><span><b>Gamepad</b> X light</span><span>Y heavy</span><span>B grab</span><span>A jump</span><span>RB special</span><span>LB dash</span></p>
-        <p class="ctl-marks ctl-rest">The tutorial teaches the rest.</p>
+        <p class="ctl-rest">The tutorial teaches the rest.</p>
       </div>
     </div>
 
@@ -427,20 +455,20 @@
     </div>
   </div>
 
-  <script src="skins.js?v=115"></script>
-  <script src="story/films.js?v=115"></script>
-  <script src="story/zhangfei.js?v=115"></script>
-  <script src="story/liubei.js?v=115"></script>
-  <script src="story/guanyu.js?v=115"></script>
-  <script src="story/drunkfei.js?v=115"></script>
-  <script src="story/caocao.js?v=115"></script>
-  <script src="story/zhaoyun.js?v=115"></script>
-  <script src="story/huangzhong.js?v=115"></script>
-  <script src="story/enforcer.js?v=115"></script>
-  <script src="story/matador.js?v=115"></script>
-  <script src="story/calavera.js?v=115"></script>
-  <script src="story/finale.js?v=115"></script>
-  <script src="script.js?v=115"></script>
-  <script src="god.js?v=115"></script>
+  <script src="skins.js?v=116"></script>
+  <script src="story/films.js?v=116"></script>
+  <script src="story/zhangfei.js?v=116"></script>
+  <script src="story/liubei.js?v=116"></script>
+  <script src="story/guanyu.js?v=116"></script>
+  <script src="story/drunkfei.js?v=116"></script>
+  <script src="story/caocao.js?v=116"></script>
+  <script src="story/zhaoyun.js?v=116"></script>
+  <script src="story/huangzhong.js?v=116"></script>
+  <script src="story/enforcer.js?v=116"></script>
+  <script src="story/matador.js?v=116"></script>
+  <script src="story/calavera.js?v=116"></script>
+  <script src="story/finale.js?v=116"></script>
+  <script src="script.js?v=116"></script>
+  <script src="god.js?v=116"></script>
 </body>
 </html>
