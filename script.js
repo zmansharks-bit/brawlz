@@ -212,7 +212,7 @@ const CHARACTERS = [
   },
   {
     id: 'caocao', name: 'Centurion', weapon: 'sevenstar', weaponName: 'Gladius',
-    desc: 'Tricky chain that ends low · archers in the crowd shoot on command · special brings down a catapult stone',
+    desc: 'Walks behind a big shield · every hit it stops calls up a man with a spear · archers in the crowd shoot on command',
     hp: 1.1, speed: 1.06, jump: 1.0, body: '#b22222', accent: '#c9a227', fx: '#c9962a',
     stats: { HP: 4, Speed: 3, Power: 3, 'Atk Spd': 4, Reach: 5 },
     idle: { main: [18, 12, -1.0], off: [-10, 26, 0], lean: 0 },
@@ -670,6 +670,7 @@ const MOVE_PROP = {
   sg: 'swig', /* the Reveler drinks */
   ax: 'axeThrow', /* the Berserker lets go of one */
   st: 'strawSet', /* the Shinobi leaves a straw double */
+  wl: 'wall', wo: 'wallSpears', /* the Centurion's shield */
   x1: 'chainLight', x2: 'chainHeavy', /* only ever come out inside a chain: CHAINS */
 };
 /* fire: 프레임 숫자 | {f} | [프레임...] — 시위를 놓는 순간(들) */
@@ -1938,6 +1939,78 @@ const SWIG = {
   hits: [],
 };
 
+/* The Centurion, duels only. W held while the gauge is not full raises his shield (move wl), and he walks slowly behind it.
+ * It stops blows and shots from the front. Lows, red attacks, grabs and whatever comes from behind get through. Each swing or shot it stops is an order (p.ord, up to `max`), and they are
+ * gone `fade` steps after the last one. A or S behind the shield is a shove (move wo), and every order he has adds a spear to it (p.orn): the orders are spent, hit or not.
+ * With at least one order the shield still stops things until the spears go out, so swinging at him does not beat it. Blocking, dodging, a low or a grab does.
+ *   on      from this step of `wl` it stops things. hold: he stays on this one. low to end: the shield comes down. limp: his arm has given out, and he stands there open until the move is over
+ *   tick, hit, share  what his arm (p.gd, 100 is rested) loses each step, for each blow, and for each point of its damage. need: he cannot raise the shield with less
+ *   turn    somebody got behind him: he needs this long to turn round
+ *   dmg     the shove with 0, 1, 2 and 3 spears. Three also knock them down. reach: how far the shove goes, and how far a spear does */
+const WALL = { max: 3, fade: 336, on: 8, hold: 10, low: 12, end: 21, limp: 24, tick: 0.4, hit: 8, share: 0.9, need: 30, turn: 16, dmg: [5, 9, 13, 18], reach: [64, 110] };
+const WALL_MOVES = {
+  wall: { name: 'Hold the Line', total: 58, walk: true, slow: 0.42, wide: [20, -20],
+    main: [[8, 4, -4, -0.3], [12, 4, -4, -0.3], [21, 18, 12, -1.0], [24, 4, -4, -0.3], [31, 6, 27, 1.1], [50, 6, 27, 1.1]], off: [[3, -16, -4, 0], [8, 25, 8, 0], [12, 25, 8, 0], [21, -10, 26, 0], [24, 25, 8, 0], [31, 22, 22, 0], [50, 22, 22, 0]],
+    lean: [[8, 0.12], [12, 0.12], [21, 0], [24, 0.12], [31, 0.44], [38, 0.36], [44, 0.44], [50, 0.38]], dip: [[8, 9], [12, 9], [21, 0], [24, 9], [31, 14], [50, 12]], hits: [] },
+  wallSpears: { name: 'Ranks, Forward', total: 48, noWeak: true, lunge: [[13, 6]], legBase: [20, 0, -20, 0],
+    legs: [[8, 18, 0, -24, 0], [14, 26, -12, -26, 0], [18, 34, 0, -30, 0], [34, 30, 0, -28, 0]], dip: [[8, 12], [18, 12], [34, 9]],
+    main: [[8, -16, -22, -0.5], [14, -20, -24, -0.4], [18, 22, -26, 0.1], [32, 18, -22, 0]], off: [[8, 16, 10, 0], [14, 16, 10, 0], [18, 36, 6, 0], [26, 34, 6, 0], [34, 24, 10, 0], [43, -8, 24, 0]],
+    lean: [[8, -0.02], [14, -0.06], [18, 0.26], [32, 0.18]],
+    hits: [{ from: 18, to: 21, arm: 'rank', dmg: 5, kb: 6, up: 2, lv: 'm', adv: -10, stun: 32 }] }, /* blocked it is their turn, landed it is nobody's */
+};
+/* the first lessons are about plain blocking */
+const wallOn = p => p.c === 'caocao' && !!game && !game.story && !(game.tut && game.tut.course !== 'hero');
+const wallUp = p => p.c === 'caocao' && p.st === ST.ATK && (p.mv === 'wl' ? p.af >= WALL.on && p.af <= WALL.hold + 1 : p.mv === 'wo' && p.orn > 0 && p.af >= 0 && p.af < CHAR.caocao.wallSpears.hits[0].from && p.gd > 1);
+const wallMeets = (p, x, lv) => wallUp(p) && lv !== 'l' && p.f === (x >= p.x ? 1 : -1);
+const rankHit = (p, h) => ({ ...h, dmg: WALL.dmg[p.orn | 0], kb: h.kb + (p.orn | 0), hv: p.orn >= WALL.max, trip: p.orn >= WALL.max });
+function orderStep(p, inp) {
+  if (!inp.s) p.wlk = 0;
+  if (p.ord > 0 && --p.ordT <= 0) p.ord = 0;
+  p.ordF = p.ord > 0 && p.ordT < 72 ? 1 : 0; /* the last second and a half: the strip blinks */
+}
+function wallStep(p, inp, opp, ctrl, toward) {
+  if (p.af < 0 || p.mv !== 'wl') return;
+  if (p.af > WALL.end && p.af < WALL.limp) { p.af = -1; p.mv = 'n'; return; }
+  if (p.af > WALL.hold + 1) return;
+  p.bj = p.bd = p.bg = p.bgn = p.bsp = 0;
+  if (p.ba > 0 || p.bu > 0) { p.ba = p.bu = 0; p.wlq = 1; } /* pressed while a blow still shakes the shield: it comes right after */
+  if (p.gd <= 1) {
+    p.af = WALL.limp; p.wlk = 1;
+    emit({ k: 'armout', p: p.idx, x: r1(p.x + p.f * 26) });
+    return;
+  }
+  p.gd = Math.max(1, p.gd - WALL.tick);
+  if (p.wls > 0) p.wls--;
+  if (p.af < WALL.hold) return;
+  if (p.wls > 0) p.af = WALL.hold;
+  else if (!ctrl || opp.fin) p.af = WALL.low;
+  else if (p.wlq) {
+    const n = p.ord | 0;
+    p.f = toward; startMove(p, 'wo'); p.orn = n; p.ord = p.ordF = 0;
+    emit({ k: 'ranks', p: p.idx, n, x: r1(p.x - p.f * 30) });
+  } else if (!inp.s) p.af = WALL.low;
+  else {
+    p.af = WALL.hold;
+    p.wlt = p.f === toward ? 0 : (p.wlt | 0) + 1;
+    if (p.wlt >= WALL.turn) { p.f = toward; p.wlt = 0; }
+  }
+}
+/* the shield stops something. The stun is as long as a block's */
+function wallStop(att, def, h, pt) {
+  const dir = att.x <= def.x ? 1 : -1, chip = chipOf(att, h);
+  if (chip) def.hp = Math.max(1, def.hp - Math.max(1, Math.round(chip * (att.dmgMul || 1))));
+  const held = def.mv === 'wl'; /* on the way into the shove it neither shakes him nor earns an order */
+  if (held) { def.wls = stunOf(att, h); def.vx = dir * Math.min(h.kb * 0.4, 2); }
+  if (att.af >= 0 && !h.proj) att.tc = 1;
+  if (def.x <= 34 || def.x >= W - 34) att.vx -= h.proj ? 0 : dir * h.kb * 0.6;
+  def.mp = Math.min(METER_MAX, def.mp + h.dmg * 0.6);
+  if (att.mv !== 's') att.mp = Math.min(METER_MAX, att.mp + h.dmg * 0.3);
+  def.gd = Math.max(1, def.gd - WALL.hit - h.dmg * WALL.share);
+  if (held && (h.proj || def.wla !== att.an)) { if (!h.proj) def.wla = att.an; def.ord = Math.min(WALL.max, (def.ord | 0) + 1); def.ordT = WALL.fade; }
+  game.hitstop = Math.max(game.hitstop, 2);
+  emit({ k: 'block', x: r1(def.x + def.f * 34), y: r1(clamp(pt.y, def.y - 92, def.y - 24)), d: chip, t: def.idx, wl: held ? def.ord : def.orn });
+}
+
 /* ----- the Matador and the Calavera -----
  * Kept in one block. Full-length tables: every number is a real step. The arm 'staff' is the stick of the folded cape */
 Object.assign(KITS, {
@@ -2400,6 +2473,12 @@ for (const ch of [...CHARACTERS, ...SOLDIERS]) {
     if (ch.drunk) ch.swig = buildMoveKeys(ch, { ...SWIG });
     if (ch.id === 'zhangfei') ch.axeThrow = buildMoveKeys(ch, THROW_AXE);
     if (ch.id === 'liubei') ch.strawSet = buildMoveKeys(ch, STRAW_SET);
+    if (ch.id === 'caocao') {
+      for (const k in WALL_MOVES) ch[k] = buildMoveKeys(ch, WALL_MOVES[k]);
+      const A = ch.wallSpears;
+      A.mainK[0] = [0, 4, -4, -0.3, 0]; A.offK[0] = [0, 25, 8, 0]; A.leanK[0] = [0, 0.12]; A.dipK[0] = [0, 9]; /* it starts behind the raised shield */
+      ch.wall.lastHitEnd = WALL.low; /* behind the shield he is busy, not recovering */
+    }
     if (AIR_GRABS[ch.id]) ch.airGrab = buildMoveKeys(ch, AIR_GRABS[ch.id]);
     /* a trickster's heavy can be feinted (cancelled with the grab key) until just before it swings or leaps */
     if (kit.feint) for (const mv of [ch.attack3, ch.fwdHeavy, ch.backHeavy, ch.launcher, ch.chainHeavy, ch.finisher]) if (mv && !mv.evade && !mv.cape) mv.feintEnd = Math.min(firstActive(mv) - 4, mv.hop ? mv.hop[0] : 999, mv.arc ? mv.arc[0] : 999, mv.drive ? mv.drive[0] + 6 : 999);
@@ -2429,7 +2508,7 @@ const inRoster = id => CHARACTERS.some(ch => ch.id === id);
 
 const MOVES = MOVE_PROP;
 /* sent over the network by index: only ever append */
-const MOVE_CODES = ['n', 's', 'k', 'j', 'p', 'n2', 'n3', 'lp', 'sw', 'bh', 'la', 'fa', 'ba', 'fs', 'as', 'c3', 'c4', 'rd', 'ag', 'dl', 'dh', 'hs', 'hk', 'ho', 'x1', 'x2', 'sg', 'ax', 'st'];
+const MOVE_CODES = ['n', 's', 'k', 'j', 'p', 'n2', 'n3', 'lp', 'sw', 'bh', 'la', 'fa', 'ba', 'fs', 'as', 'c3', 'c4', 'rd', 'ag', 'dl', 'dh', 'hs', 'hk', 'ho', 'x1', 'x2', 'sg', 'ax', 'st', 'wl', 'wo'];
 const COMBO_MOVES = new Set(['n', 'n2', 'n3', 'k']);
 
 /* 루팅 무기: 비주얼만이 아니라 공격 모션·콤보도 무기 종류에 맞춤 */
@@ -2911,6 +2990,7 @@ function bladeSeg(p, pose, arm, ox = p.x, oy = p.y) {
     const c = Math.cos(pose.ow), sn = Math.sin(pose.ow);
     return { ax: ox + p.f * pose.oh.x, ay: oy + pose.oh.y, bx: ox + p.f * (pose.oh.x + c * 27), by: oy + pose.oh.y + sn * 27, r: 7 * p.ws };
   }
+  if (arm === 'rank') return { ax: ox + p.f * 8, ay: oy - 60, bx: ox + p.f * WALL.reach[p.orn ? 1 : 0] * p.ws, by: oy - 60, r: 12 }; /* the Centurion's shield, or the spears beside it */
   if (arm === 'under') return { ax: ox - p.f * 6, ay: oy - 16, bx: ox + p.f * 52, by: oy - 10, r: 8 }; /* sliding, feet first */
   if (arm === 'arrow') return { ax: ox + p.f * (pose.mh.x + 10), ay: oy + pose.mh.y, bx: ox + p.f * (pose.mh.x + 230), by: oy + pose.mh.y, r: 6 };
   const wd = WEAPONS[weaponId(p)];
@@ -2983,6 +3063,8 @@ function resetPlayer(p) {
   p.rev = p.fk = p.fkW = p.bull = 0; /* the Matador, see BULL */
   p.axe = p.fury = 0; /* the Berserker, see FURY */
   p.straw = p.strT = p.strN = p.stw = 0; p.strF = 1; p.strA = -1; /* the Shinobi, see STRAW. stw: they hit it and he is behind them, 2 once a blow of his has landed */
+  /* the Centurion, see WALL. wls: the shield still shakes, wlq: a press waits for that, wlk: his arm gave out and W has to be let go first, wlt: somebody is behind him, wla: the last swing it stopped */
+  p.ord = p.ordT = p.ordF = p.orn = p.wls = p.wlq = p.wlk = p.wlt = 0; p.wla = -1;
   p.sun = p.sunT = p.sund = 0; p.sunA = -1; /* the Medjay, see SUN */
   p.wb = p.wbn = 0; /* the Enforcer's shove, see BOARDS */
   p.jmp2 = p.sto = p.goat = p.und = 0; /* David, see SKY and UNDER */
@@ -3371,7 +3453,7 @@ function updatePlayer(p, inp, opp, ctrl) {
     if (ctrl) p.bsp = KEEP_PRESS;
     /* the special key always answers: without a full gauge it says so, once a second at most */
     if (ctrl && p.gol && !opp.fin && !(game.frame < p.nfT)) { p.nfT = game.frame + 48; emit({ k: 'nofull', p: p.idx, x: r1(p.x), y: r1(p.y - 150), go: 1 }); }
-    if (ctrl && !game.story && !ch.drunk && p.c !== 'liubei' && p.mp < METER_MAX && !p.sm && !p.gol && !opp.fin && !p.fin && !(game.frame < p.nfT) && !(p.af >= 0 && p.mv === 's')) { p.nfT = game.frame + 48; emit({ k: 'nofull', p: p.idx, x: r1(p.x), y: r1(p.y - 150), g: ghostOn(p) ? 1 : 0 }); }
+    if (ctrl && !game.story && !ch.drunk && p.c !== 'liubei' && !wallOn(p) && p.mp < METER_MAX && !p.sm && !p.gol && !opp.fin && !p.fin && !(game.frame < p.nfT) && !(p.af >= 0 && p.mv === 's')) { p.nfT = game.frame + 48; emit({ k: 'nofull', p: p.idx, x: r1(p.x), y: r1(p.y - 150), g: ghostOn(p) ? 1 : 0 }); }
   }
   if ((inp.uc | 0) !== p.luc) { p.luc = inp.uc | 0; if (ctrl) { p.bu = KEEP_PRESS; if (!game.story) p.bud = readArrow(p, inp, inp.uh); p.bg = p.bgn = p.pl = 0; } }
   /* grab presses are counted, two at most: S, D, D typed fast is a feint and then a grab, even if both arrive in one step */
@@ -3392,6 +3474,7 @@ function updatePlayer(p, inp, opp, ctrl) {
   if (p.c === 'zhaoyun' && !game.story) sunStep(p);
   if (p.c === 'zhangfei' && !game.story) furyStep(p);
   if (p.c === 'liubei' && !game.story) strawStep(p, opp, ctrl);
+  if (p.c === 'caocao' && !game.story) orderStep(p, inp);
   if (p.lk > 0) p.lk--;
   if (p.ccd > 0) p.ccd--;
   if (p.hb > 0 && p.bs <= 0) p.hb--;
@@ -3545,6 +3628,7 @@ function updatePlayer(p, inp, opp, ctrl) {
       }
     }
     if (p.c === 'guanyu' && duel && clayStep(p, inp, opp, back, down, ctrl)) return;
+    if (p.c === 'caocao' && duel) { wallStep(p, inp, opp, ctrl, toward); mv = moveOf(p); }
     /* the two doors after a feint */
     if (p.fw > 0 && duel && ctrl && p.af < 0 && p.g && p.df <= 0) {
       if (p.bg > 0) { p.bg = p.bgn = 0; p.lk = p.fw = 0; p.fn = ''; p.f = toward; startGrab(p, opp, down, 1); return; }
@@ -3592,7 +3676,7 @@ function updatePlayer(p, inp, opp, ctrl) {
       if (duel && p.dd === toward && sunReady(p, opp)) { p.sund = 1; p.df = SUN.len; p.inv = 0; emit({ k: 'sunup', p: p.idx, x: r1(p.x), y: r1(p.y - 80) }); }
       else emit({ k: 'dash', p: p.idx, x: r1(p.x), y: r1(p.y) });
     }
-    if (duel && ctrl && p.bj > 0 && p.g && p.af >= 0 && p.af <= 3 && !p.chs && p.mv !== 's' && p.mv !== 'sg' && p.mv !== 'st') {
+    if (duel && ctrl && p.bj > 0 && p.g && p.af >= 0 && p.af <= 3 && !p.chs && p.mv !== 's' && p.mv !== 'sg' && p.mv !== 'st' && p.mv !== 'wo') {
       /* Up right after the button: they meant the air attack. The jump goes first and the button is kept */
       if (HEAVY_MOVES.has(p.mv)) p.bu = 8; else p.ba = 8;
       p.af = -1; p.mv = 'n'; p.cs = -1; mv = ch.attack;
@@ -3613,6 +3697,7 @@ function updatePlayer(p, inp, opp, ctrl) {
     /* a clean S or toward + S runs straight into the special */
     const hs = duel && p.af >= 0 && (p.mv === 'n3' || p.mv === 'fs') && p.cl && p.clT <= 10 && opp.st === ST.HIT && !opp.fin && p.mp >= METER_MAX
       && mv.hits.every((h, i) => p.af < h.from || p.af > h.to || (p.hm[opp.idx] | 0) >> i & 1); /* twin blades: both land first */
+    let raise = wallOn(p) && inp.s && !p.wlk && p.gd >= WALL.need && p.mp < METER_MAX; /* W still down from before also counts */
     if ((hs || (free && p.g)) && ctrl && p.bsp > 0 && !(duel && opp.fin) && !p.gho && !p.sm && !p.gol) {
       p.bsp = 0;
       if (p.mp >= METER_MAX) {
@@ -3639,8 +3724,12 @@ function updatePlayer(p, inp, opp, ctrl) {
         /* and the Shinobi leaves a straw double */
         if (p.strT <= 0 && !opp.fin) { startMove(p, 'st'); emit({ k: 'sw', p: p.idx, c: p.c, kick: 1 }); }
         else if (!(game.frame < p.nfT)) { p.nfT = game.frame + 48; emit({ k: 'nofull', p: p.idx, x: r1(p.x), y: r1(p.y - 150), w: 1 }); }
+      } else if (wallOn(p)) {
+        if (p.gd >= WALL.need) raise = true;
+        else if (!(game.frame < p.nfT)) { p.nfT = game.frame + 48; emit({ k: 'nofull', p: p.idx, x: r1(p.x), y: r1(p.y - 150), s: 1 }); }
       }
     }
+    if (raise && free && p.g && ctrl && p.af < 0 && !opp.fin && !(p.ba > 0 || p.bu > 0 || p.bg > 0)) { startMove(p, 'wl'); p.wls = p.wlq = p.wlt = 0; emit({ k: 'shield', p: p.idx }); }
     /* winded: no attacking until the stamina bar has partly refilled (finishing a helpless opponent is still allowed) */
     if (duel && p.ex) { p.bu = 0; p.ba = 0; if (!(opp.fin || opp.dz > 0)) p.bg = 0; }
     if ((free || chainOK || (duel && airLink(p))) && ctrl && p.bu > 0) {
@@ -4017,6 +4106,8 @@ function applyHit(att, def, h, i, pt) {
   if (h.anti && !def.lau && (!def.g || (dmv && (def.mv === 'fa' || def.mv === 'fs' || (def.mv === 's' && dmv.drive))))) h = { ...h, dmg: h.anti, mix: 'x' };
 
   const lv = h.lv || 'm';
+  if (h.arm === 'rank') h = rankHit(att, h);
+  if (wallMeets(def, att.x, lv)) { wallStop(att, def, h, pt); return; }
   if (lv === 'h' && def.cr && def.g && def.hit <= 0) { emit({ k: 'duck', x: r1(def.x), y: r1(def.y - 92), t: def.idx }); return; }
   const fromFront = def.f === (att.x >= def.x ? 1 : -1);
   const guarding = !def.noGuard && def.g && def.af < 0 && def.df <= 0 && def.hit <= 0 && !(def.tl > 0) && fromFront && (def.st === ST.BLOCK || def.backT > 0);
@@ -7513,6 +7604,7 @@ function ghostContact(p, opp) {
   G.hm.x = 1;
   if (capeMeets(opp, G.x)) { emit({ k: 'sweep', x: r1(pt.x), y: r1(pt.y), g: 1 }); hurtGhost(p, 14, 16, { x: G.x, y: G.y - 84 }); return; }
   const lv = h0.lv || 'm', dir = G.f;
+  if (wallMeets(opp, G.x, lv)) { wallStop(p, opp, { dmg: B.dmg, kb: B.hv ? 5 : 3, proj: 1 }, pt); return; }
   if (lv === 'h' && opp.cr && opp.g && opp.hit <= 0) { emit({ k: 'duck', x: r1(opp.x), y: r1(opp.y - 92), t: opp.idx }); return; }
   const guarding = !opp.noGuard && opp.g && opp.af < 0 && opp.df <= 0 && opp.hit <= 0 && !(opp.tl > 0) && opp.f === -dir && (opp.st === ST.BLOCK || opp.backT > 0);
   const wrong = guarding && ((lv === 'l' && !opp.cr) || (lv === 'o' && opp.cr));
@@ -7540,14 +7632,17 @@ function ghostContact(p, opp) {
 
 /* a Brawler has blocked something: for 60 steps after the block stun their next blow is stronger */
 const loadHitBack = p => { if (CHAR[p.c].fac === 'brawler') p.hb = 60; };
-function block(att, def, h, pt) {
-  const dir = att.x <= def.x ? 1 : -1;
-  /* specials chip through a block; so do the hits of a guard-crushing fighter */
+/* specials chip through a block; so do the hits of a guard-crushing fighter */
+function chipOf(att, h) {
   const crush = !game.story && CHAR[att.c] && CHAR[att.c].crush > 1;
-  const chip = att.mv === 's' && !h.call ? Math.round(h.dmg * 0.25) : h.chip ? h.chip : crush ? Math.max(1, Math.round(h.dmg * 0.22)) : 0;
+  return att.mv === 's' && !h.call ? Math.round(h.dmg * 0.25) : h.chip ? h.chip : crush ? Math.max(1, Math.round(h.dmg * 0.22)) : 0;
+}
+const stunOf = (att, h) => (h.adv != null && att.af >= 0 ? clamp(moveOf(att).total - att.af + h.adv, 4, 40) : blockStun(h));
+function block(att, def, h, pt) {
+  const dir = att.x <= def.x ? 1 : -1, chip = chipOf(att, h);
   if (chip) def.hp = Math.max(1, def.hp - Math.max(1, Math.round(chip * (att.dmgMul || 1))));
   def.st = ST.BLOCK;
-  def.bs = h.adv != null && att.af >= 0 ? clamp(moveOf(att).total - att.af + h.adv, 4, 40) : blockStun(h);
+  def.bs = stunOf(att, h);
   if (!game.story) { def.bkH = def.backT > 0 ? 1 : 0; def.bkT = 24; loadHitBack(def); if (att.af >= 0 && !h.proj) att.tc = 1; }
   def.vx = dir * (!game.story && h.hv && !h.proj && att.mv !== 's' ? Math.min(h.kb * 0.6, 3) : h.kb * 0.6); /* a blocked heavy leaves them close enough to hit back */
   const guardMul = CHAR[def.c] && CHAR[def.c].drunk ? 1.55 : 1;
@@ -7658,12 +7753,60 @@ function clayAI(ai, me, opp, inp, past, dist, dir, saga) {
   return false;
 }
 
+/* The Centurion's shield in the hands of the CPU, and against it.
+ * go: per swing it sees coming, twice that for a shot. walk: per step, to wait or come closer behind it. vs: grabs him, goes low, backs off (else it has not noticed) */
+const WALL_AI = {
+  easy:   { go: 0.08, walk: 0.003, vs: [0.1, 0.1, 0.1] },
+  normal: { go: 0.25, walk: 0.005, vs: [0.3, 0.25, 0.15] },
+  hard:   { go: 0.35, walk: 0.007, vs: [0.42, 0.3, 0.13] },
+};
+function wallAI(ai, me, opp, inp, past, dist, dir) {
+  const K = WALL_AI[ai.lvl] || WALL_AI.normal, L = AI_LEVELS[ai.lvl] || AI_LEVELS.normal, o = past(L.see), om = o.af >= 0 && o.st === ST.ATK ? moveOf(o) : null;
+  const free = me.af < 0 && me.g && me.hit <= 0 && me.bs <= 0 && me.df <= 0 && me.st !== ST.DOWN, swings = !!om && om.hits.length > 0 && o.af <= om.lastHitEnd;
+  if (me.c === 'caocao' && me.mv === 'wl' && me.af >= 0) {
+    if (me.af > WALL.hold + 1) return true;
+    /* one roll each time: how many orders it waits for, and how long */
+    if (ai.wln !== me.an) { ai.wln = me.an; ai.wlw = L.rest ? 1 : 1 + ((Math.random() * WALL.max) | 0); ai.wlt = 40 + ((Math.random() * 70) | 0); }
+    ai.wlt--;
+    const late = ai.wlt <= 0 || me.gd < 30;
+    inp.s = !redOn(past(10)) && (!late || swings) && dist < 420;
+    if (me.af === WALL.hold && me.wls <= 0 && !swings && o.st !== ST.DOWN && (late ? dist < (me.ord ? 140 : 86) : me.ord >= ai.wlw && dist < 140)) aiPress(me, opp, inp, 'a');
+    if (dist > 92) { inp.l = dir < 0; inp.r = dir > 0; }
+    return true;
+  }
+  if (free && wallOn(me) && me.mp < METER_MAX && me.gd > 55 && !opp.fin && !redOn(o)) {
+    let up = !(ai.rest > 0) && dist > 70 && dist < 300 && o.st !== ST.DOWN && o.st !== ST.HIT && Math.random() < K.walk;
+    if (swings && ai.wlo !== o.an && dist < 190 && o.af + L.see <= om.lastHitEnd + 8) { ai.wlo = o.an; up = !om.ub && !(om.hits[0].lv === 'l' && Math.random() < L.read) && Math.random() < K.go; }
+    for (const a of game.projs) if (a.owner === opp && !a.half && a.kind !== 'puck' && !a.wl) { a.wl = 1; if (Math.random() < K.go * 2) up = true; }
+    if (up) { inp.sc++; inp.s = true; return true; }
+  }
+  if (opp.c === 'caocao') {
+    if (o.mv === 'wl' && o.af >= WALL.on && o.af <= WALL.hold && (ai.wvn !== o.an || game.frame > ai.wvt)) {
+      const r = Math.random(), [a, b, d] = K.vs;
+      ai.wvn = o.an; ai.wvt = game.frame + 70; ai.wvd = r < a ? 'g' : r < a + b ? 'a' : r < a + b + d ? 'back' : '';
+    }
+    if (wallUp(opp) && opp.an === ai.wvn && ai.wvd && free && !(ai.rest > 0)) {
+      if (ai.wvd === 'back') { inp.l = dir > 0; inp.r = dir < 0; return true; }
+      if (dist > (ai.wvd === 'g' ? GRAB_RANGE - 8 : Math.min(AI_RANGE[me.c] * me.ws, 90))) { inp.l = dir < 0; inp.r = dir > 0; return true; }
+      if (ai.wvd === 'g') inp.gc++; else aiPress(me, opp, inp, 'a', 'd');
+      ai.wvd = '';
+      return true;
+    }
+    /* the shove, with or without spears: one roll, block it or not */
+    if (opp.mv === 'wo' && opp.af >= 8 && opp.af <= moveOf(opp).lastHitEnd && me.af < 0 && me.g && dist < 190) {
+      if (ai.wvo !== opp.an) { ai.wvo = opp.an; ai.wvb = Math.random() < 0.1 + L.read * 0.75; }
+      if (ai.wvb) { inp.l = dir > 0; inp.r = dir < 0; return true; }
+    }
+  }
+  return false;
+}
+
 /* The CPU sees like a person: what it knows about its opponent is a few steps old (L.see), so a feint or a low can fool it.
  * Where they stand is at most 8 steps old, or it would walk the wrong way. The red flash is seen after 10 steps and a grab after 6, at every level. */
 const aiSnap = p => ({ c: p.c, lootWep: null, x: p.x, y: p.y, g: p.g, st: p.st, af: p.af, an: p.an, mv: p.mv, cs: p.cs, gp: p.gp, far: p.far, stl: p.stl, gn: p.gn, dz: p.dz, airT: p.airT, fw: p.fw, df: p.df, vx: p.vx, cr: p.cr, gho: ghostSolid(p) ? { x: p.gho.x, af: p.gho.af, an: p.gho.an, age: p.gho.age, lv: p.gho.af >= 0 ? moveOf(p.gho).hits[0].lv : '' } : null });
 function updateAI(ai, me, opp, inp) {
   const L = AI_LEVELS[ai.lvl] || AI_LEVELS.normal;
-  inp.l = inp.r = inp.f = inp.b = inp.a = inp.u = false;
+  inp.l = inp.r = inp.f = inp.b = inp.a = inp.u = inp.s = false;
   if (game.phase !== PHASE.FIGHT || me.st === ST.KO) { ai.h = null; return; }
   if (!ai.h) { ai.h = []; ai.rdo = ai.fol = null; ai.fb = ai.keep = 0; ai.pun = false; }
   ai.h.unshift(aiSnap(opp));
@@ -7780,6 +7923,7 @@ function updateAI(ai, me, opp, inp) {
   }
 
   if ((me.c === 'guanyu' || opp.c === 'guanyu') && clayAI(ai, me, opp, inp, past, dist, dir, saga)) return;
+  if ((me.c === 'caocao' || opp.c === 'caocao') && wallAI(ai, me, opp, inp, past, dist, dir)) return;
 
   /* what people do after its feints (Hard only): if they mostly do the same thing, it leans towards the answer */
   if (ai.fw > 0 && --ai.fw === 0 && L.habit) {
@@ -8191,7 +8335,7 @@ const HERO_STEPS = {
   guanyu: [{ k: 'clay', t: 'Sword up', n: 1, d: 'Hold {S} until the sword is up. Let go for a red swing.' }, { k: 'clayk', t: 'Kick and throw', n: 2, d: 'Keep holding {S} and press {A} to kick. Then again with {D} to throw.' }, { k: 'stand', n: 1, atk: 1, d: 'When it swings, hold away and press {S} to take the hit and hit back.' }],
   zhangfei: [{ k: 'axe', t: 'Throw and fetch', n: 1, d: 'From far off hold away and press {S}. Then walk over the axe.' }, { k: 'away', n: 1, d: 'Closer, hold away and press {S} to hook them in. Then press {A}' }, AIR_GRAB_STEP],
   drunkfei: [{ k: 'swig', t: 'Drink', n: 1, d: 'Press {F} to drink. Drinking and hitting fill your wine bar.' }, { k: 'party', t: 'Party time', n: 1, d: 'The bar is full. Dash at the dummy to roll past it.' }, { k: 'away', n: 1, d: 'Hold away and press {S} to throw a wine jar.' }, AIR_GRAB_STEP],
-  caocao: [{ k: 'away', n: 1, d: 'Hold away and press {S} and arrows drop where they stand.' }, { k: 'chain', n: 1, d: 'Your chain goes high, mid, low by itself. Land it all with {A}' }],
+  caocao: [{ k: 'wall', t: 'Shield and orders', n: 2, d: 'Hold {F} and let the dummy hit your shield. Then press {A}' }, { k: 'away', n: 1, d: 'Hold away and press {S} and arrows drop where they stand.' }, { k: 'chain', n: 1, d: 'Your chain goes high, mid, low by itself. Land it all with {A}' }],
   zhaoyun: [{ k: 'sund', t: 'Sun Dash', n: 1, d: 'Hit the dummy until it has three suns. Then dash at it.' }, { k: 'tow', n: 1, d: 'Hold toward and press {S} to drag a blocker in close.' }, { k: 'away', n: 1, d: 'Hold away and press {S} to let a swing miss, then cut back.' }],
   lubu: [{ k: 'awayhit', n: 1, hop: 1, d: 'Hold away and press {S} to stop a jump.' }],
   huangzhong: [{ k: 'chain', n: 1, d: 'Press {A} {A} {A} for two long pokes and a stone.' }, { k: 'away', n: 1, d: 'Get far away and press {S} to sling a stone.' }, { k: 'air', t: 'From the sky', n: 1, d: 'Jump, press {S} to sling a stone down, then {^} to jump again.', dt: 'Jump, press {S} to sling a stone down, then {JUMP} to jump again.' }],
@@ -8322,6 +8466,7 @@ function tutEvent(ev) {
     case 'chase': if (hit && !HEAVY_MOVES.has(mv) && g.players[1].cdu) tutCount(g); break;
     case 'chain': if (hit && mv === CHAR[g.players[0].c].chainSeq[CHAR[g.players[0].c].chainSeq.length - 1]) tutCount(g); break;
     case 'awayhit': if (hit && mv === 'bh') tutCount(g); break;
+    case 'wall': if (T.c ? hit && mv === 'wo' && g.players[0].orn : ev.k === 'block' && ev.t === 0 && ev.wl) tutCount(g); break; /* stop one, then spend it */
     case 'axe': if (ev.k === 'axeup' && ev.p === 0) tutCount(g); break;
     case 'straw': if (ev.k === 'straw' && ev.p === 0 && ev.s === 1) tutCount(g); break;
     case 'sund': if (ev.k === 'sunburst' && ev.p === 0) tutCount(g); break;
@@ -8342,7 +8487,7 @@ function tutorialStep(g) {
   me.hp = me.maxHp; d.mp = 0; d.gd = GUARD_MAX; d.ex = 0;
   if (S.k !== 'exec') d.hp = d.maxHp;
   if ((S.k === 'spc' || S.k === 'sp' || S.k === 'ghost') && me.af < 0 && !me.gho && !me.sm && !me.gol) me.mp = METER_MAX;
-  if (S.k === 'sig' || S.k === 'swig' || S.k === 'party' || S.k === 'straw') me.mp = Math.min(me.mp, METER_MAX - 1);
+  if (S.k === 'sig' || S.k === 'swig' || S.k === 'party' || S.k === 'straw' || S.k === 'wall') me.mp = Math.min(me.mp, METER_MAX - 1);
   if (S.k === 'swig' && !T.ok && !T.c && !me.drunkRage) me.drunk = Math.min(me.drunk, DRUNK_MAX - PARTY.sip - 1); /* not full yet: the party is the next lesson */
   if (S.k === 'party' && !T.ok && !T.c) { if (me.drunkRage > 0) me.drunkRage = PARTY.len; else me.drunk = DRUNK_MAX; }
   if (T.ok > 0) { if (--T.ok === 0) tutNext(g); return; }
@@ -8398,6 +8543,9 @@ function tutorialStep(g) {
       if (a) { d.inv = Math.max(d.inv, 2); if (d.g && (d.x - a.x) * a.vx > 0 && Math.abs(d.x - a.x) < 190) inp.jc++; }
       break;
     }
+    case 'wall':
+      if (idle && close(92) && T.cd <= 0 && ready && !(T.c && me.ord) && me.mv !== 'wo') { startMove(d, 'n2'); emit({ k: 'sw', p: 1, c: d.c, kick: 0 }); T.cd = 100; }
+      break;
     case 'awayhit': case 'stand': case 'sig':
       if (S.hop && idle && T.cd <= 0) { inp.jc++; T.cd = 40; }
       if (S.atk && idle && close(90) && T.cd <= 0 && ready) { startMove(d, S.slow ? 'la' : 'n3'); emit({ k: 'sw', p: 1, c: d.c, kick: 0 }); T.cd = 110; }
@@ -9214,6 +9362,7 @@ function landCall(a, t) {
   if (a.cut) { emit({ k: 'deflect', x: r1(pt.x), y: r1(pt.y) }); return; }
   if (!stone && capeOpen(t)) { capeKeep(t, a.dmg, pt.x, pt.y); return; }
   const h = { dmg: a.dmg, kb: stone ? 6 : 2, up: 2, proj: 1, hv: true, call: a.kind, spc: a.spc, trip: stone };
+  if (!stone && wallUp(t)) { wallStop(a.owner, t, h, pt); return; }
   /* arrows from above can be blocked whichever way the fighter looks, standing or crouching */
   if (!stone && !t.noGuard && t.g && t.af < 0 && t.df <= 0 && t.hit <= 0 && !(t.tl > 0) && (t.st === ST.BLOCK || t.backT > 0)) { block(a.owner, t, h, pt); return; }
   damage(a.owner, t, h, pt);
@@ -9301,7 +9450,8 @@ function updateProjs() {
       const pt = { x: a.x, y: a.y };
       const fromFront = t.f === (a.vx < 0 ? 1 : -1) || (a.kind === 'puck' && !!a.bn); /* off the wall it comes from behind: a low block stops it all the same */
       const guarding = !t.noGuard && t.g && t.af < 0 && t.df <= 0 && t.hit <= 0 && !(t.tl > 0) && fromFront && (t.st === ST.BLOCK || t.backT > 0);
-      if (guarding && a.kind === 'puck' && !t.cr) damage(a.owner, t, { ...h, mix: 'l' }, pt); /* the puck slides along the ground: block it crouching */
+      if (fromFront && a.kind !== 'puck' && wallUp(t)) wallStop(a.owner, t, h, pt);
+      else if (guarding && a.kind === 'puck' && !t.cr) damage(a.owner, t, { ...h, mix: 'l' }, pt); /* the puck slides along the ground: block it crouching */
       else if (guarding && (a.kind === 'jar' || a.over) && t.cr) damage(a.owner, t, { ...h, mix: 'o' }, pt); /* a lobbed jar comes down from above: block it standing. So does an arrow shot from the air */
       else if (guarding) {
         if (a.kind === 'arrow' || a.kind === 'dart') { if (g.story) t.gd -= 8; else { t.bkH = t.backT > 0 ? 1 : 0; t.bkT = 24; loadHitBack(t); } emit({ k: 'block', x: r1(a.x), y: r1(a.y), d: 0, t: t.idx }); }
@@ -9928,13 +10078,13 @@ function startWatch(d) {
 function packPlayer(p) {
   return [r1(p.x), r1(p.y), r1(p.z || 0), r2(p.vx), r2(p.vy), r2(p.vz || 0), p.f, r1(p.hp), p.st, p.af, p.an, p.df, p.inv > 0 ? 1 : 0, p.fl, p.wins, p.g ? 1 : 0, p.kt,
     Math.max(0, MOVE_CODES.indexOf(p.mv)), Math.round(p.mp), Math.round(p.gd), p.dz,
-    Math.round(p.drunk || 0), (p.drunkRage > 0 ? 1 : 0) | (p.tum ? 2 : 0), p.gp | 0, p.gt | 0, p.cr ? 1 : 0, p.fin ? 1 : 0, p.ex ? 1 : 0, p.sig | 0, p.lau ? 1 : 0, p.stl | 0, p.abs | 0, p.hb > 0 ? 1 : 0, p.sm | 0, p.smn | 0, p.stk | 0, p.rev | 0, p.fk | 0, p.bull | 0, (p.sun | 0) | (p.sund ? 4 : 0), p.axe | 0, p.straw | 0, (p.strT | 0) * (p.strF < 0 ? -1 : 1)];
+    Math.round(p.drunk || 0), (p.drunkRage > 0 ? 1 : 0) | (p.tum ? 2 : 0), p.gp | 0, p.gt | 0, p.cr ? 1 : 0, p.fin ? 1 : 0, p.ex ? 1 : 0, p.sig | 0, p.lau ? 1 : 0, p.stl | 0, p.abs | 0, p.hb > 0 ? 1 : 0, p.sm | 0, p.smn | 0, p.stk | 0, p.rev | 0, p.fk | 0, p.bull | 0, (p.sun | 0) | (p.sund ? 4 : 0), p.axe | 0, p.straw | 0, (p.strT | 0) * (p.strF < 0 ? -1 : 1), (p.ord | 0) | (p.orn | 0) << 2, p.ordF | 0];
 }
 
 function unpackPlayer(p, a) {
   let mv, drunkOn;
   [p.x, p.y, p.z, p.vx, p.vy, p.vz, p.f, p.hp, p.st, p.af, p.an, p.df, p.inv, p.fl, p.wins, p.g, p.kt, mv, p.mp, p.gd, p.dz, p.drunk, drunkOn, p.gp, p.gt, p.cr, p.fin, p.ex] = a;
-  p.sig = a[28] | 0; p.lau = a[29] | 0; p.stl = a[30] | 0; p.abs = a[31] | 0; p.hb = a[32] | 0; p.sm = a[33] | 0; p.smn = a[34] | 0; p.stk = a[35] | 0; p.rev = a[36] | 0; p.fk = a[37] | 0; p.bull = a[38] | 0; p.sun = a[39] & 3; p.sund = a[39] & 4; p.axe = a[40] | 0; p.straw = a[41] | 0; p.strT = Math.abs(a[42] | 0); p.strF = a[42] < 0 ? -1 : 1;
+  p.sig = a[28] | 0; p.lau = a[29] | 0; p.stl = a[30] | 0; p.abs = a[31] | 0; p.hb = a[32] | 0; p.sm = a[33] | 0; p.smn = a[34] | 0; p.stk = a[35] | 0; p.rev = a[36] | 0; p.fk = a[37] | 0; p.bull = a[38] | 0; p.sun = a[39] & 3; p.sund = a[39] & 4; p.axe = a[40] | 0; p.straw = a[41] | 0; p.strT = Math.abs(a[42] | 0); p.strF = a[42] < 0 ? -1 : 1; p.ord = a[43] & 3; p.orn = a[43] >> 2 & 3; p.ordF = a[44] | 0;
   p.ex = p.ex | 0; p.gp = p.gp | 0; p.gt = p.gt | 0; p.cr = p.cr | 0; p.fin = p.fin | 0;
   p.g = !!p.g;
   p.mv = MOVE_CODES[mv] || 'n';
@@ -11418,6 +11568,27 @@ function handleEvent(ev) {
       sparks(ev.x, ev.y, 4, 'rgba(232,197,71,', 3);
       if (ev.d) popText(ev.x, ev.y - 22, `-${ev.d}`, 18, INK, 36);
       fx.shake = Math.max(fx.shake, 2);
+      if (ev.wl) {
+        /* on the Centurion's shield: a drum, and a note for the order */
+        Sound.tone(150, 62, 0.16, 'triangle', 0.34); Sound.tone(392 + ev.wl * 98, 392 + ev.wl * 98, 0.16, 'triangle', 0.13);
+        const wp = game && game.players[ev.t];
+        if (wp) wp.wlF = renderFrame;
+      }
+      break;
+    case 'shield':
+      Sound.noise(0.1, 900, 300, 1.2, 0.22); Sound.tone(190, 120, 0.09, 'triangle', 0.18);
+      break;
+    case 'ranks':
+      /* boots, and the spears come down */
+      Sound.noise(0.12, 420, 160, 1, 0.3);
+      if (ev.n) { Sound.tone(294, 294, 0.1, 'sawtooth', 0.09); Sound.tone(440, 440, 0.2, 'sawtooth', 0.08); }
+      for (let i = 0; i < 4 + ev.n * 4; i++) fx.parts.push({ x: ev.x + (Math.random() - 0.5) * 70, y: GROUND - 3, vx: (Math.random() - 0.5) * 3, vy: -Math.random() * 1.8, r: 2 + Math.random() * 3, life: 20, max: 20, col: 'rgba(206,178,128,', g: 0.06 });
+      break;
+    case 'armout':
+      /* the shield is too heavy: its edge drops on the sand */
+      Sound.tone(120, 44, 0.24, 'triangle', 0.4); Sound.noise(0.16, 500, 150, 1, 0.35);
+      fx.shake = Math.max(fx.shake, 3);
+      for (let i = 0; i < 10; i++) fx.parts.push({ x: ev.x, y: GROUND - 3, vx: (Math.random() - 0.5) * 5, vy: -Math.random() * 2.4, r: 2 + Math.random() * 3, life: 22, max: 22, col: 'rgba(206,178,128,', g: 0.08 });
       break;
     case 'parry':
       Sound.parry();
@@ -11491,8 +11662,8 @@ function handleEvent(ev) {
       break;
     case 'nofull': {
       Sound.tone(150, 110, 0.16, 'triangle', 0.22);
-      popText(clamp(ev.x, 90, W - 90), ev.y, ev.go ? 'GOLIATH IS OUT' : ev.j ? (ev.j > 1 ? 'ENOUGH WINE' : 'JAR IS EMPTY') : ev.w ? 'NO STRAW YET' : ev.c ? 'CROWD NOT READY' : ev.g ? 'GHOST IS OUT' : 'NOT FULL YET', 20, INK, 44);
-      const np = !ev.c && !ev.go && !ev.j && !ev.w && game && game.players[ev.p];
+      popText(clamp(ev.x, 90, W - 90), ev.y, ev.go ? 'GOLIATH IS OUT' : ev.j ? (ev.j > 1 ? 'ENOUGH WINE' : 'JAR IS EMPTY') : ev.s ? 'ARM IS TIRED' : ev.w ? 'NO STRAW YET' : ev.c ? 'CROWD NOT READY' : ev.g ? 'GHOST IS OUT' : 'NOT FULL YET', 20, INK, 44);
+      const np = !ev.c && !ev.go && !ev.j && !ev.w && !ev.s && game && game.players[ev.p];
       if (np) np.shk = 18; /* the gauge shakes */
       break;
     }
@@ -17778,6 +17949,7 @@ function drawBody(c, p, now, ox, oy, alpha) {
   }
 
   if (!part && !loose && !p.prop && alpha > 0.6 && !(p.sm > 0)) skinPart('aura', c, ch, p, pose, now, ink);
+  if (amv && p.mv === 'wo' && p.orn) drawRanks(c, p, ch, alpha, ink);
   trunk(() => drawBackGear(c, ch, p, pose, now, ink));
 
   /* things about to be thrown or shot: the jar in the throwing hand, the puck waiting on the sand */
@@ -17839,6 +18011,7 @@ function drawBody(c, p, now, ox, oy, alpha) {
   drawCentArrows(c, p, pose);
   if (!arms) { c.restore(); return pose; }
 
+  if (amv && (p.mv === 'wl' || p.mv === 'wo')) wallShield(c, p, ch, pose, now, ink);
   /* main weapon and front arm */
   if (wid === 'bow') { if (!away && !(rag && rag.bare)) drawBow(c, p, pose, ink); }
   else if (wid === 'sling') { if (held) { if (!pose.drop) drawDavidStaff(c, p, pose, ink, now, false); drawDavidSling(c, p, pose, now); } }
@@ -17929,6 +18102,59 @@ function drawVineStaff(c, pose, ink, up = 0) {
   const ca = Math.cos(a), sa = Math.sin(a);
   for (const [col, w] of [[ink, 4.6], ['#a9743c', 2.6]]) strokeLine(c, x - ca * 8, y - sa * 8, x + ca * 32, y + sa * 32, col, w);
   for (const d of [9, 20]) strokeLine(c, x + ca * d - sa * 2, y + sa * d + ca * 2, x + ca * d + sa * 2, y + sa * d - ca * 2, ink, 1.2);
+}
+
+/* a legionary's shield, its middle at x, y: cloth colour, gold edge and wings, a steel boss. n: the studs that shine, one for every order */
+function drawScutum(c, x, y, a, sx, wear, ink, n = -1) {
+  const gold = '#d9ae3c';
+  c.save(); c.translate(x, y); c.rotate(a); c.scale(sx, 1);
+  const edge = () => { c.beginPath(); c.moveTo(-12, -36); c.quadraticCurveTo(0, -41, 12, -36); c.quadraticCurveTo(15.5, 0, 12, 36); c.quadraticCurveTo(0, 41, -12, 36); c.quadraticCurveTo(-8.5, 0, -12, -36); c.closePath(); };
+  edge(); c.strokeStyle = ink; c.lineWidth = 6; c.stroke(); c.fillStyle = wear.cape; c.fill();
+  c.save(); edge(); c.clip();
+  c.fillStyle = wear.capeEdge; c.globalAlpha *= 0.55; c.beginPath(); c.moveTo(-14, -42); c.lineTo(-6, -42); c.quadraticCurveTo(-2.5, 0, -6, 42); c.lineTo(-14, 42); c.closePath(); c.fill();
+  c.restore();
+  /* wings over and under the boss */
+  c.strokeStyle = gold; c.lineWidth = 2;
+  for (const d of [-1, 1]) { c.beginPath(); c.moveTo(2, d * 8); c.lineTo(2, d * 29); for (const q of [-1, 1]) for (const k of [0, 1]) { c.moveTo(2, d * (12 + k * 6)); c.quadraticCurveTo(2 + q * 5, d * (15 + k * 6), 2 + q * 7, d * (23 + k * 5)); } c.stroke(); }
+  edge(); c.strokeStyle = gold; c.lineWidth = 2.6; c.stroke();
+  c.fillStyle = '#aab1ba'; c.strokeStyle = ink; c.lineWidth = 1.4; c.beginPath(); c.ellipse(3, 0, 6, 7.4, 0, 0, TAU); c.fill(); c.stroke();
+  c.fillStyle = '#eef2f6'; c.beginPath(); c.ellipse(4.6, -2.4, 2, 2.6, 0, 0, TAU); c.fill();
+  if (n >= 0) for (let i = 0; i < WALL.max; i++) { c.beginPath(); c.arc(-5.5 + i * 7, -33.5, 2.9, 0, TAU); c.fillStyle = i < n ? '#ffe27a' : '#4a2a1a'; c.fill(); c.strokeStyle = ink; c.lineWidth = 1.1; c.stroke(); }
+  c.restore();
+}
+/* in his off hand: it comes round from behind his back, and goes back there */
+function wallShield(c, p, ch, pose, now, ink) {
+  const t = p.af, up = p.mv === 'wl', limp = up && t >= WALL.limp;
+  const k = ease01(up ? (limp ? 1 - part01(t, 49, 57) : Math.min(part01(t, 0, WALL.on), 1 - part01(t, WALL.low, WALL.end))) : 1 - part01(t, 36, 45));
+  if (k <= 0.02) return;
+  const drop = limp ? ease01(part01(t, WALL.limp, WALL.limp + 6)) : 0, jolt = Math.max(0, 1 - (renderFrame - (p.wlF ?? -99)) / 8), weak = up && !limp && p.gd < 35 ? Math.sin(now * 0.05) * 1.5 : 0;
+  drawScutum(c, mix(-16, pose.oh.x + 7 - jolt * 6, k), mix(-64, mix(-47, -39, drop) + weak, k), mix(-0.5, 0.05 - jolt * 0.08 + drop * 0.3, k), mix(0.35, 1, k), ch.wear, ink, up ? p.ord | 0 : p.orn | 0);
+}
+/* the men his orders call up: shield to shield behind him, one spear each */
+function drawRanks(c, p, ch, alpha, ink) {
+  const t = p.af, tip = WALL.reach[1] * p.ws + 4;
+  for (let i = p.orn - 1; i >= 0; i--) {
+    const k = ease01(Math.min(part01(t, i, 9 + i), 1 - part01(t, 33, 43))), x = -20 - i * 25 - (1 - k) * 34, out = ease01(part01(t, 14, 18)) - 0.5 * ease01(part01(t, 24, 34)), y = [-84, -58, -100][i];
+    if (k <= 0) continue;
+    c.globalAlpha = alpha * k;
+    const st = Math.sin(t * 0.8 + i) * 8 * (1 - part01(t, 8, 14)) * (t < 14 ? 1 : 0), hip = { x, y: -46 }, sh = { x: x + 5, y: -84 }, hd = { x: x + 9, y: -101 };
+    limb(c, hip, { x: x - 6 + st * 0.4, y: -24 }, { x: x - 15 - st, y: 0 }, ink, 4.4);
+    limb(c, hip, { x: x + 12 - st * 0.3, y: -25 }, { x: x + 13 + st, y: 0 }, ink, 4.4);
+    strokeLine(c, hip.x, hip.y, sh.x, sh.y, ink, 10); strokeLine(c, hip.x, hip.y, sh.x, sh.y, ch.wear.tunic, 6.4);
+    c.fillStyle = '#aab1ba'; c.strokeStyle = ink; c.lineWidth = 1.1; for (const q of [0.45, 0.65, 0.85]) { c.beginPath(); c.rect(mix(hip.x, sh.x, q) - 4.4, mix(hip.y, sh.y, q) - 2.6, 8.8, 5.2); c.fill(); c.stroke(); }
+    c.beginPath(); c.arc(hd.x, hd.y, 9.4, 0, TAU); c.fillStyle = PAPER_LIGHT; c.fill(); c.lineWidth = 2.8; c.stroke();
+    c.fillStyle = '#aab1ba'; c.lineWidth = 1.4; c.beginPath(); c.arc(hd.x, hd.y - 1, 10.6, Math.PI * 0.97, -0.1); c.closePath(); c.fill(); c.stroke();
+    c.beginPath(); c.moveTo(hd.x - 10, hd.y - 2); c.lineTo(hd.x - 14.5, hd.y + 5); c.lineTo(hd.x - 6, hd.y + 4); c.closePath(); c.fill(); c.stroke();
+    strokeLine(c, hd.x - 10.6, hd.y - 2, hd.x + 12.6, hd.y - 3, '#d9ae3c', 2.2);
+    drawScutum(c, x + 24, -45, 0.04, 0.9, ch.wear, ink);
+    /* the spear over the shields */
+    const e = mix(tip - 44, tip, out), y1 = mix(y, -62 - (i - 1) * 8, 0.75), dx = e - x, hx = x + 6 + out * 12, hy = y + (y1 - y) * (hx - x) / dx;
+    limb(c, sh, { x: x - 4 + out * 8, y: hy + 12 }, { x: hx, y: hy }, ink, 4.2);
+    for (const [col, w] of [[ink, 4.4], ['#a9743c', 2.2]]) strokeLine(c, x - 26, y - (y1 - y) * 26 / dx, e - 14, y + (y1 - y) * (e - 14 - x) / dx, col, w);
+    c.save(); c.translate(e, y1); c.rotate(Math.atan2(y1 - y, dx)); c.beginPath(); c.moveTo(4, 0); c.lineTo(-13, -5); c.lineTo(-18, 0); c.lineTo(-13, 5); c.closePath(); c.fillStyle = '#dfe5ea'; c.fill(); c.strokeStyle = ink; c.lineWidth = 1.5; c.stroke(); c.restore();
+    c.beginPath(); c.arc(hx, hy, 3, 0, TAU); c.fillStyle = ink; c.fill();
+  }
+  c.globalAlpha = alpha;
 }
 
 /* a star of sunlight on a blade */
@@ -18151,7 +18377,7 @@ function drawPlayerBar(c, p, left, isMe) {
   const edge = (x, w) => (left ? x : x - w); /* left edge of something w wide that starts at x and runs towards the middle */
 
   /* night plate behind the bars, from the screen edge to a slanted inner end */
-  const bull = duel && p.c === 'matador', top = 1, ph = 83 + (revel || bull || (duel && (p.c === 'zhaoyun' || p.c === 'zhangfei' || p.c === 'liubei')) ? 22 : 0) + (p.mount ? 18 : p.lootWep ? 16 : 0), in0 = ax + dir * (bw + 14), out0 = left ? -600 : W + 600;
+  const bull = duel && p.c === 'matador', top = 1, ph = 83 + (revel || bull || (duel && (p.c === 'zhaoyun' || p.c === 'zhangfei' || p.c === 'liubei' || p.c === 'caocao')) ? 22 : 0) + (p.mount ? 18 : p.lootWep ? 16 : 0), in0 = ax + dir * (bw + 14), out0 = left ? -600 : W + 600;
   c.fillStyle = 'rgba(23,17,14,0.86)';
   c.beginPath(); c.moveTo(out0, top); c.lineTo(in0, top); c.lineTo(in0 - dir * 16, top + ph); c.lineTo(out0, top + ph); c.closePath(); c.fill();
   c.fillStyle = '#d9ae3c'; c.fillRect(Math.min(out0, in0 - dir * 16), top + ph - 2, Math.abs(in0 - dir * 16 - out0), 2);
@@ -18251,6 +18477,21 @@ function drawPlayerBar(c, p, left, isMe) {
     strip(dy, 5, clamp(1 - (p.strT | 0) / STRAW.rest, 0, 1), 2); c.fillStyle = on ? '#f0d88a' : '#b08a3c'; c.fill();
     c.font = `700 13px ${HEAD}`; c.fillStyle = on ? '#f0d88a' : '#f6ecd0'; c.textAlign = left ? 'left' : 'right';
     c.fillText(on ? 'STRAW READY' : p.straw ? 'STRAW OUT' : 'STRAW', left ? bx : bx + bw, dy + 16);
+    extraY += 18;
+  }
+  if (duel && p.c === 'caocao') {
+    /* his orders, and his shield arm while it is not rested */
+    const n = p.ord | 0, on = n >= WALL.max, dy = extraY, tired = p.gd < 97;
+    strip(dy, 5, 1, 2); c.fillStyle = empty; c.fill();
+    strip(dy, 5, n / WALL.max, 2); c.fillStyle = p.ordF && renderFrame % 16 < 8 ? '#7d5a20' : on ? '#ffc93c' : '#c98a12'; c.fill();
+    c.font = `700 13px ${HEAD}`; c.fillStyle = on ? '#ffd877' : '#f6ecd0'; c.textAlign = left ? 'left' : 'right';
+    c.fillText(`ORDERS ${n}/${WALL.max}`, left ? bx : bx + bw, dy + 16);
+    if (tired) {
+      const x = edge(ax + dir * 132, 64), w = 64 * clamp(p.gd / GUARD_MAX, 0, 1);
+      c.fillText('ARM', left ? x - 34 : x + 98, dy + 16);
+      c.fillStyle = empty; c.fillRect(x, dy + 9, 64, 5);
+      c.fillStyle = p.gd < WALL.need ? '#e0451f' : '#9fb8c8'; c.fillRect(left ? x : x + 64 - w, dy + 9, w, 5);
+    }
     extraY += 18;
   }
   if (duel && p.c === 'zhaoyun') {
@@ -18666,7 +18907,7 @@ function updateTrails(p, now) {
   trackIdle(p, now);
   if (p.c === 'huangzhong') slingHum(p);
   const mv = p.af >= 0 && p.st === ST.ATK ? moveOf(p) : null;
-  const arms = mv && mv.cape ? (p.af > mv.cape.turn && p.af < mv.cape.cut + 4 ? ['main'] : []) : mv && !arcing(p) ? mv.arms.filter(a => a !== 'fist' && a !== 'body' && a !== 'arrow' && a !== 'cord') : [];
+  const arms = mv && mv.cape ? (p.af > mv.cape.turn && p.af < mv.cape.cut + 4 ? ['main'] : []) : mv && !arcing(p) ? mv.arms.filter(a => a !== 'fist' && a !== 'body' && a !== 'arrow' && a !== 'cord' && a !== 'rank') : [];
   for (const arm of Object.keys(p.trails)) {
     if (arms.includes(arm)) continue;
     p.trails[arm].splice(0, 3);
@@ -20622,7 +20863,7 @@ function trainThreat(g, me) {
 
 function trainStep(g) {
   const T = g.train, me = g.players[0], d = g.players[1], inp = g.inputs[1], job = trainSet.dummy;
-  inp.l = inp.r = inp.f = inp.b = inp.a = inp.u = false;
+  inp.l = inp.r = inp.f = inp.b = inp.a = inp.u = inp.s = false;
   if (g.phase === PHASE.KO) {
     /* an execution plays to its end first */
     if (g.pt >= TRAIN_UP && me.st !== ST.GRAB && d.st !== ST.GRAB) trainUp(g);
@@ -21117,10 +21358,10 @@ const GUIDE = {
     tips: ['{F} without a full gauge is a drink. Drinks and hits fill the wine bar.', 'A full bar is PARTY TIME: you are faster, and a dash at them rolls past them.', '{D} in the air catches a jumper.'],
   },
   caocao: {
-    play: 'Call the crowd, then walk in.',
+    play: 'Stop their hits, then send the spears.',
     sp: 'Red. A catapult stone lands where they stand',
     sig: 'Hit them with the crowd 3 times',
-    tips: ['AWAY and {S} drops arrows where they stand.', 'Your chain goes high, mid, low by itself.'],
+    tips: ['Hold {F} without a full gauge to raise your shield. Every hit it stops is an order, up to 3. They last 7 seconds.', '{A} behind the shield is a shove, and every order adds a spear. Lows, grabs and red attacks get past the shield, and your arm gets tired.', 'AWAY and {S} drops arrows where they stand. Your chain goes high, mid, low by itself.'],
   },
   zhaoyun: {
     play: 'Land three hits, then dash through them.',
@@ -21199,6 +21440,7 @@ function showCharGuide(id) {
   arrows(kbd(K.s), 'fs', 'bh', 'la', 'as');
   if (ch.feints) rows += row(kbd(K.s) + kbd(K.d), 'Feint', '', `Then ${K.d} grabs, Down + ${K.a} goes low`);
   if (ch.airGrab) rows += row(kbd('Jump') + '+' + kbd(K.d), ch.airGrab.name, 'g');
+  if (ch.wall) rows += row(kbd(`Hold ${K.f}`), ch.wall.name, '', 'Gauge not full: shield up. Each hit it stops is an order') + row(kbd(`Hold ${K.f}`) + '+' + kbd(K.a), ch.wallSpears.name, 'm', 'Every order adds a spear');
   if (ch.swig) rows += row(kbd(K.f), ch.swig.name, '', 'Gauge not full: drink to fill the wine bar');
   rows += row(kbd(K.f), ch.special.name, '', G.sp);
   $('charGuideTitle').textContent = ch.name;
@@ -21442,13 +21684,13 @@ function drawMenuScene(now, k) {
 /* ----------------------------- loading screen before a match -----------------------------
  * The moves only this hero has, and one line on how to beat the other one. game.card counts the steps it stays up. Offline any key
  * ends it. Online the host counts and every state packet carries the number, so both screens change over together and nobody waits
- * for an answer. {H} is the heavy button held down; the rest is as in the tutorial. */
+ * for an answer. {H} is the heavy button held down, {W} the special; the rest is as in the tutorial. */
 const OWN_MOVES = {
   liubei: [['{A}×4', 'Four cuts. The third one is low'], ['{Away}+{S}', 'Flip over them and cut from behind'], ['{F}', 'Leave a straw double. If they hit it, you are behind them'], ['{F} gauge full', 'Vanish. Two stronger hits, or one big grab']],
   guanyu: [['{H} then {A}', 'Raise the sword, then kick'], ['{H} then {D}', 'Raise the sword, then throw them far'], ['{H} let go', 'Raise the sword, then a red swing'], ['{F}', 'Spin through their hits, then cut down']],
   zhangfei: [['{Away}+{S}', 'Hook them in. From far off: throw an axe, then go and get it'], ['{Jump} then {D}', 'Catch them in the air'], ['{F}', 'A red war cry. It dazes anyone near']],
   drunkfei: [['{Away}+{S}', 'Throw a wine jar'], ['{Jump} then {D}', 'Catch them in the air'], ['{F}', 'Drink. Hits and drinks start the party'], ['{F} gauge full', 'Whirling fists, then a red roar']],
-  caocao: [['{Away}+{S}', 'Arrows drop where they stand'], ['{A}×3', 'One high, one in the middle, one low'], ['{F}', 'A red stone drops where they stand']],
+  caocao: [['{W}', 'Raise your shield. Each hit it stops is an order'], ['{W} then {A}', 'Shove. Every order adds a spear'], ['{Away}+{S}', 'Arrows drop where they stand'], ['{F} gauge full', 'A red stone drops where they stand']],
   zhaoyun: [['3 hits, dash', 'Dash through them and the suns burst'], ['{Toward}+{S}', 'Drag a blocker in close'], ['{F}', 'Rush through attacks, then three cuts']],
   lubu: [['{Away}+{S}', 'Stop a jump or a charge'], ['{F}', 'Spin through their hits']],
   huangzhong: [['{A}×3', 'Two long pokes and a stone'], ['Jump, {S}', 'Sling from the air. Jump again up there'], ['{F}', 'Call Goliath. He grabs them from behind']],
@@ -21461,7 +21703,7 @@ const BEAT_THEM = {
   guanyu: 'Sword held up? Hit him at once. He cannot block.',
   zhangfei: 'Duck the axe. The lower his health, the faster he swings.',
   drunkfei: 'Hit him while he drinks. When he glows, back off.',
-  caocao: 'Step out of the ring on the sand.',
+  caocao: 'Shield up? Grab him or hit him low. Step out of the ring on the sand.',
   zhaoyun: 'Three suns on you? Block his dash, or jump it.',
   lubu: 'Get in close.',
   huangzhong: 'Duck the stones and get close. Jump when it says JUMP.',
@@ -21474,8 +21716,8 @@ const cardPv = { cv: $('cardCanvas') };
 function openCard(g, then) {
   const me = g.players[g.me] || g.players[0], foe = g.players[1 - me.idx], ch = CHAR[me.c], fo = CHAR[foe.c], chains = chainList(me.c), red = chains.find(C => C.red);
   const rows = red ? [[[...red.keys].map(k => `{${k}}`).join(' '), red.long ? 'Ends in red. Press {D} while it glows: a long grab' : 'Slide under their legs. They cannot block it'], ...OWN_MOVES[me.c]] : OWN_MOVES[me.c];
-  const online = g.mode !== 'practice', hold = FINE_POINTER ? 'Hold S' : 'Hold Heavy';
-  const caps = t => t.replace(/\{(\w+)\}/g, (m, k) => `<kbd>${k === 'H' ? hold : k.length > 1 ? k : keyWords(m)}</kbd>`);
+  const online = g.mode !== 'practice', hold = FINE_POINTER ? { H: 'Hold S', W: 'Hold W' } : { H: 'Hold Heavy', W: 'Hold Special' };
+  const caps = t => t.replace(/\{(\w+)\}/g, (m, k) => `<kbd>${hold[k] || (k.length > 1 ? k : keyWords(m))}</kbd>`);
   g.card = CARD_STEPS; g.cardThen = then; g.cardAt = performance.now();
   if (g.mode !== 'client') introWalk(g); /* nobody is on the sand yet when it closes */
   $('cardName').textContent = ch.name;
@@ -21486,7 +21728,7 @@ function openCard(g, then) {
   key.push(`<b>Chains</b> ${chains.map(C => (FINE_POINTER ? C.keys : C.keys.replace(/./g, k => (k === 'A' ? 'L' : 'H')))).join(', ')}${FINE_POINTER ? '' : ' (L light, H heavy)'}`);
   if (uses('Away')) key.push(FINE_POINTER ? '<b>Away</b> the arrow that points away from them' : '<b>Away</b> push the stick away from them');
   if (uses('Toward')) key.push(FINE_POINTER ? '<b>Toward</b> the arrow that points at them' : '<b>Toward</b> push it at them');
-  if (!CHAR[me.c].drunk && me.c !== 'liubei') key.push(`<b>${keyWords('{F}')}</b> needs a full gauge`); /* the Reveler's and the Shinobi's have two rows of their own */
+  if (!CHAR[me.c].drunk && !['liubei', 'caocao'].includes(me.c)) key.push(`<b>${keyWords('{F}')}</b> needs a full gauge`); /* some have rows of their own */
   $('cardKey').innerHTML = key.map(t => `<span>${t}</span>`).join('');
   $('cardFoe').textContent = fo.name;
   $('cardFoeFlag').src = flagURL(fo.flag);
@@ -22076,7 +22318,7 @@ const LOSS_TIPS = {
   guanyu: 'When the Highlander keeps his sword up, hit him at once. He cannot block.',
   zhangfei: 'Duck the thrown axe. When grabbed, press {D} at once.',
   drunkfei: 'Hit the Reveler while he drinks. At party time, back off until it ends.',
-  caocao: 'Step out of the ring. Grab the Centurion when the thumb is out.',
+  caocao: 'Do not hit the Centurion\'s shield. Grab him or go low. Step out of the ring.',
   zhaoyun: 'The third hit of his chain is low. Crouch and block it.',
   lubu: 'Get inside. Up close the first two chain hits are weak.',
   huangzhong: 'Duck the stones and get close. Block low when he kneels with the staff.',
