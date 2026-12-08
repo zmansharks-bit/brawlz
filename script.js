@@ -4197,6 +4197,8 @@ const SCN = {
  *   draw      props, in scene space (x forward from where it began, y down from the sand). over = in front of the fighters
  *   cut       [t, part]: from t on the loser is drawn only as that part: 'body' (no head), 'head', 'top', 'legs' or 'none'. It stays so on the ground.
  *             The pieces that came off are props: drawPiece in draw. spurt and pool are the blood
+ *   gone, stay    nothing of the loser is left to fall / the props stay on the win screen too
+ *   rag       how the loser falls, if it has to be special: { w: spin, fr, bo: how well they slide and bounce, j: { joint: [speed forward, speed down] } on top of end }
  *   high      a tall scene: the round's banner is smaller and goes over the attacker
  *   cue       [t, what to play or pop up]. Both screens run draw and cue from the packed frame counter `gt` */
 const LOSER = {
@@ -4844,6 +4846,182 @@ function doorSlice(c, s, i, x, y, rot, P) {
   });
 }
 
+/* ---- the Centurion's and the Medjay's executions: poses, helpers, props ---- */
+Object.assign(LOSER, {
+  /* arrows, one at a time: a jerk, then what is left of them */
+  arrow1: [-24, 10, 4, 22, -0.42, 4, 12, 0, -18, 0, -0.45],
+  arrow1b: [4, 38, 9, 9, 0.16, 4, 12, 0, -14, 0, 0.35],
+  arrow2: [26, 8, -18, 6, 0.62, 9, -2, -7, -16, 0, 0.1],
+  arrow2b: [8, 36, 17, 30, 0.42, 12, 8, 0, -16, 0, 0.3],
+  arrow3: [28, -18, -24, -10, -0.3, 22, 12, -6, -20, -1, -0.5],
+  arrow3b: [14, 32, -6, 34, 0.24, 25, -20, -1, -25, -1, 0.3],
+  arrow4: [-16, 24, -24, 14, -0.45, 25, -18, -1, -25, -1, 0.2],
+  arrow5: [30, 18, 24, 24, 0.6, 26, -20, -1, -25, -1, 0.5],
+  arrow5b: [10, 36, 5, 36, 0.34, 26, -20, -1, -25, -1, 0.6],
+  arrow6: [38, -12, -6, 36, 0.02, 25, -20, -1, -25, -1, -0.3],
+  /* a catapult stone in the stomach */
+  skyward: [6, 38, -5, 40, -0.14, 2, 8, 0, -8, 0, -0.5],
+  stone1: [42, -6, 38, 8, 0.5, 0, 40, -26, 30, -12, -0.5],
+  stone2: [41, 8, 35, 16, 0.86, 0, 46, -20, 40, -8, 0.5],
+  stone3: [42, -14, 40, 2, 0.8, 0, 50, -32, 46, -14, 0.1],
+  /* out from under a coffin. The hips are just above the sand and the body is stretched out forwards */
+  slump: [-12, 34, -19, 34, -0.16, 45, 44, -2, 38, -2, 0.45],
+  slumpUp: [-14, 35, -19, 34, -0.12, 45, 45, -2, 36, -5, -0.75],
+  scramble: [30, 18, 18, 22, 0.85, 34, 2, -1, -28, -1, -0.35],
+  crawl1: [40, 15, 6, 20, 1.32, 39, -18, -1, -53, -1, -0.65],
+  crawl2: [10, 19, 40, 15, 1.36, 41, -50, -1, -20, -1, -0.5],
+  cower: [14, -13, 22, -11, 1.4, 43, -34, -1, -52, -1, 0.3],
+});
+
+/* the arrows of Ask the People: [t it hits, bone from, bone to, how far along it, its direction on an upright body (the loser looks along +x)] */
+const CENT_ARROWS = [[66, 'hip', 'sh', 0.9, Math.PI - 0.5], [79, 'hip', 'kf', 0.6, Math.PI - 0.72], [90, 'kb', 'fb', 0.12, 0.5], [96, 'hip', 'sh', 0.66, Math.PI - 0.66], [101, 'hip', 'sh', 0.3, Math.PI - 0.78], [120, 'sh', 'hd', 1, Math.PI - 0.45]]
+  /* turned into an angle from the bone, as it lies when the arrow arrives */
+  .map(([t, a, b, u, dir], i) => ({ t, a, b, u, dir, rel: dir - [-1.57, 0.88, 2.64, -1.33, -1.33, -1.73][i] }));
+const centBone = (A, g) => [mix(A[g.a].x, A[g.b].x, g.u), mix(A[g.a].y, A[g.b].y, g.u), Math.atan2(A[g.b].y - A[g.a].y, A[g.b].x - A[g.a].x)];
+/* stuck in the body and drawn with it, so they move as it moves, also when it lies on the sand and on the win screen. One that points into the sand has snapped */
+function drawCentArrows(c, p, pose) {
+  const s = fx.xs, loose = p.rag;
+  if (!s || s.q !== p || !s.S.arrows || !(p.st === ST.HELD || p.st === ST.KO)) return;
+  for (const g of CENT_ARROWS) {
+    const n = s.t - g.t;
+    if (n < 0) continue;
+    const [x, y, b] = centBone(pose, g), a = b + g.rel + (n < 14 ? Math.sin(n * 2.4) * 0.13 * Math.exp(-n / 4) : 0), cs = Math.cos(a), sn = Math.sin(a);
+    const len = 31, room = (loose ? GROUND : 0) - 1 - y, snap = -sn * len > room, L = snap ? clamp(room / -sn, 0, len) : len, out = Math.min(13, sn > 0.05 ? Math.max(0, room / sn) : 13);
+    at(c, x, y, a, () => {
+      strokeLine(c, -L, 0, out - 5, 0, INK, 3.8); strokeLine(c, -L, 0, out - 5, 0, '#a5804f', 1.8);
+      if (out > 8) shape(c, [[out + 2, 0], [out - 7, -4.4], [out - 5, 0], [out - 7, 4.4]], '#b9c0c8', 1.2);
+      if (!snap) for (const d of [-1, 1]) shape(c, [[-L + 9, 0], [-L + 5, d * 3.8], [-L - 4, d * 4.2], [-L, 0]], '#c0392b', 1);
+      blob(c, -1, 0, 2.6, 4, BLOOD, 0); if (n > 2) blob(c, 1, 6, 1.6, Math.min(6, n * 0.5), BLOOD, 0, -a);
+    });
+  }
+}
+
+/* the Medjay's worm goes up out of one hole, over his head and down another. MED_WORM.pts: [distance from the first hole, x, y, direction x, direction y] */
+const MED_WORM = (() => {
+  const A = 150, B = -96, H = 150, rx = (A - B) / 2, ry = 98, raw = [], pts = [];
+  for (let y = 700; y > 0; y -= 10) raw.push([A, y - H]);
+  for (let i = 0; i <= 40; i++) { const a = i / 40 * Math.PI; raw.push([(A + B) / 2 + rx * Math.cos(a), -H - ry * Math.sin(a)]); }
+  for (let y = 10; y < 1000; y += 10) raw.push([B, y - H]);
+  let d = H - 700;
+  raw.forEach((q, i) => { const p = raw[Math.max(0, i - 1)], n = raw[Math.min(raw.length - 1, i + 1)], l = Math.hypot(n[0] - p[0], n[1] - p[1]); if (i) d += Math.hypot(q[0] - p[0], q[1] - p[1]); pts.push([d, q[0], q[1], (n[0] - p[0]) / l, (n[1] - p[1]) / l]); });
+  return { A, B, H, len: 640, pts };
+})();
+const medWormAt = u => sampleKeys(MED_WORM.pts, u);
+/* one half of its mouth: a wing case with a painted eye. The hinge is at 0, 0 and it closes to the left */
+function medWormJaw(c, look) {
+  const w = 49;
+  /* hooked teeth along the edge that meets the other half */
+  for (let i = 0; i < 6; i++) { const y = -6 - i * 14, x = -w + (i > 4 ? 5 : 0); shape(c, [[x + 4, y + 5], [x - 9, y - 1], [x - 16, y - 9], [x - 6, y - 7], [x + 4, y - 6]], '#f6ecd0', 1.5); }
+  c.beginPath(); c.moveTo(5, 12); c.bezierCurveTo(17, -34, -2, -82, -w - 2, -104); c.quadraticCurveTo(-w + 6, -50, -w, 14); c.closePath();
+  c.fillStyle = '#1d5fa6'; c.fill(); c.strokeStyle = INK; c.lineWidth = 3; c.stroke();
+  c.save(); c.clip();
+  c.beginPath(); c.moveTo(-6, 14); c.bezierCurveTo(4, -32, -12, -74, -w, -96); c.lineTo(20, -110); c.lineTo(20, 14); c.closePath(); c.fillStyle = '#143f78'; c.fill();
+  c.strokeStyle = '#58a9e0'; c.lineWidth = 3; c.beginPath(); c.moveTo(-34, -82); c.bezierCurveTo(-20, -70, -11, -54, -9, -36); c.stroke();
+  c.fillStyle = '#e0ae38'; c.fillRect(-w - 8, 2, 70, 12); c.strokeStyle = INK; c.lineWidth = 1.8; c.beginPath(); c.moveTo(-w - 8, 2); c.lineTo(20, 2); c.stroke();
+  for (let i = 0; i < 5; i++) blob(c, -42 + i * 11, 8, 2.6, 2.6, i % 2 ? '#b3261e' : '#2aa39a', 0.8);
+  c.restore();
+  c.strokeStyle = '#e0ae38'; c.lineWidth = 3.4; c.beginPath(); c.moveTo(-w + 2, 0); c.quadraticCurveTo(-w + 8, -50, -w + 2, -94); c.stroke();
+  /* the eye, painted on like on a tomb wall */
+  c.save(); c.translate(-23, -36); c.rotate(0.12);
+  c.beginPath(); c.moveTo(-15, 3); c.quadraticCurveTo(-2, -13, 15, -2); c.quadraticCurveTo(2, 10, -15, 3); c.closePath(); c.fillStyle = '#fbf3da'; c.fill(); c.strokeStyle = INK; c.lineWidth = 2.6; c.stroke();
+  blob(c, -1 + look, -1, 4.8, 5.2, INK, 0); blob(c, -2.6 + look, -3, 1.5, 1.5, '#fff', 0);
+  strokeLine(c, -16, -9, 14, -13, '#e0ae38', 3.4); strokeLine(c, 2, 7, 4, 17, '#e0ae38', 2.6); c.strokeStyle = '#e0ae38'; c.lineWidth = 2.6; c.beginPath(); c.moveTo(8, 5); c.quadraticCurveTo(16, 12, 12, 17); c.quadraticCurveTo(8, 17, 9, 13); c.stroke();
+  c.restore();
+}
+/* u: how far the neck is along the path, open: 0 shut to 1 wide, gulp, big: how far down from the neck somebody is, and how much they bulge. over: the near half, the far lip goes behind whoever is in the mouth */
+function drawMedWorm(c, u, open, gulp, big, t, over, look = 0) {
+  const R = d => (49 - 3 * Math.sin(Math.min(1, d / 60) * Math.PI) + 3 * Math.sin(d * 0.21)) * Math.sqrt(clamp((MED_WORM.len - d) / 230, 0, 1)) + (gulp > 0 ? 27 * big * Math.exp(-Math.pow((d - gulp) / 34, 2)) : 0);
+  const [hx, hy, dx, dy] = medWormAt(u), ha = Math.atan2(dx, -dy), head = fn => at(c, hx, hy, ha, fn);
+  c.save(); c.beginPath(); c.rect(-600, -600, 1500, 604); c.clip(); c.lineJoin = 'round';
+  if (!over) {
+    if (open > 0.02) head(() => {
+      for (let i = 0; i < 7; i++) { const x = -39 + i * 13; shape(c, [[x - 5, -7], [x + (x < 0 ? 5 : -5), -27], [x + 5, -7]], '#e4d7b0', 1.5); }
+      blob(c, 0, 0, 49, 15, '#7d1a1d', 2.6); blob(c, 0, 3, 37, 10, '#4c0d12', 0); blob(c, 0, 5, 23, 6, '#230608', 0);
+    });
+    c.restore(); return;
+  }
+  /* the body: linen wrapped round and round, with a gold and blue ring here and there. The bands belong to the body and travel with it */
+  const L = [], Q = [];
+  for (let d = 0; d <= MED_WORM.len; d += 8) { const [x, y, ex, ey] = medWormAt(u - d), r = R(d); L.push([x + ey * r, y - ex * r, x, y]); Q.push([x - ey * r, y + ex * r]); }
+  const lip = []; for (let i = 0; i <= 8; i++) { const a = i / 8 * Math.PI, x = Math.cos(a) * -49, y = open > 0.02 ? Math.sin(a) * 15 : 0; lip.push([hx + x * Math.cos(ha) - y * Math.sin(ha), hy + x * Math.sin(ha) + y * Math.cos(ha)]); }
+  c.beginPath(); for (const q of lip) c.lineTo(q[0], q[1]); for (const q of Q) c.lineTo(q[0], q[1]); for (let i = L.length - 1; i >= 0; i--) c.lineTo(L[i][0], L[i][1]); c.closePath();
+  c.fillStyle = '#ead9b0'; c.fill();
+  c.save(); c.clip();
+  const band = (d0, d1, col) => { c.beginPath(); for (let j = 0; j <= 8; j++) { const v = j / 8 * 2 - 1, [x, y, ex, ey] = medWormAt(u - d0 + (v * v - 1) * 13), r = R(d0) + 3; c.lineTo(x - ey * r * v, y + ex * r * v); } for (let j = 8; j >= 0; j--) { const v = j / 8 * 2 - 1, [x, y, ex, ey] = medWormAt(u - d1 + (v * v - 1) * 13), r = R(d1) + 3; c.lineTo(x - ey * r * v, y + ex * r * v); } c.closePath(); c.fillStyle = col; c.fill(); };
+  for (let i = 0; i * 17 < MED_WORM.len; i++) {
+    const d = i * 17;
+    if (i % 6 === 3) { band(d, d + 17, '#e0ae38'); band(d + 4, d + 13, '#1d5fa6'); } else if (i % 2) band(d, d + 17, '#d8c18e');
+    /* the edge of each turn, drawn slanting like a bandage */
+    c.strokeStyle = i % 6 === 3 || i % 6 === 4 ? INK : 'rgba(84,58,30,0.75)'; c.lineWidth = 1.9; c.beginPath();
+    for (let j = 0; j <= 8; j++) { const v = j / 8 * 2 - 1, [x, y, ex, ey] = medWormAt(u - d + (v * v - 1) * 13 + (i % 6 === 3 || i % 6 === 4 ? 0 : v * 4 * (i % 2 ? 1 : -1))), r = R(d) + 2; c.lineTo(x - ey * r * v, y + ex * r * v); }
+    c.stroke();
+  }
+  /* its shaded side */
+  c.beginPath(); Q.forEach(q => c.lineTo(q[0], q[1])); for (let i = L.length - 1; i >= 0; i--) c.lineTo(mix(Q[i][0], L[i][2], 0.5), mix(Q[i][1], L[i][3], 0.5)); c.closePath(); c.fillStyle = 'rgba(70,40,16,0.24)'; c.fill();
+  c.restore();
+  c.strokeStyle = INK; c.lineWidth = 3.2; for (const side of [L, Q]) { c.beginPath(); side.forEach(q => c.lineTo(q[0], q[1])); c.stroke(); }
+  /* loose ends of linen */
+  for (const [d, v] of [[74, 1], [196, -1], [330, 1], [470, -1]]) { const [x, y, ex, ey] = medWormAt(u - d), r = R(d) * v, f = Math.sin(t * 0.5 + d) * 7, X = x - ey * r, Y = y + ex * r, ox = -ey * v, oy = ex * v; for (const [col, w] of [[INK, 9.6], ['#ead9b0', 6.2]]) { c.strokeStyle = col; c.lineWidth = w; c.lineCap = 'butt'; c.beginPath(); c.moveTo(X, Y); c.quadraticCurveTo(X + ox * 16, Y + oy * 16 + 4, X + ox * 20 + f, Y + oy * 20 + 27); c.stroke(); } }
+  head(() => {
+    if (open > 0.02) { c.strokeStyle = INK; c.lineWidth = 3; c.beginPath(); c.ellipse(0, 0, 49, 15, 0, 0, Math.PI); c.stroke(); for (let i = 0; i < 6; i++) { const x = -34 + i * 13.6, y = 14.5 * Math.sqrt(1 - x * x / 2500); shape(c, [[x - 6, y + 2], [x + (x < 0 ? 5 : -5), y - 17], [x + 6, y + 2]], '#f6ecd0', 1.6); } }
+    for (const d of [-1, 1]) { c.save(); c.scale(d, 1); c.translate(49, 0); c.rotate(open * 1.02); medWormJaw(c, look); c.restore(); }
+  });
+  c.restore();
+}
+/* a hole in the sand: k = 0 to 1 how wide, fill = 0 to 1 how much sand has run back in. The near edge goes in front of what comes out */
+function medCrater(c, x, k, fill, front) {
+  if (k <= 0) return;
+  const w = 74 * k, h = 13 * k;
+  if (!front) { blob(c, x, 1, w * 1.18, h * 1.35, '#c99a5c', 0); c.strokeStyle = 'rgba(96,62,28,0.7)'; c.lineWidth = 1.8; c.beginPath(); c.ellipse(x, 1, w * 1.18, h * 1.35, 0, Math.PI * 0.95, TAU * 1.02); c.stroke(); blob(c, x, 1, w, h, '#8a5f33', 1.8); blob(c, x, 1 + h * 0.15, w * mix(0.86, 0.5, fill), h * mix(0.8, 0.42, fill), fill > 0.6 ? '#5d3c1c' : '#2c1a0d', 0); return; }
+  c.beginPath(); c.moveTo(x - w * 1.2, 2); c.quadraticCurveTo(x - w, 5 - h * 0.5, x - w * 0.86, 4); c.quadraticCurveTo(x, 4 + h * 1.5, x + w * 0.86, 4); c.quadraticCurveTo(x + w, 5 - h * 0.5, x + w * 1.2, 2); c.quadraticCurveTo(x, 8 + h * 2.2, x - w * 1.2, 2); c.closePath();
+  c.fillStyle = '#dcb274'; c.fill(); c.strokeStyle = 'rgba(96,62,28,0.75)'; c.lineWidth = 1.8; c.stroke();
+}
+/* a fountain of sand, n steps after it broke out */
+function medSpray(c, x, n, pow, count = 34) {
+  if (n < 0 || n > 34) return;
+  puffs(c, x, -22, part01(n, -1, 20), 62 * pow, '214,174,116');
+  for (let i = 0; i < count; i++) { const a = Math.sin(i * 2.4) * 1.15, v = (7 + i * 7 % 11) * pow, q = tossed(x + Math.sin(i * 5.1) * 40, -4, Math.sin(a) * v * 0.8, -Math.cos(a) * v, n * 1.9, 1); if (q[1] < -2) blob(c, q[0], q[1], 3 + i % 4 * 1.7, 2.6 + i % 3 * 1.5, i % 3 ? '#cf9f5c' : '#e9ca8e', i % 4 ? 0 : 1); }
+}
+function medSkull(c, x, y, rot) {
+  at(c, x, y, rot, () => {
+    c.beginPath(); c.moveTo(-9, 3); c.bezierCurveTo(-14, -16, 14, -16, 10, 2); c.lineTo(7, 4); c.lineTo(7, 9); c.lineTo(-5, 9); c.lineTo(-5, 5); c.closePath(); c.fillStyle = '#f7efd8'; c.fill(); c.strokeStyle = INK; c.lineWidth = 1.8; c.stroke();
+    blob(c, -2.6, -1.4, 2.9, 3.2, INK, 0); blob(c, 5, -1.4, 2.6, 3, INK, 0); shape(c, [[1.4, 2], [3, 4.6], [0.2, 4.6]], INK, 0); for (const q of [-2, 1, 4]) strokeLine(c, q, 6, q, 9, INK, 1);
+  });
+}
+
+/* the Medjay's coffin, 146 high, standing on 0, 0. lid: how far it has come open at the head end */
+const MED_BOX = [[-24, 0], [-25, -14], [-21, -22], [-34, -92], [-30, -106], [-19, -112], [-18, -132], [-10, -144], [10, -144], [18, -132], [19, -112], [30, -106], [34, -92], [21, -22], [25, -14], [24, 0]];
+function drawMedCoffin(c, lid, t) {
+  shape(c, MED_BOX, '#8a5626', 3);
+  if (lid > 0) {
+    shape(c, MED_BOX.map(q => [q[0] * 0.86, q[1] * 0.96 - 3]), '#1d120c', 0);
+    /* somebody is in, and was asleep */
+    for (const y of [-124, -115]) { const b = t % 11 < 1.5 ? 0.6 : 3.2; blob(c, -14, y, b, 3.4, '#ffe27a', 0); blob(c, -13.4, y, b * 0.4, 1.5, INK, 0); }
+  }
+  c.save(); c.translate(0, -8); c.rotate(lid * 0.16); c.translate(lid * 5, 8);
+  shape(c, MED_BOX.map(q => [q[0] * 0.88, -4 + q[1] * 0.95]), '#e0ae38', 2);
+  c.save(); c.beginPath(); MED_BOX.forEach(q => c.lineTo(q[0] * 0.88, -4 + q[1] * 0.95)); c.closePath(); c.clip();
+  const bar = (y, h, col) => { c.fillStyle = col; c.fillRect(-40, y, 80, h); strokeLine(c, -40, y, 40, y, INK, 1.2); };
+  /* legs: bands round, one line of signs down the middle */
+  bar(-62, 8, '#1d5fa6'); bar(-54, 5, '#b3261e'); bar(-36, 7, '#2aa39a'); bar(-18, 20, '#1d5fa6'); bar(-18, 4, '#b3261e');
+  c.fillStyle = '#fbf0cf'; c.fillRect(-6, -62, 12, 46); c.strokeStyle = INK; c.lineWidth = 1.2; c.strokeRect(-6, -62, 12, 46);
+  blob(c, 0, -56, 2.6, 2.6, '#b3261e', 1); strokeLine(c, -3, -48, 3, -48, INK, 1.5); strokeLine(c, -3, -45, 3, -45, INK, 1.5); shape(c, [[-3, -36], [0, -42], [3, -36]], '#1d5fa6', 1); blob(c, 0, -31, 3, 1.8, '#fff', 1.1); strokeLine(c, 0, -26, 0, -19, INK, 1.6); strokeLine(c, -3, -23, 3, -23, INK, 1.6);
+  /* the striped headcloth and a wide collar */
+  c.fillStyle = '#1d5fa6'; c.fillRect(-20, -150, 40, 52); for (let i = 0; i < 9; i++) strokeLine(c, -20, -142 + i * 5.4, 20, -142 + i * 5.4, '#f2c53c', 2);
+  for (const [r, col] of [[30, '#b3261e'], [25, '#f2c53c'], [20, '#2aa39a'], [14, '#f2c53c']]) { c.beginPath(); c.ellipse(0, -104, r, r * 0.8, 0, 0, Math.PI); c.closePath(); c.fillStyle = col; c.fill(); c.strokeStyle = INK; c.lineWidth = 1.1; c.stroke(); }
+  c.restore();
+  /* arms crossed over the chest, crook and flail */
+  for (const d of [-1, 1]) { strokeLine(c, d * 27, -78, -d * 9, -84, INK, 8.6); strokeLine(c, d * 27, -78, -d * 9, -84, '#e9b06c', 5.8); }
+  strokeLine(c, -10, -76, -15, -103, INK, 4.2); strokeLine(c, -10, -76, -15, -103, '#1d5fa6', 2); c.strokeStyle = INK; c.lineWidth = 3; c.beginPath(); c.arc(-19, -103, 4, Math.PI, TAU); c.stroke();
+  strokeLine(c, 10, -76, 15, -101, INK, 4.2); strokeLine(c, 10, -76, 15, -101, '#b3261e', 2); for (const q of [0, 3, 6]) strokeLine(c, 15, -101, 17 + q, -91, INK, 1.5);
+  /* a face that has been smiling for three thousand years */
+  blob(c, 0, -120, 11.6, 13.6, '#e9b06c', 1.8);
+  for (const d of [-1, 1]) { blob(c, d * 4.8, -122, 3.5, 2.1, '#fff', 1.3); blob(c, d * 4.8, -122, 1.4, 1.6, INK, 0); strokeLine(c, d * 7.5, -122, d * 11.5, -121, INK, 1.8); strokeLine(c, d * 2, -126.4, d * 8.5, -127, INK, 1.8); }
+  strokeLine(c, 0, -120, 0.8, -117, '#a9703a', 1.4); c.strokeStyle = '#8e1f1c'; c.lineWidth = 2; c.beginPath(); c.arc(0, -117.5, 5.6, 0.35, Math.PI - 0.35); c.stroke();
+  shape(c, [[-2.6, -107], [2.6, -107], [1.8, -95], [-1.8, -95]], '#1d5fa6', 1.3); blob(c, 0, -134.5, 3, 3.4, '#b3261e', 1.2);
+  c.restore();
+}
+
 const EXEC = {
   liubei: [
     /* gone in a puff of smoke; three strokes of ink; he kneels behind them and they fall on the click of the scabbard */
@@ -4902,108 +5080,193 @@ const EXEC = {
   ],
 
   zhaoyun: [
-    /* their heart is weighed against a feather: it touches the sand, the blade falls once */
-    { name: 'The Feather', len: 126, ext: 150,
-      m: [[10, 4, 26, 0.6], [62, 4, 28, 0.6], [76, -10, -34, -2.1], [85, -13, -35, -2.4], [88, 38, 4, 0.5], [92, 24, 34, 1.3], [108, 12, 34, 1.2]],
-      o: [[6, 38, 2, 0], [14, 34, 26, 0], [24, 26, 4, 0], [32, 41, -14, 0], [42, 41, -14, 0], [54, 26, 8, 0], [76, 22, 10, 0], [88, -12, 16, 0], [104, 8, 22, 0]],
-      lean: [[6, 0.16], [14, 0.34], [26, 0], [62, 0.02], [84, -0.14], [88, 0.42], [94, 0.34], [110, 0]], ht: [[0, 0], [30, -0.25], [44, -0.2], [84, 0.42], [90, 0.1], [126, 0]],
-      ff: [[0, 14, 0], [84, 14, 0], [88, 34, 0], [110, 30, 0], [126, 14, 0]], fb: [[0, -14, 0], [126, -14, 0]],
-      v: [STAND, [8, 44, 4, 0, 4], [18, 62, 4, 0, 4], [86, 64, 4, 0, 4]], tag: [[8, 'knees', 9]], quake: [40, 86],
-      hits: [[10, 0, 'tap', 0, 92]], end: [88, 3, -3, 'cut', 62],
+    /* three taps on the sand call something up. It comes in under the sand, waits until they think it has gone, swallows them whole, dives over his head and returns the skull */
+    { name: 'Feeding Time', len: 152, ext: 360, bk: -190, high: 1, gone: 1, stay: 1, laid: [264, -3],
+      m: [[5, 6, 10, -0.6], [10, 14, 20, 0.2], [22, 18, -22, -1.0], [27, 14, -30, -1.2], [30, 34, 34, 1.15], [34, 28, 14, 0.7], [38, 34, 34, 1.15], [42, 28, 14, 0.7], [46, 34, 34, 1.15], [52, 33, 33, 1.15], [60, 10, 30, 1.0], [96, 10, 30, 1.0], [146, 10, 30, 1.0]],
+      o: [[5, 12, 4, 0], [9, 43, -4, 0], [14, 34, 4, 0], [22, 4, 22, 0], [52, 12, 24, 0], [60, 2, 26, 0], [88, 2, 26, 0], [126, 2, 26, 0], [131, -6, 2, 0], [134, 5, 5, 0], [137, -6, 2, 0], [140, 5, 5, 0], [145, 4, 26, 0]],
+      lean: [[5, -0.16], [9, 0.36], [16, 0.06], [26, -0.14], [30, 0.5], [34, 0.36], [38, 0.5], [42, 0.36], [46, 0.5], [52, 0.46], [60, -0.02], [150, 0]],
+      cr: [[0, 0], [26, 0], [30, 20], [34, 14], [38, 20], [42, 14], [46, 20], [52, 18], [60, 0]], ff: [[0, 14, 0], [5, 8, 0], [9, 28, 0], [26, 22, 0], [52, 24, 0], [60, 14, 0], [152, 14, 0]], fb: [[0, -14, 0], [152, -14, 0]],
+      ht: [[0, 0], [91, 0], [98, -0.35], [112, -0.3], [124, 0], [141, 0], [145, -0.1], [150, 0.25], [152, 0.2]],
+      v: [STAND, [8, 42, 4, 0, 4], [20, 150, 4, 0, 4], [91, 150, 4, 0, 4], [97, 150, 142, 0, 4], [103, 150, 134, 0, 4]], vw: [12, 20],
+      vf: [[58, -1], [80, 1]],
+      tag: [[8, 'reel', 2], [20, 'dizzy', 6], [34, 'stand', 5], [50, 'look', 5], [64, 'faint', 5], [73, 'stiff', 4], [81, 'shrug', 4], [89, 'flail', 2], [96, 'fling', 3], [100, 'flail', 3]], quake: [48, 79], kick: [91, 103],
+      hits: [[9, 0, 'tap', 0, 80], [89, 0, 'dust', 1, 20]], end: [103, 0, 0, 'bam', 165],
       draw(c, s, over) {
-        const t = s.t;
-        if (!over || t < 22) return;
-        const h = s.a('oh'), k = part01(t, 40, 84), x = mix(40, 34, k) + Math.sin(k * 15) * 15 * Math.min(1, k * 5), y = t < 40 ? h.y - 7 : mix(-116, -4, k), r = t < 40 ? -0.5 : Math.cos(k * 15) * 0.6 * (k < 1 ? 1 : 0) + 0.1;
-        at(c, t < 40 ? h.x + 3 : x, y, r, () => {
-          c.scale(1.5, 1.5);
-          c.beginPath(); c.moveTo(-13, 1); c.quadraticCurveTo(-4, -8, 12, -2); c.quadraticCurveTo(0, 5, -13, 1); c.fillStyle = '#ffffff'; c.fill(); c.strokeStyle = INK; c.lineWidth = 1.1; c.stroke();
-          strokeLine(c, -17, 2, 8, -2, '#9a8f80', 0.9);
-        });
+        const t = s.t, { A, B } = MED_WORM, up = t >= 87;
+        const u = sampleKeys([[87, -125], [91, 27], [97, 155], [103, 147], [120, 150], [123, 138], [143, 1500]], t)[0], open = t < 103 ? ease01(part01(t, 86, 89)) * (1 - Math.pow(part01(t, 100.5, 103), 2)) : 0.2 * Math.max(0, Math.sin((t - 103) * 1.15)) * (t < 112 ? 1 : 0), gulp = t > 110 ? 62 + 170 * part01(t, 112, 122) : 0, big = ease01(part01(t, 110, 113));
+        const X = sampleKeys([[58, 560], [74, A]], t)[0], far = (s.dir > 0 ? W - s.org : s.org) + 40;
+        if (!over) {
+          /* the tremble: grains that jump, and a ridge where it passed */
+          if (t >= 58) { const x1 = Math.min(560, far); c.strokeStyle = 'rgba(96,62,28,0.45)'; c.lineWidth = 2; for (const d of [-1, 1]) { c.beginPath(); for (let x = X; x <= x1; x += 14) c.lineTo(x, 2 + d * (5 + (x / 14 | 0) % 2 * 2.5)); c.stroke(); } }
+          medCrater(c, A, ease01(part01(t, 87, 92)), part01(t, 134, 144), false); medCrater(c, B, ease01(part01(t, 128.5, 131.5)), part01(t, 144, 150), false);
+          if (up && t < 103) drawMedWorm(c, u, open, 0, 0, t, false);
+          return;
+        }
+        /* rings from each tap */
+        for (const a of [30, 38, 46]) { const k = part01(t, a, a + 10); if (k > 0 && k < 1) { c.strokeStyle = `rgba(96,62,28,${(0.8 * (1 - k)).toFixed(3)})`; c.lineWidth = 3; c.beginPath(); c.ellipse(58, 1, 8 + 130 * k, 2 + 15 * k, 0, 0, TAU); c.stroke(); } }
+        if (t > 47 && t < 92) for (let i = 0; i < 22; i++) { const h = Math.abs(Math.sin(t * 0.9 + i * 1.7)) * 11 * part01(t, 47, 60) * (1 - part01(t, 75, 79) + part01(t, 86, 88)); if (h > 1) blob(c, -60 + i * 17, -h, 1.9, 1.9, i % 2 ? '#b98a3e' : '#8a5f33', 0); }
+        /* the mound: fast, a wave of sand at its nose, then it is gone */
+        const mk = Math.min(part01(t, 58, 62), 1 - part01(t, 74, 79));
+        if (mk > 0) {
+          const h = 40 * mk;
+          c.beginPath(); c.moveTo(X - 62, 5); c.bezierCurveTo(X - 44, -h * 0.5, X - 34, -h, X - 4, -h); c.bezierCurveTo(X + 44, -h * 0.95, X + 70, -h * 0.2, X + 124, 5); c.closePath(); c.fillStyle = '#d7a968'; c.fill(); c.strokeStyle = 'rgba(96,62,28,0.85)'; c.lineWidth = 2.4; c.stroke();
+          for (const q of [0, 24, 48]) { c.strokeStyle = 'rgba(96,62,28,0.45)'; c.lineWidth = 2; c.beginPath(); c.moveTo(X + q, -h * (0.8 - q * 0.008)); c.quadraticCurveTo(X + q + 16, -h * 0.4, X + q + 10, 1); c.stroke(); }
+          if (t < 75) for (let i = 0; i < 12; i++) { const k = (t * 0.22 + i * 0.37) % 1; blob(c, X - 50 + k * 110 + i * 3, -8 - Math.sin(k * 3.1) * (24 + i * 4 % 22) * mk, 5 - k * 3, 4 - k * 2.4, i % 2 ? '#e9ca8e' : '#c79657', 0); }
+        }
+        if (up && t < 144) {
+          /* a pair of legs that did not want to go in */
+          if (t >= 103 && t < 113) { const q = t * 1.7, y = -u - 88 + 70 * ease01(part01(t, 107, 112)); drawPiece(c, s, 'legs', A + Math.sin(t * 2) * 2, y, Math.PI + Math.sin(t * 1.3) * 0.16, { pose: [0, 30, 0, 30, 0, 0, 10 + Math.sin(q) * 13, -6 - Math.cos(q) * 6, -10 - Math.sin(q) * 13, -6 + Math.cos(q) * 6, 0] }); }
+          drawMedWorm(c, u, open, gulp, big, t, true, t > 112 && t < 122 ? -2 : 0);
+          if (t >= 103 && t < 140) { spurt(c, A - 10, -u - 92, -0.9, (t - 103) * 1.8, 1, 12); spurt(c, A + 10, -u - 92, 0.9, (t - 103) * 1.8, 1, 12); }
+        }
+        medCrater(c, A, ease01(part01(t, 87, 92)), 0, true); medCrater(c, B, ease01(part01(t, 128.5, 131.5)), 0, true);
+        medSpray(c, A, t - 88, 1.25, 44); medSpray(c, B, t - 129.6, 1, 34); medSpray(c, B, t - 142, 0.45, 12);
+        if (t >= 142) { const q = tossed(B, -6, 3.75, -15.6, (t - 142) * 4.6, 8); medSkull(c, q[0], q[1], t >= 151.3 ? 0.14 : 0.14 - (151.3 - t) * 0.9); }
+        if (inSpan([144, 152], t)) sceneText(c, s, 'burp', B - 8, -38 - (t - 144) * 2, 20, INK, (152 - t) / 3);
       },
-      cue: [[40, () => Sound.tone(880, 660, 1.5, 'sine', 0.06)], [84, () => Sound.tone(98, 96, 0.7, 'sine', 0.35)]] },
-    /* hooks them by the belt and swings them until the desert joins in */
-    { name: 'Swallowed by the Sand', len: 126, ext: 180, bk: -70, away: [96, 120],
-      m: [[8, 14, 2, 0.4], [16, 36, 30, 0.5], [24, 34, 26, 0.4], [30, 40, 4, 0], [76, 40, 0, 0], [82, 36, -18, -0.6], [92, 8, 26, 0.6], [99, 18, 16, 0], [103, 24, 8, 0], [107, 18, 16, 0], [111, 24, 8, 0], [116, 10, 22, 0]],
-      o: [[8, 34, 4, 0], [24, 30, 20, 0], [30, 36, 10, 0], [76, 36, 8, 0], [82, 34, -12, 0], [92, -6, 22, 0], [99, 22, 8, 0], [103, 18, 16, 0], [107, 22, 8, 0], [111, 18, 16, 0], [116, 6, 24, 0]],
-      lean: [[8, 0.1], [16, 0.3], [24, 0.1], [32, -0.28], [76, -0.3], [82, 0.35], [94, 0]],
-      turn: [[35, -1], [48, 1], [61, -1], [72, 1]], under: [[24, 35], [48, 61]],
-      v: [STAND, [22, 42, 60, 0, 52], [28, 62, 66, 0.5, 52], [35, 0, 74, 0, 52], [41, -62, 80, -0.9, 52], [48, 0, 84, 0, 52], [54, 62, 88, 1.0, 52], [61, 0, 92, 0, 52], [66, -62, 96, -1.1, 52], [72, 0, 98, 0, 52], [78, 62, 96, 1.1, 52], [84, 84, 96, 1.5, 52], [90, 92, 12, 1.571, 52]],
-      tag: [[8, 'gut', 4], [26, 'fling', 6], [86, 'flat', 4]],
-      hits: [[16, 0, 'tap', 0, 56]], end: [90, 1, -1, 'dust', 14],
+      cue: [...[30, 38, 46].map(t => [t, s => { knock(190); Sound.tone(62, 44, 0.3, 'sine', 0.5); sand(s, 56, 4); }]),
+        [50, () => { Sound.noise(1.7, 70, 160, 0.6, 0.7); Sound.tone(38, 52, 1.5, 'sawtooth', 0.13); fx.shake = Math.max(fx.shake, 5); }], [56, () => { fx.shake = Math.max(fx.shake, 6); }], [61, s => { Sound.noise(0.9, 260, 700, 0.6, 0.6); fx.shake = Math.max(fx.shake, 8); }], [67, () => { fx.shake = Math.max(fx.shake, 10); }], [73, s => { fx.shake = Math.max(fx.shake, 9); sand(s, 150, 12); }],
+        [82, () => Sound.tone(300, 380, 0.14, 'triangle', 0.14)], [88, s => { Sound.roar(); Sound.noise(0.9, 900, 120, 0.5, 0.9); Sound.tone(60, 34, 0.7, 'sawtooth', 0.3); fx.shake = Math.max(fx.shake, 20); sand(s, 110, 12); sand(s, 190, 12); }],
+        [103, () => { knock(170); Sound.noise(0.16, 1800, 300, 1, 0.8); fx.shake = Math.max(fx.shake, 16); Crowd.cheer(1.2); }], [106, () => { knock(230); Sound.noise(0.1, 2600, 700, 1, 0.4); }], [109, () => Sound.noise(0.3, 500, 1800, 1.6, 0.4)], [112, () => Sound.tone(170, 62, 0.45, 'sine', 0.6)], [117, () => Sound.tone(120, 46, 0.4, 'sine', 0.55)],
+        [123, () => { Sound.noise(1.1, 220, 600, 0.6, 0.6); Sound.roar(); }], [130, s => { Sound.noise(0.9, 800, 110, 0.5, 0.9); fx.shake = Math.max(fx.shake, 16); sand(s, -96, 14); }], [135, () => { fx.shake = Math.max(fx.shake, 9); }],
+        [142, s => { Sound.tone(120, 70, 0.4, 'sawtooth', 0.3); Sound.tone(88, 130, 0.34, 'square', 0.1); sand(s, -96, 6); }], [151, () => knock(700)]] },
+    /* kicks them into a coffin. It wobbles, they see it, they crawl; it is faster. Somebody inside wants quiet */
+    { name: 'Heavy Sleeper', len: 144, ext: 340, bk: -140, gone: 1, stay: 1, laid: [234, -3], walk: [[50, 64]],
+      m: [[6, -10, 12, -2.2], [26, -12, 12, -2.2], [32, -18, 8, -2.4], [42, 4, 24, 0.8], [66, 4, 24, 0.9], [74, 8, 30, 1.1], [138, 8, 30, 1.1]],
+      o: [[6, 38, -10, 0], [26, 38, -10, 0], [30, 24, 2, 0], [33, -6, 16, 0], [42, 8, 24, 0], [66, 6, 24, 0], [72, 20, -2, 0], [76, 18, -6, 0], [80, 20, -2, 0], [84, 18, -6, 0], [90, 8, 24, 0], [114, 6, 24, 0], [119, 12, -17, 0], [128, 12, -17, 0], [134, 6, 24, 0]],
+      lean: [[6, 0.12], [26, 0.08], [30, -0.1], [33, -0.42], [40, -0.02], [66, 0], [144, 0]], ht: [[0, 0], [66, 0], [72, 0.28], [86, 0.28], [92, 0], [112, 0], [118, 0.16], [130, 0.1], [144, 0]],
+      ff: [[0, 14, 0], [27, 14, 0], [30, 12, -34], [33, 52, -58], [36, 46, -50], [42, 16, 0], [144, 14, 0]], fb: [[0, -14, 0], [144, -14, 0]],
+      ax: [[0, 0], [50, 0], [64, -106], [144, -106]],
+      v: [STAND, [8, 42, 4, 0, 4], [32, 42, 4, 0, 4], [34, 52, 8, 0.1, 4], [39, 116, 10, 0.16, 4], [41, 112, 4, 0.05, 4], [50, 110, 4, 0, 4], [68, 110, 4, 0, 4], [73, 98, 4, 0, 4], [78, 90, 4, 0, 4], [83, 78, 4, 0, 4], [88, 64, 4, 0, 4], [93, 56, 4, 0, 4], [99, 54, 4, 0, 4]], vf: [[12, -1], [25, 1]],
+      tag: [[6, 'grab'], [12, 'look', 4], [25, 'grab', 4], [33, 'gut', 1], [39, 'reel', 2], [43, 'slump', 7], [58, 'slumpUp', 5], [68, 'scramble', 4], [73, 'crawl1', 4], [78, 'crawl2', 4], [83, 'crawl1', 4], [88, 'crawl2', 3], [94, 'cower', 3]], quake: [60, 99],
+      hits: [[33, 0, 'bonk', 0, 62], [39, 0, 'bonk', 0, 84]], end: [99, 0, 0, 'bam', 16],
       draw(c, s, over) {
-        const t = s.t, up = part01(t, 26, 74), fall = part01(t, 84, 94), x0 = 92 * ease01(part01(t, 76, 84)), H = 185 * up * (1 - fall);
-        /* the spinning column: bands of sand, the near half in front of the fighters, the far half behind */
-        if (H > 4) for (let i = 0; i < 13; i++) {
-          const k = i / 12, y = -k * H, w = (26 + 44 * k) * (0.5 + 0.5 * up) + Math.sin(t * 0.5 + i) * 4, a = t * 0.55 + i * 1.1;
-          c.strokeStyle = `rgba(${i % 2 ? '226,188,126' : '176,130,76'},${over ? 0.5 : 0.75})`; c.lineWidth = over ? 5 : 9; c.lineCap = 'round';
-          c.beginPath(); c.ellipse(x0 + Math.sin(i * 0.8 + t * 0.2) * 4, y, w, 8 + k * 4, 0, over ? 0.1 + (a % 1.2) : Math.PI, over ? Math.PI - 0.1 - ((a * 1.7) % 1) : TAU); c.stroke();
+        const t = s.t, up = ease01(part01(t, 4, 24)), px = 127;
+        /* rocks on its foot: away when they hit it, back, again, and then past the point where it could still come back */
+        const a = t < 76 ? sampleKeys([[38.5, 0], [42, 0.17], [47, 0], [50, -0.1], [54, 0], [57, 0.1], [61, 0], [65, -0.17], [70, 0], [73, 0.05], [76, 0]], t)[0] : t < 99 ? -(0.3 * ease01(part01(t, 76, 86)) + 0.06 * part01(t, 86, 91) + 1.11 * Math.pow(part01(t, 89, 99), 2.4)) : -1.47 + 0.07 * Math.sin(part01(t, 99.4, 104) * Math.PI);
+        const down = part01(t, 94, 99), box = t < 12 || up < 1 || t < 76 ? false : true;
+        if (!over) {
+          pool(c, 50, ease01(part01(t, 100, 138)), 104); pool(c, -50, ease01(part01(t, 102, 130)), 30);
+          if (t < 99 && t > 4) blob(c, mix(150, 52, part01(t, 80, 99)), 3, mix(40, 84, part01(t, 80, 99)) * up, 7, 'rgba(31,26,23,0.3)', 0);
+          /* the furrow they leave behind */
+          if (t > 70) { const x = t < 99 ? s.v('hip').x : 54; c.strokeStyle = 'rgba(96,62,28,0.5)'; c.lineWidth = 2.6; for (const q of [-1, 3]) { c.beginPath(); c.moveTo(122, q); for (let i = 1; i < 8; i++) c.lineTo(mix(122, x, i / 7), q + (i % 2 ? 1.6 : 0)); c.stroke(); } }
         }
-        if (over && fall > 0) {
-          /* what is left: a heap with someone in it */
-          const h = 25 * ease01(part01(t, 85, 96)), mx = 92;
-          c.beginPath(); c.moveTo(mx - 78, 5); c.quadraticCurveTo(mx - 44, -h * 0.5, mx - 20, -h); c.quadraticCurveTo(mx + 4, -h * 1.35, mx + 26, -h * 0.75); c.quadraticCurveTo(mx + 52, -h * 0.3, mx + 80, 5); c.closePath();
-          c.fillStyle = '#d3a566'; c.fill(); c.strokeStyle = 'rgba(96,62,28,0.75)'; c.lineWidth = 1.6; c.stroke();
-          c.strokeStyle = 'rgba(96,62,28,0.35)'; c.beginPath(); c.moveTo(mx - 34, -h * 0.35); c.quadraticCurveTo(mx - 8, -h * 0.75, mx + 18, -h * 0.4); c.stroke();
+        if (over && t >= 99) {
+          /* what still looks out: a hand at one end, a foot at the other */
+          const n = t - 99, w = n < 34 ? Math.sin(n * 1.5) * Math.exp(-n / 14) : 0, f = Math.max(0, Math.sin(n * 0.55)) * (n < 30 ? 1 : 0);
+          strokeLine(c, 14, -4, -66, -4 - f * 5, INK, 4.8); for (const q of [-1, 0, 1]) strokeLine(c, -66, -4 - f * 5, -75 + Math.abs(q) * 2 + f * 3, -3 - f * 7 + q * 3.2 + w * 3, INK, 2.5);
+          strokeLine(c, 118, -5, 140, -6, INK, 4.8); strokeLine(c, 140, -6, 143 + w * 5, -18 + Math.abs(w) * 4, INK, 4.8);
         }
+        if (over === box && t > 4) {
+          c.save(); if (up < 1) { c.beginPath(); c.rect(60, -300, 220, 303); c.clip(); }
+          const back = a > 0; /* it leans on the corner it rocks over */
+          c.translate(back ? px + 58 : px, (1 - up) * 180 + 3 * down + (up < 1 ? Math.sin(t * 3) * 0.8 : 0)); c.rotate(a); c.scale(1.2, 1.2); c.translate(back ? -24 : 24, 0);
+          drawMedCoffin(c, ease01(part01(t, 112, 116)) * (1 - ease01(part01(t, 127, 130))), t); c.restore();
+        }
+        if (!over) { if (t > 4) { const h = 11 * up * (t < 92 ? 1 : 1 - 0.4 * part01(t, 92, 99)); for (const x of [112, 198]) { c.beginPath(); c.moveTo(x - 24, 4); c.quadraticCurveTo(x, -h * 1.7, x + 24, 4); c.closePath(); c.fillStyle = '#d3a566'; c.fill(); c.strokeStyle = 'rgba(96,62,28,0.6)'; c.lineWidth = 1.6; c.stroke(); } } return; }
+        if (t > 4 && t < 27) for (let i = 0; i < 8; i++) { const k = (t * 0.11 + i * 0.29) % 1; blob(c, 118 + i * 9, -60 * up * (1 - k), 2.4, 3.4, '#cf9f5c', 0); }
+        /* the moment they understand */
+        if (inSpan([59, 70], t)) { const h = s.v('hd'); for (const q of [-0.6, 0, 0.6]) strokeLine(c, h.x + Math.sin(q) * 19, h.y - Math.cos(q) * 19, h.x + Math.sin(q) * 30, h.y - Math.cos(q) * 30, INK, 2.8); }
+        if (t >= 99) {
+          const n = (t - 99) * 1.7; spurt(c, -42, -8, -1.25, n, 1.25, 16); spurt(c, 122, -8, 1.2, n, 1.1, 14);
+          for (const x of [-36, 40, 112]) puffs(c, x, -8, part01(t, 98, 114), 30, '214,174,116');
+          /* blood runs out from under it, in front of the box too */
+          const k = ease01(part01(t, 101, 132)); blob(c, 40, 3, 92 * k, 4.6 * k, BLOOD, 0); blob(c, 80, 5, 26 * k, 3.4 * k, BLOOD_DARK, 0);
+        }
+        if (inSpan([115, 129], t)) sceneText(c, s, 'SHH.', -18, -108, 25, INK, Math.min((t - 114) / 2, (130 - t) / 3));
       },
-      cue: [[26, s => { Sound.noise(1.6, 300, 1500, 0.6, 0.5); sand(s, 40); }], [38, s => { whoosh(); sand(s, -50); }], [52, s => { whoosh(); sand(s, 60); }], [64, s => { whoosh(); sand(s, -50); }], [86, s => { Sound.noise(0.7, 700, 120, 0.5, 0.8); sand(s, 60, 14); sand(s, 120, 14); }], [99, () => Sound.noise(0.05, 3000, 1500, 1, 0.2)], [107, () => Sound.noise(0.05, 3000, 1500, 1, 0.2)]] },
+      cue: [[4, s => { Sound.noise(1.1, 120, 320, 0.6, 0.7); Sound.tone(48, 66, 0.9, 'sawtooth', 0.12); sand(s, 150, 10); fx.shake = Math.max(fx.shake, 5); }], [14, s => { sand(s, 150, 10); fx.shake = Math.max(fx.shake, 5); }], [24, s => { knock(150); sand(s, 150, 8); }], [30, whoosh], [39, () => { knock(210); Sound.tone(130, 60, 0.25, 'sine', 0.5); }],
+        ...[[47, 150], [54, 138], [61, 160], [70, 126]].map(([t, f]) => [t, s => { knock(f); sand(s, 150, 4); }]), [63, () => Sound.tone(210, 330, 0.5, 'sawtooth', 0.07)], [59, () => Sound.tone(700, 1100, 0.12, 'triangle', 0.16)],
+        ...[73, 78, 83, 88].map((t, i) => [t, s => { Sound.noise(0.12, 900, 400, 0.8, 0.28); sand(s, 60 - i * 12, 3); }]), [77, () => Sound.tone(150, 280, 1.0, 'sawtooth', 0.09)], [90, () => Sound.tone(900, 180, 0.4, 'sine', 0.2)],
+        [99, s => { Sound.noise(0.6, 400, 60, 0.5, 1); Sound.tone(80, 30, 0.6, 'sine', 0.8); Sound.noise(0.2, 2400, 600, 1.4, 0.5); fx.shake = Math.max(fx.shake, 24); sand(s, 0, 12); sand(s, 60, 12); sand(s, 110, 12); Crowd.cheer(1.2); }], [104, () => { knock(120); fx.shake = Math.max(fx.shake, 7); }],
+        [112, () => Sound.tone(240, 420, 0.4, 'sawtooth', 0.08)], [116, () => Sound.noise(0.55, 5200, 3800, 1.2, 0.28)], [130, () => knock(260)]] },
   ],
 
   caocao: [
-    /* turns his back, holds out a thumb and waits. He never looks round */
-    { name: 'Ask the People', len: 126, ext: 110, bk: -60, turn: [[20, -1]], walk: [[20, 34]],
-      m: [[8, 10, 24, 1.1], [26, -6, 34, 1.5], [116, -6, 34, 1.5]],
-      o: [[6, 40, 0, 0], [14, 34, 24, 0], [22, 6, 26, 0], [34, 43, -3, 0], [100, 43, -3, 0], [112, 6, 26, 0]],
-      lean: [[6, 0.14], [14, 0.34], [22, 0.05], [34, -0.04], [116, -0.04]], ht: [[0, 0], [34, -0.14], [108, -0.14], [126, 0]], cr: [[0, 0], [30, -3], [112, -3], [126, 0]],
-      ax: [[0, 0], [20, 0], [34, -24], [126, -24]],
-      v: [STAND, [8, 44, 4, 0, 4], [18, 58, 4, 0, 4], [88, 58, 4, 0, 4]], tag: [[8, 'knees', 9]], quake: [44, 88],
-      hits: [[10, 0, 'tap', 0, 92]], end: [88, 2, -3, 'shot', 60],
+    /* turns his back, holds out a thumb, turns it down. The people send their arrows one at a time. He never looks round */
+    { name: 'Ask the People', len: 164, ext: 340, bk: -60, arrows: 1, stay: 1, laid: [240, -3], turn: [[22, -1]], walk: [[22, 34]],
+      m: [[8, 10, 24, 1.1], [26, -6, 34, 1.5], [156, -6, 34, 1.5]],
+      o: [[5, 30, 4, 0], [8, 14, 2, 0], [12, 43, -4, 0], [17, 36, 4, 0], [22, 6, 26, 0], [34, 43, -3, 0], [142, 43, -3, 0], [152, 6, 26, 0]],
+      lean: [[8, -0.12], [12, 0.34], [22, 0.05], [34, -0.04], [156, -0.04]], ht: [[0, 0], [34, -0.14], [150, -0.14], [164, 0]], cr: [[0, 0], [30, -3], [154, -3], [164, 0]],
+      ax: [[0, 0], [22, 0], [34, -26], [164, -26]],
+      v: [STAND, [11, 40, 4, 0, 4], [21, 96, 4, 0, 4], [66, 96, 4, 0, 4], [68, 108, 4, 0.06, 4], [74, 106, 4, 0, 4], [79, 106, 4, 0, 4], [82, 111, 4, -0.04, 4], [90, 110, 4, 0, 4], [93, 104, 4, 0, 4], [96, 104, 4, 0, 4], [98, 109, 4, 0.08, 4], [101, 107, 4, 0, 4], [103, 111, 4, -0.05, 4], [110, 109, 4, 0, 4], [120, 109, 4, 0, 4]], vw: [12, 21],
+      tag: [[12, 'reel', 2], [21, 'dizzy', 5], [34, 'stand', 6], [58, 'stiff', 3], [66, 'arrow1', 1.4], [70, 'arrow1b', 7], [79, 'arrow2', 1.4], [82, 'arrow2b', 6], [90, 'arrow3', 1.6], [92, 'arrow3b', 3], [96, 'arrow4', 1.3], [98, 'arrow3b', 3], [101, 'arrow5', 1.3], [104, 'arrow5b', 5], [110, 'arrow6', 7]], quake: [40, 64],
+      rag: { w: 0.05, j: { hd: [7, -2], sh: [3, 0], mh: [-3, -5], oh: [-3, -3] } },
+      hits: [[12, 0, 'tap', 0, 84], [66, 0, 'shot', 0, 88], [79, 0, 'shot', 0, 40], [90, 0, 'shot', 0, 26], [96, 0, 'shot', 0, 54], [101, 0, 'shot', 0, 40]], end: [120, 2.5, -2.5, 'shot', 84],
       draw(c, s, over) {
         const t = s.t;
-        if (over && t >= 32 && t < 108) {
+        if (!over) { const k = part01(t, 92, 150); pool(c, 108, ease01(k), 30); return; }
+        if (t >= 32 && t < 148) {
           /* the thumb: sideways while the people think, then down */
           const h = s.a('oh');
-          drawThumb(c, h.x - 4, h.y, mix(0, Math.PI / 2, ease01(part01(t, 73, 78))), -1);
+          drawThumb(c, h.x - 4, h.y, mix(0, Math.PI / 2, ease01(part01(t, 53, 57))), -1);
         }
-        /* the volley: seven arrows out of the stands behind the loser */
-        [[8, -2, 0], [30, 6, 2], [50, -1, 3], [58, 4, 4], [70, 7, 1], [86, 0, 5], [104, 5, 3]].forEach(([x, y, d], i) => {
-          const n = 81 + d - t, ang = 1.95 + i * 0.04;
-          if (over !== y > 1 || n > 9) return;
-          flyArrow(c, x - Math.cos(ang) * Math.max(0, n) * 52, y - Math.sin(ang) * Math.max(0, n) * 52, ang);
-        });
+        /* each arrow flies to the place it will stick in: over his helmet, or out of the stands behind them */
+        for (const g of CENT_ARROWS) {
+          const n = g.t - t;
+          if (n <= 0 || n > 11) continue;
+          const [x, y] = centBone({ [g.a]: s.v(g.a), [g.b]: s.v(g.b) }, g), a = Math.PI - g.dir, d = n * 62;
+          strokeLine(c, x - Math.cos(a) * (d + 44), y - Math.sin(a) * (d + 44), x - Math.cos(a) * (d + 150), y - Math.sin(a) * (d + 150), 'rgba(255,253,240,0.6)', 3);
+          flyArrow(c, x - Math.cos(a) * d, y - Math.sin(a) * d, a);
+        }
       },
-      cue: [[38, () => Sound.tone(72, 60, 0.18, 'sine', 0.5)], [50, () => Sound.tone(72, 60, 0.18, 'sine', 0.5)], [62, () => Sound.tone(72, 60, 0.18, 'sine', 0.5)], [75, () => { Sound.tone(196, 98, 0.5, 'sawtooth', 0.16); Sound.noise(0.4, 3000, 900, 0.8, 0.3); }], [82, s => { knock(300); sand(s, 20, 5); }], [85, s => { knock(260); sand(s, 80, 5); }]] },
-    /* straightens them up, finds the right spot, steps well clear. Then the delivery comes, and is signed for */
-    { name: 'Special Delivery', len: 130, ext: 140, bk: -100, away: [3, 122], staff: [4, 92], walk: [[56, 72]],
-      m: [[8, 10, 28, 0], [38, 12, 24, 0], [44, 13, -10, 0], [56, 13, -10, 0], [62, 6, 28, 0], [96, 22, 8, 0], [101, 25, 10, 0], [104, 20, 13, 0], [108, 29, 3, 0], [114, 24, 6, 0]],
-      o: [[8, 26, 8, 0.9], [13, 22, 10, 0.2], [16, 28, 12, 0.35], [21, 10, 4, -0.5], [25, 12, 2, -0.35], [30, 20, 20, 1.2], [44, 4, 24, 1.8], [47, 12, 12, 0.05], [50, 22, 12, 0.05], [56, 10, 22, 1.5], [90, 6, 24, 1.9], [96, 26, 12, 0], [118, 26, 12, 0]],
-      lean: [[8, 0.1], [16, 0.12], [30, 0], [44, -0.08], [47, 0.1], [51, 0.22], [58, 0], [88, 0], [96, 0.06]], ht: [[0, 0], [36, 0], [42, 0.18], [46, -0.14], [60, 0], [92, 0], [98, 0.38], [116, 0.38], [130, 0]],
-      ax: [[0, 0], [56, 0], [72, -62], [130, -62]],
-      v: [STAND, [8, 54, 4, 0, 4], [15, 54, 4, -0.12, 4], [20, 54, 4, 0, 4], [47, 54, 4, 0, 4], [52, 68, 4, 0, 4], [90, 68, 60, 0, 60]], vw: [47, 52],
-      tag: [[4, 'gut', 4], [15, 'stand', 4], [24, 'stiff', 4]], quake: [72, 90],
-      hits: [[15, 0, 'tap', 0, 66], [24, 0, 'tap', 0, 98]], end: [90, 19, -7, 'bonk', 70],
+      cue: [[38, () => Sound.tone(72, 60, 0.18, 'sine', 0.5)], [45, () => Sound.tone(72, 60, 0.18, 'sine', 0.5)], [51, () => Sound.tone(72, 60, 0.18, 'sine', 0.5)], [55, () => { Sound.tone(196, 98, 0.5, 'sawtooth', 0.16); Sound.noise(0.4, 3000, 900, 0.8, 0.3); Crowd.cheer(0.7); }],
+        ...CENT_ARROWS.map(g => [g.t - 9, () => { Sound.tone(210, 120, 0.09, 'triangle', 0.22); Sound.noise(0.34, 1500, 4200, 1.6, 0.2); }]), [93, s => { knock(150); sand(s, 106, 8); }], [106, () => Sound.tone(62, 54, 0.2, 'sine', 0.5)], [112, () => Sound.tone(62, 54, 0.2, 'sine', 0.5)], [120, () => { knock(420); Crowd.cheer(1.1); }]] },
+    /* straightens them up, finds the right spot, steps well clear. Then the delivery comes: it takes them along, and is signed for */
+    { name: 'Special Delivery', len: 136, ext: 420, bk: -100, stay: 1, away: [3, 126], staff: [4, 92], walk: [[54, 70]],
+      m: [[8, 10, 28, 0], [36, 12, 24, 0], [42, 13, -10, 0], [54, 13, -10, 0], [60, 6, 28, 0], [102, 22, 8, 0], [107, 25, 10, 0], [110, 20, 13, 0], [114, 29, 3, 0], [120, 24, 6, 0]],
+      o: [[8, 26, 8, 0.9], [13, 22, 10, 0.2], [16, 28, 12, 0.35], [21, 10, 4, -0.5], [25, 12, 2, -0.35], [30, 20, 20, 1.2], [42, 4, 24, 1.8], [45, 12, 12, 0.05], [48, 22, 12, 0.05], [54, 10, 22, 1.5], [94, 6, 24, 1.9], [102, 26, 12, 0], [124, 26, 12, 0]],
+      lean: [[8, 0.1], [16, 0.12], [30, 0], [42, -0.08], [45, 0.1], [49, 0.22], [56, 0], [94, 0], [102, 0.06]], ht: [[0, 0], [34, 0], [40, 0.18], [44, -0.14], [58, 0], [98, 0], [104, 0.38], [122, 0.38], [136, 0]],
+      ax: [[0, 0], [54, 0], [70, -62], [136, -62]],
+      v: [STAND, [8, 54, 4, 0, 4], [15, 54, 4, -0.12, 4], [20, 54, 4, 0, 4], [45, 54, 4, 0, 4], [50, 68, 4, 0, 4], [83, 68, 4, 0, 4], [84, 68, 52, 0, 52], [86, 92, 66, 0.12, 52], [88, 132, 68, 0.06, 52], [90, 172, 56, -0.1, 52], [92, 212, 38, -0.3, 52]], vw: [45, 50],
+      tag: [[4, 'gut', 4], [15, 'stand', 4], [24, 'stiff', 4], [74, 'skyward', 5], [84, 'stone1', 1.2], [86, 'stone2', 2], [89, 'stone3', 2], [91, 'stone2', 1.5]], quake: [70, 83],
+      rag: { w: 0.6, fr: 0.9, bo: 0.85, j: { mh: [-7, -6], oh: [-6, -3], ff: [-8, 2], fb: [-7, 4], hd: [3, -3] } },
+      hits: [[15, 0, 'tap', 0, 66], [24, 0, 'tap', 0, 98], [84, 0, 'bam', 1, 64]], end: [92, 13, -9, 'bam', 30],
       draw(c, s, over) {
-        const t = s.t;
+        const t = s.t, kn = part01(t, 66, 84);
+        /* in over his helmet on a long curve, through them, into the sand, and a short heavy roll */
+        const bx = t < 84 ? mix(-430, 34, kn) : t < 92 ? sampleKeys(s.S.v, t)[0] - 36 : 176 + 46 * (1 - Math.pow(1 - part01(t, 92, 110), 2.4)), by = t < 84 ? -62 - 300 * Math.pow(1 - kn, 0.7) : t < 92 ? -sampleKeys(s.S.v, t)[1] - 2 + 8 * part01(t, 84, 92) : -27;
+        const stone = () => {
+          const fly = t < 92, spin = fly ? t * 0.3 : 27.6 + (bx - 176) / 30;
+          if (t > 67 && fly) for (let i = 0; i < 4; i++) { const sx = t < 84 ? 16 : 0, o = i * 17 - 26; strokeLine(c, bx - 40, by + o - sx, bx - 92 - i % 2 * 26, by + o - sx * 2.6, 'rgba(255,253,240,0.65)', 3); }
+          drawBoulder(c, bx, by, spin, 1.5);
+          if (t >= 84) at(c, bx, by, spin - 25.2, () => { blob(c, 22, -6, 9, 6, BLOOD, 0, 1.2); blob(c, 15, 7, 4, 3, BLOOD, 0); });
+        };
         if (!over) {
-          const k = part01(t, 70, 90);
-          if (k > 0 && k < 1) { c.fillStyle = `rgba(30,18,10,${(0.34 * k).toFixed(3)})`; c.beginPath(); c.ellipse(68, 3, 14 + 22 * k, 3 + 4 * k, 0, 0, TAU); c.fill(); }
+          if (kn > 0 && kn < 1) { c.fillStyle = `rgba(30,18,10,${(0.36 * kn).toFixed(3)})`; c.beginPath(); c.ellipse(68, 3, 14 + 30 * kn, 3 + 5 * kn, 0, 0, TAU); c.fill(); }
+          if (t < 84) return;
+          /* where their heels left the sand, where the stone came down, and how far the body slid */
+          if (t < 92) { stone(); return; } /* they are wrapped round it */
+          {
+            blob(c, 178, 2, 48, 10, '#b98a50', 0); blob(c, 180, 2, 38, 7, '#8a5f33', 1.6);
+            shape(c, [[176, -3], [bx, -5], [bx, 8], [176, 7]], '#8a5f33', 0); c.strokeStyle = 'rgba(96,62,28,0.8)'; c.lineWidth = 2; c.beginPath(); c.moveTo(150, 9); c.quadraticCurveTo(190, 13, bx + 26, 7); c.stroke();
+            blob(c, bx, 3, 40, 7, 'rgba(31,26,23,0.32)', 0);
+          }
+          const h = s.q.rag ? ['hip', 'sh', 'hd', 'kf'].map(s.v).sort((a, b) => b.y - a.y)[0] : null, m = s.mark('skid', () => ({ a: 1e9, b: -1e9 }));
+          if (h && t > 97 && h.y > -13) { m.a = Math.min(m.a, h.x); m.b = Math.max(m.b, h.x); }
+          if (m.b - m.a > 4) {
+            c.beginPath(); c.moveTo(m.a - 12, 3); c.quadraticCurveTo(m.a + 6, -4, (m.a + m.b) / 2, -2.5); c.lineTo(m.b + 8, -2); c.quadraticCurveTo(m.b + 16, 3, m.b + 8, 8); c.lineTo((m.a + m.b) / 2, 7); c.quadraticCurveTo(m.a, 7, m.a - 12, 3); c.closePath(); c.fillStyle = '#a97a45'; c.fill(); c.strokeStyle = 'rgba(96,62,28,0.6)'; c.lineWidth = 1.5; c.stroke();
+            for (const [y, w, q] of [[0, 3.4, 0], [4, 4.4, 0.2], [2, 2.4, 0.45]]) strokeLine(c, mix(m.a, m.b, q), y, m.b, y, BLOOD, w);
+          }
           return;
         }
-        if (t >= 72 && t < 124) {
-          /* a catapult stone over his head: in on a long curve, out with the customer */
-          const k = part01(t, 72, 90), n = t - 90, x = n < 0 ? mix(-400, 52, k) : 52 + n * 17, y = n < 0 ? -72 - 290 * Math.pow(1 - k, 0.7) : Math.min(-20, -72 - n * 4 + n * n * 0.36);
-          for (let i = 1; i < 4; i++) strokeLine(c, x - i * 13 - 18, y - 12 + i * 5, x - i * 13 - 50, y - 20 + i * 5, 'rgba(255,253,240,0.6)', 2.4);
-          drawBoulder(c, x, y, t * 0.3);
+        if (t >= 66) {
+          if (t < 84 || t >= 92) stone();
         }
-        if (t >= 92 && t < 122) {
+        if (t >= 84) {
+          spurt(c, 60, -92, 0.9, (t - 84) * 1.6, 1.3, 18); if (t < 100) puffs(c, 66, -6, part01(t, 83, 96), 30, '214,174,116');
+          if (t >= 92) medSpray(c, 182, t - 92, 0.8, 26);
+        }
+        if (t >= 98 && t < 128) {
           /* wax tablet and stylus */
           const o = s.a('oh'), m = s.a('mh');
           at(c, o.x + 5, o.y - 7, -0.35, () => { c.fillStyle = '#8a5a2b'; c.strokeStyle = INK; c.lineWidth = 1.4; c.beginPath(); c.roundRect(-10, -14, 20, 27, 2); c.fill(); c.stroke(); c.fillStyle = '#f0dfae'; c.fillRect(-7, -11, 14, 21);
-            if (t > 102) { const k = part01(t, 102, 108); strokeLine(c, -5, 0, -1, 5, '#b3261e', 2.6); if (k > 0.3) strokeLine(c, -1, 5, -1 + 6 * k, 5 - 12 * k, '#b3261e', 2.6); } });
+            if (t > 108) { const k = part01(t, 108, 114); strokeLine(c, -5, 0, -1, 5, '#b3261e', 2.6); if (k > 0.3) strokeLine(c, -1, 5, -1 + 6 * k, 5 - 12 * k, '#b3261e', 2.6); } });
           strokeLine(c, m.x - 3, m.y - 7, m.x + 3, m.y + 5, '#c9a227', 2.2);
         }
       },
-      cue: [[50, s => sand(s, 60, 4)], [73, () => Sound.tone(1500, 320, 0.42, 'sine', 0.16)], [104, () => Sound.tone(1300, 1500, 0.05, 'triangle', 0.16)], [109, () => Sound.tone(1568, 1568, 0.3, 'sine', 0.14)]] },
+      cue: [[48, s => sand(s, 60, 4)], [60, () => { Sound.noise(0.2, 300, 900, 0.8, 0.4); Sound.tone(110, 70, 0.14, 'square', 0.14); }], [67, () => Sound.tone(1500, 260, 0.6, 'sine', 0.18)], [84, s => { Sound.noise(0.25, 900, 90, 0.6, 1); Sound.tone(110, 36, 0.4, 'sine', 0.8); [900, 1300, 700].forEach((f, i) => Sound.tone(f, f * 0.5, 0.04 + i * 0.02, 'square', 0.12)); fx.shake = Math.max(fx.shake, 24); sand(s, 70, 12); }],
+        [92, s => { Sound.noise(0.6, 420, 60, 0.5, 1); Sound.tone(70, 28, 0.5, 'sine', 0.8); fx.shake = Math.max(fx.shake, 24); sand(s, 176, 14); sand(s, 206, 14); Crowd.cheer(1.2); }], [97, s => { Sound.noise(0.5, 260, 110, 0.6, 0.4); sand(s, 214, 8); }], [110, () => Sound.tone(1300, 1500, 0.05, 'triangle', 0.16)], [115, () => Sound.tone(1568, 1568, 0.3, 'sine', 0.14)]] },
   ],
 
   huangzhong: GOL_EXEC,
@@ -15361,12 +15624,14 @@ function makeRag(p, vx, vy, soft) {
   const all = RAG_KEYS.map(k => pts[k]);
   if (wep) all.push(wep.a, wep.b);
   for (let i = 0; i < 8; i++) ragSolve(rag, all);
-  const hip = pts.hip, w = 0.085 * (Math.sign(vx) || -p.f) * (0.7 + Math.random() * 0.6) * (xs ? Math.min(1, Math.hypot(vx, vy) / 10) : 1);
+  const R = xs && xs.S.rag, mid = a => RAG_KEYS.reduce((n, k) => n + pts[k][a], 0) / RAG_KEYS.length, hip = pts.hip, w = 0.085 * (Math.sign(vx) || -p.f) * (0.7 + Math.random() * 0.6) * (xs ? Math.min(1, Math.hypot(vx, vy) / 10) : 1);
   const jit = xs ? Math.min(3, Math.hypot(vx, vy) * 0.3) : 3; /* someone laid gently on the sand does not jump */
   for (const k of RAG_KEYS) {
     const q = pts[k], dx = q.x - hip.x, dy = q.y - hip.y;
     q.vx = vx - w * dy + (Math.random() - 0.5) * jit; q.vy = vy + w * dx + (Math.random() - 0.5) * jit;
+    if (R) { const j = R.j && R.j[k] || [0, 0]; q.vx = vx + xs.dir * (j[0] - R.w * (q.y - mid('y'))); q.vy = vy + xs.dir * R.w * (q.x - mid('x')) + j[1]; } /* round the middle of the body, so the spin does not lift them */
   }
+  if (R) { rag.fr = R.fr; rag.bo = R.bo; rag.up = 10; }
   return rag;
 }
 
@@ -15386,9 +15651,15 @@ function stepRag(rag, dt) {
     for (let it = 0; it < 6; it++) ragSolve(rag, all);
     for (const q of all) {
       q.vx = (q.x - q.ox) / h; q.vy = (q.y - q.oy) / h;
-      if (q.hg) { q.vx *= Math.pow(0.8, h); if (q.pvy > 3.5) q.vy = -q.pvy * 0.3; }
+      if (q.hg) { q.vx *= Math.pow(rag.fr || 0.8, h); if (q.pvy > 3.5) q.vy = -q.pvy * 0.3; }
     }
     const hip = rag.pts.hip;
+    if (rag.bo) {
+      /* a hard landing throws the whole body up again */
+      const q = rag.pts.sh.hg ? rag.pts.sh : rag.pts.hd.hg ? rag.pts.hd : hip;
+      rag.up -= h;
+      if (rag.up <= 0 && q.hg && q.pvy > 4) { const v = q.pvy * rag.bo; rag.up = 8; sandPuff(q.x, 10); Sound.hit(false); fx.shake = Math.max(fx.shake, 9); for (const k of RAG_KEYS) rag.pts[k].vy = rag.pts[k].vy * 0.5 - v; }
+    }
     if (rag.thud > 0) rag.thud -= h;
     else if (hip.hg && hip.pvy > 6) {
       rag.thud = 16;
@@ -16412,6 +16683,7 @@ function drawFighter(c, p, now, ox, oy, alpha) {
     drawHead(c, ch, p, pose, now, ink);
   }
   if (part === 'body' || part === 'head') { const a = Math.atan2(pose.hd.x - pose.sh.x, pose.sh.y - pose.hd.y), d = SK.headR - 1; if (part === 'body') stump(c, pose.sh.x + Math.sin(a) * 3, pose.sh.y - Math.cos(a) * 3, a, 3.6); else stump(c, pose.hd.x - Math.sin(a) * d, pose.hd.y + Math.cos(a) * d, a + Math.PI, 3.6); }
+  drawCentArrows(c, p, pose);
   if (!arms) { c.restore(); return pose; }
 
   /* main weapon and front arm */
@@ -16840,7 +17112,7 @@ function drawPhaseBanner(c) {
   } else if (g.phase === PHASE.KO) {
     const mw = matchWinner(g), high = !!fx.xs && !!fx.xs.S.high; /* a tall scene: the banner is smaller and goes over the attacker, or behind the giant if there is no room */
     c.save();
-    if (high) { const x = fx.xs.wx(-40); c.translate(x > 184 && x < W - 184 ? x : fx.xs.wx(560), 132); c.scale(0.6, 0.6); c.translate(-W / 2, -212); }
+    if (high) { const x = fx.xs.S.stay ? clamp(fx.xs.wx(-40), 240, W - 240) : fx.xs.wx(-40); c.translate(x > 184 && x < W - 184 ? x : fx.xs.wx(560), 132); c.scale(0.6, 0.6); c.translate(-W / 2, -212); }
     if (fx.wf && g.pt < 150) wallBanner(c, fx.wf);
     else if (g.pt < 80) drawBanner(c, fx.exec > 0 ? 'EXECUTED' : 'K.O.', null, fx.exec > 0 ? 66 : 86, '#e0463a', g.pt / 10);
     else if (g.train) { /* no rounds: they are about to get up again */ }
@@ -17821,7 +18093,7 @@ function trackScene(g, now) {
     s.wx = x => s.org + s.dir * x;
     for (const [t, fn] of S.cue) if (was < t && s.t >= t) fn(s);
   } else if (s) {
-    if (g.phase !== PHASE.KO || g.players[s.p.idx] !== s.p) { fx.xs = null; return null; }
+    if (!(g.phase === PHASE.KO || (g.phase === PHASE.WIN && s.S.stay)) || g.players[s.p.idx] !== s.p) { fx.xs = null; return null; }
     s.t = s.S.len;
   }
   if (!s) return null;
@@ -18116,7 +18388,7 @@ function renderAll(now, k) {
 
   // 그림자 (발 밑: 점프 높이와 z 깊이 반영)
   for (const p of g.players) {
-    if (unseen(p) || !smokeAlpha(g, p)) continue;
+    if (unseen(p) || !smokeAlpha(g, p) || (p.st === ST.KO && p.rag && p.rag.gone)) continue;
     const gz = groundSy(p.rz || 0);
     const rg = p.st === ST.KO && p.rag ? p.rag.pts.hip : p.fall ? p.fall.pts.hip : null;
     const hgt = rg ? Math.max(0, gz - rg.y - 30) : Math.max(0, gz - toScreen(p.rx, p.ry, p.rz || 0).sy), sc = clamp(1 - hgt / 320, 0.3, 1);
