@@ -605,12 +605,15 @@ const COMBOS = {
       hits: [{ from: 6, to: 10, arm: 'staff', dmg: 6, kb: 4, up: 2 }],
     },
     {
-      /* sword to the sky on tiptoe, a pause, down it comes */
-      name: 'Eyes Up Here', total: 38, fin: true, lunge: [[12, 7]],
-      main: [[6, 4, -43, -1.6], [11, 2, -43.5, -1.65], [15, 36, -8, -0.1], [18, 28, 22, 0.9], [27, 28, 22, 0.9]],
-      off: [[6, 26, 12, 0.4], [11, 26, 10, 0.35], [15, 20, 18, 0.6], [27, 22, 16, 0.5]],
-      lean: [[6, -0.1], [11, -0.16], [15, 0.3], [18, 0.4], [27, 0.34]], dip: [[6, -3.5], [11, -3.8], [15, 6], [27, 8]],
-      hits: [{ from: 13, to: 18, arm: 'main', dmg: 17, kb: 10, up: 5 }],
+      /* up on his toes, one look along the blade, then he falls in behind the point and stays there, waiting for the flowers. Full length.
+       * furl: between these steps he holds a fold of the cape he wears across his knees */
+      name: 'Straight to the Point', total: 61, fin: true, lunge: [[26, 7]], furl: [2, 9, 23, 29], legBase: STANCE,
+      legs: [[4, 10, 0, -8, 0], [9, 5, 0, -4, 0], [20, 4, 0, -5, 0], [24, 24, -13, -16, 0], [27, 45, 0, -42, 0], [44, 44, 0, -42, 0], [52, 22, 0, -22, 0]],
+      dip: [[4, 5], [9, -3.6], [20, -4], [24, 5], [27, 20], [30, 22], [44, 21], [52, 6]],
+      main: [[4, 24, 0, -0.5], [9, 24, -16, 0.03], [17, 23, -17, 0.04], [22, 17, -17, 0.07], [24, 20, -13, 0.09], [27, 37.5, 3, 0.12], [44, 38, 4, 0.12], [52, 26, 12, -0.3]],
+      off: [[4, 4, 26, 0.8], [9, 29, 23, 0.9], [22, 30, 22, 0.9], [27, -24, 20, 2.4], [30, -32, 10, 2.8], [44, -31, 8, 2.8], [52, -16, 22, 1.8]],
+      lean: [[4, 0.04], [9, -0.15], [20, -0.19], [24, 0.1], [27, 0.36], [30, 0.39], [44, 0.37], [52, 0.08]],
+      hits: [{ from: 27, to: 32, arm: 'main', dmg: 17, kb: 10, up: 5 }],
     },
   ],
   calavera: [
@@ -621,12 +624,15 @@ const COMBOS = {
       hits: [{ from: 6, to: 10, arm: 'main', dmg: 6, kb: 4, up: 2 }],
     },
     {
-      /* raised in both hands, pressed down like a grinding stone */
-      name: 'Stone and Maize', total: 38, fin: true, lunge: [[12, 6]],
-      main: [[6, 2, -42, -1.9], [11, -4, -42, -2.3], [15, 35, -4, 0.2], [18, 30, 24, 1.1], [27, 30, 24, 1.1]],
-      off: [[6, -6, -40, -2.2], [11, -10, -40, -2.6], [15, 30, -10, -1.4], [18, 24, 20, -1.2], [27, 24, 20, -1.2]],
-      lean: [[6, -0.12], [11, -0.2], [15, 0.3], [18, 0.42], [27, 0.36]],
-      hits: [{ from: 13, to: 18, arm: 'main', dmg: 16, kb: 10, up: 5 }],
+      /* once round on his toes, one hand in the air, and the club comes up from behind the hip with the back of the hand. Full length.
+       * swirl: petals fly round him from here to there */
+      name: 'May I Cut In', total: 60, fin: true, lunge: [[26, 6]], turn: [0, 10], swirl: [0, 24], legBase: STANCE,
+      legs: [[3, 8, 0, -8, 0], [7, 8, -20, -3, 0], [11, 12, -14, -6, 0], [14, 18, 0, -18, 0], [21, 16, 0, -22, 0], [24, 22, -9, -22, 0], [27, 32, 0, -30, 0], [40, 28, 0, -28, 0]],
+      dip: [[3, 6], [7, -3], [11, -2], [14, 12], [21, 15], [27, 7], [31, 0], [40, 3]],
+      main: [[4, 0, 26, 1.8], [8, -16, 24, 2.4], [14, -25, 20, 2.75], [21, -29, 17, 2.95], [24, -2, 34, 1.5], [26, 32, 22, 0.2], [27, 42, 11, -0.8], [29, 38, -12, -1.0], [32, 20, -36, -1.7], [42, 18, -37, -1.75], [50, 24, -8, -1.0]],
+      off: [[4, 6, -30, -1.4], [8, 8, -41, -1.7], [14, 22, -34, -1.1], [21, 25, -31, -0.9], [24, -4, -41, -1.8], [26, -30, -24, -2.5], [28, -38, -2, -2.9], [32, -36, 4, -2.9], [42, -34, 4, -2.8]],
+      lean: [[4, 0.06], [8, -0.08], [14, 0.1], [21, 0.16], [24, 0.24], [27, 0.36], [32, -0.1], [42, -0.1]],
+      hits: [{ from: 27, to: 32, arm: 'main', dmg: 16, kb: 10, up: 5 }],
     },
   ],
 };
@@ -3082,7 +3088,6 @@ const ACRO = {
     c3: { leap: [5, 17, 34], dip: [[4, 18], [9, -4], [13, 0]], lean: [[4, 0.1], [9, -0.24], [13, -0.2]], legs: [[4, 12, 0, -12, 0], [8, -2, 2, -8, -4], [13, -8, -8, -14, -12]] },
     x1: { leap: [11, 18, 18], legs: [[10, 12, 0, -10, 0], [13, 22, -30, -10, -16], [15, 34, -36, -14, -14]] },
     rd: { leap: [22, 30, 34], dip: [[19, -2], [21, 18], [25, -2]], legs: [[19, 6, 0, -4, 0], [21, 12, 0, -14, 0], [25, 2, -2, -12, -14], [28, 32, -10, -30, -14]] },
-    n3: { leap: [23, 30, 18], dip: [[18, -3], [22, 14], [26, -3]], legs: [[18, 12, 0, -12, 0], [22, 12, 0, -12, 0], [26, 0, -2, -10, -20]] },
   },
   calavera: {
     /* clicks his heels on the way */
@@ -3091,7 +3096,6 @@ const ACRO = {
     c3: { leap: [3, 16, 26], roll: [3, 15.5, 1], dip: [[3, 8], [7, -6], [12, -6]], lean: [[3, 0.2], [7, 0], [12, 0]], legs: [[3, 22, 0, -16, 0], [7, 34, -12, -34, -12], [12, 30, -12, -34, -10]], main: [[3, 22, -18, -0.8], [7, 18, -40, -1.2], [12, 14, -30, -1.2]], off: [[3, 4, -20, -1.4], [7, -16, -40, -1.9], [12, -10, -24, -2]] },
     x1: { air: [4, 27], dip: [[3, 8], [8, -12], [13, -8], [19, -16], [23, -8], [27, 8]], legs: [[3, 8, 0, -8, 0], [8, 6, -14, -10, -24], [13, 8, -18, -12, -16], [16, 18, -40, -16, -20], [19, 54, -54, -18, -28], [24, 50, -48, -16, -12], [27, 24, -2, -14, 0]] },
     rd: { leap: [20, 30, 36], dip: [[16, 6], [19, 20], [24, 0]], legs: [[16, 18, 0, -18, 0], [19, 14, 0, -22, 0], [24, 26, -20, -22, -32], [28, 34, -10, -32, -12]] },
-    n3: { leap: [22, 30, 18], dip: [[18, 0], [21, 14], [26, 0]], legs: [[18, 12, 0, -14, 0], [21, 14, 0, -14, 0], [26, 24, -18, -24, -20]] },
   },
 };
 /* own keys up to the first new one and after the last, where they are copied step by step so that the blow itself does not move */
@@ -18433,6 +18437,7 @@ function capeFlare(p, pose) {
   const mv = moveOf(p), C = mv.cape;
   if (C) return p.af >= C.ans ? 1 - part01(p.af, C.turn, C.cut + 3) : ease01(part01(p.af, 1, C.on - 1)) * (1 - part01(p.af, C.off, C.off + 5));
   return p.mv === 's' ? ease01(part01(p.af, 0, 6)) * (1 - part01(p.af, mv.total - 8, mv.total)) : mv.sail ? ease01(part01(p.af, 4, 12)) * (1 - part01(p.af, mv.land, mv.land + 6))
+    : mv.furl ? 0.5 * ease01(Math.min(part01(p.af, mv.furl[0], mv.furl[1]), 1 - part01(p.af, mv.furl[2], mv.furl[3])))
     : mv.arms && mv.arms.includes('staff') ? 0.6 * ease01(part01(p.af, 0, 5)) * (1 - part01(p.af, mv.lastHitEnd + 2, mv.lastHitEnd + 8)) : 0; /* a blow with the stick snaps it out */
 }
 /* his cape is over this fighter's head */
@@ -18501,7 +18506,7 @@ function drawCapeCloth(c, p, pose, wear, now, ink, floor, open, rag) {
   c.restore();
   c.beginPath(); c.moveTo(P[0].x, P[0].y); c.lineTo(P[N - 1].x, P[N - 1].y); line(col(N - 1)); line([...hem].reverse()); line(col(0).reverse()); c.closePath();
   c.strokeStyle = ink; c.lineWidth = 1.7; c.stroke();
-  if (open < 0.35) return;
+  if (open < 0.35 || (p.st === ST.ATK && p.af >= 0 && moveOf(p).furl)) return;
   const { oh, ow } = pose, ca = Math.cos(ow), sa = Math.sin(ow), l = mix(34, 47, part01(open, 0.6, 1));
   strokeLine(c, oh.x - ca * 6, oh.y - sa * 6, oh.x + ca * l, oh.y + sa * l, ink, 4.4); strokeLine(c, oh.x - ca * 6, oh.y - sa * 6, oh.x + ca * l, oh.y + sa * l, '#c8985a', 2.4);
 }
@@ -18606,6 +18611,7 @@ function drawNewBack(c, ch, p, pose, now, ink) {
   }
   const A = p.st === ST.ATK && p.af >= 0 ? moveOf(p) : null, petal = (i, x, y, a) => { c.save(); c.globalAlpha *= a; c.translate(x, y); c.rotate(i * 1.7); c.beginPath(); c.ellipse(0, 0, 3.4, 1.9, 0, 0, TAU); c.fillStyle = i % 3 ? MARIGOLD : '#ffd24a'; c.fill(); c.strokeStyle = 'rgba(150,70,10,0.6)'; c.lineWidth = 0.8; c.stroke(); c.restore(); };
   if (A && A.shed && p.af >= A.shed) { const k = part01(p.af, A.shed, A.total); for (let i = 0; i < 9; i++) petal(i + k * 2, 18 + 34 * Math.min(1, k * 3) + (i * 13 % 34) - 17, Math.min(0, -70 + i * 7 + k * 90), 1 - k * k); }
+  if (A && A.swirl && p.af > A.swirl[0] && p.af < A.swirl[1]) { const k = part01(p.af, A.swirl[0], A.swirl[1]); for (let i = 0; i < 12; i++) { const q = i * 2.4 + 9 * (1 - (1 - k) ** 2); petal(i + k * 4, Math.cos(q) * (22 + 26 * k), -108 + i * 6 + k * k * 46 + Math.sin(q) * 6, Math.min(1, k * 6, 2.4 - 2.4 * k)); } }
   /* he walks down the road himself, so it slips back under him as he goes */
   if (A && A.road && p.af >= A.road) { const a = 1 - part01(p.af, A.hits[0].from + 10, A.hits[0].from + 24); for (let i = 0; i < 22; i++) { const k = part01(p.af, A.road + i * 0.4, A.road + 5 + i * 0.4); if (k > 0) petal(i, 30 + i * 6 - 70 * part01(p.af, A.drive[0], A.hits[0].from), 2 + (i * 7 % 5) - (1 - k) * 26, a * k); } }
   if (p.st === ST.KO && p.rag && p.rag.bare) return;
@@ -18904,16 +18910,18 @@ function drawOutfit(c, ch, p, pose, now, ink) {
       c.fillStyle = wear.trim; for (const [x, y] of [[-2.2, 9], [-2, 14], [-1.8, 19]]) { c.beginPath(); c.arc(x, y, 1.3, 0, TAU); c.fill(); }
       lines(ink, 6.6, [[-4.6, 31, 4.6, 30.6]]); lines(wear.sash, 4.8, [[-4.6, 31, 4.6, 30.6]]);
       break;
-    case 'calavera':
+    case 'calavera': {
       /* embroidered jacket with a bright hem, and a sash with a loose end */
       c.beginPath(); c.moveTo(-5.2, -1); c.lineTo(5, -1); c.lineTo(6, 27); c.lineTo(-6.2, 28); c.closePath(); c.fillStyle = wear.coat; c.fill(); outline(1.3);
       lines(wear.trim, 1.6, [[3, 0, 3.6, 27], [-6, 26, 5.8, 25.2]]);
       c.strokeStyle = wear.sash; c.lineWidth = 1.3; c.beginPath(); c.moveTo(-2, 22); c.bezierCurveTo(-6, 17, 2.4, 14, -2, 9); c.stroke();
       for (const [x, y, col] of [[-2.4, 8, wear.trim], [0.2, 14.6, '#e8556a'], [-3.4, 19, '#ffd24a']]) { c.fillStyle = col; c.beginPath(); c.arc(x, y, 1.7, 0, TAU); c.fill(); }
       lines(ink, 6.4, [[-5, 33, 5, 32.4]]); lines(wear.sash, 4.6, [[-5, 33, 5, 32.4]]);
-      c.strokeStyle = ink; c.lineWidth = 5; c.beginPath(); c.moveTo(-4.6, 34); c.quadraticCurveTo(-9, 41 + fl * 0.5, -10 - drag, 52 + fl); c.stroke();
+      const out = p.st === ST.ATK && p.af >= 0 && moveOf(p).swirl ? 15 * Math.sin(Math.PI * part01(p.af, 0, 18)) : 0; /* a turn swings it out */
+      c.strokeStyle = ink; c.lineWidth = 5; c.beginPath(); c.moveTo(-4.6, 34); c.quadraticCurveTo(-9 - out * 0.5, 41 + fl * 0.5, -10 - drag - out, 52 + fl - out * 0.8); c.stroke();
       c.strokeStyle = wear.sash; c.lineWidth = 3.2; c.stroke();
       break;
+    }
   }
   c.restore();
 }
