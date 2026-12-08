@@ -17,7 +17,7 @@ const GAME_SPEED = 0.8, SIM_MS = TICK_MS / GAME_SPEED;
 const PEER_PREFIX = 'brawlz-duel-v14-';
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const BASE_HP = 150;
-const GRAVITY = 0.8, MOVE_SPEED = 4.6, JUMP_V = 15.5;
+const GRAVITY = 0.8, MOVE_SPEED = 5, JUMP_V = 15.5;
 /* Jump held: from step 5 in the air it keeps pushing until the jump will be twice as high, or reach the top of the screen. A tap is over before that */
 const JUMP_HOLD = [5, 16], JUMP_PUSH = 1.5, JUMP_TOP = 300;
 /* 2.5D 스테이지(4방향): x=좌우, z=전후(화면 위아래), y=점프 높이. 캐릭터는 정면으로 그리고 z로만 깊이감. */
@@ -25,7 +25,7 @@ const Z_MIN = -70, Z_MAX = 70, Z_HIT = 40;
 const DEPTH = 0.85; /* z → 화면 Y (대각 스큐 없음) */
 const toScreen = (x, y, z) => ({ sx: x, sy: y + z * DEPTH });
 const groundSy = z => GROUND + z * DEPTH;
-const DASH_SPEED = 13, DASH_FRAMES = 12, DASH_INV = 10, DASH_CD = 40;
+const DASH_SPEED = 13, DASH_FRAMES = 12, DASH_INV = 10, DASH_CD = 30;
 const INTRO_FRAMES = 90, KO_FRAMES = 180, FIGHT_BANNER = 45;
 /* first-round intro: fighter 1 walks in and shows a few moves (0..IN_A), then fighter 2 (..IN_B), both salute under the VS card (..IN_VS), then "Round 1".
  * A rematch starts at IN_VS, a story chapter at IN_B. Offline any button skips to IN_VS */
@@ -36,7 +36,11 @@ const inIntro1 = () => !!game && game.mode !== 'story' && game.phase === PHASE.I
 /* stamina cost of each action (the blue bar): mashing empties it and leaves you winded */
 const STA = { n: 12, n2: 12, n3: 24, lp: 12, sw: 18, j: 8, k: 12, p: 6, bh: 20, grab: 14, dash: 8 };
 const KO_SLOW = 30; /* the first sim frames after a knockout run at half speed (slow-motion finish) */
-const HURT_W = 70, HURT_H = 114, BODY_GAP = 80; /* BODY_GAP: two fighters on their feet never stand closer than this */
+const HURT_W = 70, HURT_H = 114, BODY_GAP = 80; /* BODY_GAP: where attacks and runs that close in stop */
+/* two fighters on their feet can step in to BODY_SOFT. Closer than that they drift apart, and BODY_HARD is solid */
+const BODY_SOFT = 72, BODY_HARD = 56;
+/* how many steps an early button press is remembered */
+const KEEP_PRESS = 11;
 const NET_TIMEOUT = 8000;
 const PHASE = { INTRO: 0, FIGHT: 1, KO: 2, WIN: 3 };
 /* a finished match leaves the knockout banner up for WIN_AT frames, then the win screen takes over;
@@ -2810,6 +2814,7 @@ function simStep() {
   const g = game;
   g.frame++;
   watchTaps(g);
+  for (const p of g.players) p.oaf = p.af; /* for drawing between two steps */
   if (g.hitstop > 0) { g.hitstop--; return; }
   if (g.phase === PHASE.KO && !g.wf && g.pt < KO_SLOW && (g.frame & 1)) return;
   g.pt++;
@@ -3083,20 +3088,20 @@ function updatePlayer(p, inp, opp, ctrl) {
     p.ljc = inp.jc;
     if (ctrl) {
       if (p.mount && p.jTap > 0) dismountHorse(p);
-      else { p.bj = 7; if (p.mount) p.jTap = 16; }
+      else { p.bj = 9; if (p.mount) p.jTap = 16; }
     }
   }
   let low = false; /* down + A was pressed just now */
-  if (inp.ac !== p.lac) { p.lac = inp.ac; if (ctrl) { p.ba = 8; if (!game.story) { p.bad = readArrow(p, inp, inp.ah); low = p.bad === 'd'; } } }
-  if (inp.dc !== p.ldc) { p.ldc = inp.dc; if (ctrl) p.bd = 6; }
+  if (inp.ac !== p.lac) { p.lac = inp.ac; if (ctrl) { p.ba = KEEP_PRESS; if (!game.story) { p.bad = readArrow(p, inp, inp.ah); low = p.bad === 'd'; } } }
+  if (inp.dc !== p.ldc) { p.ldc = inp.dc; if (ctrl) p.bd = 9; }
   if ((inp.sc | 0) !== p.lsc) {
     p.lsc = inp.sc | 0;
-    if (ctrl) p.bsp = 8;
+    if (ctrl) p.bsp = KEEP_PRESS;
     /* the special key always answers: without a full gauge it says so, once a second at most */
     if (ctrl && p.gol && !opp.fin && !(game.frame < p.nfT)) { p.nfT = game.frame + 48; emit({ k: 'nofull', p: p.idx, x: r1(p.x), y: r1(p.y - 150), go: 1 }); }
     if (ctrl && !game.story && p.mp < METER_MAX && !p.sm && !p.gol && !opp.fin && !p.fin && !(game.frame < p.nfT) && !(p.af >= 0 && p.mv === 's')) { p.nfT = game.frame + 48; emit({ k: 'nofull', p: p.idx, x: r1(p.x), y: r1(p.y - 150), g: ghostOn(p) ? 1 : 0 }); }
   }
-  if ((inp.uc | 0) !== p.luc) { p.luc = inp.uc | 0; if (ctrl) { p.bu = 8; if (!game.story) p.bud = readArrow(p, inp, inp.uh); p.bg = p.bgn = p.pl = 0; } }
+  if ((inp.uc | 0) !== p.luc) { p.luc = inp.uc | 0; if (ctrl) { p.bu = KEEP_PRESS; if (!game.story) p.bud = readArrow(p, inp, inp.uh); p.bg = p.bgn = p.pl = 0; } }
   /* grab presses are counted, two at most: S, D, D typed fast is a feint and then a grab, even if both arrive in one step */
   if ((inp.gc | 0) !== p.lgc) { const n = (inp.gc | 0) - p.lgc; p.lgc = inp.gc | 0; if (ctrl) { p.bgn = Math.min(2, (p.bg > 0 ? p.bgn : 0) + Math.max(1, n)); p.bg = 8; p.pl = 0; } }
   p.clh = inp.u && ctrl ? (p.clh | 0) + 1 : 0; /* how long S has been down */
@@ -3197,7 +3202,9 @@ function updatePlayer(p, inp, opp, ctrl) {
       if (mv.ghost && p.af === mv.ghost.f) callGhost(p, opp);
       if (mv.bomb && p.af === mv.bomb.f && !game.story) startSmoke(p);
       if (mv.gol && p.af === mv.gol.f && !game.story) callGol(p, opp);
-      if (p.af >= mv.total || (mv.snatch && p.af === mv.miss) || (mv.cape && p.af === mv.cape.miss)) {
+      /* a light that hit nothing: walking, blocking, ducking or jumping cuts off the last few steps */
+      const ease = duel && ctrl && p.g && !p.tc && !mv.air && p.mv !== 's' && !HEAVY_MOVES.has(p.mv) && mv.hits.length && p.af > mv.lastHitEnd + 2 && p.af >= mv.total - 6 && (dir || down || p.bj > 0 || p.bd > 0);
+      if (p.af >= mv.total || ease || (mv.snatch && p.af === mv.miss) || (mv.cape && p.af === mv.cape.miss)) {
         if (duel ? p.cs >= 0 && p.ck[0] === 'A' && !p.ck.endsWith('S') : COMBO_MOVES.has(p.mv)) p.cw = COMBO_WINDOW;
         p.af = -1; p.mv = 'n'; mv = ch.attack;
       } else if (duel && mv.long && p.af < firstActive(mv)) {
@@ -3262,7 +3269,7 @@ function updatePlayer(p, inp, opp, ctrl) {
       if (p.df === 0) {
         p.vx *= 0.5;
         /* a back dash ends in a short skid, unless it slipped through an attack */
-        if (duel && p.dbk && !p.dsl && !ch.freeDash) p.tl = 8;
+        if (duel && p.dbk && !p.dsl && !ch.freeDash) p.tl = 5;
       }
     }
 
@@ -3387,10 +3394,10 @@ function updatePlayer(p, inp, opp, ctrl) {
       const mspd = MOVE_SPEED * ch.speed * (p.mount ? 1.55 : 1);
       let target = dir * mspd;
       let zTarget = zdir * mspd * 0.92;
-      if (p.af >= 0) { target *= p.mv === 'bh' || amv.air ? 0 : amv.slow || (amv.walk ? 0.55 : 0.2); zTarget *= 0.2; } /* a projectile is thrown with both feet planted */
+      if (p.af >= 0) { target *= p.mv === 'bh' || amv.air ? 0 : amv.slow || (amv.walk ? 0.55 : 0.3); zTarget *= 0.2; } /* a projectile is thrown with both feet planted */
       else if ((down && p.g) || p.tl > 0) target = 0;
       else if (back && p.g) target *= 0.6;
-      const blend = p.g ? (p.af >= 0 ? 0.15 : 0.35) : 0.12;
+      const blend = p.g ? (p.af >= 0 ? 0.15 : 0.5) : 0.16;
       p.vx += (target - p.vx) * blend;
       p.vz += (zTarget - p.vz) * blend;
       if (ch.drunk && p.g && p.af < 0) {
@@ -3493,20 +3500,25 @@ function updatePlayer(p, inp, opp, ctrl) {
 }
 
 function separate(a, b) {
+  const side = game.side || 0; /* who was on which side while they last stood apart */
+  game.side = 0;
   if (riding(a) || riding(b) || arcing(a) || arcing(b) || a.pas || b.pas) return;
   if (a.st === ST.KO || b.st === ST.KO) return;
   if (a.st >= ST.GRAB || b.st >= ST.GRAB) return;
-  if (Math.abs(a.y - b.y) >= 90) return;
+  if (Math.abs(a.y - b.y) >= (game.story ? 90 : 26)) return; /* duels: a jump goes over them without bumping */
   if (!game.story) {
-    /* duels: bodies are solid. Nobody walks or dashes through the other fighter (jumping over still works). */
-    const min = BODY_GAP, dx0 = b.x - a.x, sg = dx0 > 0 ? 1 : dx0 < 0 ? -1 : (a.idx < b.idx ? 1 : -1);
-    let over = min - Math.abs(dx0);
-    if (over <= 0) return;
-    if (!a.g || !b.g) over = Math.min(over, 7); /* landing on someone slides off instead of snapping */
-    let ax = a.x - sg * over / 2, bx = b.x + sg * over / 2;
+    /* duels: nobody walks or dashes through the other fighter, but shoulders may overlap, and whoever walks in gives way: nobody gets shoved along */
+    const dx0 = b.x - a.x, sg = side || (dx0 > 0 ? 1 : dx0 < 0 ? -1 : a.idx < b.idx ? 1 : -1), dist = dx0 * sg;
+    if (dist >= BODY_SOFT) { if (a.g && b.g) game.side = sg; return; }
+    let over = (BODY_SOFT - dist) * 0.2;
+    if (a.g && b.g && side) over = Math.max(over, BODY_HARD - dist);
+    else over = Math.min(6, Math.max(over, BODY_HARD - dist)); /* landing on someone slides off instead of snapping */
+    const va = Math.max(0, a.vx * sg), vb = Math.max(0, -b.vx * sg), ka = va + vb > 0.5 ? va / (va + vb) : 0.5;
+    let ax = a.x - sg * over * ka, bx = b.x + sg * over * (1 - ka);
     if (ax < 24) { bx += 24 - ax; ax = 24; } else if (ax > W - 24) { bx -= ax - (W - 24); ax = W - 24; }
     if (bx < 24) { ax += 24 - bx; bx = 24; } else if (bx > W - 24) { ax -= bx - (W - 24); bx = W - 24; }
     a.x = clamp(ax, 24, W - 24); b.x = clamp(bx, 24, W - 24);
+    if (a.g && b.g && (b.x - a.x) * sg >= BODY_HARD - 0.5) game.side = sg;
     return;
   }
   if (a.df > 0 || b.df > 0) return;
@@ -3803,7 +3815,7 @@ function damage(att, def, h, pt) {
   }
   if (def.x <= 34 || def.x >= W - 34) att.vx -= dir * h.kb * 0.7;
   const fin = att.af >= 0 && (moveOf(att).fin || att.mv === 's') ? 1 : 0;
-  g.hitstop = Math.max(g.hitstop, def.grunt ? (fin ? 5 : 2) : fin ? 9 : dmg >= 18 ? 8 : 4);
+  g.hitstop = Math.max(g.hitstop, def.grunt ? (fin ? 5 : 2) : fin ? 6 : dmg >= 18 ? 5 : 2);
   emit({ k: 'hit', x: r1(pt.x), y: r1(pt.y), d: dmg, t: def.idx, hv: dmg >= 18 ? 1 : 0, a: armored ? 1 : 0, w: h.weak ? 1 : 0, g: def.grunt ? 1 : 0, fin, c: att.c, m: armored && h.mix === 'x' ? 0 : h.mix || 0, pu: pun, hb, la: def.lau && def.jg === 0 && h.launch && !armored ? 1 : 0, sc: h.call ? (h.spc ? 1 : 0) : att.spc && att.af >= 0 ? 1 : 0 });
   if (duelHit && att.af >= 0 && att.sgA !== att.an) {
     const ends = att.cs >= 2 && !!CHAR[att.c].chainMap && !chainGoes(att); /* the last hit of a chain of three or more */
@@ -6009,7 +6021,7 @@ function block(att, def, h, pt) {
   def.mp = Math.min(METER_MAX, def.mp + h.dmg * 0.6);
   if (att.mv !== 's') att.mp = Math.min(METER_MAX, att.mp + h.dmg * 0.3);
   if (def.x <= 34 || def.x >= W - 34) att.vx -= dir * h.kb * 0.6;
-  game.hitstop = 3;
+  game.hitstop = 2;
   if (def.gd <= 0) {
     def.gd = GUARD_MAX * 0.5; def.bs = 0; def.ex = 0;
     def.st = ST.HIT; def.hit = 46; def.dz = 46; def.vx = dir * 3;
@@ -6028,7 +6040,7 @@ function parry(att, def, pt) {
   if (duel) { att.hit = firstActive(CHAR[def.c].attack) + 7; att.dz = 0; att.vx = 0; att.sl = 1; }
   def.backT = PARRY_WINDOW + 1;
   def.mp = Math.min(METER_MAX, def.mp + 18);
-  game.hitstop = 12;
+  game.hitstop = 8;
   sigGain(def, 'parry');
   emit({ k: 'parry', x: r1(pt.x), y: r1(pt.y), t: def.idx });
 }
@@ -15874,12 +15886,38 @@ const SMALL = { huangzhong: 0.84 };
 const sizeOf = p => SMALL[p.c] || 1;
 /* a claymore that points back over his shoulder goes behind his head and body */
 const clayBehind = (wid, pose) => wid === 'claymore' && Math.cos(pose.w) < 0.1 && pose.mh.x < pose.sh.x + 34;
+/* Only for the picture, the fight itself never uses it. A swing is drawn between its steps, and a new stance is reached
+ * in a few hundredths of a second where it used to snap. */
+const JOINTS = ['hip', 'sh', 'hd', 'me', 'mh', 'oe', 'oh', 'kf', 'ff', 'kb', 'fb'];
+function drawnPose(p, now) {
+  if (!game || game.players[p.idx] !== p || p.prop || p.part || game.phase === PHASE.WIN) return computePose(p, now);
+  const af = p.af, B = p.bl || (p.bl = { t: 0, len: 0 });
+  if (af >= 0 && p.daf >= 0 && af - p.daf < 6 && af >= p.daf) p.af = p.daf;
+  let pose;
+  try { pose = computePose(p, now); } finally { p.af = af; }
+  if (p.st >= ST.HELD || p.st === ST.KO || pose.rot || game.round !== B.rd) { B.last = null; B.from = null; B.rd = game.round; B.key = ''; return pose; }
+  const key = p.st + (af >= 0 ? p.mv + p.an : '') + (p.cr ? 'c' : '') + (p.g ? '' : 'a');
+  if (key !== B.key || p.f !== B.f) {
+    B.from = p.f === B.f && B.key ? B.last : null;
+    B.t = now; B.len = p.st === ST.HIT || p.st === ST.BLOCK ? 35 : p.st === ST.ATK || p.st === ST.GRAB ? 75 : 100;
+    B.key = key; B.f = p.f;
+  }
+  const u = B.from ? clamp((now - B.t) / B.len, 0, 1) : 1;
+  if (u < 1) {
+    const q = 1 - ease01(u), A = B.from;
+    for (const j of JOINTS) pose[j] = { x: mix(pose[j].x, A[j].x, q), y: mix(pose[j].y, A[j].y, q) };
+    for (const w of ['w', 'ow']) if (pose[w] != null && A[w] != null) pose[w] = mix(pose[w], nearAngle(A[w], pose[w]), q);
+    pose.lean = mix(pose.lean, A.lean, q); pose.grip = mix(pose.grip || 0, A.grip || 0, q);
+  }
+  B.last = pose;
+  return pose;
+}
 function drawFighter(c, p, now, ox, oy, alpha) {
   const ch = dressed(p);
   const rag = p.st === ST.KO && p.rag ? p.rag : null;
   trackIdle(p, now);
   const fall = !rag && p.fall && game && game.players[p.idx] === p ? p.fall : null, loose = rag || fall;
-  const pose = loose ? ragPose(p, loose) : computePose(p, now);
+  const pose = loose ? ragPose(p, loose) : drawnPose(p, now);
   if (rag && rag.gone) return pose;
   const part = p.part || cutPart(p), half = part === 'top' || part === 'legs', legs = part !== 'top' && part !== 'head', arms = part !== 'legs' && part !== 'head';
   if (part === 'none') return pose;
@@ -17616,6 +17654,8 @@ function renderAll(now, k) {
 
   for (const p of g.players) {
     if (g.mode === 'client') {
+      p.daf = p.af >= 0 && p.dan === p.an && p.af >= p.daf && p.af - p.daf < 6 ? p.daf + (p.af - p.daf) * (1 - Math.pow(0.4, k)) : p.af;
+      p.dan = p.an;
       const d = Math.hypot(p.x - p.rx, p.y - p.ry, (p.z || 0) - (p.rz || 0));
       if (d > 120) { p.rx = p.x; p.ry = p.y; p.rz = p.z; }
       else { const a = 1 - Math.pow(0.45, k); p.rx += (p.x - p.rx) * a; p.ry += (p.y - p.ry) * a; p.rz += ((p.z || 0) - (p.rz || 0)) * a; }
@@ -17623,6 +17663,8 @@ function renderAll(now, k) {
       /* the fight steps slower than the screen redraws: draw each fighter between its last two positions */
       const al = clamp(acc / SIM_MS, 0, 1), jx = p.ox == null ? 0 : p.x - p.ox, jy = p.oy == null ? 0 : p.y - p.oy;
       const smooth = Math.abs(jx) < 40 && Math.abs(jy) < 40;
+      const d = p.af - (p.oaf ?? p.af);
+      p.daf = d > 0 && d <= 2 ? p.af - d * (1 - al) : p.af;
       p.rx = smooth ? p.x - jx * (1 - al) : p.x; p.ry = smooth ? p.y - jy * (1 - al) : p.y; p.rz = p.z;
     }
     if (p.st === ST.WALK || p.st === ST.GUARD || (p.af >= 0 && moveOf(p).walk)) p.wp += Math.hypot(p.vx, p.vz || 0) * 0.09 * k;
