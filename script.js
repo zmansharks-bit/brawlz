@@ -347,7 +347,7 @@ const CHARACTERS = [
     desc: 'Holds out a cape · swing at it and he cuts you · grab it and he cannot break free',
     hp: 1.04, speed: 1.04, jump: 1.0, body: '#5b2a6e', accent: '#e0b43c', fx: '#d0342c',
     stats: { HP: 3, Speed: 3, Power: 3, 'Atk Spd': 4, Reach: 3 },
-    idle: { main: [16, 10, -0.5], off: [27, 8, 0.3], lean: -0.03 }, /* the cape hangs half folded in front of him. Wide open and held high is only ever the bait */
+    idle: { main: [16, 10, -0.5], off: [-8, 25, 1.2], lean: -0.03 }, /* a hand on the hip under the cape he wears. Wide open and held high is only ever the bait */
     guard: { main: [15, -6, -1.25], off: [24, 12, 0.35], lean: -0.12 },
     attack: {
       name: 'Good Afternoon', total: 22, lunge: [4, 5],
@@ -1750,6 +1750,31 @@ function skyStep(p, inp, dir, ctrl) {
     p.bj = 0; p.jmp2 = 1; p.jh = 0; p.vy = -JUMP_V * CHAR[p.c].jump * SKY.v; if (dir) p.vx = dir * MOVE_SPEED * CHAR[p.c].speed;
     if (p.sto < SKY.stones) p.ak = false;
     emit({ k: 'hop2', x: r1(p.x), y: r1(p.y) });
+  }
+}
+
+/* A again after an air A that landed, duels only: the nimble ones go back up (p.goat counts) and the next air A waits for the way down.
+ * n: how often. v: how high. over: the Shinobi flips across and cuts from behind. back: the Matador springs away, off a block too, and keeps his air S.
+ * kick: jump again at a wall and the Shinobi leaps off it. p.wk: steps left of being carried by either of those two, signed */
+const NIMBLE = { liubei: { n: 1, v: 11.5, over: 80, kick: 12 }, zhaoyun: { n: 2, v: 8.5 }, matador: { n: 1, v: 9, back: 15 } };
+function nimbleStep(p, opp, ctrl) {
+  const N = NIMBLE[p.c];
+  if (p.g) { p.goat = p.jmp2 = p.wk = 0; return; }
+  if (!ctrl || p.st === ST.HIT || p.df > 0) { p.wk = 0; return; }
+  if (p.wk) { p.vx = Math.sign(p.wk) * 8; p.wk -= Math.sign(p.wk); }
+  if (N.over && p.goat && p.mv === 'j' && p.af >= 0 && p.af < firstActive(moveOf(p))) p.f = opp.x >= p.x ? 1 : -1;
+  if (p.ba > 0 && p.mv === 'j' && p.af >= 0 && (p.cl || (N.back && p.tc)) && p.goat < N.n && p.y < GROUND - 30) {
+    const d = opp.x >= p.x ? 1 : -1, clean = p.cl;
+    p.goat++; p.af = -1; p.mv = 'n'; p.ak = false; p.jh = 0; p.airT = 0; p.vy = -N.v;
+    if (N.back) { p.ba = 0; p.wk = -d * N.back; }
+    else {
+      p.vx = N.over ? d * (Math.abs(opp.x - p.x) + N.over) / 26 : clamp((opp.x - p.x - d * 50) / 20, -4, 4);
+      if (clean && opp.hp > 0 && !opp.lau && opp.st === ST.HIT) { opp.hit = Math.max(opp.hit, 34); opp.vx = 0; opp.vy = Math.max(opp.vy, 0); } /* long enough for the next one */
+    }
+    emit({ k: 'hop2', x: r1(p.x), y: r1(p.y) });
+  } else if (N.kick && p.bj > 0 && !p.jmp2 && p.af < 0 && p.airT > 5 && (p.x < 44 || p.x > W - 44)) {
+    p.bj = 0; p.jmp2 = 1; p.jh = 0; p.ak = false; p.vy = -JUMP_V * 0.85; p.wk = (p.x < W / 2 ? 1 : -1) * N.kick;
+    emit({ k: 'hop2', x: r1(p.x), y: r1(p.y - 30) });
   }
 }
 
@@ -3229,7 +3254,7 @@ function resetPlayer(p) {
   p.sun = p.sunT = p.sund = 0; p.sunA = -1; /* the Medjay, see SUN */
   p.wb = p.wbn = 0; /* the Enforcer's shove, see BOARDS */
   p.rsh = p.str = p.hom = p.slm = 0; p.dfw = -99; /* lunges, see STRIDE */
-  p.jmp2 = p.sto = p.goat = p.und = 0; /* David, see SKY and UNDER */
+  p.jmp2 = p.sto = p.goat = p.und = p.wk = 0; /* David, see SKY and UNDER, and NIMBLE */
   p.tum = p.thru = p.swg = 0; /* the Reveler. tum: rolling, thru: and past them. swg: steps until the next swig */
   p.gp = 0; p.gt = 0; p.bg = 0; p.cr = 0; p.fin = 0; p.rag = p.fall = null; p.hk = p.ngb = 0; p.lau = 0; p.jg = 0; p.ch = 0; p.gch = 0; p.lcn = 0; p.ex = 0; p.rg = 0; p.lk = 0; p.ox = p.x; p.oy = p.y;
   /* bad, bud: arrow of the saved A and S press. bkH, bkT: away still held since the last block, and for how long that counts.
@@ -3866,6 +3891,7 @@ function updatePlayer(p, inp, opp, ctrl) {
       p.g = false; p.airT = 0; p.jh = 1;
     }
     if (duel && flies(p)) { skyStep(p, inp, dir, ctrl); mv = moveOf(p); }
+    if (duel && NIMBLE[p.c]) { nimbleStep(p, opp, ctrl); mv = moveOf(p); }
     /* about to land: the button waits for the ground */
     const landing = duel && !p.g && p.vy > 0 && p.y > GROUND - 26;
     const free = p.af < 0 && p.df <= 0 && !(p.lk > 0) && !(p.tl > 0) && !landing;
@@ -4093,7 +4119,7 @@ function updatePlayer(p, inp, opp, ctrl) {
 function separate(a, b) {
   const side = game.side || 0; /* who was on which side while they last stood apart */
   game.side = 0;
-  if (riding(a) || riding(b) || arcing(a) || arcing(b) || a.pas || b.pas) return;
+  if (riding(a) || riding(b) || arcing(a) || arcing(b) || a.pas || b.pas || (game.train && game.train.walk)) return;
   if (a.st === ST.KO || b.st === ST.KO) return;
   if (a.st >= ST.GRAB || b.st >= ST.GRAB) return;
   if (Math.abs(a.y - b.y) >= (game.story ? 90 : 26)) return; /* duels: a jump goes over them without bumping */
@@ -8413,6 +8439,7 @@ function updateAI(ai, me, opp, inp) {
   if (!wary && (Math.random() < 0.006 || (o.y < me.y - 60 && Math.random() < 0.03))) inp.jc++;
   /* David hops again and slings from up there */
   if (me.c === 'huangzhong' && !me.g && me.st === ST.AIR && L.plunge && me.airT > 14 && Math.random() < L.plunge * 0.12) { if (!me.jmp2 && Math.random() < 0.4) inp.jc = (inp.jc | 0) + 1; else if (dist < 420 && me.y < GROUND - 60) inp.uc = (inp.uc | 0) + 1; }
+  if (NIMBLE[me.c] && me.mv === 'j' && me.af >= 0 && me.cl && Math.random() < L.plunge * 0.2) aiPress(me, opp, inp, 'a');
   /* its own jump: sometimes ends in a plunge */
   if (me.g) ai.pg = null;
   else if (me.st === ST.AIR) {
@@ -8659,10 +8686,14 @@ function tutLeave() {
     startFirstFight();
     return;
   }
+  /* the first time through a hero's own tutorial: new colours, worn at once */
+  const id = game.players[0].c, won = game.tut.course === 'hero' && !tutWon(id);
+  if (won) setColour(id, (colours[id] & ~2) | 48);
   menuMode = 'tutorial';
   leaveGame('heroes');
+  if (won) { skinPlain(id); for (const pv of [...previews, stagePv, sagaPv, guidePv, homeA]) if (pv.p && pv.p.c === id) { pv.p.look = 2; skinWear(pv.p, skinMine(id)); } syncColour(); skinSync(); }
   if (all) { localStorage.removeItem('sb_adv'); tutCourse = 'hero'; }
-  menuMsg(all ? 'Advanced done. Next: what your hero does differently.' : `${who} done. Pick another hero, or fight the Easy CPU.`);
+  menuMsg(all ? 'Advanced done. Next: what your hero does differently.' : won ? `New colours unlocked. ${who} is wearing them.` : `${who} done. Pick another hero, or fight the Easy CPU.`);
   focusStop(all ? $('tutorialBtn') : heroCard(selectedChar));
 }
 
@@ -10183,7 +10214,7 @@ function onHostData(d) {
       const clientChar = inRoster(d.c) ? d.c : CHARACTERS[0].id;
       if (!game) {
         createGame({ mode: 'host', me: 0, chars: [selectedChar, clientChar], winRounds: ONLINE_ROUNDS, code: net.code, arena: mapPick });
-        game.players[1].look = d.k === 1 ? 1 : 0; skinWear(game.players[1], d.sk); game.players[1].x1 = d.x === 1 ? 0 : 1;
+        game.players[1].look = lookNum(d.k); skinWear(game.players[1], d.sk); game.players[1].x1 = d.x === 1 ? 0 : 1;
         enterGame();
         openCard(game);
       }
@@ -10297,7 +10328,7 @@ function joinRoom() {
     conn.on('open', () => {
       if (net.conn !== conn) { conn.close(); return; } /* given up meanwhile: it must not take the fighter's place */
       lobbyMsg('Connected.');
-      conn.send({ t: 'hello', c: selectedChar, v: 1, k: wearing(selectedChar), sk: skinMine(selectedChar), x: execWon(selectedChar) ? 1 : 0 }); /* k: the second colours (1) or not. x: the second execution is unlocked. sk: outfit and weapon skin (skinMine) */
+      conn.send({ t: 'hello', c: selectedChar, v: 1, k: wearing(selectedChar), sk: skinMine(selectedChar), x: execWon(selectedChar) ? 1 : 0 }); /* k: which colours, 0 to 2. x: the second execution is unlocked. sk: outfit and weapon skin (skinMine) */
     });
     conn.on('data', onClientData);
     conn.on('close', () => { if (net.conn === conn) { if (game) onDisconnect(game.watch ? 'The match ended or the connection was lost.' : 'Connection lost.'); else fail('Connection lost. Join again.'); } });
@@ -10319,7 +10350,7 @@ function onClientData(d) {
         clearTimeout(net.joinTimer);
         if (d.w === 1) { startWatch(d); break; }
         createGame({ mode: 'client', me: 1, chars: d.chars, winRounds: ONLINE_ROUNDS, code: net.code, arena: d.arena });
-        game.players[0].look = Array.isArray(d.k) && d.k[0] === 1 ? 1 : 0; skinWear(game.players[0], Array.isArray(d.sk) ? d.sk[0] : 0);
+        game.players[0].look = lookNum(Array.isArray(d.k) && d.k[0]); skinWear(game.players[0], Array.isArray(d.sk) ? d.sk[0] : 0);
         enterGame();
       }
       break;
@@ -10345,7 +10376,7 @@ function startWatch(d) {
   createGame({ mode: 'client', me: NOBODY, chars: d.chars, winRounds: ONLINE_ROUNDS, code: net.code, arena: d.arena });
   const g = game;
   g.watch = true;
-  g.players.forEach((p, i) => { p.look = Array.isArray(d.k) && d.k[i] === 1 ? 1 : 0; skinWear(p, Array.isArray(d.sk) ? d.sk[i] : 0); });
+  g.players.forEach((p, i) => { p.look = lookNum(Array.isArray(d.k) && d.k[i]); skinWear(p, Array.isArray(d.sk) ? d.sk[i] : 0); });
   if (d.s && Array.isArray(d.s.p)) applyState(d.s);
   for (const p of g.players) { p.rx = p.x; p.ry = p.y; p.hpLag = p.hp; }
   g.vT = g.pt; /* on the win screen: the sounds so far are over */
@@ -10815,6 +10846,7 @@ window.addEventListener('keydown', e => {
   if (e.code === 'KeyH') { showHitbox = !showHitbox; $('hitboxOpt').checked = showHitbox; syncOpts(); return; }
   if (e.code === 'Enter' && !e.repeat && game && game.tut) { tutSkip(); return; }
   if (e.code === 'Enter' && game && game.train) { e.preventDefault(); if (!e.repeat) openTrain(); return; }
+  if (e.code === 'Space' && game && game.train) { e.preventDefault(); if (!e.repeat) trainReset(game); return; } /* up still jumps */
   const k = KEYMAP[e.code];
   if (!k || !game) return;
   e.preventDefault();
@@ -10847,7 +10879,7 @@ window.addEventListener('blur', () => {
 /* ----------------------------- gamepad -----------------------------
  * pollGamepad runs once per drawn frame. In a fight it fills gpHeld, so a pad feeds the same localInput as the keyboard.
  * Everywhere else it sends the key events the keyboard would. All connected pads play as the local player. */
-const GP_BUTTONS = { ok: [0], back: [1], light: [2], heavy: [3], dash: [4, 6], sp: [5, 7], up: [12], down: [13], left: [14], right: [15], menu: [9] };
+const GP_BUTTONS = { ok: [0], back: [1], light: [2], heavy: [3], dash: [4, 6], sp: [5, 7], up: [12], down: [13], left: [14], right: [15], menu: [9], view: [8] };
 const GP_NAMES = Object.keys(GP_BUTTONS);
 const GP_ARROWS = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' };
 const GP_ON = 0.38, GP_OFF = 0.28; /* the stick has to pass ON to count and fall under OFF to stop counting */
@@ -10939,6 +10971,7 @@ function pollGamepad() {
     if (game && GP_NAMES.some(n => !GP_ARROWS[n] && hit(n))) introSkip();
     if (game) gpDash(hit);
     if (hit('menu') && game && game.train) openTrain();
+    else if (hit('view') && game && game.train) trainReset(game);
   } else if (ctx !== 'away' && performance.now() >= gpQuiet) {
     const dir = Object.keys(GP_ARROWS).find(n => hit(n) && step[n]);
     const code = hit('ok') ? 'Enter' : hit('back') || (hit('menu') && ctx === 'trainUi') ? 'Escape' : dir && GP_ARROWS[dir];
@@ -12053,7 +12086,7 @@ function handleEvent(ev) {
       if (ev.n) popText(clamp(ev.x, 80, W - 80), ev.y - 22, `REVENGE +${ev.n}`, 22, '#c98a12', 46); /* the ghost: its -14 says enough */
       break;
     case 'hop2':
-      /* David jumps off nothing at all, or off somebody's head */
+      /* off nothing at all, a wall, or somebody's head */
       Sound.noise(0.12, 500, 1500, 0.8, 0.16);
       fx.rings.push({ x: ev.x, y: ev.y, r: 6, grow: 3, life: 12, max: 12, col: '255,246,220', w: 4 });
       break;
@@ -17451,17 +17484,20 @@ function drawLift(c, p, x, y, now, alpha) {
 }
 
 /* ----------------------------- flags, clothes and armour ----------------------------- */
-/* What each hero wears: their own colours first, then the second set that finishing their story unlocks. Only cloth
+/* What each hero wears: their own colours first, then the second set that finishing their story unlocks, then the third for their own tutorial. Only cloth
  * changes: weapons, steel, hair and leather stay. `sw` is the pair shown on the hero screen. */
 const WEAR = {
-  liubei: [{ sw: ['#27324a', '#c0392b'], hood: '#27324a' }, { sw: ['#dde3ea', '#c0392b'], body: '#dde3ea', hood: '#dde3ea', slit: true }],
+  liubei: [{ sw: ['#27324a', '#c0392b'], hood: '#27324a' }, { sw: ['#dde3ea', '#c0392b'], body: '#dde3ea', hood: '#dde3ea', slit: true },
+    { sw: ['#2f5a44', '#e8bd48'], body: '#2f5a44', accent: '#e8bd48', hood: '#2f5a44' }],
   guanyu: [
     { sw: ['#1f5e33', '#b3261e'], kilt: '#1f5e33', band: '#16305e', line: '#b3261e', sash: '#b3261e', sashLine: '#16305e', bonnet: '#1f3f7a', check: '#b3261e', toorie: '#c0392b' },
     { sw: ['#3a86d8', '#f4f4f0'], body: '#3a86d8', accent: '#3a86d8', kilt: '#3a86d8', band: '#1d4588', line: '#f4f4f0', sash: '#f4f4f0', sashLine: '#3a86d8', bonnet: '#3a86d8', check: '#1d4588', toorie: '#f4f4f0' },
+    { sw: ['#7a2438', '#e8bd48'], body: '#7a2438', accent: '#7a2438', kilt: '#7a2438', band: '#33161f', line: '#e8bd48', sash: '#e8bd48', sashLine: '#7a2438', bonnet: '#33161f', check: '#e8bd48', toorie: '#e8bd48' },
   ],
   zhangfei: [
     { sw: ['#b9ab8e', '#2f5d7c'], strap: '#5a3a22', cap: '#2f5d7c', brim: '#8fb8d8' },
     { sw: ['#243c78', '#c0283a'], body: '#243c78', accent: '#f4f4f0', strap: '#b98a56', cap: '#c0283a', brim: '#3a5cae' },
+    { sw: ['#4f6b45', '#8a5a2c'], body: '#4f6b45', accent: '#e0c08a', strap: '#3a2618', cap: '#8a5a2c', brim: '#e0c08a' },
   ],
   /* everything the Reveler wears and carries is listed here, so a new set only needs new colours */
   drunkfei: [
@@ -17469,44 +17505,55 @@ const WEAR = {
       strap: '#b9763f', strapLine: '#6b3d1e', stud: '#e8b93a', sandal: '#9a5a2c', jar: '#b5652f', jarBand: '#2a1c14', skinBag: '#7a4a26' },
     { sw: ['#2f74cf', '#f2ede0'], body: '#2f74cf', accent: '#f2ede0', robe: '#2f74cf', fold: '#1b4a91', trim: '#f2ede0', skin: '#f4cf9f', flush: '#e0503c', hair: '#4a3a34', curl: '#241a18', stain: '#a3226e', leaf: '#b5b04a', leaf2: '#7d8434', grape: '#b3243c', shine: '#f5b5b0',
       strap: '#8f5a34', strapLine: '#4a2a18', stud: '#dfe3e6', sandal: '#6b3d1e', jar: '#b5652f', jarBand: '#2a1c14', skinBag: '#7a4a26' },
+    { sw: ['#a8283c', '#e8b93a'], body: '#a8283c', accent: '#e8b93a', robe: '#a8283c', fold: '#6e1626', trim: '#e8b93a', skin: '#f4cf9f', flush: '#e0503c', hair: '#d9a24a', curl: '#9a6a24', stain: '#5f1030', leaf: '#3f8a4a', leaf2: '#24602f', grape: '#a9c83e', shine: '#f0f7b8',
+      strap: '#8f5a34', strapLine: '#4a2a18', stud: '#e8b93a', sandal: '#6b3d1e', jar: '#b5652f', jarBand: '#2a1c14', skinBag: '#7a4a26' },
   ],
   caocao: [
     { sw: ['#b22222', '#c9a227'], tunic: '#8a2a22', cape: '#b22222', capeEdge: '#6e1212', crest: '#c0392b', crestLine: 'rgba(110,18,18,0.7)' },
     { sw: ['#1f8a4c', '#f4f4f0'], body: '#1f8a4c', tunic: '#8a2a22', cape: '#1f8a4c', capeEdge: '#0e4a28', crest: '#f4f4f0', crestLine: 'rgba(90,84,74,0.7)' },
+    { sw: ['#5f2f86', '#e8bd48'], body: '#5f2f86', tunic: '#e9e2d0', cape: '#5f2f86', capeEdge: '#381a54', crest: '#e8bd48', crestLine: 'rgba(120,84,20,0.7)' },
   ],
   zhaoyun: [
     { sw: ['#fbf8f0', '#1f8fb5'], kilt: '#fbf8f0', cloth: '#f6eed8', bracer: '#1f6fb5' },
     { sw: ['#2450a8', '#e8bd48'], body: '#2450a8', accent: '#2450a8', kilt: '#2450a8', cloth: '#e8bd48', bracer: '#d9ae3c' },
+    { sw: ['#d9702c', '#3a2c3e'], body: '#d9702c', accent: '#d9702c', kilt: '#d9702c', cloth: '#3a2c3e', bracer: '#d9ae3c' },
   ],
   lubu: [
     { sw: ['#b3261e', '#f7f5ef'], plume: '#c0392b', belt: '#d9ae3c' },
     { sw: ['#ecbb3a', '#2d55a5'], body: '#ecbb3a', patch: '#c8201e', stripe: '#2d55a5', plume: '#2d55a5', belt: '#2d55a5' },
+    { sw: ['#2f6a4a', '#f7f5ef'], body: '#2f6a4a', plume: '#f7f5ef', belt: '#d9ae3c' },
   ],
   huangzhong: [
     { sw: ['#ead7a9', '#2f5fb8'], tunic: '#ead7a9', hem: '#b5552f', band: '#2f5fb8', belt: '#6b3f20' },
     { sw: ['#8e2f5e', '#e8bd48'], body: '#8e2f5e', accent: '#e8bd48', tunic: '#8e2f5e', hem: '#e8bd48', band: '#e8bd48', belt: '#4a2a18' },
+    { sw: ['#4f7a4a', '#e0703a'], body: '#4f7a4a', accent: '#e0703a', tunic: '#4f7a4a', hem: '#ead7a9', band: '#e0703a', belt: '#4a2a18' },
   ],
   enforcer: [
     { sw: ['#c8102e', '#f4f4f0'], trim: '#f4f4f0', shell: '#f4f4f0', shellLine: '#c8102e', glove: '#c8102e' },
     { sw: ['#f4f4f0', '#c8102e'], body: '#f4f4f0', accent: '#f4f4f0', trim: '#c8102e', shell: '#c8102e', shellLine: '#f4f4f0', glove: '#c8102e' },
+    { sw: ['#24364e', '#8fd0e8'], body: '#24364e', accent: '#8fd0e8', trim: '#8fd0e8', shell: '#24364e', shellLine: '#8fd0e8', glove: '#24364e' },
   ],
   matador: [
     { sw: ['#5b2a6e', '#c8202a'], suit: '#5b2a6e', trim: '#e0b43c', sash: '#c8202a', cape: '#c8202a', fold: '#8e1219', lining: '#e8b93a' },
     { sw: ['#23202a', '#d0307e'], body: '#23202a', accent: '#cfd6dd', suit: '#23202a', trim: '#cfd6dd', sash: '#d0307e', cape: '#d0307e', fold: '#8f1a52', lining: '#f0c030' },
+    { sw: ['#1f6a5a', '#e0b43c'], body: '#1f6a5a', accent: '#e0b43c', suit: '#1f6a5a', trim: '#e0b43c', sash: '#e0b43c', cape: '#c8202a', fold: '#8e1219', lining: '#e8b93a' },
   ],
   calavera: [
     { sw: ['#1d4a52', '#f39a1e'], coat: '#1d4a52', trim: '#f39a1e', sash: '#c43a7a', crown: '#f39a1e' },
     { sw: ['#f1e6cf', '#7a4fb0'], body: '#f1e6cf', accent: '#7a4fb0', coat: '#f1e6cf', trim: '#7a4fb0', sash: '#2a8f8a', crown: '#8f62c8' },
+    { sw: ['#6a1f3a', '#f0d060'], body: '#6a1f3a', accent: '#f0d060', coat: '#6a1f3a', trim: '#f0d060', sash: '#2a8f8a', crown: '#e8486a' },
   ],
 };
-const SECOND = {}; /* the same heroes in their second colours */
+const lookNum = v => (v === 1 || v === 2 ? v : 0); /* from the network */
+const SECOND = {}, THIRD = {}; /* the same heroes in their second and third colours */
 for (const id in WEAR) {
-  const [own, two] = WEAR[id], ch = CHAR[id];
+  const [own, two, three] = WEAR[id], ch = CHAR[id];
   ch.wear = own;
   SECOND[id] = Object.assign(Object.create(ch), { body: two.body, accent: two.accent || ch.accent, wear: two });
+  THIRD[id] = Object.assign(Object.create(ch), { body: three.body, accent: three.accent || ch.accent, wear: three });
 }
-/* the hero as this fighter is dressed: p.look 1 is the second set */
-const dressed = p => (p.osk ? skinDressed(p.c, p.look ? 1 : 0, p.osk) : (p.look && SECOND[p.c]) || CHAR[p.c]);
+/* the hero as this fighter is dressed: p.look 1 is the second set, 2 the third. The third is a new coat for the plain outfit: the others come in two */
+const dressed = p => (p.osk ? skinDressed(p.c, p.look === 1 ? 1 : 0, p.osk) : (p.look && (p.look === 2 ? THIRD : SECOND)[p.c]) || CHAR[p.c]);
 
 const MAPLE = [[0, -1], [0.2, -0.6], [0.42, -0.72], [0.34, -0.18], [0.62, -0.42], [0.7, -0.22], [0.98, -0.26], [0.82, 0.06], [0.92, 0.2], [0.4, 0.52], [0.46, 0.74], [0.07, 0.68], [0.07, 1]];
 function drawFlag(c, code, x, y, w, h) {
@@ -17669,45 +17716,91 @@ function drawThrower(c, x, y, ang, ink, dart) {
     c.strokeStyle = ink; c.lineWidth = 1.6; c.beginPath(); c.arc(2, 3.4, 2.8, 0, TAU); c.stroke();
   });
 }
-/* 0 = folded over the stick, 1 = held open. Wide open on the ground in front of him always means the bait, so otherwise it hangs half folded */
-const capeSpread = (p, pose) => Math.max(0.28, capeFlare(p, pose));
+/* 0 = worn on his shoulders, 1 = flung out and held open on its stick. Wide open on the ground in front of him always means the bait */
 function capeFlare(p, pose) {
   if (pose.vic || (p.st === ST.GRAB && sceneOf(p))) return 1;
-  if (pose.idl && p.st !== ST.ATK) return 0.45 * pose.idl.iw * part01(pose.idl.t, 1200, 1500) * (1 - part01(pose.idl.t, 3500, 4100));
   if (p.st !== ST.ATK || p.af < 0) return 0;
   const mv = moveOf(p), C = mv.cape;
   if (C) return p.af >= C.ans ? 1 - part01(p.af, C.turn, C.cut + 3) : ease01(part01(p.af, 1, C.on - 1)) * (1 - part01(p.af, C.off, C.off + 5));
-  return p.mv === 's' ? ease01(part01(p.af, 0, 6)) * (1 - part01(p.af, mv.total - 8, mv.total)) : mv.sail ? ease01(part01(p.af, 4, 12)) * (1 - part01(p.af, mv.land, mv.land + 6)) : 0;
+  return p.mv === 's' ? ease01(part01(p.af, 0, 6)) * (1 - part01(p.af, mv.total - 8, mv.total)) : mv.sail ? ease01(part01(p.af, 4, 12)) * (1 - part01(p.af, mv.land, mv.land + 6))
+    : mv.arms && mv.arms.includes('staff') ? 0.6 * ease01(part01(p.af, 0, 5)) * (1 - part01(p.af, mv.lastHitEnd + 2, mv.lastHitEnd + 8)) : 0; /* a blow with the stick snaps it out */
 }
 /* his cape is over this fighter's head */
 function veiled(p) {
   const q = game && game.players.length === 2 && game.players[p.idx] === p && p.st === ST.HELD ? game.players[1 - p.idx] : null, S = q && q.c === 'matador' && q.st === ST.GRAB ? sceneOf(q) : null;
   return !!S && !!S.veil && q.gt >= S.veil[0] + 4 && q.gt <= S.veil[1];
 }
-/* the red cape on its stick. It hangs from the stick, trails behind the hand and never goes through the sand */
-function drawMuleta(c, p, x, y, ang, wear, now, ink, floor, open = 1) {
-  /* the cloth follows a little later than the hand */
-  const L = p.cloth && now - p.cloth.now < 250 && now >= p.cloth.now ? p.cloth : { x, y, now }, k = 1 - Math.pow(0.82, (now - L.now) / 16);
-  L.x += (x - L.x) * k; L.y += (y - L.y) * k; L.now = now; p.cloth = L;
-  const soft = mix(0.4, 1, open), lx = (clamp((L.x - x) * 1.1, -34, 34) - clamp(p.vx * p.f, -6, 8) * 1.6) * soft, ly = clamp((L.y - y) * 0.6, -26, 10) * soft - Math.abs(lx) * 0.28, off = mix(12, 3, open), wide = mix(17, 43, open), long = mix(28, 70, open), ca = Math.cos(ang), sa = Math.sin(ang), n = 6, dir = ca < 0 ? -1 : 1;
-  const top = [], bot = [];
-  for (let i = 0; i <= n; i++) {
-    const q = i / n, d = off + q * wide, tx = x + ca * d, ty = y + sa * d;
-    let bx = tx + lx + (q - 0.4) * 36 * open * dir + Math.sin(now * 0.004 + i * 0.9) * 1.6 * open, by = ty + long + ly + (i % 2 ? 2.4 * open : 0) - q * 4;
-    const over = Math.max(0, by - floor); by -= over; bx += over * (q - 0.3) * 0.5 * dir;
-    top.push([tx, ty]); bot.push([bx, by]);
+/* The cape is a real piece of cloth: CAPE.n by CAPE.m points that keep their distance, fall, drag in the air and stop at the sand. Its top edge is fixed, to his shoulders
+ * when he wears it and to the stick in his hand when it is out, so going from one to the other flings it. It lives on the screen only (p.clo), in his own space:
+ * +x is the way he looks, and when he moves or turns the cloth stays where it was in the world */
+const CAPE = { n: 5, m: 7, step: 16.7, fall: 0.85, air: 0.91 };
+function capeCloth(p, pose, now, floor, open, rag) {
+  const N = CAPE.n, M = CAPE.m, { sh, oh, ow } = pose, ca = Math.cos(ow), sa = Math.sin(ow), rx = p.rx || 0, ry = p.ry || 0;
+  const pin = i => { const q = i / (N - 1), d = 3 + q * mix(30, 43, part01(open, 0.6, 1)); return [mix(sh.x - 11 + q * 15, oh.x + ca * d, open), mix(sh.y + 5 - q * 6, oh.y + sa * d, open)]; };
+  const wide = m => mix(15 + 17 * m / (M - 1), mix(30, 46, part01(open, 0.6, 1)) + 14 * open * m / (M - 1), open) / (N - 1), tall = mix(66, 70, open) / (M - 1);
+  let L = p.clo, n;
+  const [ax, ay] = pin(0);
+  if (!L || now < L.now || now - L.now > 400 || L.rag !== rag || Math.hypot(L.pt[0].x - ax, L.pt[0].y - ay) > 150) {
+    L = p.clo = { now, rx, ry, f: p.f, rag, pt: [], left: 0 };
+    for (let m = 0; m < M; m++) for (let i = 0; i < N; i++) { const [x, y] = pin(i), X = x - (open < 0.5 ? m * 2.5 : 0), Y = Math.min(floor, y + m * tall); L.pt.push({ x: X, y: Y, a: X, b: Y }); }
+    n = 40; /* a first look at it: already hanging */
+  } else { L.left = Math.min(L.left + now - L.now, 70); n = Math.floor(L.left / CAPE.step); L.left -= n * CAPE.step; }
+  L.now = now;
+  const P = L.pt, turn = !rag && L.f !== p.f ? -1 : 1;
+  let dx = rag ? 0 : (rx - L.rx) * p.f, dy = rag ? 0 : ry - L.ry;
+  if (Math.abs(dx) > 90 || Math.abs(dy) > 90) dx = dy = 0;
+  if (dx || dy || turn < 0) for (const o of P) { o.x = o.x * turn - dx; o.a = o.a * turn - dx; o.y -= dy; o.b -= dy; }
+  L.rx = rx; L.ry = ry; L.f = p.f;
+  const keep = (A, B, d) => {
+    const x = B.x - A.x, y = B.y - A.y, l = Math.hypot(x, y) || 1, k = (l - d) / l, a = A.pin ? 0 : B.pin ? 1 : 0.5, b = B.pin ? 0 : A.pin ? 1 : 0.5;
+    A.x += x * k * a; A.y += y * k * a; B.x -= x * k * b; B.y -= y * k * b;
+  };
+  for (let i = 0; i < N; i++) { const [x, y] = pin(i), o = P[i]; o.pin = 1; o.x = o.a = x; o.y = o.b = y; }
+  /* the weight of the cloth always brings it back into its hanging shape, or it would stay crumpled after a wild swing */
+  const pull = mix(0.03, 0.09, open), mid = pin((N - 1) / 2);
+  while (n-- > 0) {
+    for (let k = N; k < P.length; k++) {
+      const o = P[k], m = k / N | 0, i = k % N, vx = clamp((o.x - o.a) * CAPE.air, -13, 13), vy = clamp((o.y - o.b) * CAPE.air, -13, 13);
+      o.a = o.x; o.b = o.y;
+      o.x += vx + Math.sin(now * 0.0022 + m * 0.8 + k % N * 0.5) * 0.07 * m / M - (1 - open) * 0.1 + (mid[0] + (i - (N - 1) / 2) * wide(m) * (pin(N - 1)[0] < pin(0)[0] ? -1 : 1) - (1 - open) * m * 2 - o.x) * pull; o.y += vy + CAPE.fall + (Math.min(floor, pin(i)[1] + m * tall) - o.y) * pull;
+    }
+    for (let it = 0; it < 7; it++) {
+      for (let m = 1; m < M; m++) for (let i = 0; i < N; i++) {
+        const o = P[m * N + i], w = wide(m);
+        keep(P[(m - 1) * N + i], o, tall);
+        if (i) { keep(P[m * N + i - 1], o, w); keep(P[(m - 1) * N + i - 1], o, Math.hypot(w, tall)); keep(P[(m - 1) * N + i], P[m * N + i - 1], Math.hypot(w, tall)); }
+      }
+      for (let k = N; k < P.length; k++) { const o = P[k]; if (o.y > floor) { o.y = floor; o.a = mix(o.a, o.x, 0.5); } }
+    }
   }
-  /* the yellow lining shows along the far edge */
-  const [ex, ey] = top[n], [fx1, fy1] = bot[n];
-  c.beginPath(); c.moveTo(ex, ey); c.quadraticCurveTo(ex + lx * 0.3 + 8 * dir, (ey + fy1) / 2, fx1 + 6 * dir, fy1 - 4); c.lineTo(fx1 - 4 * dir, fy1); c.closePath(); c.fillStyle = wear.lining; c.fill(); c.strokeStyle = ink; c.lineWidth = 1.3; c.stroke();
-  c.beginPath(); c.moveTo(top[0][0], top[0][1]); c.lineTo(ex, ey);
-  c.quadraticCurveTo(ex + lx * 0.2 + 3 * dir, (ey + fy1) / 2, fx1, fy1);
-  for (let i = n - 1; i >= 0; i--) c.quadraticCurveTo((bot[i][0] + bot[i + 1][0]) / 2, Math.min(floor, (bot[i][1] + bot[i + 1][1]) / 2 + 2.4), bot[i][0], bot[i][1]);
-  c.quadraticCurveTo(top[0][0] + lx * 0.2 - 3 * dir, (top[0][1] + bot[0][1]) / 2, top[0][0], top[0][1]); c.closePath();
-  c.fillStyle = wear.cape; c.fill(); c.strokeStyle = ink; c.lineWidth = 1.6; c.stroke();
-  c.strokeStyle = wear.fold; c.lineWidth = 2;
-  for (const i of open > 0.5 ? [1, 3, 5] : [2, 4]) { const [ax, ay] = top[i], [bx, by] = bot[i]; c.beginPath(); c.moveTo(mix(ax, bx, 0.14), mix(ay, by, 0.14)); c.quadraticCurveTo(ax + lx * 0.25, (ay + by) / 2, mix(ax, bx, 0.9), mix(ay, by, 0.9)); c.stroke(); }
-  strokeLine(c, x - ca * 6, y - sa * 6, x + ca * 47, y + sa * 47, ink, 4.4); strokeLine(c, x - ca * 6, y - sa * 6, x + ca * 47, y + sa * 47, '#c8985a', 2.4);
+  return P;
+}
+function drawCapeCloth(c, p, pose, wear, now, ink, floor, open, rag) {
+  const N = CAPE.n, M = CAPE.m, P = capeCloth(p, pose, now, floor, open, rag), at2 = (i, m) => P[m * N + i];
+  const line = pts => { for (let k = 1; k < pts.length - 1; k++) c.quadraticCurveTo(pts[k].x, pts[k].y, (pts[k].x + pts[k + 1].x) / 2, (pts[k].y + pts[k + 1].y) / 2); const e = pts[pts.length - 1]; c.lineTo(e.x, e.y); };
+  const col = i => Array.from({ length: M }, (_, m) => at2(i, m)), hem = Array.from({ length: N }, (_, i) => at2(i, M - 1));
+  c.lineJoin = c.lineCap = 'round';
+  c.beginPath(); c.moveTo(P[0].x, P[0].y); c.lineTo(P[N - 1].x, P[N - 1].y); line(col(N - 1)); line([...hem].reverse()); line(col(0).reverse()); c.closePath();
+  c.fillStyle = wear.cape; c.fill();
+  c.save(); c.clip();
+  /* the folds get wider on the way down, the gold hem and the lining run along the edges */
+  c.fillStyle = wear.fold;
+  for (const i of [1, 2, 3]) { const K = col(i), e = K[M - 1], q = mix(2.6, 3.6, open); c.beginPath(); c.moveTo(K[0].x, K[0].y); line(K); c.lineTo(e.x + q, e.y); line(K.map((o, m) => ({ x: o.x + q * m / (M - 1), y: o.y })).reverse()); c.closePath(); c.fill(); }
+  c.strokeStyle = wear.lining; c.lineWidth = 7; c.beginPath(); c.moveTo(hem[0].x, hem[0].y); line(hem); c.stroke();
+  c.lineWidth = 4.5; c.beginPath(); c.moveTo(P[N - 1].x, P[N - 1].y); line(col(N - 1)); c.stroke();
+  c.restore();
+  c.beginPath(); c.moveTo(P[0].x, P[0].y); c.lineTo(P[N - 1].x, P[N - 1].y); line(col(N - 1)); line([...hem].reverse()); line(col(0).reverse()); c.closePath();
+  c.strokeStyle = ink; c.lineWidth = 1.7; c.stroke();
+  if (open < 0.35) return;
+  const { oh, ow } = pose, ca = Math.cos(ow), sa = Math.sin(ow), l = mix(34, 47, part01(open, 0.6, 1));
+  strokeLine(c, oh.x - ca * 6, oh.y - sa * 6, oh.x + ca * l, oh.y + sa * l, ink, 4.4); strokeLine(c, oh.x - ca * 6, oh.y - sa * 6, oh.x + ca * l, oh.y + sa * l, '#c8985a', 2.4);
+}
+/* worn, it is behind him. Out, it is in front */
+function matadorCape(c, ch, p, pose, now, ink, front) {
+  const S = p.st === ST.GRAB ? sceneOf(p) : null, rag = !!((p.st === ST.KO && p.rag) || p.fall), floor = rag ? GROUND + 2 : p.ry != null && p.ry > 200 ? GROUND - p.ry + 1 : p.ry != null ? 1 - p.ry : 1;
+  const open = rag || (pose.vic && game.pt >= VICTORY.matador.cloak) ? 0 : capeFlare(p, pose);
+  if ((S && S.veil && inSpan(S.veil, p.gt)) || front !== open >= 0.35) return;
+  drawCapeCloth(c, p, pose, ch.wear, now, ink, floor, open, rag);
 }
 /* the cape thrown over somebody's head, seen from the Matador's side */
 function drawVeil(c, p, q, now) {
@@ -17742,9 +17835,8 @@ function drawOffGear(c, ch, p, pose, now, ink, amv, gone) {
   const { oh } = pose, vic = pose.vic, V = VICTORY[ch.id], S = p.st === ST.GRAB ? sceneOf(p) : null, t = p.gt;
   if (gone) return;
   if (ch.id === 'matador') {
-    const rag = (p.st === ST.KO && p.rag) || p.fall, floor = rag ? GROUND + 2 : p.ry != null && p.ry > 200 ? GROUND - p.ry + 1 : p.ry != null ? 1 - p.ry : 1;
-    if (S && S.veil && inSpan(S.veil, t)) return;
-    if (!vic || game.pt < V.cloak) { drawMuleta(c, p, oh.x, oh.y, pose.ow, ch.wear, now, ink, floor, rag ? 0 : capeSpread(p, pose)); return; }
+    matadorCape(c, ch, p, pose, now, ink, true);
+    if (!vic || game.pt < V.cloak) return;
     /* a rose comes down from the stands into his hand */
     const k = part01(game.pt, V.rose - 34, V.rose);
     if (k > 0) at(c, oh.x + (1 - k) * 130, oh.y - 3 - Math.sin((1 - k) * 1.9) * 120, k < 1 ? k * 9 : -0.5, () => {
@@ -17785,16 +17877,11 @@ function drawTrouser(c, ch, hip, knee, foot, ink, far) {
   strokeLine(c, q.x, q.y, k.x, k.y, w.trim, 5.8 * n);
   strokeLine(c, foot.x - tx, foot.y - ty, foot.x + tx * 6, foot.y + ty * 6, '#7a4a26', 3.6);
 }
-/* behind the body: the cape worn as a cloak on the win screen; the spare darts, and the ghost when it stands with him */
+/* behind the body: the Matador's cape while he wears it; the spare darts, and the ghost when it stands with him */
 function drawNewBack(c, ch, p, pose, now, ink) {
   const { hip, sh } = pose, w = ch.wear, vic = pose.vic;
   if (ch.id === 'matador') {
-    if (!vic || game.pt < VICTORY.matador.cloak) return;
-    const y1 = Math.min(0, hip.y + 24), s = Math.sin(now * 0.003) * 2;
-    c.beginPath(); c.moveTo(sh.x + 7, sh.y - 3); c.quadraticCurveTo(sh.x - 12, sh.y - 6, sh.x - 15, sh.y + 14); c.quadraticCurveTo(hip.x - 22, hip.y, hip.x - 32 + s, y1); c.quadraticCurveTo(hip.x - 14, y1 + 3, hip.x + 2, y1 - 2); c.lineTo(sh.x + 5, sh.y + 8); c.closePath();
-    c.fillStyle = w.cape; c.fill(); c.strokeStyle = ink; c.lineWidth = 1.6; c.stroke();
-    c.strokeStyle = w.fold; c.lineWidth = 2; c.beginPath(); c.moveTo(sh.x - 8, sh.y + 8); c.quadraticCurveTo(hip.x - 14, hip.y - 4, hip.x - 20 + s, y1 - 3); c.moveTo(sh.x - 3, sh.y + 10); c.quadraticCurveTo(hip.x - 7, hip.y, hip.x - 9, y1 - 3); c.stroke();
-    strokeLine(c, hip.x - 30 + s, y1 - 1, hip.x - 2, y1 - 1, w.lining, 2.2);
+    matadorCape(c, ch, p, pose, now, ink, false);
     return;
   }
   if (vic && game.pt > VICTORY.calavera.ghost) {
@@ -20971,7 +21058,7 @@ function showScreen(name) {
   $('pad').classList.toggle('hidden', !inGame || (!!game && !!game.watch));
   $('exitBtn').classList.toggle('hidden', !inGame);
   trainOpen = false; $('trainUi').classList.add('hidden');
-  $('trainBtn').classList.toggle('hidden', !inGame || !game || !game.train);
+  for (const id of ['trainBtn', 'trainZap']) $(id).classList.toggle('hidden', !inGame || !game || !game.train);
   resetExit();
   $('matchCard').classList.add('hidden');
   if (inGame) requestAnimationFrame(cachePadRects);
@@ -21055,8 +21142,7 @@ function closeSheet(id) {
   if (!topSheet() && shown(sheetFrom)) focusStop(sheetFrom); else focusStart();
 }
 
-/* the pages behind the main menu: 'options', 'tutorial' (basics or advanced), 'more' (phones: the rest of the menu), or '' for the menu itself */
-const MORE = ['mTutorial', 'mHeroTut', 'mTraining', 'mHeroes', 'mOptions']; /* behind MORE on a phone */
+/* the pages behind the main menu: 'options', 'more' (phones: the rest of the menu), or '' for the menu itself */
 /* back to the part of the menu that holds this row */
 function menuRow(id) {
   setOptions('');
@@ -21069,7 +21155,14 @@ function setOptions(sub) {
   $('home').classList.toggle('fresh', fresh); /* a new player finds the tutorial on the first page */
   $('home').dataset.sub = sub;
   $('homeSub').textContent = sub || 'Arena of Nations';
-  if (sub === 'tutorial') $('tutAdv').lastElementChild.textContent = `${tutPlace() + 1}/${tutAll(FIRST_HERO).length}`;
+  dropTut(false);
+}
+/* the three tutorials fold out under their row */
+const tutDropped = () => $('home').classList.contains('drop');
+function dropTut(on) {
+  $('home').classList.toggle('drop', on);
+  $('mTutorial').setAttribute('aria-expanded', on);
+  if (on) $('tutAdv').lastElementChild.textContent = `${tutPlace() + 1}/${tutAll(FIRST_HERO).length}`;
 }
 /* writes On or Off on the switch rows */
 function syncOpts() {
@@ -21145,7 +21238,8 @@ function menuNav(e) {
 
   if (esc) {
     if (ctx === 'sheet') closeSheet(topSheet());
-    else if (ctx === 'options') $({ tutorial: 'tutBack', more: 'moreBack' }[$('home').dataset.sub] || 'optBack').click();
+    else if (curScreen === 'home' && tutDropped()) { dropTut(false); focusStop($('mTutorial')); }
+    else if (ctx === 'options') $($('home').dataset.sub === 'more' ? 'moreBack' : 'optBack').click();
     else if (ctx === 'heroes') $('heroesBack').click();
     else if (ctx === 'saga') $('sagaBack').click();
     else if (ctx === 'lobby') $('cancelBtn').click();
@@ -21215,11 +21309,13 @@ const TRAIN = {
   dummy: [['stand', 'Stand'], ['crouch', 'Crouch'], ['jump', 'Jump'], ['block', 'Block'], ['attack', 'Attack'], ['fight', 'Fight']],
   attack: [['light', 'Light'], ['heavy', 'Heavy'], ['low', 'Low'], ['cape', 'Cape'], ['ghost', 'Ghost'], ['sword', 'Sword up']], /* cape, ghost and sword: only when the dummy is a Matador, a Calavera or a Highlander */
   level: [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']],
+  home: [['on', 'On'], ['off', 'Off']], /* on: left alone, the dummy walks back to the middle of the arena */
   exec: [['off', 'Off'], ['on', 'On']], /* on: the next heavy beats the dummy */
   gauge: [['full', 'Full'], ['normal', 'Normal']],
 };
-const trainSet = { dummy: 'stand', attack: 'light', level: 'easy', exec: 'off', gauge: 'full' };
+const trainSet = { dummy: 'stand', attack: 'light', level: 'easy', home: 'on', exec: 'off', gauge: 'full' };
 const TRAIN_REFILL = 48; /* steps after the last hit before health comes back */
+const TRAIN_HOME = 40;   /* steps the dummy has to be left alone before it walks back to the middle */
 const TRAIN_UP = 100;    /* steps a beaten fighter stays down */
 const TRAIN_LOW = 24;    /* the dummy's health while executions are practised: light hits never beat the dummy, any heavy does (see trainStep) */
 let trainOpen = false;
@@ -21249,10 +21345,10 @@ function applyTrain() {
 
 function trainReset(g) {
   for (const p of g.players) { p.wins = 0; resetPlayer(p); }
-  g.phase = PHASE.FIGHT; g.pt = FIGHT_BANNER + 1; g.winner = -1; g.hitstop = 0; g.projs.length = 0;
-  Object.assign(g.train, { cd: 48, calm: [0, 0], hit: 0, sum: 0, over: true });
+  g.phase = PHASE.FIGHT; g.pt = FIGHT_BANNER + 1; g.winner = -1; g.hitstop = 0; g.side = 0; g.projs.length = 0;
+  Object.assign(g.train, { cd: 48, calm: [0, 0], hit: 0, sum: 0, over: true, walk: 0, x: null });
   g.label = '';
-  fx.combo = null; fx.exec = 0; fx.slow = 0; fx.cine = 0; fx.stains.length = 0;
+  fx.xs = null; fx.combo = null; fx.exec = 0; fx.slow = 0; fx.cine = 0; fx.stains.length = 0;
   clearFx();
 }
 
@@ -21294,6 +21390,20 @@ function trainThreat(g, me) {
   return h ? h.lv || 'm' : 'm';
 }
 
+/* Back to middle: where the dummy wants to stand, or beside somebody who already stands there */
+function homeSpot(me, d) {
+  const mid = W / 2;
+  return Math.abs(me.x - mid) < 110 ? me.x + (d.x < me.x ? -110 : 110) : mid;
+}
+/* true while it walks. It goes past whoever is in the way, and any hit stops it. An attacking dummy moves by itself, so it only comes out of the corners */
+function homeStep(g, idle) {
+  const T = g.train, me = g.players[0], d = g.players[1], far = Math.abs(homeSpot(me, d) - d.x);
+  if (trainSet.home !== 'on' || !idle || d.gho) T.walk = 0;
+  else if (T.walk) { if (far < 5) { T.walk = 0; T.x = d.x; } }
+  else if (T.calm[1] > TRAIN_HOME && me.af < 0 && trainFree(me) && me.st !== ST.GRAB && far > 40 && (trainSet.dummy !== 'attack' || d.x < 130 || d.x > W - 130)) T.walk = 1;
+  return !!T.walk;
+}
+
 function trainStep(g) {
   const T = g.train, me = g.players[0], d = g.players[1], inp = g.inputs[1], job = trainSet.dummy;
   inp.l = inp.r = inp.f = inp.b = inp.a = inp.u = inp.s = false;
@@ -21320,6 +21430,7 @@ function trainStep(g) {
   const dist = Math.abs(me.x - d.x), dir = me.x >= d.x ? 1 : -1;
   const idle = trainFree(d) && d.g && d.af < 0 && d.df <= 0 && d.bs <= 0;
   if (T.cd > 0 && idle) T.cd--;
+  if (homeStep(g, idle)) return;
   if (job === 'crouch') inp.b = true;
   else if (job === 'jump') { if (idle && T.cd <= 0) { inp.jc++; T.cd = 24; } }
   else if (job === 'block') {
@@ -21347,6 +21458,11 @@ function trainStep(g) {
 /* the blocking dummy stands its ground, and changes stance even between two hits of one attack */
 function trainHold(g) {
   const d = g.players[1];
+  if (g.train.walk && g.phase === PHASE.FIGHT && d.g && trainFree(d) && d.af < 0) {
+    const to = homeSpot(g.players[0], d) - d.x;
+    d.vx = 0; d.x = clamp(d.x + clamp(to, -5, 5), 24, W - 24); d.st = ST.WALK; d.cr = 0; g.train.x = d.x;
+    return;
+  }
   if (trainSet.dummy !== 'block' || g.phase !== PHASE.FIGHT || !d.g || !trainFree(d)) return;
   d.cr = g.inputs[1].b ? 1 : 0;
   if (d.bs <= 0 && d.af < 0) { d.x = g.train.x ?? d.x; d.vx = 0; }
@@ -21369,7 +21485,7 @@ function syncTrain() {
   for (const b of $('trainUi').querySelectorAll('[data-tr]')) {
     const k = b.dataset.tr;
     b.querySelector('b').textContent = TRAIN[k].find(o => o[0] === trainSet[k])[1];
-    b.classList.toggle('hidden', (k === 'attack' && trainSet.dummy !== 'attack') || (k === 'level' && trainSet.dummy !== 'fight'));
+    b.classList.toggle('hidden', (k === 'attack' && trainSet.dummy !== 'attack') || (k === 'level' && trainSet.dummy !== 'fight') || (k === 'home' && trainSet.dummy === 'fight'));
   }
 }
 
@@ -21395,6 +21511,7 @@ function setupTraining(go) {
   go('trainGo', () => { goFullscreen(); menuMsg(''); startTraining(); });
   $('trainBtn').addEventListener('click', e => { e.currentTarget.blur(); openTrain(); });
   for (const b of $('trainUi').querySelectorAll('[data-tr]')) b.addEventListener('click', e => stepTrain(b.dataset.tr, e.target.closest('.l') ? -1 : 1));
+  $('trainZap').addEventListener('click', e => { e.currentTarget.blur(); if (game && game.train && !trainOpen) trainReset(game); });
   $('trainReset').addEventListener('click', () => { trainReset(game); closeTrain(); });
   $('trainHero').addEventListener('click', () => leaveGame('heroes'));
   $('trainBack').addEventListener('click', closeTrain);
@@ -21493,7 +21610,8 @@ function resetPv(pv, id) {
 const stagePv = { cv: $('heroStage') }, sagaPv = { cv: $('sagaCanvas') }, guidePv = { cv: $('guideCanvas') }, champPv = { cv: $('champCanvas') }, homeA = {}, homeB = {};
 
 /* ----------------------------- second colours -----------------------------
- * One number per hero, kept on this device: 1 unlocked + 2 worn + 4 the unlock has been shown + 8 the second execution is unlocked.
+ * One number per hero, kept on this device: 1 unlocked + 2 worn + 4 the unlock has been shown + 8 the second execution is unlocked
+ * + 16 the third colours are unlocked (their own tutorial is done) + 32 those are worn.
  * A story finished before this existed counts too, and starting a story over takes nothing away. */
 let colours = {};
 try {
@@ -21503,26 +21621,31 @@ try {
 const colourWon = id => !!(colours[id] & 1) || (sagaProgress()[id] | 0) >= SAGA_LEN;
 const EXEC_AT = 3; /* story chapters to win for the second execution */
 const execWon = id => !!(colours[id] & 8) || colourWon(id) || (sagaProgress()[id] | 0) >= EXEC_AT;
-const wearing = id => (colours[id] & 2 && colourWon(id) ? 1 : 0);
+const tutWon = id => !!(colours[id] & 16);
+const wearing = id => (colours[id] & 32 && tutWon(id) ? 2 : colours[id] & 2 && colourWon(id) ? 1 : 0);
 function setColour(id, bits) {
   colours[id] = bits;
   try { localStorage.setItem('bz_colour_v1', JSON.stringify(colours)); } catch (e) { /* private mode */ }
 }
+const COLOUR_ROW = [0, 2, 1]; /* as they stand on the hero screen: the tutorial is the quicker one to get */
+const colourOpen = (id, k) => !k || (k === 2 ? tutWon(id) : colourWon(id));
 function swapColour() {
   const id = selectedChar;
-  if (!colourWon(id)) return;
-  setColour(id, (colours[id] ^ 2) | 5);
+  const open = COLOUR_ROW.filter(k => colourOpen(id, k)), k = open[(open.indexOf(wearing(id)) + 1) % open.length];
+  if (open.length < 2) return;
+  setColour(id, (colours[id] & ~34) | (k === 2 ? 32 : k * 2) | (colourWon(id) ? 5 : 0));
   for (const pv of [...previews, stagePv, sagaPv, guidePv, homeA]) if (pv.p && pv.p.c === id) pv.p.look = wearing(id);
   syncColour();
 }
 function syncColour() {
-  const b = $('colourBtn'), open = colourWon(selectedChar), on = wearing(selectedChar);
-  b.disabled = !open;
-  b.setAttribute('aria-label', open ? `Colour ${on + 1} of 2` : 'Second colour: win the story to unlock');
+  const b = $('colourBtn'), id = selectedChar, on = wearing(id), T = tutWon(id), S = colourWon(id), need = T && S ? '' : T ? 'Win the story to unlock' : S ? 'Finish the tutorial to unlock' : 'Unlock: tutorial, story';
+  b.disabled = !T && !S;
+  b.querySelector('small').textContent = need;
+  b.setAttribute('aria-label', `Colour ${COLOUR_ROW.indexOf(on) + 1} of 3. ${need}`);
   b.querySelectorAll('.sw').forEach((s, i) => {
-    const [x, y] = WEAR[selectedChar][i].sw;
+    const k = COLOUR_ROW[i], [x, y] = WEAR[id][k].sw;
     s.style.background = `linear-gradient(90deg, ${x} 62%, ${y} 62%)`;
-    s.classList.toggle('on', i === on);
+    s.classList.toggle('on', k === on); s.classList.toggle('lock', !colourOpen(id, k));
   });
 }
 
@@ -21541,6 +21664,8 @@ function syncProgress() {
   }
 }
 
+/* how hard a hero is to play: easy, medium or hard. A hero without a rank shows no label */
+const RANK = { caocao: 'easy', huangzhong: 'medium', guanyu: 'hard' };
 /* the roster: one card per hero, grouped by faction */
 function buildRoster() {
   const list = $('roster');
@@ -21555,7 +21680,7 @@ function buildRoster() {
     for (const ch of heroes) {
       const card = document.createElement('div');
       card.className = 'card'; card.dataset.id = ch.id; card.dataset.nav = ''; card.tabIndex = -1;
-      card.setAttribute('role', 'button'); card.setAttribute('aria-label', `${ch.name} of ${ch.country}`);
+      card.setAttribute('role', 'button'); card.setAttribute('aria-label', `${ch.name} of ${ch.country}${RANK[ch.id] ? ', ' + RANK[ch.id] + ' to play' : ''}`);
       const cv = document.createElement('canvas');
       const flag = document.createElement('img');
       flag.className = 'flag'; flag.alt = ''; flag.src = flagURL(ch.flag);
@@ -21565,6 +21690,7 @@ function buildRoster() {
       const label = document.createElement('div');
       label.className = 'label'; label.textContent = ch.name;
       card.append(cv, flag, badge, label);
+      if (RANK[ch.id]) { const r = document.createElement('div'); r.className = 'rank ' + RANK[ch.id]; r.textContent = RANK[ch.id]; card.append(r); }
       if (ch.id === FIRST_HERO) { const st = document.createElement('div'); st.className = 'start-here hidden'; st.textContent = 'Start here'; card.append(st); }
       card.addEventListener('click', () => selectChar(ch.id));
       row.appendChild(card);
@@ -21636,17 +21762,17 @@ function buildMenu() {
   const go = (id, fn) => $(id).addEventListener('click', () => { Sound.init(); fn(); });
 
   /* main menu */
-  for (const id of ['mFriend', 'mCpu', 'mStory', 'mTutorial', 'mHeroTut', 'mTraining', 'mHeroes']) $(id).addEventListener('click', () => { homeLast = id; });
+  for (const id of ['mFriend', 'mCpu', 'mStory', 'mTutorial', 'mTraining', 'mHeroes']) $(id).addEventListener('click', () => { homeLast = id; });
   go('mFriend', () => { openHeroes('friend'); firstGameCard(); });
   go('mCpu', () => { openHeroes('cpu'); firstGameCard(); });
   go('mStory', () => { openHeroes('story'); firstGameCard(); });
   go('mTutorial', () => {
-    if (localStorage.getItem('sb_basics')) { menuMsg(''); setOptions('tutorial'); focusStart(); return; }
-    goFullscreen(); tutCourse = 'basics'; startTutorial();
+    menuMsg('');
+    dropTut(!tutDropped());
+    if (tutDropped() && document.body.classList.contains('nav')) focusStop($('tutBasics'));
   });
   go('tutAdv', () => { goFullscreen(); goAdvanced(); });
   go('tutBasics', () => { goFullscreen(); tutCourse = 'basics'; startTutorial(); });
-  go('tutBack', () => menuRow('mTutorial'));
   go('mHeroTut', () => openHeroes('tutorial'));
   go('mTraining', () => { openHeroes('training'); firstGameCard(); });
   go('mHeroes', () => openHeroes('browse'));
@@ -21748,6 +21874,7 @@ function buildMenu() {
   skinSetup();
   for (const id of ['movesBtn', 'browseMoves']) go(id, () => showCharGuide(selectedChar));
   go('browseStory', () => { menuMode = 'story'; showScreen('saga'); });
+  go('browseTrain', () => { goFullscreen(); menuMsg(''); startTraining(); });
   go('browseCpu', () => { menuMode = 'cpu'; showScreen('heroes'); });
 
   /* full-screen pages, exit, options */
@@ -21795,7 +21922,7 @@ const GUIDE = {
     play: 'Make them hit the straw, then cut them from behind.',
     sp: 'Vanish. Land two stronger hits, or one grab that calls two more shinobi',
     sig: 'Land the last chain hit 3 times',
-    tips: ['{F} without a full gauge leaves a straw double. If they hit it, you are behind them: press {A}.', 'It only works on attacks that start after it is up, so set it early.', 'The third hit is LOW. AWAY and {S} flips over them.'],
+    tips: ['{F} without a full gauge leaves a straw double. If they hit it, you are behind them: press {A}.', 'It only works on attacks that start after it is up, so set it early.', 'The third hit is LOW. AWAY and {S} flips over them.', 'In the air, {A} and {A} again flips you over them. Jump again at a wall to leap off it.'],
   },
   guanyu: {
     play: 'Hold {S}, keep the sword up, make them guess.',
@@ -21825,7 +21952,7 @@ const GUIDE = {
     play: 'Land three hits, then dash through them.',
     sp: 'Rushes through attacks, then three cuts',
     sig: 'Dash through 3 attacks',
-    tips: ['Every hit leaves a sun on them. With three, dash at them: you go through and the suns burst.', 'The suns go out after seven seconds without a hit.', 'TOWARD and {S} drags a blocker in close. AWAY and {S} lets a swing miss.'],
+    tips: ['Jump and press {A} {A} {A} to bounce on them: three hits, three suns.', 'Every hit leaves a sun on them. With three, dash at them: you go through and the suns burst.', 'The suns go out after seven seconds without a hit.', 'TOWARD and {S} drags a blocker in close. AWAY and {S} lets a swing miss.'],
   },
   lubu: {
     play: 'Keep them at the tip.',
@@ -21855,7 +21982,7 @@ Object.assign(GUIDE, {
     play: 'Fool them three times, then rage.',
     sp: 'Three spinning cuts, moving forward',
     sig: 'Hit back after a block, or cut them with the cape, 3 times',
-    tips: ['AWAY and {S} holds out the cape. If they hit it, you cut them. Shots it catches make that cut stronger.', 'Feint with {S} {D}. Fool them 3 times for bull rage: much faster attacks.'],
+    tips: ['AWAY and {S} holds out the cape. If they hit it, you cut them. Shots it catches make that cut stronger.', 'Feint with {S} {D}. Fool them 3 times for bull rage: much faster attacks.', 'In the air, {A} and {A} again springs you back out of reach.'],
   },
   calavera: {
     play: 'Call your ghost, back up, shoot.',
@@ -21927,6 +22054,7 @@ function selectChar(id) {
   }
   if (!stagePv.p || stagePv.p.c !== id) resetPv(stagePv, id);
   $('infoFlag').src = flagURL(ch.flag);
+  $('infoRank').textContent = RANK[ch.id] || ''; $('infoRank').className = 'rank ' + (RANK[ch.id] || '');
   $('infoName').textContent = ch.name;
   $('infoCountry').textContent = ch.country;
   $('infoFac').textContent = FACS[ch.fac].name;
@@ -21963,10 +22091,10 @@ function sizePreviews() {
 /* walks a menu hero through their idle and then their moves: every move of their chains, toward and away + A, toward and away + S, launcher, special. Returns how high they are off the ground. */
 function stepPreview(pv, k) {
   const p = pv.p, pc = CHAR[p.c], pch = CHAINS[p.c] ? CHAINS[p.c].flatMap(C => C.mv) : pc.combo;
-  const seq = [...new Set([...pch, 'fa', 'ba', 'n3', 'fs', 'bh', 'la']), ...(p.c === 'guanyu' ? ['n3', 'hs', 'ho'] : []), 's'];
+  const calm = pv !== guidePv, seq = calm ? ['n', 'n3', 'fs', 'bh', 's'] : [...new Set([...pch, 'fa', 'ba', 'n3', 'fs', 'bh', 'la']), ...(p.c === 'guanyu' ? ['n3', 'hs', 'ho'] : []), 's'];
   const cut = seq[pv.step + 1] === 'hs' ? CLAY.at : p.mv === 'hs' ? 44 : 0; /* S held: straight from the wind-up into the raised sword and the red swing */
   if (pv.rest > 0) {
-    /* one loop of the idle before every run through the moves */
+    /* the idle: one loop before every run through the moves, and on the hero screen between any two of them */
     pv.rest -= k * TICK_MS;
     p.af = -1; p.st = ST.IDLE; p.g = true; p.vy = 0;
     return 0;
@@ -21978,7 +22106,7 @@ function stepPreview(pv, k) {
   if (pv.t >= (cut || lenOf(A) + (p.mv === 's' ? 40 : 14))) {
     pv.t = 0;
     pv.step = (pv.step + 1) % seq.length;
-    if (!pv.step) pv.rest = IDLES[p.c].len;
+    if (!pv.step || calm) pv.rest = IDLES[p.c].len;
     p.mv = seq[pv.step];
     p.an++;
     A = moveOf(p);
@@ -22145,16 +22273,16 @@ function drawMenuScene(now, k) {
  * ends it. Online the host counts and every state packet carries the number, so both screens change over together and nobody waits
  * for an answer. {H} is the heavy button held down, {W} the special; the rest is as in the tutorial. */
 const OWN_MOVES = {
-  liubei: [['{A}×4', 'Four cuts. The third one is low'], ['{Away}+{S}', 'Flip over them and cut from behind'], ['{F}', 'Leave a straw double. If they hit it, you are behind them'], ['{F} gauge full', 'Vanish. Two stronger hits, or one big grab']],
+  liubei: [['{A}×4', 'Four cuts. The third one is low'], ['{Away}+{S}', 'Flip over them and cut from behind'], ['Jump, {A} {A}', 'Hit, flip over, cut again. Jump off walls too'], ['{F}', 'Leave a straw double. If they hit it, you are behind them'], ['{F} gauge full', 'Vanish. Two stronger hits, or one big grab']],
   guanyu: [['{H} then {A}', 'Raise the sword, then kick'], ['{H} then {D}', 'Raise the sword, then throw them far'], ['{H} let go', 'Raise the sword, then a red swing'], ['{F}', 'Spin through their hits, then cut down']],
   zhangfei: [['{Away}+{S}', 'Hook them in. From far off: throw an axe, then go and get it'], ['{Jump} then {D}', 'Catch them in the air'], ['{F}', 'A red war cry. It dazes anyone near']],
   drunkfei: [['{Away}+{S}', 'Throw a wine jar'], ['{Jump} then {D}', 'Catch them in the air'], ['{F}', 'Drink. Hits and drinks start the party'], ['{F} gauge full', 'Whirling fists, then a red roar']],
   caocao: [['{W}', 'Raise your shield. Each hit it stops is an order'], ['{W} then {A}', 'Shove. Every order adds a spear'], ['{Away}+{S}', 'Arrows drop where they stand'], ['{F} gauge full', 'A red stone drops where they stand']],
-  zhaoyun: [['3 hits, dash', 'Dash through them and the suns burst'], ['{Toward}+{S}', 'Drag a blocker in close'], ['{F}', 'Rush through attacks, then three cuts']],
+  zhaoyun: [['Jump, {A} {A} {A}', 'Bounce on them. Three hits, three suns'], ['3 hits, dash', 'Dash through them and the suns burst'], ['{Toward}+{S}', 'Drag a blocker in close'], ['{F}', 'Rush through attacks, then three cuts']],
   lubu: [['{Away}+{S}', 'Stop a jump or a charge'], ['{F}', 'Spin through their hits']],
   huangzhong: [['{A}×3', 'Two long pokes and a stone'], ['Jump, {S}', 'Sling from the air. Jump again up there'], ['{F}', 'Call Goliath. He grabs them from behind']],
   enforcer: [['{Toward}+{S}', 'Shove. Off a wall they bounce back to you'], ['{Away}+{S}', 'Shoot the puck. Hit it again when it comes back'], ['{F}', 'Charge through their hits, one big blow']],
-  matador: [['{Away}+{S}', 'Hold the cape. It catches blows and shots'], ['{S} then {D}', 'Fake. Fool them 3 times for bull rage'], ['{F}', 'Three spinning cuts']],
+  matador: [['{Away}+{S}', 'Hold the cape. It catches blows and shots'], ['Jump, {A} {A}', 'Hit, then spring back out of reach'], ['{S} then {D}', 'Fake. Fool them 3 times for bull rage'], ['{F}', 'Three spinning cuts']],
   calavera: [['{Away}+{S}', 'Throw a dart'], ['{F}', 'Call a ghost that strikes when you attack'], ['{F} again', 'The ghost runs at them and blows up']],
 };
 const BEAT_THEM = {

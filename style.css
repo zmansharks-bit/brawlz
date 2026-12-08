@@ -1462,9 +1462,16 @@ body.touch .home-col .logo,
 body.touch .home-col .logo-sub { margin-left: 22px; }
 body.touch:not(.nav) #mFriend:not(:active) { background: var(--cream); color: var(--ink); }
 #home:not([data-sub=""]) #homeMenu,
-#home:not([data-sub="tutorial"]) #tutorial,
 #home:not([data-sub="options"]) #options { display: none; }
-#tutorial b { margin-left: auto; font-weight: 800; color: var(--gold-hi); }
+/* the tutorials fold out under their row */
+#homeMenu { position: relative; }
+#mTutorial::after { content: ""; margin-left: 14px; border: 8px solid transparent; border-top: 10px solid var(--gold-hi); border-bottom: 0; }
+#home.drop #mTutorial::after { transform: scaleY(-1); }
+#tutDrop { display: none; flex-direction: column; gap: 2px; margin-left: 6px; padding-left: 16px; border-left: 4px solid var(--gold); }
+#home.drop #tutDrop { display: flex; }
+#tutDrop button { height: clamp(32px, 5.2vh, 42px); font-size: clamp(20px, 3.6vh, 29px); }
+@media (max-height: 660px) { #home.drop .logo { font-size: clamp(40px, 12vh, 80px); } }
+#tutDrop b { margin-left: 14px; font-weight: 800; color: var(--gold-hi); }
 #options button { height: 48px; font-size: 30px; }
 #options b {
   margin-left: auto;
@@ -1494,6 +1501,9 @@ body.keys #optControls { display: none; }
   #home[data-sub=""] .home-col { width: 440px; }
   #home[data-sub=""] #homeMenu { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; align-items: center; }
   #homeMenu button:not(.quiet) + .quiet { margin-top: 0; }
+  #homeMenu { grid-auto-flow: dense; }
+  #tutDrop { grid-column: 1 / -1; flex-direction: row; gap: 8px; margin: 0; padding: 0; border: 0; }
+  #tutDrop button { flex: 1; width: auto; white-space: nowrap; }
   #home .logo { font-size: clamp(40px, 14vh, 58px); }
   #home .logo-sub { display: none; }
   #home .rows { margin-top: 14px; }
@@ -2323,23 +2333,24 @@ body.touch #winUi button:not(:active) { background: rgba(246, 236, 208, 0.1); }
 }
 
 /* ---------- training room: the SETTINGS button mirrors EXIT, the panel looks like the options ---------- */
-#trainBtn {
+#trainBtn, #trainZap {
   position: absolute;
   z-index: 30;
   bottom: 0;
   left: 50%;
-  transform: translateX(-50%);
+  transform: translateX(calc(-100% - 3px));
   height: calc(28px + env(safe-area-inset-bottom));
   padding: 0 18px env(safe-area-inset-bottom);
   gap: 6px;
   font-size: 14px;
   clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 100%, 0 100%);
 }
-#trainBtn:active { transform: translateX(-50%); }
-#trainBtn.hidden { display: none; }
-#trainBtn kbd { font-size: 12px; border-bottom-width: 2px; }
-body.touch #trainBtn { height: calc(38px + env(safe-area-inset-bottom)); font-size: 16px; }
-body.touch #trainBtn kbd { display: none; }
+#trainBtn:active { transform: translateX(calc(-100% - 3px)); }
+#trainZap, #trainZap:active { transform: translateX(3px); }
+:is(#trainBtn, #trainZap).hidden { display: none; }
+:is(#trainBtn, #trainZap) kbd { font-size: 12px; border-bottom-width: 2px; }
+body.touch :is(#trainBtn, #trainZap) { height: calc(38px + env(safe-area-inset-bottom)); font-size: 16px; }
+body.touch :is(#trainBtn, #trainZap) kbd { display: none; }
 #trainUi {
   z-index: 44;
   display: flex;
@@ -2366,30 +2377,29 @@ body.touch #trainUi h2 { margin-left: 22px; }
 @media (max-height: 470px) {
   #home .rows { margin-top: 8px; }
   #trainUi .rows { width: 360px; gap: 1px; }
-  #trainUi .rows button { height: 40px; font-size: 22px; }
+  #trainUi .rows button { height: min(40px, calc((100vh - 62px) / 8)); font-size: 22px; }
   #trainUi .tri { font-size: 18px; }
 }
-/* very low phones: seven rows still have to fit */
+/* very low phones: every row still has to fit */
 @media (max-height: 365px) {
   body.touch #homeMenu button { height: calc((100vh - 90px) / 7); }
-  #trainUi .rows button { height: calc((100vh - 62px) / 7); }
 }
 /* the only stepper without a screen full of others: it keeps its label on a phone */
 .act-training #dumStep { width: 250px; padding-left: 14px; }
 .act-training #dumStep .bar-label { display: block; }
 
-/* ---------- second colours: two swatches, the locked one behind a padlock ---------- */
+/* ---------- second colours: three swatches, the locked ones behind a padlock ---------- */
 #colourBtn { align-self: flex-start; height: 44px; gap: 10px; padding: 0 26px 0 14px; }
 #colourBtn .sw { position: relative; flex: none; width: 34px; height: 20px; transform: skewX(-12deg); box-shadow: 0 0 0 2px var(--night); }
 #colourBtn .sw.on { box-shadow: 0 0 0 2px var(--night), 0 0 0 4px var(--gold-hi); }
-#colourBtn small { display: none; font: 600 18px/1 var(--head); letter-spacing: 0; text-transform: none; color: var(--cream); }
+#colourBtn small { font: 600 18px/1 var(--head); letter-spacing: 0; text-transform: none; color: var(--cream); }
 #colourBtn:disabled { opacity: 1; padding: 0; background: none; clip-path: none; pointer-events: none; }
-#colourBtn:disabled small { display: block; }
-#colourBtn:disabled .sw + .sw { box-shadow: 0 0 0 2px var(--night), inset 0 0 0 20px rgba(14, 10, 8, 0.55); }
-#colourBtn:disabled .sw + .sw::before,
-#colourBtn:disabled .sw + .sw::after { content: ""; position: absolute; left: 50%; transform: translateX(-50%) skewX(12deg); box-sizing: border-box; }
-#colourBtn:disabled .sw + .sw::before { top: 3px; width: 8px; height: 9px; border: 2px solid #fff; border-radius: 4px 4px 0 0; }
-#colourBtn:disabled .sw + .sw::after { top: 9px; width: 12px; height: 8px; background: #fff; }
+#colourBtn small:empty { display: none; }
+#colourBtn .sw.lock { box-shadow: 0 0 0 2px var(--night), inset 0 0 0 20px rgba(14, 10, 8, 0.55); }
+#colourBtn .sw.lock::before,
+#colourBtn .sw.lock::after { content: ""; position: absolute; left: 50%; transform: translateX(-50%) skewX(12deg); box-sizing: border-box; }
+#colourBtn .sw.lock::before { top: 3px; width: 8px; height: 9px; border: 2px solid #fff; border-radius: 4px 4px 0 0; }
+#colourBtn .sw.lock::after { top: 9px; width: 12px; height: 8px; background: #fff; }
 #resultColour { margin: -14px 0 24px; font: 700 22px/1.2 var(--head); color: var(--gold-hi); }
 #resultColour.hidden { display: none; }
 @media (max-height: 470px) {
@@ -2426,6 +2436,8 @@ body.touch #trainUi h2 { margin-left: 22px; }
 }
 /* no room beside the rows: the words go under them */
 @media (max-width: 1270px) and (min-height: 471px) {
+  #colourBtn:not(:disabled) small { display: none; }
+  #colourBtn small { font-size: 15px; }
   #skinRows { grid-template-columns: minmax(0, 316px); gap: 4px; }
   #skinRows .stepper { width: 100%; height: 38px; }
   #skinRows .bar-label { flex: none; }
@@ -2517,7 +2529,7 @@ body.nav #roster .card.cur .badge { background: var(--crimson); color: var(--cre
 body.nav .card.cur .badge i { background: rgba(246, 236, 208, 0.25); }
 body.nav .card.cur .badge i.on { background: var(--gold-hi); }
 
-body.god #pad, body.god #exitBtn, body.god #trainBtn, body.god #winUi { visibility: hidden; }
+body.god #pad, body.god #exitBtn, body.god #trainBtn, body.god #trainZap, body.god #winUi { visibility: hidden; }
 
 /* a story film: nothing but the picture and Skip */
 body.film #pad,
@@ -2549,7 +2561,7 @@ body.phone #home[data-sub="more"] #homeMenu { display: flex; }
 body.phone #home[data-sub=""] #homeMenu { display: flex; }
 body.phone #home[data-sub=""] #mMore,
 body.phone #home[data-sub="more"] #moreBack { display: inline-flex; }
-body.phone #home[data-sub=""] :is(#mHeroTut, #mTraining, #mHeroes, #mOptions),
+body.phone #home[data-sub=""] :is(#mTraining, #mHeroes, #mOptions),
 body.phone #home[data-sub=""]:not(.fresh) #mTutorial,
 body.phone #home[data-sub="more"] :is(#mFriend, #mCpu, #mStory, #mMore),
 body.phone #home[data-sub="more"].fresh #mTutorial { display: none; }
@@ -2561,6 +2573,12 @@ body.phone:not(.tall) #home:is([data-sub="more"], [data-sub="options"]) .home-co
 body.phone:not(.tall) #home[data-sub="more"] #homeMenu,
 body.phone:not(.tall) #home[data-sub="options"] #options { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
 body.phone #home #options button { font-size: 23px; }
+body.phone #home #tutDrop button { height: 46px; font-size: 25px; }
+body.phone.tall #home #tutDrop { flex-direction: column; gap: 6px; margin-left: 6px; padding-left: 14px; border-left: 4px solid var(--gold); }
+body.phone.tall #home #tutDrop button { flex: none; width: 100%; height: 50px; }
+/* a new player's first page is full when the phone lies sideways: there they open beside it */
+body.phone:not(.tall) #home[data-sub=""] #tutDrop { position: absolute; left: calc(100% + 12px); bottom: 0; width: 230px; flex-direction: column; gap: 5px; }
+body.phone:not(.tall) #home[data-sub=""] #tutDrop button { flex: none; width: 100%; }
 
 body.phone.tall #home { background: linear-gradient(180deg, rgba(14, 10, 8, 0.9) 0%, rgba(14, 10, 8, 0.25) 30%, rgba(14, 10, 8, 0.25) 46%, rgba(14, 10, 8, 0.92) 64%); }
 body.phone.tall #home .home-col { width: 100%; justify-content: flex-start; padding: 5vh 0 2vh; }
@@ -2701,3 +2719,19 @@ body.phone.tall #sagaLadder .no { flex-basis: 44px; font-size: 28px; }
 body.phone.tall #sagaLadder .nm { flex: 1; font-size: 24px; }
 body.phone.tall #sagaLadder .ti { display: none; }
 body.phone.tall #sagaLadder .state { font-size: 15px; }
+
+/* ---------- how hard a hero is to play ---------- */
+.rank { padding: 3px 7px; font: 800 13px/1 var(--head); letter-spacing: 0.05em; text-transform: uppercase; color: #fff; background: #2c7a43; }
+.rank.medium { background: #9a6510; }
+.rank.hard { background: #a3221c; }
+.rank:empty { display: none; }
+#roster .rank { position: absolute; top: 6px; right: 6px; pointer-events: none; }
+#roster [data-id="guanyu"] .rank { right: auto; left: 6px; }
+#roster .card:has(.start-here:not(.hidden)) .rank { top: 30px; }
+@media (max-height: 470px) {
+  #roster .rank { top: 3px; right: 3px; padding: 2px 4px; font-size: 10px; letter-spacing: 0; }
+  #roster [data-id="guanyu"] .rank { left: 3px; }
+  #roster .card:has(.start-here:not(.hidden)) .rank { top: 3px; }
+}
+body.phone #roster .card[data-id] .rank { top: 3px; right: 3px; left: auto; padding: 2px 4px; font-size: 10px; letter-spacing: 0; }
+body.phone #roster .card:has(.start-here:not(.hidden)) .rank { top: 3px; }

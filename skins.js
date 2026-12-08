@@ -500,7 +500,6 @@ const SKIN_OUTFIT = {
       over() { Z.plate(Z.w.m); Z.s('M-5 6L5 12M-5 13L5 19M-5 20L5 26M5 6L-5 12M5 13L-5 19M5 20L-5 26', Z.w.t, 1.4); Z.b(-5.6, 32, 5.6, 31.6, Z.w.x, 5); Z.pauldron('#2a2226', Z.w.t, 1.15); }, arm: skArm(['t'], '#2a2226'), leg: skLeg(['t'], '#2a2226') },
     { n: 'Suit of Lights', a: ['#f0b42c', '#fff6cc', '#e02a2a'], b: ['#1a1820', '#ffe08a', '#ff4aa8'],
       aura() { Z.glow(0, -68, 76, '255,200,90', 0.5); if (skFxOff.on) return; const c = Z.c, a = c.globalAlpha; for (let i = 0; i < 12; i++) { const q = (Z.now * 0.00034 + i * 0.381) % 1; c.globalAlpha = a * Math.min(1, q * 6, (1 - q) * 3); c.save(); c.translate(Math.sin(i * 2.4 + q * 5) * (18 + i % 3 * 9), -150 + q * 148); c.rotate(i + q * 7); c.beginPath(); c.ellipse(0, 0, 3.8, 2.2, 0, 0, TAU); c.fillStyle = i % 3 ? '#f2608e' : '#ffd0dc'; c.fill(); c.restore(); } c.globalAlpha = a; },
-      back() { Z.cloak(Z.w.look ? '#ff4aa8' : '#8a2ab0', 'rgba(255,255,255,0.3)', { len: 60, hem: '#ffd548', hemW: 5, dots: '#ffe9a0', star: 1, wide: 15, flare: 19 }); },
       hatB() { const c = Z.c; c.save(); c.translate(-2, -8); Z.rays(13, 10, 31, '#ffd548', -2.9, -0.5); for (let i = 0; i < 7; i++) { const a = -2.9 + i * 0.4; Z.gem(Math.cos(a) * 20, Math.sin(a) * 20, 2.2, i % 2 ? '#e0508e' : '#fff3b0'); } c.restore(); },
       hat() { Z.f('M-12-3Q-21-6-15-13Q-11-17-5-14Q0-17 5-14Q11-18 16-13Q19-8 11-5Q0-8-12-3Z', Z.m('sun', 1), 1.5); Z.f('M-11-5L-3-5L-4 5Q-9 4-10 1Z', '#1b171c', 0); for (const x of [-9, -3, 3, 9]) Z.gem(x, -10.6, 1.6, '#e0508e'); Z.o(-13, 3, 4.6, '#d01f48', 1.2); Z.o(-13, 3, 1.9, '#ffb0c8', 0); },
       over() { Z.star(-3, 8, 5, 0); Z.s('M-5 4Q-1 8-4 12T-4 20M-6 22L2 24', Z.w.t, 2); for (const [x, y, q] of [[-3, 6, '#e0508e'], [-2, 13, '#3f9ae8'], [-4, 19, '#e0508e']]) Z.gem(x, y, 1.8, q); Z.star(4, 20, 6, 2.4); Z.pauldron(Z.m('sun', 1), '#fff6cc', 1.2); } }],
@@ -621,6 +620,8 @@ function skinLoad() {
   } catch (e) { /* private mode, or not readable */ }
 }
 skinLoad();
+/* back into the plain outfit */
+function skinPlain(id) { skinOf(id)[1] = 0; skinSave(); }
 function skinSave() { try { localStorage.setItem(SKIN_KEY, JSON.stringify(skinRec)); } catch (e) { /* private mode */ } }
 const skinOf = id => skinRec[id] || (SKIN_WEAPON[id] ? (skinRec[id] = [0, 0, 0]) : [0, 0, 0]);
 const skinOpen = (id, kind, k) => skinOf(id)[0] >= SKIN_AT[kind][k];
@@ -632,7 +633,7 @@ const skinMine = id => skinWorn(id, 'o') * SKIN_MAX + skinWorn(id, 'w');
 function skinWear(p, v) { v = skinInt(v, SKIN_MAX * SKIN_MAX - 1); p.osk = v / SKIN_MAX | 0; p.wsk = v % SKIN_MAX; }
 const skinCode = p => (p.osk | 0) * SKIN_MAX + (p.wsk | 0);
 /* two of the same hero: the second one always gets the other set of colours, on every screen */
-function skinMirror(g) { const [a, b] = g.players; if (a && b && a.c === b.c && (a.look | 0) === (b.look | 0)) b.look = a.look ? 0 : 1; }
+function skinMirror(g) { const [a, b] = g.players; if (a && b && a.c === b.c && ((a.look | 0) === (b.look | 0) || ((a.osk || b.osk) && (a.look === 1) === (b.look === 1)))) b.look = a.look === 1 ? 0 : 1; }
 
 const skinMore = n => `${n} more round${n === 1 ? '' : 's'}`;
 /* a finished round, won or lost: counts it for the hero and leaves the line for the win screen in g.skin = [words, something new] */

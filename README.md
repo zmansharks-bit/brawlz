@@ -13,9 +13,8 @@ Play it: https://zmansharks-bit.github.io/brawlz/
 | **Play a Friend** | Pick a hero and create a room. Send your friend the 4-character room code or the invite link (`?room=CODE`). Best of 3: first to 2 rounds wins. |
 | **Versus CPU** | Fight the computer on Easy, Normal or Hard. Choose the opponent or leave it on Random. |
 | **Story** | Six chapters for each hero, with scenes before and after every fight. The fifth chapter is the hero's rival and the sixth is the final. Progress is saved in the browser. |
-| **Tutorial** | Basics: seven short steps, then one round against an Easy opponent with half their health. Advanced: everything else every hero can do, from throws to combos, parries and executions. It remembers where you stopped. |
-| **Hero Tutorials** | Only what the picked hero does differently: their trick, their special and their own way to fill the gauge. |
-| **Training** | A practice dummy that gets its health back after your combo. Make it stand, block, attack or fight back, fill the special gauge, and practise executions. |
+| **Tutorial** | Opens three choices. Basics: seven short steps, then one round against an Easy opponent with half their health. Advanced: everything else every hero can do, from throws to combos, parries and executions. It remembers where you stopped. Heroes: only what the picked hero does differently: their trick, their special and their own way to fill the gauge. |
+| **Training** | A practice dummy that gets its health back after your combo. Make it stand, block, attack or fight back, fill the special gauge, and practise executions. `Space` resets the room, and the dummy can walk back to the middle by itself. Also under Heroes. |
 | **Heroes** | The roster by faction, with each hero's playstyle, move list and tips. |
 
 There are 21 maps: the colosseum, the harbour, the forum, an Egyptian outpost and a northern fort at different hours, and one each for Japan, Scotland, Norway, Greece, Switzerland, England, Canada, Spain and Mexico. Pick one before a CPU match or when you create a room, or leave it on Random.

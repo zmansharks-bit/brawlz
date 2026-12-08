@@ -51,6 +51,7 @@
     <button id="exitBtn" class="hidden" type="button">Exit</button>
 
     <button id="trainBtn" class="hidden" type="button"><kbd>Enter</kbd>Settings</button>
+    <button id="trainZap" class="hidden" type="button"><kbd>Space</kbd>Reset</button>
 
     <!-- training room settings: the fight waits while they are open -->
     <div id="trainUi" class="screen hidden">
@@ -59,6 +60,7 @@
         <button type="button" data-tr="dummy" data-nav>Dummy <i class="tri l"></i><b></b><i class="tri"></i></button>
         <button type="button" data-tr="attack" data-nav>Attack <i class="tri l"></i><b></b><i class="tri"></i></button>
         <button type="button" data-tr="level" data-nav>Level <i class="tri l"></i><b></b><i class="tri"></i></button>
+        <button type="button" data-tr="home" data-nav>Back to middle <i class="tri l"></i><b></b><i class="tri"></i></button>
         <button type="button" data-tr="exec" data-nav>Executions <i class="tri l"></i><b></b><i class="tri"></i></button>
         <button type="button" data-tr="gauge" data-nav>Special gauge <i class="tri l"></i><b></b><i class="tri"></i></button>
         <button id="trainReset" type="button" data-nav>Reset positions</button>
@@ -91,8 +93,12 @@
           <button id="mFriend" type="button" data-nav>Play a Friend</button>
           <button id="mCpu" type="button" data-nav>Versus CPU</button>
           <button id="mStory" type="button" data-nav>Story</button>
-          <button id="mTutorial" type="button" data-nav>Tutorial</button>
-          <button id="mHeroTut" type="button" data-nav>Hero Tutorials</button>
+          <button id="mTutorial" type="button" aria-expanded="false" aria-controls="tutDrop" data-nav>Tutorial</button>
+          <div id="tutDrop">
+            <button id="tutBasics" type="button" data-nav>Basics</button>
+            <button id="tutAdv" type="button" data-nav>Advanced <b></b></button>
+            <button id="mHeroTut" type="button" data-nav>Hero Tutorials</button>
+          </div>
           <button id="mTraining" type="button" data-nav>Training</button>
           <button id="mHeroes" type="button" data-nav>Heroes</button>
           <button id="mHow" class="quiet" type="button" data-nav>Controls</button>
@@ -101,11 +107,6 @@
           <button id="mMore" class="only-phone" type="button" data-nav>More</button>
           <button id="moreBack" class="only-phone" type="button" data-nav>Back</button>
         </nav>
-        <div class="rows" id="tutorial">
-          <button id="tutAdv" type="button" data-nav>Advanced <b></b></button>
-          <button id="tutBasics" type="button" data-nav>Basics</button>
-          <button id="tutBack" type="button" data-nav>Back</button>
-        </div>
         <!-- the switch rows press the hidden checkboxes, which hold the real settings -->
         <div class="rows" id="options">
           <button type="button" role="switch" data-opt="soundOpt" data-nav>Sound effects <b></b></button>
@@ -139,9 +140,9 @@
         <div class="stage"><canvas id="heroStage"></canvas></div>
         <div class="info-main">
           <div id="infoName"></div>
-          <div class="info-land"><img id="infoFlag" class="flag" alt=""><span id="infoCountry"></span><span id="infoFac" class="only-phone"></span></div>
+          <div class="info-land"><img id="infoFlag" class="flag" alt=""><span id="infoCountry"></span><span id="infoRank" class="rank"></span><span id="infoFac" class="only-phone"></span></div>
           <div id="infoDesc"></div>
-          <button id="colourBtn" type="button" data-nav><span class="bar-label">Colour</span><i class="sw"></i><i class="sw"></i><small>Win the story to unlock</small></button>
+          <button id="colourBtn" type="button" data-nav><span class="bar-label">Colour</span><i class="sw"></i><i class="sw"></i><i class="sw"></i><small>Win the story to unlock</small></button>
           <div id="skinRows">
             <div class="stepper" role="group" aria-label="Outfit" tabindex="0" data-skin="o" data-nav>
               <span class="bar-label">Outfit</span>
@@ -224,7 +225,8 @@
         <div class="act act-browse">
           <button id="browseStory" type="button" data-nav>Story</button>
           <button id="browseCpu" type="button" data-nav>Versus CPU</button>
-          <button id="browseMoves" class="go primary" type="button" data-nav>Moves</button>
+          <button id="browseMoves" type="button" data-nav>Moves</button>
+          <button id="browseTrain" class="go primary" type="button" data-nav>Training</button>
         </div>
       </div>
     </section>
