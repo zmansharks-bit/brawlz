@@ -671,7 +671,7 @@ function skinSync() {
     row.nextElementSibling.classList.toggle('locked', !open);
   }
   syncProgress();
-  for (const pv of [...previews, sagaPv, guidePv, homeA]) if (pv.p && pv.p.c === id) skinWear(pv.p, skinMine(id));
+  for (const pv of [...previews, sagaPv, guidePv]) if (pv.p && pv.p.c === id) skinWear(pv.p, skinMine(id));
   if (stagePv.p && stagePv.p.c === id) { stagePv.p.osk = skinTry.o || skinWorn(id, 'o'); stagePv.p.wsk = skinTry.w || skinWorn(id, 'w'); stagePv.p.hidO = skinTry.o ? 1 : 0; stagePv.p.hidW = skinTry.w ? 1 : 0; }
 }
 function skinSetup() {

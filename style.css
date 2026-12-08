@@ -1148,8 +1148,6 @@ kbd.ar.d::before { transform: rotate(90deg); }
 }
 #loading.ready { background: none; align-items: flex-start; }
 #loading.ready .load-inner { margin-top: max(4.5vh, env(safe-area-inset-top)); }
-#loading.ready .logo { font-size: min(27vh, 21vw, 250px); }
-#loading.ready .logo-sub { display: inline-block; margin-top: 0.5em; padding: 0.3em 1em 0.34em; text-shadow: none; background: #17110e; clip-path: polygon(0.4em 0, 100% 0, calc(100% - 0.4em) 100%, 0 100%); }
 @media (orientation: portrait) {
   #loading.ready .load-inner { margin-top: 13vh; }
   #loading.ready .logo { font-size: 27vw; }
@@ -1208,25 +1206,7 @@ kbd.ar.d::before { transform: rotate(90deg); }
   background: #2e2622; /* shows on the black bar and on the arena */
 }
 
-/* ---------- main menu ---------- */
-#home {
-  display: flex;
-  background: linear-gradient(90deg, rgba(14, 10, 8, 0.95) 0%, rgba(14, 10, 8, 0.88) 30%, rgba(14, 10, 8, 0.42) 56%, rgba(14, 10, 8, 0) 80%);
-}
-.home-col {
-  width: 440px;
-  max-width: 100%;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-}
-#home .logo { font-size: clamp(46px, min(21vh, 12.5vw), 128px); }
-#home .rows { margin-top: clamp(6px, 3.4vh, 30px); }
-/* on a touch screen the rows are plates: the title lines up with their words, and the first one leads */
-body.touch .home-col .logo,
-body.touch .home-col .logo-sub { margin-left: 22px; }
-body.touch:not(.nav) #mPlay:not(:active) { background: var(--cream); color: var(--ink); }
+/* ---------- main menu (how it looks: the block at the end) ---------- */
 #home:not([data-sub=""]) #homeMenu,
 #home:not([data-sub="options"]) #options { display: none; }
 /* Play and Tutorial fold out under their row */
@@ -1234,13 +1214,10 @@ body.touch:not(.nav) #mPlay:not(:active) { background: var(--cream); color: var(
 #mPlay::after,
 #mTutorial::after { content: ""; margin-left: 14px; border: 8px solid transparent; border-top: 10px solid var(--gold-hi); border-bottom: 0; }
 #homeMenu [aria-expanded="true"]::after { transform: scaleY(-1); }
-.fold { display: none; flex-direction: column; gap: 2px; margin-left: 6px; padding-left: 16px; border-left: 4px solid var(--gold); }
+.fold { display: none; flex-direction: column; }
 #home[data-drop="play"] #playDrop,
 #home[data-drop="tut"] #tutDrop { display: flex; }
-#homeMenu .fold button { height: clamp(32px, 5.2vh, 42px); font-size: clamp(20px, 3.6vh, 29px); }
-@media (max-height: 660px) { #home:is([data-drop="play"], [data-drop="tut"]) .logo { font-size: clamp(40px, 12vh, 80px); } }
 #tutDrop b { margin-left: 14px; font-weight: 800; color: var(--gold-hi); }
-#options button { height: 48px; font-size: 30px; }
 #options b {
   margin-left: auto;
   font-weight: 800;
@@ -1263,27 +1240,7 @@ body.keys #optControls { display: none; }
   bottom: max(14px, env(safe-area-inset-bottom));
 }
 @media (max-height: 470px) {
-  .home-col { width: 260px; }
-  /* phones: two columns, so every row stays big enough to tap */
-  #home[data-sub=""] .home-col { width: 440px; }
-  #home[data-sub=""] #homeMenu { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; align-items: center; }
-  #homeMenu button:not(.quiet) + .quiet { margin-top: 0; }
-  #homeMenu { grid-auto-flow: dense; }
-  #homeMenu .fold { grid-column: 1 / -1; flex-direction: row; gap: 8px; margin: 0; padding: 0; border: 0; }
-  #homeMenu .fold button { flex: 1; width: auto; white-space: nowrap; }
-  #homeMenu #playDrop { flex-wrap: wrap; }
-  #homeMenu #playDrop button { flex: 1 0 45%; }
-  #home .logo { font-size: clamp(40px, 14vh, 58px); }
-  #home .logo-sub { display: none; }
-  #home .rows { margin-top: 14px; }
-  .rows button { height: 40px; font-size: 26px; }
-  .rows button.quiet { height: 30px; }
-  .rows button:not(.quiet) + .quiet { margin-top: 4px; }
-  #home:not([data-sub=""]) .logo { display: none; }
-  #home:not([data-sub=""]) .logo-sub { display: block; margin: 0 0 0 22px; font-size: 20px; line-height: 1; }
   #options { min-height: 0; overflow-y: auto; touch-action: pan-y; gap: 1px; }
-  #home #options.rows { margin-top: 12px; }
-  #options button { height: 40px; font-size: 24px; }
   #menuMsg { left: auto; right: var(--side); }
 }
 
@@ -1318,9 +1275,8 @@ img.flag {
   .bar .go { width: 170px; height: 100%; font-size: 20px; }
   .bar .bar-label { font-size: 14px; }
 }
-/* very low phones: MOVES stands beside the stats, there is no room under them */
+/* very low phones */
 @media (max-height: 350px) {
-  #home #options.rows { margin-top: 4px; }
   #options button { height: 38px; }
 }
 @media (max-width: 700px) {
@@ -1725,14 +1681,9 @@ body.touch :is(#trainBtn, #trainZap) kbd { display: none; }
 #trainUi .cur .tri { color: var(--cream); }
 body.touch #trainUi h2 { margin-left: 22px; }
 @media (max-height: 470px) {
-  #home .rows { margin-top: 8px; }
   #trainUi .rows { width: 360px; gap: 1px; }
   #trainUi .rows button { height: min(40px, calc((100vh - 62px) / 8)); font-size: 22px; }
   #trainUi .tri { font-size: 18px; }
-}
-/* very low phones: every row still has to fit */
-@media (max-height: 365px) {
-  body.touch #homeMenu button { height: calc((100vh - 90px) / 7); }
 }
 
 #resultColour { margin: -14px 0 24px; font: 700 22px/1.2 var(--head); color: var(--gold-hi); }
@@ -1783,12 +1734,6 @@ body.phone.tall #introSkip { z-index: 1; }
 body.phone { --side: max(20px, env(safe-area-inset-left), env(safe-area-inset-right)); }
 
 /* main menu */
-body.phone #home .home-col { width: 300px; }
-body.phone #home .logo { display: block; margin-left: 0; font-size: 78px; }
-body.phone #home .logo-sub { display: none; }
-body.phone #home .rows { margin-top: 16px; gap: 5px; }
-body.phone #home .rows button,
-body.phone #home .rows .quiet { height: 50px; margin: 0; font-size: 29px; color: var(--cream); }
 body.phone #home[data-sub="more"] #homeMenu { display: flex; }
 body.phone #home[data-sub=""] #homeMenu { display: flex; }
 body.phone #home[data-sub=""] #mMore,
@@ -1797,31 +1742,6 @@ body.phone #home[data-sub=""] :is(#mHeroes, #mOptions),
 body.phone #home[data-sub=""]:not(.fresh) #mTutorial,
 body.phone #home[data-sub="more"] :is(#mPlay, #mStory, #mMore),
 body.phone #home[data-sub="more"].fresh #mTutorial { display: none; }
-body.phone:not(.tall) #home.fresh[data-sub=""] .rows button { height: 44px; font-size: 27px; }
-/* the pages behind it: their name in place of the logo. Sideways they need two columns */
-body.phone #home:not([data-sub=""]) .logo { display: none; }
-body.phone #home:not([data-sub=""]) .logo-sub { display: block; margin: 0; font: italic 900 44px/0.9 var(--head); letter-spacing: 0.01em; color: var(--cream); text-shadow: var(--slab); }
-body.phone:not(.tall) #home:is([data-sub="more"], [data-sub="options"]) .home-col { width: min(600px, 100%); }
-body.phone:not(.tall) #home[data-sub="more"] #homeMenu,
-body.phone:not(.tall) #home[data-sub="options"] #options { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
-body.phone #home #options button { font-size: 23px; }
-body.phone #home #homeMenu .fold button { height: 46px; font-size: 25px; }
-body.phone.tall #home #homeMenu .fold { flex-direction: column; gap: 6px; margin-left: 6px; padding-left: 14px; border-left: 4px solid var(--gold); }
-body.phone.tall #home #homeMenu .fold button { flex: none; width: 100%; height: 50px; }
-/* a new player's first page is full when the phone lies sideways: there they open beside it */
-body.phone:not(.tall) #home[data-sub=""] #homeMenu .fold { position: absolute; left: calc(100% + 12px); bottom: 0; width: 230px; flex-direction: column; gap: 5px; }
-body.phone:not(.tall) #home[data-sub=""] #homeMenu .fold button { flex: none; width: 100%; }
-
-body.phone.tall #home { background: linear-gradient(180deg, rgba(14, 10, 8, 0.9) 0%, rgba(14, 10, 8, 0.25) 30%, rgba(14, 10, 8, 0.25) 46%, rgba(14, 10, 8, 0.92) 64%); }
-body.phone.tall #home .home-col { width: 100%; justify-content: flex-start; padding: 5vh 0 2vh; }
-body.phone.tall #home .logo { font-size: min(27vw, 120px); text-align: center; }
-body.phone.tall #home[data-sub=""] .logo-sub { display: block; margin: 12px 0 0; text-align: center; font-size: 17px; }
-body.phone.tall #home .rows { margin-top: auto; gap: 8px; }
-body.phone.tall #home .rows button { height: 58px; font-size: 32px; }
-body.phone.tall #home #options button { height: 52px; font-size: 26px; }
-body.phone.tall #home:not([data-sub=""]) { background: rgba(14, 10, 8, 0.86); }
-body.phone.tall #home:not([data-sub=""]) .logo-sub { margin-top: auto; font-size: 56px; }
-body.phone.tall #home:not([data-sub=""]) .rows { margin-top: 20px; }
 body.phone.tall #charGuideBody { display: block; }
 body.phone.tall .mv-side { margin-bottom: 14px; font-size: 18px; }
 body.phone.tall .mv-side .stage { flex: none; height: 200px; }
@@ -2129,3 +2049,90 @@ body.touch #heroes.up:has(input:focus) #roster { display: none; } /* room for th
 #heroes.up #heroMsg { flex: 0 0 100%; text-align: left; }
 #heroes.up #heroMsg:empty { display: none; }
 #heroes.up[data-panel="looks"] .info-side { margin-top: auto; }
+
+/* ---------- title screen and main menu: the two heroes behind them are drawn by drawTitle ---------- */
+/* the logo is cut in two by one stroke */
+.logo { position: relative; color: #120c0a; text-shadow: none; white-space: nowrap; }
+.logo::before,
+.logo::after { content: "Brawlz"; position: absolute; inset: 0; color: var(--cream); text-shadow: 0.035em 0.04em 0 var(--logo-red), 0.075em 0.085em 0 #120c0a; clip-path: polygon(-10% -30%, 115% -30%, 115% 40%, -10% 64%); }
+.logo::after { clip-path: polygon(-10% 66.5%, 115% 42.5%, 115% 150%, -10% 150%); transform: translate(-0.028em, 0.016em); }
+#loading.ready .logo { font-size: min(30vh, 23vw, 300px); }
+#loading.ready .logo-sub { display: inline-block; margin-top: 0.4em; padding: 0.3em 1.1em 0.34em; color: var(--gold-hi); background: var(--night); clip-path: polygon(0.4em 0, 100% 0, calc(100% - 0.4em) 100%, 0 100%); }
+@media (max-height: 470px) { #loading.ready .logo { font-size: 27vh; } #loading.ready .logo-sub { display: none; } }
+@media (orientation: portrait) {
+  #loading.ready .load-inner { margin-top: 11vh; }
+  #loading.ready .logo { font-size: 30vw; }
+}
+
+/* a dark slab with a slanted edge. The logo and the rows reach over it */
+#home { --row: clamp(44px, 8vh, 70px); display: flex; background: none; }
+#home::before,
+#home::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: rgba(20, 13, 10, 0.94); clip-path: polygon(0 0, 37vw 0, calc(37vw - 24vh) 100%, 0 100%); }
+#home::after { background: var(--logo-red); clip-path: polygon(37vw 0, calc(37vw + 8px) 0, calc(37vw + 8px - 24vh) 100%, calc(37vw - 24vh) 100%); }
+.home-col { position: relative; z-index: 1; width: clamp(300px, 29vw, 430px); max-width: 100%; min-height: 0; display: flex; flex-direction: column; justify-content: flex-start; }
+#home .logo { flex: none; align-self: flex-start; margin-top: 0.1em; font-size: clamp(60px, min(21vh, 14vw), 200px); line-height: 0.8; }
+#home .logo-sub { flex: none; margin: 0.75em 0 0 0.2em; color: var(--gold-hi); }
+#home .rows { flex: 1; min-height: 0; gap: 5px; margin-top: clamp(8px, 2.6vh, 26px); }
+
+/* every row is a plate, in the menu and in the settings of the training room */
+#home .rows button,
+#trainUi .rows button { padding: 0 34px 0 20px; background: #261a14; box-shadow: inset 5px 0 0 rgba(217, 174, 60, 0.45); clip-path: polygon(0 0, 100% 0, calc(100% - 18px) 100%, 0 100%); }
+#home .rows button { height: var(--row); margin: 0; font: italic 900 calc(var(--row) * 0.66)/1 var(--head); letter-spacing: 0.015em; transition: width 0.12s cubic-bezier(0.2, 0.9, 0.3, 1), padding 0.12s cubic-bezier(0.2, 0.9, 0.3, 1); }
+#home #options button { height: calc(var(--row) * 0.78); font-size: calc(var(--row) * 0.44); }
+#home .fold { gap: 4px; margin: 0 0 4px; padding-left: 26px; }
+#home .fold button { height: calc(var(--row) * 0.68); font-size: calc(var(--row) * 0.44); }
+#home #homeMenu .quiet { height: calc(var(--row) * 0.64); font-size: calc(var(--row) * 0.36); color: var(--sand); }
+#home #homeMenu [aria-expanded="true"] { background: var(--cream); color: var(--ink); box-shadow: inset 5px 0 0 var(--gold); }
+#homeMenu [aria-expanded="true"]::after { border-top-color: var(--logo-red); }
+/* the one that is chosen: red, longer than the rest, with a gold edge */
+#home .rows button:active,
+body.nav #home #homeMenu .cur,
+body.nav #home .rows .cur,
+body.nav #trainUi .rows .cur { color: var(--cream); background: #a81f1b; box-shadow: inset 9px 0 0 var(--gold-hi); }
+body.nav #home .rows .cur { width: calc(100% + 34px); padding-left: 32px; }
+body.nav #homeMenu .cur[aria-expanded="true"]::after { border-top-color: var(--gold-hi); }
+body.touch:not(.nav) #home:not([data-drop="tut"]) #mPlay:not(:active) { background: var(--cream); color: var(--ink); }
+body.touch:not(.nav) #home:not([data-drop="tut"]) #mPlay::after { border-top-color: var(--logo-red); }
+/* Controls and Options stay at the foot of the slab, side by side */
+body:not(.phone) #homeMenu > .quiet { position: absolute; bottom: 0; left: 0; width: calc(50% - 3px); }
+body:not(.phone) #homeMenu > #mOptions { left: calc(50% + 3px); }
+body.touch:not(.phone) #homeMenu > #mOptions { left: 0; }
+body.nav:not(.phone) #home #homeMenu .quiet.cur { width: calc(50% - 3px); padding-left: 26px; }
+@media (max-height: 560px) { body:not(.phone) #home { --row: clamp(30px, 8vh, 44px); } #home .logo-sub { display: none; } }
+@media (prefers-reduced-motion: reduce) { #home .rows button { transition: none; } }
+
+/* phones. Sideways: the menu in one column, what folds out stands beside it. Upright: logo, the two heroes, menu */
+body.phone #home { --row: 50px; }
+body.phone #home .home-col { width: 270px; }
+body.phone #home .logo { font-size: 92px; }
+body.phone #home .logo-sub { display: none; }
+body.phone #home .rows { flex: none; margin-top: auto; }
+body.phone #home #homeMenu .quiet { height: var(--row); font-size: calc(var(--row) * 0.6); color: var(--cream); }
+body.phone #home .rows button { font-size: calc(var(--row) * 0.6); }
+body.phone #home .fold button,
+body.phone #home #options button { height: max(44px, calc(var(--row) * 0.9)); font-size: 25px; }
+body.phone:not(.tall) #home { --row: min(50px, calc((100vh - 132px) / 4)); }
+body.phone:not(.tall) #home[data-sub=""] .fold { position: absolute; left: calc(100% + 8px); bottom: 0; width: 236px; margin: 0; padding: 0; }
+/* the pages behind it: their name in place of the logo. Sideways they need two columns */
+body.phone #home:not([data-sub=""]) .logo { display: none; }
+body.phone #home:not([data-sub=""]) .logo-sub { display: block; margin: 0; font: italic 900 48px/0.9 var(--head); letter-spacing: 0.01em; color: var(--cream); text-shadow: var(--slab); }
+body.phone:not(.tall) #home:not([data-sub=""]) .home-col { width: min(600px, 100%); }
+body.phone:not(.tall) #home:not([data-sub=""]) .rows { margin-top: 16px; }
+body.phone:not(.tall) #home[data-sub="more"] #homeMenu,
+body.phone:not(.tall) #home[data-sub="options"] #options { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 8px; }
+body.phone:not(.tall) #home[data-sub="more"] .fold { grid-column: 1 / -1; flex-direction: row; padding: 0; }
+body.phone.tall #home { --row: 58px; }
+body.phone.tall #home::before { background: linear-gradient(180deg, rgba(20, 10, 8, 0.75) 0%, rgba(20, 10, 8, 0) 30%, rgba(20, 10, 8, 0) 55%, rgba(20, 10, 8, 0.94) 72%); clip-path: none; }
+body.phone.tall #home::after { content: none; }
+body.phone.tall #home .home-col { width: 100%; padding: 4vh 0 1vh; }
+body.phone.tall #home .logo { font-size: min(30vw, 130px); align-self: center; }
+body.phone.tall #home[data-sub=""] .logo-sub { display: block; margin: 14px 0 0; text-align: center; font-size: 17px; }
+body.phone.tall #home:not([data-sub=""])::before { background: rgba(20, 13, 10, 0.88); }
+body.phone.tall #home:not([data-sub=""]) .logo-sub { margin-top: auto; font-size: 60px; }
+body.phone.tall #home:not([data-sub=""]) .rows { margin-top: 20px; }
+
+/* the Controls page and the settings of the training room, in the same cut */
+#controlsGuide h2,
+#trainUi h2 { font-weight: 900; text-shadow: var(--slab); }
+.ctl-cols h3 { background: #a81f1b; box-shadow: inset 6px 0 0 var(--gold-hi); padding-left: 18px; clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 100%, 0 100%); }
+#trainUi .rows { gap: 4px; }
