@@ -21031,6 +21031,7 @@ function drawHeroPreview(pv, now, k, stage) {
   c.fillStyle = 'rgba(31,26,23,0.16)';
   c.beginPath(); c.ellipse(0, 2, 28, 4.5, 0, 0, TAU); c.fill();
   p.rx = 0; p.ry = oy;
+  if (stage && p.hidO) { skinShade(c, q => drawFighter(q, p, now, 0, oy, 1)); return; } /* not unlocked yet: only the outline */
   if (stage) { updateTrails(p, now); drawTrail(c, p); }
   drawFighter(c, p, now, 0, oy, 1);
 }

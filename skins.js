@@ -6,6 +6,7 @@
  *                              arm(Z, elbow, hand), leg(Z, knee, foot), aura(Z), noEye, noBeard }
  * In a mirror match the two fighters never wear the same one of a and b, so a and b have to look far apart.
  * Nothing here may glow red: red means an attack that cannot be blocked. */
+let skinFlat = false; /* an outline is being drawn: no glows, see skinShade */
 const SKIN_AT = { o: [0, 5, 25, 50, 100], w: [0, 10, 20, 50, 100] };
 const SKIN_MAX = 5; /* looks of each kind, the plain one included */
 
@@ -38,7 +39,7 @@ const Z = {
   b(x0, y0, x1, y1, col, w, q = 2.2) { this.l(x0, y0, x1, y1, this.ink, w + q); this.l(x0, y0, x1, y1, col, w); },
   o(x, y, r, fill, lw = 1) { const c = this.c; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fillStyle = fill; c.fill(); if (lw) { c.strokeStyle = this.ink; c.lineWidth = lw; c.stroke(); } },
   gem(x, y, r, col) { this.o(x, y, r, col, 0.9); this.o(x - r * 0.3, y - r * 0.35, r * 0.34, '#fff', 0); },
-  glow(x, y, r, rgb, a = 1) {
+  glow(x, y, r, rgb, a = 1) { if (skinFlat) return;
     if (skFxOff.on) return;
     let g = skGlows[rgb];
     if (!g) {
@@ -570,16 +571,37 @@ function skinHands(p) { const was = skinHand; skinHand = p; return was; }
 const skinArms = (p, type) => { const L = p && p.wsk && SKIN_WEAPON[p.c]; return L && CHAR[p.c].weapon === type ? L[p.wsk] : null; };
 /* a scene also draws the loser's weapon: one that is not skinHand's own kind is looked up with the other fighter */
 const skinArm = type => (!skinHand || CHAR[skinHand.c].weapon === type ? skinArms(skinHand, type) : game && game.players[skinHand.idx] === skinHand ? skinArms(game.players[1 - skinHand.idx], type) : null);
+/* A look that is not unlocked yet is a mystery: the hero screen shows its name and its outline, nothing else. hidO: the whole hero, hidW: only the weapon.
+ * Drawn on a sheet of its own, filled with one colour and laid on top, because canvas filters do not work in Safari */
+const SKIN_DARK = '#0b0908', SKIN_RIM = 'rgba(233,192,76,0.9)';
+let skinSheets = null;
+function skinShade(c, draw) {
+  const w = c.canvas.width, h = c.canvas.height, T = c.getTransform(), [a, b] = skinSheets || (skinSheets = [0, 1].map(() => document.createElement('canvas').getContext('2d')));
+  for (const q of [a, b]) { if (q.canvas.width !== w || q.canvas.height !== h) { q.canvas.width = w; q.canvas.height = h; } q.setTransform(1, 0, 0, 1, 0, 0); q.globalCompositeOperation = 'source-over'; q.globalAlpha = 1; q.clearRect(0, 0, w, h); }
+  a.save(); a.setTransform(T); skinFlat = true; try { draw(a); } finally { skinFlat = false; } a.restore();
+  a.setTransform(1, 0, 0, 1, 0, 0); a.globalAlpha = 1; b.drawImage(a.canvas, 0, 0);
+  for (const [q, col] of [[a, SKIN_DARK], [b, SKIN_RIM]]) { q.globalCompositeOperation = 'source-in'; q.fillStyle = col; q.fillRect(0, 0, w, h); q.globalCompositeOperation = 'source-over'; }
+  const d = Math.max(1, w / 260);
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
+  for (let i = 0; i < 8; i++) c.drawImage(b.canvas, Math.cos(i * Math.PI / 4) * d, Math.sin(i * Math.PI / 4) * d);
+  c.drawImage(a.canvas, 0, 0); c.restore();
+}
 function skinWeapon(c, type, now, ink, tail) {
   const S = skinArm(type);
   if (!S) return false;
+  if (skinHand && skinHand.hidW && !skinHand.hidO) {
+    const p = skinHand;
+    p.hidW = 0; /* it draws itself the plain way, on the sheet */
+    try { skinShade(c, q => skinWeapon(q, type, now, ink, tail)); } finally { p.hidW = 1; }
+    return true;
+  }
   Z.c = c; Z.ink = ink; Z.now = now; Z.foot = tail || 56;
   c.save(); c.lineCap = 'round'; c.lineJoin = 'round'; S.d(Z); c.restore();
   return true;
 }
 /* David's sling and stones: 'cord', 'hide', 'stone' */
-const skinSling = (what, plain) => { const S = skinArm('sling'); return S ? S[what] : plain; };
-function skinStoneGlow(c, x, y, r) { const S = skinArm('sling'); if (S && S.light) { Z.c = c; Z.glow(x, y, r * 2.8, S.light, 0.9); } }
+const skinSling = (what, plain) => { const S = skinArm('sling'); return S ? (skinHand && skinHand.hidW ? SKIN_DARK : S[what]) : plain; };
+function skinStoneGlow(c, x, y, r) { const S = skinArm('sling'); if (S && S.light && !(skinHand && skinHand.hidW)) { Z.c = c; Z.glow(x, y, r * 2.8, S.light, 0.9); } }
 
 /* ----------------------------- rounds played, what is open, what is worn -----------------------------
  * Kept on this device as { hero: [rounds, outfit, weapon] }. Anything odd in there counts as nothing */
@@ -628,7 +650,7 @@ function skinNext(id) {
   return o === w ? [o - n, 'outfit and weapon'] : !w || o < w ? [o - n, 'outfit'] : [w - n, 'weapon'];
 }
 
-/* the two rows on the hero screen. A locked look can be tried on there, but it is not kept */
+/* the two rows on the hero screen. A locked one shows its name and its outline, and is not kept */
 const skinTry = { o: 0, w: 0 };
 function skinStep(kind, d) {
   const id = selectedChar, k = ((skinTry[kind] || skinWorn(id, kind)) + d + SKIN_MAX) % SKIN_MAX;
@@ -645,7 +667,7 @@ function skinSync() {
     row.nextElementSibling.classList.toggle('locked', !open);
   }
   for (const pv of [...previews, sagaPv, guidePv, homeA]) if (pv.p && pv.p.c === id) skinWear(pv.p, skinMine(id));
-  if (stagePv.p && stagePv.p.c === id) { stagePv.p.osk = skinTry.o || skinWorn(id, 'o'); stagePv.p.wsk = skinTry.w || skinWorn(id, 'w'); }
+  if (stagePv.p && stagePv.p.c === id) { stagePv.p.osk = skinTry.o || skinWorn(id, 'o'); stagePv.p.wsk = skinTry.w || skinWorn(id, 'w'); stagePv.p.hidO = skinTry.o ? 1 : 0; stagePv.p.hidW = skinTry.w ? 1 : 0; }
 }
 function skinSetup() {
   for (const row of document.querySelectorAll('[data-skin]')) for (const [q, d] of [['.l', -1], ['.val', 1], ['.r', 1]]) row.querySelector(q).addEventListener('click', () => skinStep(row.dataset.skin, d));
