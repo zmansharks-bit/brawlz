@@ -1624,26 +1624,6 @@ img.flag {
 }
 /* the sword on his shoulder fills that corner */
 #roster .card[data-id="guanyu"] img.flag { left: auto; right: 5px; }
-/* story progress: a tick per chapter along the top of the name strip. Every card gets the row in story mode, so the strips line up */
-#roster .card .badge {
-  flex: none;
-  display: flex;
-  justify-content: center;
-  gap: 3px;
-  padding-top: 5px;
-  background: var(--ink);
-}
-#roster .card.selected .badge { background: var(--gold); }
-.badge i {
-  width: 8px;
-  height: 6px;
-  transform: skewX(-12deg);
-  background: rgba(246, 236, 208, 0.25);
-}
-.badge i.on { background: var(--gold); }
-.card.selected .badge i { background: rgba(31, 26, 23, 0.25); }
-.card.selected .badge i.on { background: var(--ink); }
-.badge.none i { visibility: hidden; }
 /* the hero suggested to a new player */
 #roster .card .start-here {
   position: absolute;
@@ -1756,7 +1736,6 @@ img.flag {
 }
 #heroes:is([data-mode="friend"], [data-mode="party"]) .act-friend,
 #heroes[data-mode="cpu"] .act-cpu,
-#heroes[data-mode="story"] .act-story,
 #heroes[data-mode="tutorial"] .act-tutorial,
 #heroes[data-mode="training"] .act-training,
 #heroes[data-mode="browse"] .act-browse { display: flex; }
@@ -1798,17 +1777,14 @@ img.flag {
 .stepper .tri { flex: none; width: 40px; padding: 0; color: var(--cream); }
 .cpu-level button:active,
 .stepper button:active { background: var(--crimson); color: var(--cream); }
-#storyProg { font: italic 800 28px/1 var(--head); text-transform: uppercase; color: var(--gold); white-space: nowrap; }
 
 @media (max-height: 470px) {
   button.back { height: 38px; font-size: 18px; }
   #heroMsg { font-size: 14px; }
   .fac-name { margin-bottom: 2px; font-size: 11px; }
   .fac-cards { gap: 4px; }
-  #roster .card .badge { gap: 2px; padding-top: 3px; }
   /* small cards: a strip over the feet, so the face and the flag stay visible */
   #roster .card .start-here { top: auto; bottom: 22px; left: 0; padding: 2px 0; text-align: center; }
-  .badge i { width: 6px; height: 4px; }
   #heroes > #charInfo { gap: 14px; }
   #charInfo .stage { flex-basis: 24%; }
   #charInfo .info-main { gap: 4px; }
@@ -1830,7 +1806,6 @@ img.flag {
   .stepper { height: 40px; }
   .cpu-level button { width: 60px; padding: 0; font-size: 16px; }
   .stepper { width: 190px; padding-left: 0; }
-  #storyProg { font-size: 18px; }
 }
 /* very low phones: MOVES stands beside the stats, there is no room under them */
 @media (max-height: 350px) {
@@ -1967,64 +1942,12 @@ body.touch .ctl-top { display: none; }
   .ctl-top kbd { border-bottom-width: 4px; }
 }
 
-/* ---------- story hub ---------- */
-#saga { padding-bottom: 0; }
-#saga > .saga-body {
-  flex: 1 1 0;
-  min-height: 0;
-  display: flex;
-  gap: 24px;
-}
-.saga-hero { flex: 0 0 26%; background: #f0dfb4; }
-#sagaLadder {
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  grid-template-rows: repeat(6, minmax(0, 1fr));
-  gap: 4px;
-}
-#sagaLadder li {
-  display: flex;
-  align-items: center;
-  min-height: 0;
-  padding: 0 38px 0 22px; /* 24px clear of the slant */
-  overflow: hidden;
-  white-space: nowrap;
-  background: var(--night);
-  color: var(--cream);
-  clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%);
-}
-#sagaLadder li[data-nav] { cursor: pointer; }
-#sagaLadder li.next { box-shadow: inset 3px 0 0 var(--gold); }
-#sagaLadder li[data-nav]:active { background: var(--crimson); }
-#sagaLadder .no { flex: 0 0 70px; font: italic 900 44px/1 var(--head); color: var(--gold); }
-#sagaLadder img.flag { width: 36px; height: 24px; box-shadow: 0 0 0 1px rgba(246, 236, 208, 0.5); }
-#sagaLadder .nm { flex: 0 0 240px; margin-left: 14px; font: 800 34px/1 var(--head); letter-spacing: 0.04em; text-transform: uppercase; }
-#sagaLadder .ti { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font: 600 20px/1.2 var(--head); color: var(--dim); }
-#sagaLadder .state { flex: none; margin-left: 14px; font: 700 20px/1 var(--head); letter-spacing: 0.08em; text-transform: uppercase; color: var(--gold); }
-/* a locked chapter keeps its plate; only what is on it goes dim */
-#sagaLadder .locked .nm,
-#sagaLadder .locked .ti { color: rgba(246, 236, 208, 0.55); }
-#sagaLadder .locked .no,
-#sagaLadder .locked .state { color: rgba(217, 174, 60, 0.7); }
-#sagaLadder .locked img.flag { opacity: 0.6; }
 /* a plate with no fill, for something you rarely want */
 button.bare { padding-left: 0; background: none; color: var(--dim); }
 button.bare.sure,
 body.nav button.bare.cur { padding-left: 22px; }
 button.sure { background: var(--crimson); color: var(--cream); }
 @media (max-height: 470px) {
-  #saga > .saga-body { gap: 14px; }
-  #sagaLadder li { padding-left: 12px; }
-  #sagaLadder .no { flex-basis: 40px; font-size: 24px; }
-  #sagaLadder img.flag { width: 24px; height: 16px; }
-  #sagaLadder .nm { flex-basis: 130px; margin-left: 10px; font-size: 20px; }
-  #sagaLadder .ti { font-size: 14px; }
-  #sagaLadder .state { font-size: 13px; }
 }
 
 /* narrow screens: long rows may wrap, and the story rows tighten */
@@ -2034,8 +1957,6 @@ button.sure { background: var(--crimson); color: var(--cream); }
   .ctl-top { --cap: 48px; }
   .mv-list .keys { flex-basis: 130px; }
   .mv-list b { font-size: 24px; }
-  #sagaLadder .no { flex-basis: 54px; font-size: 34px; }
-  #sagaLadder .nm { flex-basis: 170px; font-size: 25px; }
 }
 
 /* ---------- lobby ---------- */
@@ -2521,9 +2442,6 @@ body.nav #roster .card.cur { border-color: var(--gold-hi); background: var(--pap
 body.nav #roster .card.selected.cur { background: #fffaf0; }
 body.nav #roster .card.cur::after { border-color: var(--gold-hi); }
 body.nav #roster .card.cur .label,
-body.nav #roster .card.cur .badge { background: var(--crimson); color: var(--cream); }
-body.nav .card.cur .badge i { background: rgba(246, 236, 208, 0.25); }
-body.nav .card.cur .badge i.on { background: var(--gold-hi); }
 
 body.god #pad, body.god #exitBtn, body.god #trainBtn, body.god #trainZap, body.god #winUi { visibility: hidden; }
 
@@ -2609,22 +2527,19 @@ body.phone #heroes > #roster { grid-area: 2 / 2; height: auto; min-height: 0; di
 body.phone :is(.fac-group, .fac-cards) { display: contents; }
 body.phone .fac-name,
 body.phone #roster .card img.flag,
-body.phone #roster .card .badge { display: none; }
 body.phone #roster .card .label { font-size: clamp(12px, 1.9vw, 16px); }
 body.phone #roster .card .start-here { top: auto; bottom: 22px; padding: 2px 0; font-size: 11px; }
 
 body.phone #heroAction { gap: 8px; }
 body.phone #heroes:is([data-mode="friend"], [data-mode="party"]):not([data-panel="match"]) .act-friend,
 body.phone #heroes[data-mode="cpu"]:not([data-panel="match"]) .act-cpu,
-body.phone #heroes[data-mode="story"]:not([data-panel="match"]) .act-story,
 body.phone #heroes[data-mode="tutorial"]:not([data-panel="match"]) .act-tutorial,
 body.phone #heroes[data-mode="training"]:not([data-panel="match"]) .act-training,
 body.phone #heroes[data-mode="browse"]:not([data-panel="match"]) .act-browse { display: contents; }
-body.phone #heroes:not([data-panel="match"]) .act > :not(.primary):not(#storyProg),
+body.phone #heroes:not([data-panel="match"]) .act > :not(.primary),
 body.phone #heroes[data-panel="info"] :is(#roster, #heroAction),
 body.phone #heroes[data-panel="match"] :is(#roster, #charInfo, #pInfo, #pMatch) { display: none; }
 body.phone #heroAction .primary { flex: none; width: 230px; height: 100%; margin-left: auto; padding: 0 22px 0 16px; font-style: italic; font-size: 26px; }
-body.phone #storyProg { margin-left: 8px; font-size: 18px; }
 
 /* DETAILS: everything about the chosen hero */
 body.phone #heroes[data-panel="info"] > #charInfo { grid-area: 2 / 1 / 4 / -1; flex-direction: row; gap: 18px; padding-bottom: 12px; overflow-y: auto; touch-action: pan-y; }
@@ -2672,7 +2587,6 @@ body.phone.tall #roster .card .label { font-size: min(3.05vw, 13px); letter-spac
 body.phone.tall #heroAction { flex-wrap: wrap; align-content: center; height: auto; padding-top: 10px; padding-bottom: max(14px, env(safe-area-inset-bottom)); }
 body.phone.tall #heroAction > button { flex: 1; }
 body.phone.tall #heroAction .primary { order: 1; flex: 1 0 100%; width: 100%; height: 60px; font-size: 32px; }
-body.phone.tall #storyProg { flex: 1.4; text-align: right; }
 body.phone.tall #heroes[data-panel="info"] > #charInfo { grid-area: 2 / 1 / 5 / 1; flex-direction: column; gap: 14px; }
 body.phone.tall #heroes[data-panel="info"] .stage { flex: 1 0 120px; }
 body.phone.tall #heroes[data-panel="info"] .info-main { flex: none; }
@@ -2703,14 +2617,7 @@ body.phone.tall .mv-list .lv { font-size: 16px; letter-spacing: 0.02em; }
 body.phone.tall #charGuideTitle { font-size: 40px; }
 body.phone.tall #installGuide li { font-size: 22px; padding: 0 30px 0 16px; }
 body.phone.tall #installGuide li::before { font-size: 64px; }
-body.phone.tall .saga-hero { display: none; }
-body.phone.tall #sagaTitle { flex: 1 1 0; min-width: 0; font-size: 28px; white-space: normal; }
 body.phone.tall #sagaFight { flex: 1; width: auto; max-width: 70%; }
-body.phone.tall #sagaLadder li { padding: 0 16px 0 12px; }
-body.phone.tall #sagaLadder .no { flex-basis: 44px; font-size: 28px; }
-body.phone.tall #sagaLadder .nm { flex: 1; font-size: 24px; }
-body.phone.tall #sagaLadder .ti { display: none; }
-body.phone.tall #sagaLadder .state { font-size: 15px; }
 
 /* ---------- how hard a hero is to play ---------- */
 .rank { padding: 3px 7px; font: 800 13px/1 var(--head); letter-spacing: 0.05em; text-transform: uppercase; color: #fff; background: #2c7a43; }
@@ -2793,3 +2700,47 @@ body.phone .ctl-cols li span,
 body.phone .ctl-side span { font-size: 18px; }
 body.phone .ctl-side { margin-bottom: 12px !important; gap: 4px; }
 body.phone.tall .ctl-cols { columns: 1; }
+
+/* ---------- the story screen: the two who meet are drawn behind it (drawSaga) ---------- */
+#saga { padding-bottom: 0; gap: 0; color: var(--cream); background: linear-gradient(180deg, rgba(14, 8, 6, 0.9) 0%, rgba(14, 8, 6, 0.5) 22%, rgba(14, 8, 6, 0) 40%, rgba(14, 8, 6, 0) 64%, rgba(14, 8, 6, 0.85) 90%); }
+.sg-head { display: flex; align-items: center; gap: 22px; }
+#sagaHeroes { flex: 1; min-width: 0; display: flex; gap: 6px; }
+#sagaHeroes button { flex: 1 1 0; min-width: 0; height: clamp(54px, 10.5vh, 96px); padding: 0; display: flex; flex-direction: column; clip-path: none; border: 0; border-bottom: 4px solid transparent; background: rgba(240, 223, 180, 0.42); }
+#sagaHeroes canvas { flex: 1; min-height: 0; width: 100%; }
+#sagaHeroes .ticks { flex: none; display: flex; justify-content: center; gap: 3px; width: 100%; padding: 4px 0; background: var(--night); }
+#sagaHeroes i { width: 12%; max-width: 12px; height: 5px; transform: skewX(-12deg); background: rgba(246, 236, 208, 0.25); }
+#sagaHeroes i.on { background: var(--gold-hi); }
+#sagaHeroes .sel { background: #f0dfb4; border-color: var(--gold-hi); }
+body.nav #sagaHeroes .cur { background: #fff6dc; box-shadow: inset 0 0 0 3px var(--crimson); }
+.sg-title { margin-top: clamp(6px, 2vh, 20px); text-align: center; }
+#sagaTitle { margin: 0; font: italic 900 clamp(34px, min(10.5vh, 8vw), 100px)/0.92 var(--head); text-transform: uppercase; text-shadow: var(--slab); animation: sgIn 0.28s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+#sagaHook { margin: clamp(4px, 1.4vh, 14px) 0 0; font: 600 clamp(16px, 2.9vh, 25px)/1.2 var(--head); animation: sgIn 0.28s 0.08s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+@keyframes sgIn { from { transform: translateX(-60px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #sagaTitle, #sagaHook { animation: none; } }
+#sagaNow { flex: 1 1 0 !important; min-height: 0; margin: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 27vw; text-wrap: balance; align-self: center; text-align: center; text-shadow: 0 2px 0 #140a07, 0 0 14px #140a07, 0 0 4px #140a07; pointer-events: none; }
+#sagaNow b { font: 800 clamp(16px, 2.8vh, 24px)/1 var(--head); letter-spacing: 0.06em; text-transform: uppercase; color: var(--gold-hi); }
+#sagaNow strong { font: italic 900 clamp(22px, 4.8vh, 42px)/1 var(--head); text-transform: uppercase; }
+#sagaNow span { font: 600 clamp(15px, 2.4vh, 20px)/1.2 var(--head); }
+#sagaLadder { margin: 0 0 clamp(6px, 1.4vh, 14px); padding: 0; list-style: none; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+#sagaLadder li { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 0 14px; height: clamp(48px, 10vh, 84px); padding: 0 18px 0 16px; overflow: hidden; white-space: nowrap; cursor: pointer; background: rgba(23, 17, 14, 0.94); box-shadow: inset 0 4px 0 transparent; clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 100%, 0 100%); }
+#sagaLadder .no { grid-row: 1 / 3; min-width: 0.8em; font: italic 900 clamp(24px, 5vh, 42px)/1 var(--head); color: var(--gold); }
+#sagaLadder .nm { align-self: end; font: 800 clamp(16px, 2.9vh, 24px)/1.1 var(--head); text-transform: uppercase; }
+#sagaLadder .state { align-self: start; min-height: 1em; font: 700 clamp(13px, 1.9vh, 16px)/1.2 var(--head); letter-spacing: 0.04em; text-transform: uppercase; color: var(--gold-hi); }
+#sagaLadder .locked span { opacity: 0.6; }
+#sagaLadder li.sel { background: var(--crimson); box-shadow: inset 0 4px 0 var(--gold-hi); }
+#sagaLadder li.sel span { opacity: 1; color: var(--cream); }
+body.nav #sagaLadder li.cur:not(.sel) { background: #4a1714; box-shadow: none; }
+#saga .bar { background: none; border-color: transparent; }
+#sagaFight:disabled { opacity: 0.5; }
+body.phone #sagaHeroes { gap: 4px; }
+body.phone:not(.tall) #sagaLadder li { gap: 0 6px; padding: 0 12px 0 10px; }
+body.phone:not(.tall) #sagaLadder .state { font-size: 12px; letter-spacing: 0; }
+body.phone.tall #sagaHook { font-size: 19px; text-wrap: balance; }
+body.phone:not(.tall) #sagaNow span { display: none; }
+body.phone.tall .sg-head { flex-direction: column; align-items: flex-start; gap: 8px; }
+body.phone.tall #sagaHeroes { width: 100%; flex: none; display: grid; grid-template-columns: repeat(5, 1fr); }
+body.phone.tall #sagaHeroes button { height: 62px; }
+body.phone.tall .sg-title { order: 0; }
+body.phone.tall #sagaNow { flex: 1 1 0 !important; justify-content: flex-start; width: 100%; padding-top: 10px; }
+body.phone.tall #sagaLadder { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+body.phone.tall #sagaLadder li { height: 56px; }

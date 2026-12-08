@@ -21626,11 +21626,11 @@ function syncSurprise() {
 function matchDone() { try { localStorage.removeItem('sb_new'); } catch (e) { /* private mode */ } }
 const previews = [];
 const SCREENS = ['loading', 'home', 'heroes', 'saga', 'lobby'];
-const MODE_NAME = { friend: 'Duel a Friend', party: 'Party', cpu: 'Quick Play', story: 'Story', tutorial: 'Hero Tutorials', training: 'Training Grounds', browse: 'Heroes' };
+const MODE_NAME = { friend: 'Duel a Friend', party: 'Party', cpu: 'Quick Play', tutorial: 'Hero Tutorials', training: 'Training Grounds', browse: 'Heroes' };
 const FAC_ORDER = ['heavy', 'grappler', 'ranged', 'skirmisher', 'brawler'];
 const MENU_ARENA = 'gate'; /* the arena shown behind the menus */
 let curScreen = 'loading';
-let menuMode = 'browse'; /* what the hero screen is for right now: friend, party, cpu, story, tutorial, training or browse */
+let menuMode = 'browse'; /* what the hero screen is for right now: friend, party, cpu, tutorial, training or browse */
 
 /* Phones get calmer menus: body.phone, and body.tall while one is held upright. The menus work both ways up, a fight waits until the phone is turned.
  * Tablets and computers never get these classes. */
@@ -21645,6 +21645,7 @@ function syncPhone() {
 }
 
 function showScreen(name) {
+  if (curScreen === 'saga' && name !== 'saga' && !game) setArena(MENU_ARENA); /* the story screen shows the place of each chapter */
   curScreen = name;
   document.body.classList.toggle('ingame', name === 'game');
   for (const s of SCREENS) $(s).classList.toggle('hidden', s !== name);
@@ -21698,7 +21699,7 @@ function navStops(ctx) {
     : ctx === 'home' ? all('#homeMenu button')
     : ctx === 'options' ? all($('home').dataset.sub === 'more' ? '#homeMenu button' : `#${$('home').dataset.sub} button`)
     : ctx === 'heroes' ? [heroCard(selectedChar), $('randBtn'), $('colourBtn'), ...all('[data-skin]'), $('movesBtn'), ...all('#heroAction [data-nav]')]
-    : ctx === 'saga' ? [...all('#sagaLadder li[data-nav]'), $('sagaFight'), $('sagaReset')]
+    : ctx === 'saga' ? [...all('#sagaLadder li'), $('sagaFight'), $('sagaReset'), ...all('#sagaHeroes button')]
     : ctx === 'lobby' ? [$('copyBtn'), $('cancelBtn')]
     : ctx === 'sheet' ? [$(SHEETS[topSheet()])]
     : ctx === 'train' ? all('#trainUi button')
@@ -21710,7 +21711,7 @@ function navStops(ctx) {
 function navStart(ctx) {
   const stops = navStops(ctx);
   if (ctx === 'home') return stops.find(el => el.id === homeLast) || stops[0];
-  if (ctx === 'saga') return stops.filter(el => el.tagName === 'LI').pop() || stops[0];
+  if (ctx === 'saga') return stops.find(el => el.classList.contains('sel')) || stops[0];
   return stops[0];
 }
 
@@ -21857,6 +21858,15 @@ function menuNav(e) {
   if (enter) {
     if (card) selectChar(el.dataset.id);
     if (card || setting || el.id === 'dumStep') focusStop(mainAction()); else el.click();
+    return true;
+  }
+  if (ctx === 'saga') {
+    /* three rows: whose story, the chapters, the buttons */
+    const face = el.dataset.saga, row = $('sagaLadder').children;
+    if (face) { if (dx) { const n = CHARACTERS.length, i = CHARACTERS.findIndex(ch => ch.id === selectedChar); sagaHero(CHARACTERS[(i + dx + n) % n].id); focusStop(sagaFace()); } else if (dy > 0) focusStop(row[SG.i]); }
+    else if (el.tagName === 'LI') { if (dx) { sagaPick(clamp([...row].indexOf(el) + dx, 0, SAGA_LEN - 1)); focusStop(row[SG.i]); } else if (dy < 0) focusStop(sagaFace()); else if (!$('sagaFight').disabled) focusStop($('sagaFight')); }
+    else if (dy < 0 || el.id === 'sagaBack') focusStop(row[SG.i]);
+    else if (dx) { const to = dx < 0 ? $('sagaReset') : $('sagaFight'); if (shown(to) && !to.disabled) focusStop(to); }
     return true;
   }
   if (ctx === 'sheet') { $(topSheet()).querySelector('.sheet-body').scrollTop += 60 * dy; return true; }
@@ -22199,13 +22209,13 @@ function flagURL(code) {
 function resetPv(pv, id) {
   pv.p = makePlayer(0, id);
   pv.p.f = 1;
-  pv.p.look = pv === homeB ? 0 : wearing(id);
-  skinWear(pv.p, pv === homeB ? 0 : skinMine(id));
+  pv.p.look = pv === homeB || pv === sagaFoe ? 0 : wearing(id);
+  skinWear(pv.p, pv === homeB || pv === sagaFoe ? 0 : skinMine(id));
   if (CHAR[id].drunk) pv.p.drunk = 60;
   pv.t = 0; pv.step = 0;
   pv.rest = pv === guidePv ? 0 : IDLES[id].len; /* heroes show their idle first; the move sheet starts with the moves */
 }
-const stagePv = { cv: $('heroStage') }, sagaPv = { cv: $('sagaCanvas') }, guidePv = { cv: $('guideCanvas') }, champPv = { cv: $('champCanvas') }, homeA = {}, homeB = {};
+const stagePv = { cv: $('heroStage') }, sagaPv = {}, sagaFoe = {}, guidePv = { cv: $('guideCanvas') }, champPv = { cv: $('champCanvas') }, homeA = {}, homeB = {};
 
 /* ----------------------------- second colours -----------------------------
  * One number per hero, kept on this device: 1 unlocked + 2 worn + 4 the unlock has been shown + 8 the second execution is unlocked
@@ -22282,17 +22292,14 @@ function buildRoster() {
       const cv = document.createElement('canvas');
       const flag = document.createElement('img');
       flag.className = 'flag'; flag.alt = ''; flag.src = flagURL(ch.flag);
-      const badge = document.createElement('div');
-      badge.className = 'badge hidden'; badge.setAttribute('role', 'img');
-      badge.innerHTML = '<i></i>'.repeat(SAGA_LEN);
       const label = document.createElement('div');
       label.className = 'label'; label.textContent = ch.name;
-      card.append(cv, flag, badge, label);
+      card.append(cv, flag, label);
       if (RANK[ch.id]) { const r = document.createElement('div'); r.className = 'rank ' + RANK[ch.id]; r.textContent = RANK[ch.id]; card.append(r); }
       if (ch.id === FIRST_HERO) { const st = document.createElement('div'); st.className = 'start-here hidden'; st.textContent = 'Start here'; card.append(st); }
       card.addEventListener('click', () => selectChar(ch.id));
       row.appendChild(card);
-      const pv = { card, cv, badge };
+      const pv = { card, cv };
       resetPv(pv, ch.id);
       previews.push(pv);
     }
@@ -22326,15 +22333,6 @@ function openHeroes(mode) {
 function refreshHeroScreen() {
   $('heroes').dataset.mode = menuMode;
   $('heroesTitle').textContent = MODE_NAME[menuMode];
-  const prog = sagaProgress();
-  for (const pv of previews) {
-    const n = prog[pv.p.c] | 0;
-    /* story mode: one tick per chapter, gold once won */
-    [...pv.badge.children].forEach((t, i) => t.classList.toggle('on', i < n));
-    pv.badge.setAttribute('aria-label', `${Math.min(n, SAGA_LEN)} of ${SAGA_LEN} chapters won`);
-    pv.badge.classList.toggle('none', !n);
-    pv.badge.classList.toggle('hidden', menuMode !== 'story');
-  }
   $('roster').querySelector('.start-here').classList.toggle('hidden', !localStorage.getItem('sb_new'));
   const lucky = surprise;
   selectChar(selectedChar);
@@ -22366,7 +22364,7 @@ function buildMenu() {
   go('mFriend', () => { openHeroes('friend'); firstGameCard(); });
   go('mParty', () => { openHeroes('party'); firstGameCard(); });
   go('mCpu', () => { openHeroes('cpu'); firstGameCard(); });
-  go('mStory', () => { openHeroes('story'); firstGameCard(); });
+  go('mStory', () => { SG.from = 'home'; showScreen('saga'); firstGameCard(); });
   for (const [k, first] of [['play', 'mCpu'], ['tut', 'tutBasics']]) go(FOLDS[k], () => {
     menuMsg('');
     dropFold(folded() === k ? '' : k);
@@ -22439,9 +22437,8 @@ function buildMenu() {
   setCpu(cpuLevel);
 
   /* story */
-  go('storyGo', () => showScreen('saga'));
-  go('sagaBack', () => { menuMode = 'story'; showScreen('heroes'); });
-  go('sagaFight', () => { goFullscreen(); startSaga(selectedChar, sagaNext(selectedChar)); });
+  go('sagaBack', () => { showScreen(SG.from); if (SG.from === 'home' && onPhone()) menuRow(homeLast); });
+  go('sagaFight', () => sagaGo());
   $('sagaReset').addEventListener('click', e => {
     const b = e.currentTarget;
     if (b.classList.contains('sure')) { sagaSave(selectedChar, 0, true); buildSaga(); focusStart(); return; }
@@ -22480,7 +22477,7 @@ function buildMenu() {
   go('colourBtn', swapColour);
   skinSetup();
   for (const id of ['movesBtn', 'browseMoves']) go(id, () => showCharGuide(selectedChar));
-  go('browseStory', () => { menuMode = 'story'; showScreen('saga'); });
+  go('browseStory', () => { SG.from = 'heroes'; showScreen('saga'); });
   go('browseTrain', () => { goFullscreen(); menuMsg(''); startTraining(); });
   go('browseCpu', () => { menuMode = 'cpu'; showScreen('heroes'); });
 
@@ -22677,9 +22674,6 @@ function selectChar(id) {
   }
   syncColour();
   skinTry.o = skinTry.w = 0; skinSync();
-  const n = sagaProgress()[id] | 0, S = SAGA[id];
-  $('storyGo').textContent = n >= SAGA_LEN ? 'Chapters' : n ? 'Continue' : 'Begin';
-  $('storyProg').textContent = S.title;
 }
 
 function sizeCanvas(cv) {
@@ -22692,7 +22686,7 @@ function sizeCanvas(cv) {
 function sizePreviews() {
   for (const pv of previews) sizeCanvas(pv.cv);
   sizeCanvas(stagePv.cv);
-  sizeCanvas(sagaPv.cv);
+  if (curScreen === 'saga') drawFaces();
   sizeCanvas(guidePv.cv);
 }
 
@@ -22747,16 +22741,12 @@ function drawHeroPreview(pv, now, k, stage) {
   let oy = 0;
   if (stage) oy = stepPreview(pv, k);
   else { p.af = -1; p.mv = 'n'; p.st = ST.IDLE; p.g = true; }
-  const tall = pv === sagaPv;
   let s = Math.min(chh / 150, cw / 96), x = cw * 0.42;
   const cr = !stage && CARD_ROOM[p.c];
   if (cr) { s = Math.min(chh / 178, cw / (cr[0] + cr[1])); x = cr[0] * s + (cw - (cr[0] + cr[1]) * s) / 2; }
   /* the START HERE strip takes the top of the first card; on phones it sits at the bottom */
   if (!stage && pv.card && innerHeight > 470 && !onPhone() && pv.card.querySelector('.start-here:not(.hidden)')) s *= 1 - 30 * cw / (cv.clientWidth || cw) / chh;
-  if (tall) {
-    drawStandard(c, CHAR[p.c].flag, cw, chh);
-    s = Math.min(chh * 0.7 / 182, cw / 132); x = cw * 0.3;
-  } else if (stage) {
+  if (stage) {
     /* as large as this hero's longest thrust allows, because the plate's right edge must not cut a weapon */
     const [back, front] = STAGE_ROOM[p.c] || [60, 166], room = cw * 0.94;
     drawStandard(c, CHAR[p.c].flag, cw, chh, 0.7, 0.32);
@@ -22814,7 +22804,7 @@ function menuFrame(now, k) {
   else if (curScreen === 'heroes') {
     for (const pv of previews) drawHeroPreview(pv, now, k, false);
     drawHeroPreview(stagePv, now, k, true);
-  } else if (curScreen === 'saga') drawHeroPreview(sagaPv, now, k, true);
+  }
 }
 
 /* main menu: two random heroes fight a real round, CPU against CPU, on the side the menu leaves free. New heroes every round.
@@ -22908,6 +22898,7 @@ function drawTitle(now) {
 /* with Reduce Motion on: your hero in the arena while their rival looks on */
 function drawMenuScene(now, k) {
   if (curScreen === 'loading') { drawTitle(now); return; }
+  if (curScreen === 'saga') { drawSaga(now, k); return; }
   if (curScreen !== 'home' || topSheet()) return;
   if (!homeA.p || homeA.p.c !== selectedChar) {
     resetPv(homeA, selectedChar);
@@ -23496,28 +23487,147 @@ function resetSure() {
   $('sagaReset').textContent = 'Start over';
 }
 
-/* the story screen for the selected hero */
+/* ----------------------------- the story screen -----------------------------
+ * Whose story along the top, the six chapters along the bottom, and in between the two who meet in the chosen chapter, face to face in the
+ * place they fight in. Somebody still locked is only an outline. The first press on a chapter shows it, the next one starts it.
+ * SG: i the chosen chapter, n how many are won, at when hero and opponent came in, go when FIGHT was pressed (0: not yet) */
+const SG = { i: 0, n: 0, at: [0, 0], go: 0, from: 'home', timer: 0 }, SG_GO = 460;
+const SAGA_HOOK = {
+  liubei: 'His master laid down his swords on this sand and never said why.',
+  guanyu: 'He put his mark on a paper he could not read.',
+  zhangfei: 'Two ships raced south. One arrived.',
+  drunkfei: 'A song for two, and nobody left to sing the last verse with.',
+  caocao: 'His fourth games. He knows how the Clerk walks, and from where.',
+  zhaoyun: 'He was the water boy on the day two masters fought here.',
+  huangzhong: 'He beat a giant once. Now the giant is back.',
+  enforcer: 'They only send him on to hit people. Nobody ever passes to him.',
+  matador: 'He wears a suit of lights that nobody ever paid for.',
+  calavera: 'He sets a place for all his dead. Nobody sets one for him.',
+};
+const sagaFace = () => $('sagaHeroes').querySelector('.sel');
+const sagaDrum = v => Sound.tone(92, 40, 0.5, 'sine', v);
+
 function buildSaga() {
-  const id = selectedChar, S = SAGA[id], n = Math.min(SAGA_LEN, sagaProgress()[id] | 0);
-  if (!sagaPv.p || sagaPv.p.c !== id) resetPv(sagaPv, id);
-  $('sagaTitle').textContent = S.title;
+  const id = selectedChar, S = SAGA[id], all = sagaProgress(), n = SG.n = Math.min(SAGA_LEN, all[id] | 0), box = $('sagaHeroes');
+  SG.go = 0;
+  if (!box.firstChild) for (const ch of CHARACTERS) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.dataset.saga = ch.id; b.dataset.nav = '';
+    b.innerHTML = `<canvas></canvas><span class="ticks">${'<i></i>'.repeat(SAGA_LEN)}</span>`;
+    b.addEventListener('click', () => { Sound.init(); if (ch.id !== selectedChar) { sagaHero(ch.id); focusStop(b); } else if (document.body.classList.contains('nav')) focusStop($('sagaLadder').children[SG.i]); });
+    box.append(b);
+  }
+  for (const b of box.children) {
+    const won = Math.min(SAGA_LEN, all[b.dataset.saga] | 0);
+    b.classList.toggle('sel', b.dataset.saga === id); b.setAttribute('aria-pressed', b.dataset.saga === id);
+    b.setAttribute('aria-label', `${CHAR[b.dataset.saga].name}, ${won} of ${SAGA_LEN} chapters won`);
+    [...b.lastChild.children].forEach((t, i) => t.classList.toggle('on', i < won));
+  }
+  resetPv(sagaPv, id); SG.at[0] = performance.now();
+  $('sagaTitle').textContent = S.title; $('sagaHook').textContent = SAGA_HOOK[id];
+  for (const e of [$('sagaTitle'), $('sagaHook')]) { e.style.animation = 'none'; void e.offsetWidth; e.style.animation = ''; }
   const list = $('sagaLadder');
   list.innerHTML = '';
   S.fights.forEach((f, i) => {
-    const foe = CHAR[f.foe], li = document.createElement('li');
+    const li = document.createElement('li');
     li.className = i < n ? 'done' : i === n ? 'next' : 'locked';
-    const state = i < n ? 'Won' : i === n ? AI_LEVELS[SAGA_LEVELS[i]].label : i === EXEC_AT - 1 && !execWon(id) ? 'New execution' : i === SAGA_LEN - 2 ? 'Rival' : i === SAGA_LEN - 1 ? 'Final' : '';
-    li.innerHTML = `<span class="no">${ROMAN[i]}</span><img class="flag" alt="" src="${flagURL(foe.flag)}"><span class="nm">${foe.name}</span>`
-      + `<span class="ti">${f.name}</span><span class="state">${state}</span>`;
-    if (i <= n) {
-      li.tabIndex = 0; li.dataset.nav = '';
-      li.addEventListener('click', () => { Sound.init(); goFullscreen(); startSaga(id, i); });
-    }
+    li.tabIndex = 0; li.dataset.nav = ''; li.setAttribute('role', 'button');
+    const state = i < n ? 'Won' : i === EXEC_AT - 1 && !execWon(id) ? 'New execution' : i === SAGA_LEN - 2 ? 'Rival' : i === SAGA_LEN - 1 ? 'Final' : i === n ? 'Next' : '';
+    li.innerHTML = `<span class="no">${ROMAN[i]}</span><span class="nm">${CHAR[f.foe].name}</span><span class="state">${state}</span>`;
+    li.addEventListener('click', () => { Sound.init(); if (SG.i === i) sagaGo(); else sagaPick(i); });
     list.appendChild(li);
   });
-  $('sagaFight').textContent = n >= SAGA_LEN ? 'Replay final' : 'Fight';
   resetSure();
   $('sagaReset').classList.toggle('hidden', !n);
+  sagaPick(sagaNext(id), true);
+  requestAnimationFrame(drawFaces);
+}
+function sagaHero(id) {
+  if (SG.go) return;
+  selectChar(id);
+  buildSaga();
+  sagaDrum(0.4);
+}
+function sagaPick(i, quiet) {
+  if (SG.go || (!quiet && i === SG.i)) return;
+  const id = selectedChar, f = SAGA[id].fights[i], open = i <= SG.n, now = $('sagaNow').children;
+  SG.i = i; SG.at[1] = performance.now();
+  resetPv(sagaFoe, f.foe); sagaFoe.p.f = -1;
+  [...$('sagaLadder').children].forEach((li, j) => { li.classList.toggle('sel', j === i); li.setAttribute('aria-pressed', j === i); });
+  now[0].textContent = `Chapter ${ROMAN[i]}`; now[1].textContent = f.name;
+  now[2].textContent = open ? `Against the ${CHAR[f.foe].name}, ${AI_LEVELS[SAGA_LEVELS[i]].label}`.replace('the David', 'David') : `Win chapter ${ROMAN[i - 1]} first`;
+  $('sagaFight').textContent = !open ? 'Locked' : i < SG.n ? 'Fight again' : i ? 'Fight' : 'Begin';
+  $('sagaFight').disabled = !open;
+  if (!quiet) sagaDrum(0.2);
+  clearTimeout(SG.timer); /* a place takes a moment to paint: only the one they stop at */
+  SG.timer = setTimeout(() => { if (curScreen === 'saga' && !game && !SG.go) setArena(sagaArena(f, i)); }, 90);
+}
+/* FIGHT: the two run at each other, and the chapter opens in the flash */
+function sagaGo() {
+  const id = selectedChar, i = SG.i;
+  if (SG.go || i > SG.n || curScreen !== 'saga') return;
+  goFullscreen();
+  if (sceneStill) { startSaga(id, i); return; }
+  SG.go = performance.now();
+  sagaDrum(0.7); Sound.swing(true);
+  setTimeout(() => { if (SG.go && curScreen === 'saga' && !game) startSaga(id, i); SG.go = 0; }, SG_GO);
+}
+/* the ten faces along the top */
+function drawFaces() {
+  for (const b of $('sagaHeroes').children) {
+    const cv = b.firstChild, c = cv.getContext('2d'), p = makePlayer(0, b.dataset.saga);
+    sizeCanvas(cv);
+    if (!cv.width) continue;
+    p.look = wearing(p.c); skinWear(p, skinMine(p.c));
+    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height);
+    const z = Math.min(cv.height / 52, cv.width / 50), hd = computePose(p, 0).hd, k = SMALL[p.c] || 1;
+    c.setTransform(z, 0, 0, z, cv.width / 2 - (hd.x - p.x) * k * z, cv.height * 0.56 - (hd.y - p.y) * k * z);
+    drawFighter(c, p, 0, 0, 0, 1);
+  }
+}
+let sagaDark = null; /* for the outline of somebody locked */
+function drawSaga(now, k) {
+  if (!sagaPv.p || !sagaFoe.p || topSheet()) return;
+  const c = ctx, { dpr } = view, w = canvas.width / dpr, h = canvas.height / dpr, tall = h > w;
+  const y0 = $('sagaLadder').getBoundingClientRect().top - Math.max(14, h * 0.035), room = y0 - (tall ? $('sagaNow').lastChild : $('sagaHook')).getBoundingClientRect().bottom;
+  const z = Math.max(0.6, Math.min(room / (tall ? 150 : 138), w / (tall ? 230 : 400))), q = SG.go ? clamp((performance.now() - SG.go) / SG_GO, 0, 1) : 0;
+  /* the arena comes closer, with its sand under their feet */
+  const big = 1.35 + 0.25 * q * q, gy = view.oy + GROUND * view.scale;
+  c.setTransform(dpr * big, 0, 0, dpr * big, dpr * (w / 2) * (1 - big), dpr * (y0 - gy * big));
+  c.drawImage(bgCanvas, 0, 0, w, h);
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const under = y0 + (h - gy) * big;
+  if (under < h) { c.fillStyle = '#1c130e'; c.fillRect(0, under - 1, w, h - under + 1); }
+  const glow = c.createRadialGradient(w / 2, y0 - z * 60, z * 20, w / 2, y0 - z * 60, Math.max(w, h) * 0.62);
+  glow.addColorStop(0, 'rgba(20,8,4,0)'); glow.addColorStop(1, 'rgba(20,8,4,0.82)');
+  c.fillStyle = glow; c.fillRect(0, 0, w, h);
+  const draw = (pv, d, locked) => {
+    const p = pv.p, t = sceneStill ? 1 : clamp((performance.now() - SG.at[d < 0 ? 0 : 1]) / 300, 0, 1), away = (1 - t) ** 3 * w * 0.5;
+    let y = 0;
+    if (q) { const m = p.mv = 'n3', A = moveOf(p); p.st = ST.ATK; p.g = true; p.af = mix(0, firstActive(A), q); if (!m) return; }
+    else if (locked || sceneStill) { p.af = -1; p.st = ST.IDLE; p.g = true; } else y = stepPreview(pv, k);
+    const x = w / 2 + d * (Math.min(w * (tall ? 0.27 : 0.26), z * 150) * (1 - 0.72 * q * q) + away);
+    const paint = g => { g.translate(x, y0); g.scale(z, z); if (!locked) { p.rx = 0; p.ry = y; } drawFighter(g, p, now, 0, y, 1); };
+    c.save();
+    c.fillStyle = 'rgba(20,8,4,0.4)'; c.beginPath(); c.ellipse(x, y0 + 3 * z, 32 * z, 5 * z, 0, 0, TAU); c.fill();
+    if (locked) {
+      sagaDark = sagaDark || document.createElement('canvas');
+      if (sagaDark.width !== canvas.width || sagaDark.height !== canvas.height) { sagaDark.width = canvas.width; sagaDark.height = canvas.height; }
+      const g = sagaDark.getContext('2d');
+      g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, sagaDark.width, sagaDark.height);
+      g.save(); g.setTransform(dpr, 0, 0, dpr, 0, 0); paint(g); g.restore();
+      g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#140a07'; g.fillRect(0, 0, sagaDark.width, sagaDark.height);
+      c.drawImage(sagaDark, 0, 0, w, h);
+    } else paint(c);
+    c.restore();
+  };
+  draw(sagaFoe, 1, SG.i > SG.n); draw(sagaPv, -1, false);
+  if (!sceneStill) for (let i = 0; i < 30; i++) {
+    const u = (i * 0.618 + now * (0.00003 + (i % 5) * 0.000014)) % 1;
+    c.fillStyle = i % 3 ? 'rgba(255,214,140,0.5)' : 'rgba(255,140,60,0.55)';
+    c.beginPath(); c.arc(u * (w + 40) - 20, y0 - z * 130 * (i * 0.377 % 1) + Math.sin(now * 0.0012 + i) * 10, 1 + i % 3, 0, TAU); c.fill();
+  }
+  if (q > 0.75) { c.fillStyle = `rgba(255,246,220,${((q - 0.75) * 4).toFixed(3)})`; c.fillRect(0, 0, w, h); }
 }
 
 /* dialogue box: story scenes before and after a fight */

@@ -219,10 +219,6 @@
           </div>
           <button id="practiceBtn" class="go primary" type="button" data-nav>Fight</button>
         </div>
-        <div class="act act-story">
-          <span id="storyProg"></span>
-          <button id="storyGo" class="go primary" type="button" data-nav>Begin</button>
-        </div>
         <div class="act act-tutorial">
           <button id="tutorialBtn" class="go primary" type="button" data-nav>Start</button>
         </div>
@@ -246,14 +242,16 @@
 
     <!-- story hub for one hero -->
     <section id="saga" class="screen hidden">
-      <header class="h-head">
+      <header class="sg-head">
         <button id="sagaBack" class="back" type="button" data-nav>Back</button>
-        <h2 id="sagaTitle"></h2>
+        <div id="sagaHeroes" role="group" aria-label="Whose story"></div>
       </header>
-      <div class="saga-body">
-        <div class="stage saga-hero"><canvas id="sagaCanvas"></canvas></div>
-        <ol id="sagaLadder"></ol>
+      <div class="sg-title">
+        <h2 id="sagaTitle"></h2>
+        <p id="sagaHook"></p>
       </div>
+      <p id="sagaNow" aria-live="polite"><b></b><strong></strong><span></span></p>
+      <ol id="sagaLadder"></ol>
       <div class="bar">
         <button id="sagaReset" class="bare" type="button" data-nav>Start over</button>
         <button id="sagaFight" class="go primary" type="button" data-nav>Fight</button>
