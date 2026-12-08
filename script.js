@@ -7832,7 +7832,7 @@ const TUT_COURSES = {
     { k: 'lows', t: 'Low poke', n: 1, d: 'Hold {v} and press {A} to hit a standing blocker.', dt: 'Stick down and {A} to hit a standing blocker.' },
     { k: 'tow', t: 'Charge', n: 1, d: 'Hold toward and press {S} to get in, even if they block.' },
     { k: 'air', t: 'Plunge', n: 1, d: 'Press {^} to jump, then {S} in the air.', dt: 'Press {JUMP} then {S} in the air.' },
-    { k: 'duck', t: 'Duck', n: 2, d: 'Hold {v} and HIGH attacks and grabs miss you.', dt: 'Hold the stick down. HIGH attacks and grabs miss you.' },
+    { k: 'duck', t: 'Duck', n: 2, d: 'Hold {v} and high attacks and grabs miss you.', dt: 'Hold the stick down. high attacks and grabs miss you.' },
     { k: 'over', t: 'Overhead', n: 1, d: 'Watch the marker. STAND + BLOCK: let go of down.' },
     { k: 'low', t: 'Low', n: 1, d: 'Block LOW crouching: hold {v} and away.', dt: 'Block LOW crouching: hold the stick down and away.' },
     { k: 'combo', t: 'Combo', n: 1, d: 'If {A} lands, {S} lands too. Press {A} then {S}' },
