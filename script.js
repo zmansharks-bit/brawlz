@@ -4013,7 +4013,9 @@ function damage(att, def, h, pt) {
     if (!(def.hit > 0 && def.st === ST.HIT) || !def.ch) { def.ch = 0; def.chA = -1; def.cln = def.cru = def.cdu = 0; }
     const an = h.an ?? att.an; /* the ghost's blow and the dart of one press count once */
     if ((att.mv === 's' && h.an == null) || def.chA !== an) { def.ch++; def.chA = an; }
-    dmg = Math.max(1, Math.round(dmg * Math.max(att.mv === 's' ? 0.5 : 0.35, 1 - (def.ch - 1) * 0.12) * (pun ? 1.25 : 1)));
+    const ult = ULT[att.c] && !h.gol && (h.call === 'stone' || (att.mv === 's' && att.af >= 0 && !h.proj && !h.call));
+    if (ult) dmg *= ULT[att.c];
+    dmg = Math.max(1, Math.round(dmg * Math.max(ult ? ULT.keep : att.mv === 's' ? 0.5 : 0.35, 1 - (def.ch - 1) * 0.12) * (pun ? 1.25 : 1)));
   }
   /* Brawlers hit back: the first blow after a block does 3 more. Not a grab, a throw or the cut behind the cape */
   const hb = duelHit && att.hb > 0 && att.st === ST.ATK && !h.cape && !h.proj ? 1 : 0;
@@ -7120,7 +7122,10 @@ function grabAnim(p, style) {
  * Hidden for `life` steps. Two swings that land lift it (each does `dmg` more), or one grab: that one cannot be broken, two more shinobi come and stab,
  * for `grab` damage, and their swords stay in for `stuck` steps and cost 1 health every `drip`. Being hit, parried or grabbed lifts it at once.
  * His own player sees him. The other one sees only a small trail of sand at his feet, even while he swings, until a grab lands */
-const SMOKE = { life: 288, hits: 2, dmg: 4, grab: 28, stuck: 288, drip: 36 };
+/* a special in a duel does this many times its written damage: about 40 of the 150 for all of it. The smoke, Goliath and the ghost have numbers of their own.
+ * At the end of a combo it keeps at least `keep` of that */
+const ULT = { guanyu: 1.55, zhangfei: 4, drunkfei: 1.45, caocao: 1.65, zhaoyun: 1.9, enforcer: 2.1, matador: 1.9, keep: 0.75 };
+const SMOKE = { life: 288, hits: 2, dmg: 9, grab: 40, stuck: 288, drip: 36 };
 /* nothing of him shows: he is not swinging, reaching or holding anybody */
 const unseenBy = p => p.sm > 0 && p.af < 0 && p.st !== ST.GRAB;
 function startSmoke(p) {
@@ -7155,7 +7160,7 @@ function updateStuck(p) {
  *   off     how far from them he stands. arm: the same with them in his hands. up: how high he holds the ankles. room: from David to the one who hangs there
  *   stones  steps of the hold in which a stone lands, dmg what each does and, last, the fall. drop: he lets go. fall, set: they are on the sand, or on their feet if the fall beats them
  *   wait    how long he holds them for a David who cannot sling. life: after this long he gives up */
-const GOL = { tell: 27, early: 5, off: 100, arm: 150, up: 320, room: 165, leap: 34, stones: [30, 44, 60], dmg: [5, 5, 6, 6], drop: 69, fall: 83, set: 91, miss: 66, wait: 90, life: 288, out: 210 };
+const GOL = { tell: 27, early: 5, off: 100, arm: 150, up: 320, room: 165, leap: 34, stones: [30, 44, 60], dmg: [9, 9, 10, 12], drop: 69, fall: 83, set: 91, miss: 66, wait: 90, life: 288, out: 210 };
 const golHolds = p => !!p && !!p.gol && p.gol.gs === 3;
 const golSpot = (opp, d) => clamp(opp.x + d * GOL.off, 30, W - 30); /* at the edge he bends right over them */
 const golSet = (G, gs) => { G.gs = gs; G.gt = 0; G.on = 0; };
@@ -7283,8 +7288,8 @@ function unpackGol(p, a) {
 const GHOST = { hp: 20, life: 336, post: 115, walk: 4, back: 1.6, hit: 60, step: 55, slide: 85, leash: 900, wall: 40, dash: 60, near: 100, push: 230, rise: 8, gone: 24, own: 62, fade: 20 };
 /* the blow for each press: move, steps after the press, damage. The heavy ones count as S */
 const GHOST_BLOWS = {
-  a: { n: { mv: 'n', at: 8, dmg: 3 }, f: { mv: 'fa', at: 8, dmg: 3 }, b: { mv: 'ba', at: 8, dmg: 3 }, d: { mv: 'lp', at: 8, dmg: 3 } },
-  u: { n: { mv: 'n3', at: 8, dmg: 7, hv: 1 }, f: { mv: 'fs', at: 8, dmg: 7, hv: 1 }, b: { mv: 'c3', at: 14, dmg: 6, hv: 1 }, d: { mv: 'la', at: 8, dmg: 6, hv: 1 } },
+  a: { n: { mv: 'n', at: 8, dmg: 4 }, f: { mv: 'fa', at: 8, dmg: 4 }, b: { mv: 'ba', at: 8, dmg: 4 }, d: { mv: 'lp', at: 8, dmg: 4 } },
+  u: { n: { mv: 'n3', at: 8, dmg: 9, hv: 1 }, f: { mv: 'fs', at: 8, dmg: 9, hv: 1 }, b: { mv: 'c3', at: 14, dmg: 8, hv: 1 }, d: { mv: 'la', at: 8, dmg: 8, hv: 1 } },
 };
 const ghostOn = p => !!p.gho && p.gho.gs !== 5;
 /* can be hit, and is in the way. Not while somebody is being held */
