@@ -14,7 +14,7 @@ const W = 960, H = 540, GROUND = 462;
 const TICK_MS = 1000 / 60;
 /* the fight runs a little slower than the screen refresh so moves are easier to read and react to */
 const GAME_SPEED = 0.8, SIM_MS = TICK_MS / GAME_SPEED;
-const PEER_PREFIX = 'brawlz-duel-v16-';
+const PEER_PREFIX = 'brawlz-duel-v17-';
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const BASE_HP = 150;
 const GRAVITY = 0.8, MOVE_SPEED = 5, JUMP_V = 15.5;
@@ -34,7 +34,7 @@ const CARD_STEPS = 360; /* the loading screen with the hero's own moves: 7.5 sec
 const introLen = g => (g.round === 1 && g.mode !== 'story' ? INTRO1_FRAMES : INTRO_FRAMES);
 const inIntro1 = () => !!game && game.mode !== 'story' && game.phase === PHASE.INTRO && game.round === 1;
 /* stamina cost of each action (the blue bar): mashing empties it and leaves you winded */
-const STA = { n: 12, n2: 12, n3: 24, lp: 12, sw: 18, j: 8, k: 12, p: 6, bh: 20, grab: 14, dash: 8 };
+const STA = { n: 12, n2: 12, n3: 24, lp: 12, sw: 18, j: 8, k: 12, p: 6, bh: 20, ax: 20, grab: 14, dash: 8 };
 const KO_SLOW = 30; /* the first sim frames after a knockout run at half speed (slow-motion finish) */
 const HURT_W = 70, HURT_H = 114, BODY_GAP = 80; /* BODY_GAP: where attacks and runs that close in stop */
 /* two fighters on their feet can step in to BODY_SOFT. Closer than that they drift apart, and BODY_HARD is solid */
@@ -158,7 +158,7 @@ const CHARACTERS = [
   },
   {
     id: 'zhangfei', name: 'Berserker', weapon: 'haxe', weaponName: 'Twin Hand Axes',
-    desc: 'Two short axes · wins up close · stronger grabs',
+    desc: 'The less health he has, the faster he swings · throws an axe and has to pick it up · stronger grabs',
     hp: 1.08, speed: 1.12, jump: 1.05, body: '#b9ab8e', accent: '#8fb8d8', fx: '#5aa0d8',
     stats: { HP: 4, Speed: 4, Power: 3, 'Atk Spd': 3, Reach: 2 },
     idle: { main: [24, 18, -0.7], off: [-15, 20, -2.2], lean: 0.04 },
@@ -668,6 +668,7 @@ const MOVE_PROP = {
   dl: 'dartLight', dh: 'dartHeavy', /* the Calavera's A and S while his ghost is out */
   hs: 'clayStance', hk: 'clayKick', ho: 'clayOver', /* the Highlander's raised sword */
   sg: 'swig', /* the Reveler drinks */
+  ax: 'axeThrow', /* the Berserker lets go of one */
   x1: 'chainLight', x2: 'chainHeavy', /* only ever come out inside a chain: CHAINS */
 };
 /* fire: 프레임 숫자 | {f} | [프레임...] — 시위를 놓는 순간(들) */
@@ -695,7 +696,7 @@ function buildMoveKeys(ch, mv) {
   const fireEnd = fireFrames(mv);
   mv.lastHitEnd = mv.hits.length ? Math.max(...mv.hits.map(h => h.to))
     : fireEnd.length ? Math.max(...fireEnd)
-    : mv.roar ? mv.roar.f : mv.call ? mv.call.f : mv.snatch ? mv.snatch[1] : mv.toss ? mv.toss.f : mv.puck ? mv.puck.f : mv.cape ? mv.cape.off : mv.ghost ? mv.ghost.f : mv.bomb ? mv.bomb.f : mv.gol ? mv.gol.f : 0;
+    : mv.roar ? mv.roar.f : mv.call ? mv.call.f : mv.snatch ? mv.snatch[1] : mv.toss ? mv.toss.f : mv.puck ? mv.puck.f : mv.axe ? mv.axe.f : mv.cape ? mv.cape.off : mv.ghost ? mv.ghost.f : mv.bomb ? mv.bomb.f : mv.gol ? mv.gol.f : 0;
   mv.dipK = mv.dip ? [[0, 0], ...mv.dip, [mv.total, 0]] : null;
   mv.legK = mv.legs ? [[0, ...mv.legBase], ...mv.legs, [mv.total, ...mv.legBase]] : null;
   mv.arms = [...new Set(mv.hits.map(h => h.arm))];
@@ -763,7 +764,7 @@ const blockStun = h => Math.round(8 + h.dmg * 0.45);
 
 /* first frame on which a move can hurt (first hit, arrow, roar, call to the crowd, air grab, thrown jar or puck, open cape, the ghost, the whistle) */
 const firstActive = mv => Math.min(999, ...mv.hits.map(h => h.from), ...fireFrames(mv),
-  mv.call ? mv.call.f : 999, mv.roar ? mv.roar.f : 999, mv.snatch ? mv.snatch[0] : 999, mv.toss ? mv.toss.f : 999, mv.puck ? mv.puck.f : 999, mv.cape ? mv.cape.on : 999, mv.ghost ? mv.ghost.f : 999, mv.bomb ? mv.bomb.f : 999, mv.gol ? mv.gol.f : 999);
+  mv.call ? mv.call.f : 999, mv.roar ? mv.roar.f : 999, mv.snatch ? mv.snatch[0] : 999, mv.toss ? mv.toss.f : 999, mv.puck ? mv.puck.f : 999, mv.axe ? mv.axe.f : 999, mv.cape ? mv.cape.on : 999, mv.ghost ? mv.ghost.f : 999, mv.bomb ? mv.bomb.f : 999, mv.gol ? mv.gol.f : 999);
 
 /* Slow, readable wind-ups. `pre` extra frames go in before the swing: the fighter reaches the cocked pose early,
  * holds it, then swings at the old speed. `post` adds recovery at the end. Every frame number in the move shifts with it. */
@@ -849,7 +850,7 @@ const SIG = {
 const KITS = {
   liubei:     { style: 'Rushdown', sta: 0.75, feint: true },
   guanyu:     { style: 'Bruiser' },
-  zhangfei:   { style: 'Axes and grabs' },
+  zhangfei:   { style: 'Fury' },
   drunkfei:   { style: 'Drunk bar fighter' },
   caocao:     { style: 'Tactician' },
   zhaoyun:    { style: 'Hit and run', freeDash: true },
@@ -1749,6 +1750,37 @@ function skyStep(p, inp, dir, ctrl) {
   }
 }
 
+/* The Berserker, duels only.
+ * Fury: below each share of his health in `at` his swings come out faster. Of the steps before a blow every `skip`th is left out. Red enders and specials keep their time, and so does the way back.
+ * The axe: away + S from further than `far`, where the hook would not reach, lets one axe go (move ax). It can be ducked. It stays where it falls (p.axe is its place, -1 in the air)
+ * until he walks over it (`pick`), and with only one axe his blows do `weak` as much */
+const FURY = { at: [0.7, 0.45, 0.22], skip: [0, 8, 6, 4], far: 235, pick: 36, weak: 0.8 };
+const furyOf = p => (p.c === 'zhangfei' && game && !game.story ? FURY.at.filter(k => p.hp <= p.maxHp * k).length : 0);
+const furySkip = (p, mv) => { const k = FURY.skip[furyOf(p)], n = p.af; return k > 0 && p.mv !== 's' && !mv.ub && mv.hits.length > 0 && n % k === k - 1 && n + 1 < firstActive(mv) && !mv.lunges.some(l => l[0] === n) && !(mv.dive && mv.dive[0] === n) && !(mv.hop && mv.hop[0] === n); };
+/* how long his wind-ups take, as a share of the normal time */
+const hasteOf = p => (raging(p) ? 0.5 : furyOf(p) ? 1 - 1 / FURY.skip[furyOf(p)] : 1);
+const THROW_AXE = {
+  name: 'Cut Loose', total: 46, axe: { f: 22, speed: 13.5, dmg: 10, life: 90 }, legBase: STANCE,
+  legs: [[7, 18, 0, -24, 0], [17, 14, -12, -28, 0], [22, 36, 0, -32, 0], [36, 30, 0, -28, 0]], dip: [[7, 6], [17, 2], [22, 14], [36, 10]],
+  main: [[8, 20, 4, -0.9], [20, 14, 10, -0.6], [26, -8, 16, -0.4], [38, 16, 16, -0.6]], off: [[7, -18, -20, -2.5], [17, -22, -38, -2.8], [20, 6, -42, -1.2], [22, 36, -20, -0.1], [26, 38, 4, 0.4], [38, 4, 18, -0.6]],
+  lean: [[8, -0.1], [17, -0.28], [22, 0.34], [28, 0.38], [38, 0.14]], hits: [],
+};
+function throwAxe(p, o) {
+  if (!game.projs || p.axe) return;
+  p.axe = -1;
+  game.projs.push({ kind: 'axe', x: p.x + p.f * 40, y: p.y - 88, z: 0, vx: p.f * o.speed, vy: -0.6, owner: p, dmg: o.dmg, life: o.life });
+  emit({ k: 'axego', p: p.idx });
+}
+/* it has hit something, or the sand: there it lies */
+const dropAxe = a => { a.owner.axe = Math.round(clamp(a.x - Math.sign(a.vx) * (a.y < GROUND - 8 ? 34 : 0), 44, W - 44)); emit({ k: 'axedown', x: a.owner.axe }); };
+function furyStep(p) {
+  const n = furyOf(p);
+  if (n > (p.fury | 0) && p.hp > 0) emit({ k: 'fury', p: p.idx, n, x: r1(p.x), y: r1(p.y - 80) });
+  p.fury = n;
+  if (p.axe === -1 && !game.projs.some(a => a.kind === 'axe' && a.owner === p)) p.axe = Math.round(clamp(p.x + p.f * 80, 44, W - 44));
+  if (p.axe > 0 && p.g && Math.abs(p.x - p.axe) < FURY.pick && ![ST.HIT, ST.KO, ST.DOWN, ST.HELD, ST.GRAB].includes(p.st) && !(p.af >= 0 && p.mv === 'ax')) { emit({ k: 'axeup', p: p.idx, x: p.axe }); p.axe = 0; }
+}
+
 /* The Medjay, duels only. Every swing that lands leaves a sun on them (p.sun, kept by him), and they all go out `fade` steps after the last one.
  * With `full` suns a dash toward them from within `reach` is the Sun Dash: he crouches, and for the last `go` of its `len` steps he goes through them and the suns burst.
  * A block or a parry stops the burst, a jump goes over it. Hit, blocked or missed, the suns are gone. `lag`: steps he stands there after one that did not land */
@@ -2303,6 +2335,7 @@ for (const ch of [...CHARACTERS, ...SOLDIERS]) {
     if (bh) ch.backHeavy = buildMoveKeys(ch, retime(bh, bh.t - firstActive(bh), bh.post));
     if (ch.special.ghost) { ch.dartLight = buildMoveKeys(ch, ghostDart(18, 52, 4, 'Dart')); ch.dartHeavy = buildMoveKeys(ch, ghostDart(28, 64, 6, 'Heavy Dart')); }
     if (ch.drunk) ch.swig = buildMoveKeys(ch, { ...SWIG });
+    if (ch.id === 'zhangfei') ch.axeThrow = buildMoveKeys(ch, THROW_AXE);
     if (AIR_GRABS[ch.id]) ch.airGrab = buildMoveKeys(ch, AIR_GRABS[ch.id]);
     /* a trickster's heavy can be feinted (cancelled with the grab key) until just before it swings or leaps */
     if (kit.feint) for (const mv of [ch.attack3, ch.fwdHeavy, ch.backHeavy, ch.launcher, ch.chainHeavy, ch.finisher]) if (mv && !mv.evade && !mv.cape) mv.feintEnd = Math.min(firstActive(mv) - 4, mv.hop ? mv.hop[0] : 999, mv.arc ? mv.arc[0] : 999, mv.drive ? mv.drive[0] + 6 : 999);
@@ -2332,7 +2365,7 @@ const inRoster = id => CHARACTERS.some(ch => ch.id === id);
 
 const MOVES = MOVE_PROP;
 /* sent over the network by index: only ever append */
-const MOVE_CODES = ['n', 's', 'k', 'j', 'p', 'n2', 'n3', 'lp', 'sw', 'bh', 'la', 'fa', 'ba', 'fs', 'as', 'c3', 'c4', 'rd', 'ag', 'dl', 'dh', 'hs', 'hk', 'ho', 'x1', 'x2', 'sg'];
+const MOVE_CODES = ['n', 's', 'k', 'j', 'p', 'n2', 'n3', 'lp', 'sw', 'bh', 'la', 'fa', 'ba', 'fs', 'as', 'c3', 'c4', 'rd', 'ag', 'dl', 'dh', 'hs', 'hk', 'ho', 'x1', 'x2', 'sg', 'ax'];
 const COMBO_MOVES = new Set(['n', 'n2', 'n3', 'k']);
 
 /* 루팅 무기: 비주얼만이 아니라 공격 모션·콤보도 무기 종류에 맞춤 */
@@ -2884,6 +2917,7 @@ function resetPlayer(p) {
   p.mount = null; p.lootWep = null; p.jTap = 0; p.mountHit = null; p.mountTip = 0;
   p.drunk = 0; p.drunkRage = 0; p.bnc = 0; p.spin = 0;
   p.rev = p.fk = p.fkW = p.bull = 0; /* the Matador, see BULL */
+  p.axe = p.fury = 0; /* the Berserker, see FURY */
   p.sun = p.sunT = p.sund = 0; p.sunA = -1; /* the Medjay, see SUN */
   p.wb = p.wbn = 0; /* the Enforcer's shove, see BOARDS */
   p.jmp2 = p.sto = p.goat = p.und = 0; /* David, see SKY and UNDER */
@@ -3084,7 +3118,7 @@ const LINKS_MAX = 2, LINK_AT = 14;
 const ARROW_LIGHTS = { f: ['fa', 1], b: ['ba', 2], d: ['lp', 4] };
 const reeling = (p, opp) => !!p.cl && !p.kk && opp.st === ST.HIT && opp.hit > 0 && !opp.fin && !opp.lau && !opp.sl && !(opp.dz > 0);
 /* tricks that are no plain blow (cape, flip, shots, calls) are never a sure hit */
-const plainBlow = mv => mv.hits.length > 0 && !mv.arc && !mv.evade && !mv.cape && !mv.call && !mv.toss && !mv.puck && !mv.arrow && !mv.hop;
+const plainBlow = mv => mv.hits.length > 0 && !mv.arc && !mv.evade && !mv.cape && !mv.call && !mv.toss && !mv.puck && !mv.axe && !mv.arrow && !mv.hop;
 const canLink = (p, opp, kind) => reeling(p, opp) && (opp.cln | 0) < LINKS_MAX && ['n3', 'fs', 'la', 'bh', 'x2', 'rd'].includes(kind) && plainBlow(CHAR[p.c][MOVES[kind]]) && !CHAR[p.c][MOVES[kind]].ub;
 /* they reel on the spot until the next blow reaches them */
 function holdFor(p, opp, steps) { opp.hit = Math.max(opp.hit, steps); opp.vx *= 0.2; p.lnk = 1; }
@@ -3122,7 +3156,7 @@ function nextAttackKind(p) {
 
 /* ----------------------------- arrows and attacks -----------------------------
  * The arrow belongs to the button press: 'd' down, 'b' back, 'f' forward or 'n' none, as seen from where the opponent stands. */
-const HEAVY_MOVES = new Set(['n3', 'fs', 'bh', 'la', 'as', 'rd', 'dh', 'ho', 'x2']);
+const HEAVY_MOVES = new Set(['n3', 'fs', 'bh', 'la', 'as', 'rd', 'dh', 'ho', 'x2', 'ax']);
 function readArrow(p, inp, bits) {
   if (bits < 0) bits = arrowBits(inp);
   if (bits & 4) return 'd';
@@ -3174,6 +3208,7 @@ function pickHeavy(p, opp, chainOK) {
   else if (!chainOK && p.c === 'huangzhong' && d === 'n' && slingFar(p, opp)) kind = 'bh'; /* the staff would not reach: a stone does */
   else if (!chainOK && (!at || at.length > 2)) { p.nck = 'S'; kind = 'n3'; }
   else if (at.length < 3 && !at.includes('S')) kind = 'n3'; /* A, S and A, A, S work for everybody */
+  if (kind === 'bh' && p.c === 'zhangfei' && !p.axe && !chainOK && Math.abs(opp.x - p.x) > FURY.far) kind = 'ax'; /* too far for the hook: it flies */
   if (kind === 'bh' && p.ccd > 0 && CHAR[p.c].backHeavy.call) {
     /* one call at a time */
     if (!(game.frame < p.nfT)) { p.nfT = game.frame + 48; emit({ k: 'nofull', p: p.idx, x: r1(p.x), y: r1(p.y - 150), c: 1 }); }
@@ -3287,6 +3322,7 @@ function updatePlayer(p, inp, opp, ctrl) {
   if (ch.drunk && !game.story) revelStep(p, opp, ctrl); else if (p.drunkRage > 0) p.drunkRage--;
   if (p.c === 'matador' && !game.story) bullStep(p, opp, ctrl);
   if (p.c === 'zhaoyun' && !game.story) sunStep(p);
+  if (p.c === 'zhangfei' && !game.story) furyStep(p);
   if (p.lk > 0) p.lk--;
   if (p.ccd > 0) p.ccd--;
   if (p.hb > 0 && p.bs <= 0) p.hb--;
@@ -3348,6 +3384,7 @@ function updatePlayer(p, inp, opp, ctrl) {
     if (p.af >= 0 && !hold) {
       p.af++;
       if (raging(p) && p.mv !== 's' && mv.hits.length && bullSkip(mv, p.af)) p.af++;
+      if (duel && p.c === 'zhangfei' && furySkip(p, mv)) p.af++;
       if (p.abs && mv.cape && p.af > mv.cape.off && p.af < mv.cape.miss - 12) p.af += 2; /* his cape caught a shot: he is soon ready again */
       /* a launcher that landed recovers twice as fast, so the juggle can start */
       if (p.mv === 'la' && p.lcn && p.af > mv.lastHitEnd && p.af < mv.total - 1) p.af++;
@@ -3382,6 +3419,7 @@ function updatePlayer(p, inp, opp, ctrl) {
       if (mv.call && p.af === mv.call.f) callCrowd(p, opp, mv.call);
       if (mv.toss && p.af === mv.toss.f) tossJar(p, mv.toss);
       if (mv.puck && p.af === mv.puck.f) slapPuck(p, mv.puck);
+      if (mv.axe && p.af === mv.axe.f) throwAxe(p, mv.axe);
       if (mv.cape && p.af >= mv.cape.turn) capeCut(p, opp, mv.cape);
       if (mv.ghost && p.af === mv.ghost.f) callGhost(p, opp);
       if (mv.bomb && p.af === mv.bomb.f && !game.story) startSmoke(p);
@@ -3556,7 +3594,7 @@ function updatePlayer(p, inp, opp, ctrl) {
             const m = moveOf(p), at = firstActive(m);
             opp.cln = (opp.cln | 0) + 1; p.nfe = 1; p.f = toward; p.af = Math.max(0, at - LINK_AT);
             holdFor(p, opp, m.hits[0].to - p.af + 5);
-          } else if (chained && kind !== 'dh' && !opp.fin && !opp.dz && !opp.lau) opp.hit = Math.min(opp.hit, Math.max(1, Math.floor(firstActive(moveOf(p)) * (raging(p) ? 0.5 : 1)) - (moveOf(p).ub ? RED_FLASH : 8))); /* a red one: free when it flashes */
+          } else if (chained && kind !== 'dh' && !opp.fin && !opp.dz && !opp.lau) opp.hit = Math.min(opp.hit, Math.max(1, Math.floor(firstActive(moveOf(p)) * (moveOf(p).ub && !raging(p) ? 1 : hasteOf(p))) - (moveOf(p).ub ? RED_FLASH : 8))); /* a red one: free when it flashes */
           if (duel && moveOf(p).ub) emit({ k: 'ember', p: p.idx });
           emit({ k: 'sw', p: p.idx, c: p.c, kick: HEAVY_MOVES.has(kind) ? 0 : 1 });
         }
@@ -3955,6 +3993,7 @@ function damage(att, def, h, pt) {
   }
   const dir = att.x <= def.x ? 1 : -1;
   let dmg = h.dmg;
+  if (att.axe && att.c === 'zhangfei' && att.st === ST.ATK && !h.proj && !game.story) dmg = Math.max(1, Math.round(dmg * FURY.weak)); /* only one axe */
   if (att.mv === 'rd' && h.ub && att.ccl) dmg = Math.round(dmg * (1 - 0.15 * att.ccl)); /* a red ender after blows that landed clean */
   if (def.mount) {
     const soak = Math.min(def.mount.stam, Math.round(dmg * 0.7));
@@ -7856,6 +7895,11 @@ function updateAI(ai, me, opp, inp) {
     if (a && a.go && n > 16 && n < 21) { a.go = false; inp.b = false; aiPress(me, opp, inp, 'a'); }
     else if (!calm && !wary && !tired && level && dist < 130 && (dir > 0 ? o.x > W - 170 : o.x < 170) && Math.random() < L.tool[0]) aiPress(me, opp, inp, 'u', 'f');
   }
+  /* the Berserker: an axe from far off, and then he goes and gets it when there is room */
+  if (me.c === 'zhangfei' && me.af < 0 && me.g && me.df <= 0 && me.hit <= 0 && me.bs <= 0 && !opp.fin) {
+    if (!me.axe && dist > FURY.far + 15 && !tired && !calm && !wary && o.st !== ST.DOWN && Math.random() < L.proj) { inp.b = false; aiPress(me, opp, inp, 'u', 'b'); }
+    else if (me.axe > 0 && !wary && dist > 170 && (Math.abs(me.axe - me.x) < Math.abs(me.axe - o.x) || o.st === ST.DOWN)) { inp.b = false; inp.l = me.axe < me.x; inp.r = me.axe > me.x; }
+  }
   /* the Medjay's Sun Dash, his own and somebody else's: one roll, block it or not */
   if (sunReady(me, opp) && me.af < 0 && me.df <= 0 && me.dcd <= 0 && me.hit <= 0 && me.bs <= 0 && !calm && !wary && dist > 70 && o.st !== ST.HIT && Math.random() < L.dodge * (guarded ? 0.4 : 1.2)) { inp.l = dir < 0; inp.r = dir > 0; inp.b = false; inp.dc++; }
   if (opp.sund === 1 && me.af < 0 && me.g) {
@@ -8042,7 +8086,7 @@ const AIR_GRAB_STEP = { k: 'airg', t: 'Air grab', n: 1, d: 'When the dummy jumps
 const HERO_STEPS = {
   liubei: [{ k: 'chain', n: 1, d: 'Your chain has 4 hits and the third is LOW. Land them all with {A}' }, { k: 'away', n: 1, d: 'Hold away and press {S} to flip over them and cut from behind.' }],
   guanyu: [{ k: 'clay', t: 'Sword up', n: 1, d: 'Hold {S} until the sword is up. Let go for a red swing.' }, { k: 'clayk', t: 'Kick and throw', n: 2, d: 'Keep holding {S} and press {A} to kick. Then again with {D} to throw.' }, { k: 'stand', n: 1, atk: 1, d: 'When it swings, hold away and press {S} to take the hit and hit back.' }],
-  zhangfei: [{ k: 'away', n: 1, d: 'Hold away and press {S} to hook them in. Then hit them with {A}' }, AIR_GRAB_STEP],
+  zhangfei: [{ k: 'axe', t: 'Throw and fetch', n: 1, d: 'From far off hold away and press {S}. Then walk over the axe.' }, { k: 'away', n: 1, d: 'Closer, hold away and press {S} to hook them in. Then press {A}' }, AIR_GRAB_STEP],
   drunkfei: [{ k: 'swig', t: 'Drink', n: 1, d: 'Press {F} to drink. Drinking and hitting fill your wine bar.' }, { k: 'party', t: 'Party time', n: 1, d: 'The bar is full. Dash at the dummy to roll past it.' }, { k: 'away', n: 1, d: 'Hold away and press {S} to throw a wine jar.' }, AIR_GRAB_STEP],
   caocao: [{ k: 'away', n: 1, d: 'Hold away and press {S} and arrows drop where they stand.' }, { k: 'chain', n: 1, d: 'Your chain goes high, mid, low by itself. Land it all with {A}' }],
   zhaoyun: [{ k: 'sund', t: 'Sun Dash', n: 1, d: 'Hit the dummy until it has three suns. Then dash at it.' }, { k: 'tow', n: 1, d: 'Hold toward and press {S} to drag a blocker in close.' }, { k: 'away', n: 1, d: 'Hold away and press {S} to let a swing miss, then cut back.' }],
@@ -8175,6 +8219,7 @@ function tutEvent(ev) {
     case 'chase': if (hit && !HEAVY_MOVES.has(mv) && g.players[1].cdu) tutCount(g); break;
     case 'chain': if (hit && mv === CHAR[g.players[0].c].chainSeq[CHAR[g.players[0].c].chainSeq.length - 1]) tutCount(g); break;
     case 'awayhit': if (hit && mv === 'bh') tutCount(g); break;
+    case 'axe': if (ev.k === 'axeup' && ev.p === 0) tutCount(g); break;
     case 'sund': if (ev.k === 'sunburst' && ev.p === 0) tutCount(g); break;
     case 'boards': if (ev.k === 'boards' && ev.t === 1) tutCount(g); break;
     case 'slap': if (ev.k === 'puckfx' && ev.p === 0 && ev.s) tutCount(g); break;
@@ -9094,6 +9139,7 @@ function updateProjs() {
     if (a.kind === 'arrow' || a.kind === 'dart') a.vy += 0.03;
     if (a.kind === 'dart' && a.life <= DART_DROP) { a.vy += 1.1; if (a.y > GROUND) a.dead = true; continue; }
     if (a.kind === 'jar') a.vy += 0.36;
+    if (a.kind === 'axe') a.vy += 0.05;
     if (a.kind === 'puck' && !g.story) { puckStep(a); if (a.dead) continue; }
     const targets = over ? [] : g.players.filter(t => t !== a.owner && t.st !== ST.KO && !t.gone && isFoe(a.owner, t));
     for (const t of targets) {
@@ -9127,9 +9173,9 @@ function updateProjs() {
       }
       if (t.inv > 0) continue;
       if (Math.abs((a.z || 0) - (t.z || 0)) > Z_HIT) continue;
-      const hb = hurtbox(t), pad = a.kind === 'jar' ? 12 : a.kind === 'puck' ? 7 : 4;
+      const hb = hurtbox(t), pad = a.kind === 'jar' || a.kind === 'axe' ? 12 : a.kind === 'puck' ? 7 : 4;
       if (a.x < hb.x0 - pad || a.x > hb.x1 + pad || a.y < hb.y0 - pad || a.y > hb.y1) continue;
-      const h = { dmg: a.dmg, kb: a.kind === 'jar' ? 6 : a.kind === 'puck' ? 5 : 3, up: 2, proj: 1, stun: a.stun || 0, hv: !g.story && !a.light };
+      const h = { dmg: a.dmg, kb: a.kind === 'jar' || a.kind === 'axe' ? 6 : a.kind === 'puck' ? 5 : 3, up: 2, proj: 1, stun: a.stun || 0, hv: !g.story && !a.light };
       if (a.an != null && a.owner.gho) ghostCount(t, h, a.an);
       const pt = { x: a.x, y: a.y };
       const fromFront = t.f === (a.vx < 0 ? 1 : -1) || (a.kind === 'puck' && !!a.bn); /* off the wall it comes from behind: a low block stops it all the same */
@@ -9149,6 +9195,7 @@ function updateProjs() {
     if (a.kind === 'jar' && !a.dead && a.y > GROUND) emit({ k: 'shatter', x: r1(a.x), y: GROUND });
     if (a.x < -40 || a.x > W + 40 || a.y > GROUND || a.life <= 0) a.dead = true;
   }
+  for (const a of g.projs) if (a.dead && a.kind === 'axe') dropAxe(a);
   g.projs = g.projs.filter(a => !a.dead);
 }
 
@@ -9760,13 +9807,13 @@ function startWatch(d) {
 function packPlayer(p) {
   return [r1(p.x), r1(p.y), r1(p.z || 0), r2(p.vx), r2(p.vy), r2(p.vz || 0), p.f, r1(p.hp), p.st, p.af, p.an, p.df, p.inv > 0 ? 1 : 0, p.fl, p.wins, p.g ? 1 : 0, p.kt,
     Math.max(0, MOVE_CODES.indexOf(p.mv)), Math.round(p.mp), Math.round(p.gd), p.dz,
-    Math.round(p.drunk || 0), (p.drunkRage > 0 ? 1 : 0) | (p.tum ? 2 : 0), p.gp | 0, p.gt | 0, p.cr ? 1 : 0, p.fin ? 1 : 0, p.ex ? 1 : 0, p.sig | 0, p.lau ? 1 : 0, p.stl | 0, p.abs | 0, p.hb > 0 ? 1 : 0, p.sm | 0, p.smn | 0, p.stk | 0, p.rev | 0, p.fk | 0, p.bull | 0, (p.sun | 0) | (p.sund ? 4 : 0)];
+    Math.round(p.drunk || 0), (p.drunkRage > 0 ? 1 : 0) | (p.tum ? 2 : 0), p.gp | 0, p.gt | 0, p.cr ? 1 : 0, p.fin ? 1 : 0, p.ex ? 1 : 0, p.sig | 0, p.lau ? 1 : 0, p.stl | 0, p.abs | 0, p.hb > 0 ? 1 : 0, p.sm | 0, p.smn | 0, p.stk | 0, p.rev | 0, p.fk | 0, p.bull | 0, (p.sun | 0) | (p.sund ? 4 : 0), p.axe | 0];
 }
 
 function unpackPlayer(p, a) {
   let mv, drunkOn;
   [p.x, p.y, p.z, p.vx, p.vy, p.vz, p.f, p.hp, p.st, p.af, p.an, p.df, p.inv, p.fl, p.wins, p.g, p.kt, mv, p.mp, p.gd, p.dz, p.drunk, drunkOn, p.gp, p.gt, p.cr, p.fin, p.ex] = a;
-  p.sig = a[28] | 0; p.lau = a[29] | 0; p.stl = a[30] | 0; p.abs = a[31] | 0; p.hb = a[32] | 0; p.sm = a[33] | 0; p.smn = a[34] | 0; p.stk = a[35] | 0; p.rev = a[36] | 0; p.fk = a[37] | 0; p.bull = a[38] | 0; p.sun = a[39] & 3; p.sund = a[39] & 4;
+  p.sig = a[28] | 0; p.lau = a[29] | 0; p.stl = a[30] | 0; p.abs = a[31] | 0; p.hb = a[32] | 0; p.sm = a[33] | 0; p.smn = a[34] | 0; p.stk = a[35] | 0; p.rev = a[36] | 0; p.fk = a[37] | 0; p.bull = a[38] | 0; p.sun = a[39] & 3; p.sund = a[39] & 4; p.axe = a[40] | 0;
   p.ex = p.ex | 0; p.gp = p.gp | 0; p.gt = p.gt | 0; p.cr = p.cr | 0; p.fin = p.fin | 0;
   p.g = !!p.g;
   p.mv = MOVE_CODES[mv] || 'n';
@@ -9777,7 +9824,7 @@ function unpackPlayer(p, a) {
 }
 
 /* sent by index: only ever append */
-const PROJ_KINDS = ['arrow', 'jar', 'puck', 'volley', 'stone', 'dart'];
+const PROJ_KINDS = ['arrow', 'jar', 'puck', 'volley', 'stone', 'dart', 'axe'];
 const packProj = a => [PROJ_KINDS.indexOf(a.kind), r1(a.x), r1(a.y), r2(a.vx), r2(a.vy), a.owner.idx, a.life, a.spc ? 1 : 0];
 const packGhost = p => { const G = p.gho; return G ? [r1(G.x), G.f, r1(G.hp), G.gs, G.gt, Math.max(0, MOVE_CODES.indexOf(G.mv)), G.af, G.an, G.left] : 0; };
 function unpackGhost(p, a) {
@@ -11452,6 +11499,19 @@ function handleEvent(ev) {
     case 'puckfx':
       Sound.noise(0.09, 2600, 900, 1.6, 0.5); Sound.tone(240, 90, 0.12, 'square', 0.14);
       for (let i = 0; i < 8; i++) fx.parts.push({ x: ev.x, y: GROUND - 3, vx: (Math.random() - 0.5) * 5, vy: -Math.random() * 2.4, r: 1.5 + Math.random() * 2.5, life: 20, max: 20, col: 'rgba(235,240,245,', g: 0.1 });
+      break;
+    case 'axego':
+      Sound.swing(true);
+      break;
+    case 'axedown':
+      Sound.noise(0.1, 900, 250, 1, 0.4); sand({ wx: x => ev.x + x }, 0, 6);
+      break;
+    case 'axeup':
+      Sound.tone(300, 620, 0.1, 'triangle', 0.22); Sound.noise(0.06, 3000, 1500, 1.4, 0.2);
+      break;
+    case 'fury':
+      Sound.tone(120 - ev.n * 12, 70, 0.4, 'sawtooth', 0.16 + ev.n * 0.03); Sound.noise(0.35, 500, 180, 0.9, 0.2);
+      fx.rings.push({ x: ev.x, y: ev.y, r: 20, grow: 5 + ev.n, life: 14, max: 14, col: '255,160,70', w: 5 });
       break;
     case 'sun':
       Sound.tone(520 + ev.n * 130, 640 + ev.n * 130, 0.12, 'sine', 0.14);
@@ -17529,6 +17589,7 @@ function drawBody(c, p, now, ox, oy, alpha) {
   if (p.c === 'enforcer' && highPose(p, now)) { const q = Math.cos(now * 0.021 * Math.min(1, p.hk * 2)); c.scale(Math.abs(q) < 0.3 ? (q < 0 ? -0.3 : 0.3) : q, 1); }
   if (!loose && partying(p) && game && game.players[p.idx] === p) drawParty(c, p, now, alpha);
   if (!loose && game && !game.story && game.players[p.idx] === p && raging(p)) drawRage(c, p, pose, now, alpha);
+  if (!loose && p.c === 'zhangfei' && game && !game.story && game.players[p.idx] === p && p.st !== ST.KO && !p.fin && p.hp > 0) { const n = furyOf(p); if (n) drawFury(c, pose, n, now, alpha); }
   if (!loose && game && !game.story && game.players[p.idx] === p && p.idx < 2 && p.st !== ST.KO && !p.fin) { const q = game.players[1 - p.idx]; if (q && q.c === 'zhaoyun' && q.sun > 0) drawSuns(c, pose, q.sun, now, alpha); }
   if (p.tum && p.st === ST.DASH) { c.translate(0, -38); c.rotate(TAU * (1 - p.df / PARTY.roll)); c.translate(-(pose.hip.x + pose.hd.x) / 2, -(pose.hip.y + pose.hd.y) / 2); } /* head over heels */
   const flip = airFlip(p);
@@ -17558,7 +17619,8 @@ function drawBody(c, p, now, ox, oy, alpha) {
   const wid = weaponId(p), wd = WEAPONS[wid], held = (!away || !!wd.nodrop) && (!rag || wd.nodrop);
   const behind = clayBehind(wid, pose) && held && !pose.drop;
   if (behind) drawWeapon(c, wid, pose.mh.x, pose.mh.y, pose.w, p.ws, now, ink, pose.grip);
-  if (wd.dual && held && !wd.fist) drawWeapon(c, wid, pose.oh.x, pose.oh.y, pose.ow, p.ws, now, ink);
+  const oneAxe = wid === 'haxe' && !!p.axe && !pose.scn && !rag;
+  if (wd.dual && held && !wd.fist && !oneAxe) drawWeapon(c, wid, pose.oh.x, pose.oh.y, pose.ow, p.ws, now, ink);
   if (ch.id === 'caocao' && !part) drawVineStaff(c, pose, ink, amv && amv.thumb ? -1 : amv && amv.staff ? clamp(Math.min(p.af / 4, (amv.total - p.af) / 5), 0, 1) : 0);
   if (OFF_GEAR[ch.id] && arms) drawOffGear(c, ch, p, pose, now, ink, amv, gone);
   if (arms) { limb(c, pose.sh, pose.oe, pose.oh, softInk, 4.2); skinLimb('arm', c, ch, p, pose, now, ink, pose.oe, pose.oh); }
@@ -17567,7 +17629,7 @@ function drawBody(c, p, now, ox, oy, alpha) {
   if (ch.id === 'drunkfei' && arms) revelSleeve(c, ch, pose.sh, pose.oe, ink);
   if (wd.fist && held && arms) drawWeapon(c, wid, pose.oh.x, pose.oh.y, pose.ow, p.ws, now, ink, 0, ch.wear);
   const line = amv && amv.cord && cordEnd(p, pose); /* the Berserker's thrown axe */
-  if (wid === 'haxe' && held) {
+  if (wid === 'haxe' && held && !oneAxe) {
     /* a tarred ship's cord joins the two axe handles */
     const in1 = line ? 0 : 10, ax = pose.mh.x - Math.cos(pose.w) * in1, ay = pose.mh.y - Math.sin(pose.w) * in1, bx = pose.oh.x - Math.cos(pose.ow) * 10, by = pose.oh.y - Math.sin(pose.ow) * 10;
     c.strokeStyle = '#2a221c'; c.lineWidth = 1.8;
@@ -17916,7 +17978,7 @@ function drawPlayerBar(c, p, left, isMe) {
   const edge = (x, w) => (left ? x : x - w); /* left edge of something w wide that starts at x and runs towards the middle */
 
   /* night plate behind the bars, from the screen edge to a slanted inner end */
-  const bull = duel && p.c === 'matador', top = 1, ph = 83 + (revel || bull || (duel && p.c === 'zhaoyun') ? 22 : 0) + (p.mount ? 18 : p.lootWep ? 16 : 0), in0 = ax + dir * (bw + 14), out0 = left ? -600 : W + 600;
+  const bull = duel && p.c === 'matador', top = 1, ph = 83 + (revel || bull || (duel && (p.c === 'zhaoyun' || p.c === 'zhangfei')) ? 22 : 0) + (p.mount ? 18 : p.lootWep ? 16 : 0), in0 = ax + dir * (bw + 14), out0 = left ? -600 : W + 600;
   c.fillStyle = 'rgba(23,17,14,0.86)';
   c.beginPath(); c.moveTo(out0, top); c.lineTo(in0, top); c.lineTo(in0 - dir * 16, top + ph); c.lineTo(out0, top + ph); c.closePath(); c.fill();
   c.fillStyle = '#d9ae3c'; c.fillRect(Math.min(out0, in0 - dir * 16), top + ph - 2, Math.abs(in0 - dir * 16 - out0), 2);
@@ -17999,6 +18061,14 @@ function drawPlayerBar(c, p, left, isMe) {
     strip(dy, 5, clamp(on ? p.bull / BULL.len : (p.fk | 0) / BULL.fakes, 0, 1), 2); c.fillStyle = on ? (renderFrame % 16 < 8 ? '#ff8a4c' : '#e0451f') : '#c98a12'; c.fill();
     c.font = `700 13px ${HEAD}`; c.fillStyle = on ? '#ffb08a' : '#f6ecd0'; c.textAlign = left ? 'left' : 'right';
     c.fillText((on ? 'BULL RAGE' : `FOOLED ${p.fk | 0}/${BULL.fakes}`) + (p.rev ? `   REVENGE +${p.rev}` : ''), left ? bx : bx + bw, dy + 16);
+    extraY += 18;
+  }
+  if (duel && p.c === 'zhangfei') {
+    const n = furyOf(p), dy = extraY;
+    strip(dy, 5, 1, 2); c.fillStyle = empty; c.fill();
+    strip(dy, 5, n / 3, 2); c.fillStyle = n > 2 && renderFrame % 16 < 8 ? '#ffc27a' : '#f07a24'; c.fill();
+    c.font = `700 13px ${HEAD}`; c.fillStyle = n > 2 ? '#ffc27a' : '#f6ecd0'; c.textAlign = left ? 'left' : 'right';
+    c.fillText(`FURY ${n}/3${p.axe ? '   ONE AXE' : ''}`, left ? bx : bx + bw, dy + 16);
     extraY += 18;
   }
   if (duel && p.c === 'zhaoyun') {
@@ -18483,6 +18553,15 @@ function drawRage(c, p, pose, now, alpha) {
   for (let i = 0; i < 5; i++) { const t = (now * 0.0018 + i / 5) % 1; c.globalAlpha = k * 0.7 * (1 - t); blob(c, -14 - t * 40, -4 - t * 16 - (i % 2) * 4, 4 + t * 7, 3 + t * 5, '#d8bd8c', 0); }
   /* steam */
   for (let i = 0; i < 2; i++) { const t = (now * 0.0016 + i / 2) % 1; c.globalAlpha = k * 0.8 * (1 - t); blob(c, pose.hd.x + 15 + t * 20, pose.hd.y + 6 + t * 5, 2.5 + t * 5, 2 + t * 4, '#fffdf4', 0); }
+  c.restore(); c.globalAlpha = alpha;
+}
+
+/* the Berserker's fury: the less health, the hotter. No ring and no red outline, those mean an attack that cannot be blocked */
+function drawFury(c, pose, n, now, alpha) {
+  const R = 50 + n * 9 + Math.sin(now * 0.012 * n) * 3, x = pose.sh.x, y = pose.sh.y + 12, g = c.createRadialGradient(x, y, 6, x, y, R);
+  g.addColorStop(0, `rgba(255,150,60,${0.2 + n * 0.14})`); g.addColorStop(1, 'rgba(230,90,20,0)');
+  c.save(); c.globalAlpha = alpha; c.fillStyle = g; c.beginPath(); c.arc(x, y, R, 0, TAU); c.fill();
+  for (let i = 0; i < n * 3; i++) { const t = (now * (0.0008 + n * 0.0003) + i / (n * 3)) % 1, q = i * 2.4; c.globalAlpha = alpha * (1 - t) * 0.9; blob(c, Math.sin(q) * 24 + Math.sin(t * 6 + q) * 4, -20 - t * 110, 2.6 * (1 - t) + 0.8, 3.2 * (1 - t) + 0.8, i % 2 ? '#ffb347' : '#f26a1b', 0); }
   c.restore(); c.globalAlpha = alpha;
 }
 
@@ -19026,6 +19105,18 @@ function drawCallsAbove(c, g) {
   }
 }
 
+/* the Berserker's other axe: in the air, or with its head in the sand */
+function drawLooseAxe(c, x, y, a, now) { c.save(); c.translate(x, y); c.rotate(a); drawWeapon(c, 'haxe', -12, 0, 0, 1, now, INK); c.restore(); }
+function drawLyingAxes(c, g, now) {
+  for (const p of g.players) {
+    if (p.c !== 'zhangfei' || !(p.axe > 0) || g.story) continue;
+    const was = skinHands(p), mine = p.idx === g.me;
+    c.fillStyle = 'rgba(31,26,23,0.2)'; c.beginPath(); c.ellipse(p.axe, GROUND + 2, 20, 4, 0, 0, TAU); c.fill();
+    drawLooseAxe(c, p.axe + 5, GROUND - 13, 2.15, now);
+    if (mine) { const b = Math.sin(now * 0.008) * 3; c.fillStyle = '#e9c04c'; c.strokeStyle = INK; c.lineWidth = 2; c.lineJoin = 'round'; c.beginPath(); c.moveTo(p.axe - 7, GROUND - 52 + b); c.lineTo(p.axe + 7, GROUND - 52 + b); c.lineTo(p.axe, GROUND - 42 + b); c.closePath(); c.stroke(); c.fill(); }
+    skinHands(was);
+  }
+}
 function drawPuck(c, a) {
   const d = a.vx >= 0 ? 1 : -1;
   c.save(); c.translate(a.x, a.y);
@@ -19400,6 +19491,7 @@ function renderAll(now, k) {
   const xs = trackScene(g, now), unseen = p => (!!wall && wall.p === p) || (!!xs && xs.p === p && p.st === ST.GRAB && inSpan(xs.S.hide, xs.t));
   if (wall) drawWall(ctx, wall, now);
   if (xs) drawScene(ctx, xs, false, now);
+  if (!xs && !wall) drawLyingAxes(ctx, g, now);
 
   // 그림자 (발 밑: 점프 높이와 z 깊이 반영)
   for (const p of g.players) {
@@ -19500,7 +19592,7 @@ function renderAll(now, k) {
   if (g.players.length === 2) for (const p of g.players) if (p.st === ST.GRAB) drawJersey(ctx, p, g.players[1 - p.idx], now);
   if (!xs && !wall) drawGols(ctx, g, now, true);
   if (!g.menu) drawParryWord(ctx, g, k);
-  if (g.projs) for (const a of g.projs) { if (CALL[a.kind]) continue; skinHands(a.owner); if (a.kind === 'jar') drawJar(ctx, a, 1, dressed(a.owner).wear); else if (a.kind === 'puck') drawPuck(ctx, a); else if (a.owner.c === 'calavera') drawDart(ctx, a); else if (a.owner.c === 'huangzhong') slingShot(ctx, a); else drawArrow(ctx, a); }
+  if (g.projs) for (const a of g.projs) { if (CALL[a.kind]) continue; skinHands(a.owner); if (a.kind === 'jar') drawJar(ctx, a, 1, dressed(a.owner).wear); else if (a.kind === 'puck') drawPuck(ctx, a); else if (a.kind === 'axe') drawLooseAxe(ctx, a.x, a.y, Math.sign(a.vx) * now * 0.03, now); else if (a.owner.c === 'calavera') drawDart(ctx, a); else if (a.owner.c === 'huangzhong') slingShot(ctx, a); else drawArrow(ctx, a); }
   skinHands(null);
 
   if (g.mode !== 'story' && g.players.length === 2 && g.players[g.me] && !g.trailer && !g.menu) {
@@ -20807,10 +20899,10 @@ const GUIDE = {
     tips: ['Hold {S} and the sword stays up: {A} kicks, {D} throws, let go for a red swing. AWAY or DOWN lowers it.', 'With the sword up you cannot block, and any hit stops you.', 'AWAY and {S} takes one hit, then hits back harder.'],
   },
   zhangfei: {
-    play: 'Hook them in, then grab.',
+    play: 'Get hurt, get angry, get faster.',
     sp: 'Red. Dazes anyone near who does not jump or dash',
     sig: 'Land 3 grabs',
-    tips: ['AWAY and {S} hooks them in from far off and stuns them. Then press {A}.', '{D} in the air catches a jumper.'],
+    tips: ['The less health you have, the faster you swing.', 'AWAY and {S} hooks them in. From far off it throws an axe instead: walk over it to pick it up.', 'With one axe your hits do less. {D} in the air catches a jumper.'],
   },
   drunkfei: {
     play: 'Drink, punch, start the party.',
@@ -21148,7 +21240,7 @@ function drawMenuScene(now, k) {
 const OWN_MOVES = {
   liubei: [['{A}×4', 'Four cuts. The third one is low'], ['{Away}+{S}', 'Flip over them and cut from behind'], ['{F}', 'Vanish. Your next two hits are stronger'], ['{F} then {D}', 'A grab with two more shinobi']],
   guanyu: [['{H} then {A}', 'Raise the sword, then kick'], ['{H} then {D}', 'Raise the sword, then throw them far'], ['{H} let go', 'Raise the sword, then a red swing'], ['{F}', 'Spin through their hits, then cut down']],
-  zhangfei: [['{Away}+{S}', 'Hook them in from far off'], ['{Jump} then {D}', 'Catch them in the air'], ['{F}', 'A red war cry. It dazes anyone near']],
+  zhangfei: [['{Away}+{S}', 'Hook them in. From far off: throw an axe, then go and get it'], ['{Jump} then {D}', 'Catch them in the air'], ['{F}', 'A red war cry. It dazes anyone near']],
   drunkfei: [['{Away}+{S}', 'Throw a wine jar'], ['{Jump} then {D}', 'Catch them in the air'], ['{F}', 'Drink. Hits and drinks start the party'], ['{F} gauge full', 'Whirling fists, then a red roar']],
   caocao: [['{Away}+{S}', 'Arrows drop where they stand'], ['{A}×3', 'One high, one in the middle, one low'], ['{F}', 'A red stone drops where they stand']],
   zhaoyun: [['3 hits, dash', 'Dash through them and the suns burst'], ['{Toward}+{S}', 'Drag a blocker in close'], ['{F}', 'Rush through attacks, then three cuts']],
@@ -21161,7 +21253,7 @@ const OWN_MOVES = {
 const BEAT_THEM = {
   liubei: 'When he vanishes, watch the sand. One hit clears the smoke.',
   guanyu: 'Sword held up? Hit him at once. He cannot block.',
-  zhangfei: 'Duck the thrown axe. When he grabs you, press {D} at once.',
+  zhangfei: 'Duck the axe. The lower his health, the faster he swings.',
   drunkfei: 'Hit him while he drinks. When he glows, back off.',
   caocao: 'Step out of the ring on the sand.',
   zhaoyun: 'Three suns on you? Block his dash, or jump it.',
