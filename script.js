@@ -2248,7 +2248,7 @@ function airString(p, opp, ctrl) {
   const m = moveOf(p), n = heavy ? 9 : 7, high = heavy ? (kind === 'as' ? 84 : kind === 'ah' ? 56 : kind === 'au' ? 16 : 48) : kind === 'dj' ? 84 : kind === 'j' ? 56 : 44;
   p.af = Math.max(0, firstActive(m) - n);
   opp.hit = Math.max(opp.hit, n + 14); opp.vx = 0; opp.vy = Math.max(opp.vy, 0);
-  p.vx = (opp.x - d * (kind === 'dj' || kind === 'as' ? 26 : 52) - p.x) / n; p.vy = (opp.y - high - p.y) / n - GRAVITY * (n + 1) / 2;
+  p.vx = (opp.x - d * (kind === 'dj' || kind === 'as' ? 26 : kind === 'au' && p.c === 'liubei' ? 30 : 52) - p.x) / n; p.vy = (opp.y - high - p.y) / n - GRAVITY * (n + 1) / 2;
   p.lks = heavy ? p.an : 0;
   emit({ k: 'sw', p: p.idx, c: p.c, kick: m.arms[0] === 'foot' ? 1 : 0 });
 }
