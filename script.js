@@ -967,10 +967,10 @@ const AIR_LIGHTS = {
 };
 /* What the heavies do, by class and whatever the move itself says: Heavy Hitters most, then Grapplers, Brawlers, Skirmishers. The Ranged do their damage from far away, so up close they do the least */
 const HEAVY_DMG = {
-  guanyu: { n3: 26, fs: 19, la: 10, as: 15, au: 14, ah: 16, ab: 15, rd: 28 }, enforcer: { n: 9, n2: 9, c3: 9, n3: 23, fs: 13, la: 10, as: 14, rd: 25 },
+  guanyu: { n3: 26, fs: 19, la: 10, as: 15, au: 14, ah: 16, ab: 15, rd: 28 }, enforcer: { n: 9, n2: 9, c3: 9, n3: 23, fs: 13, la: 10, as: 14, au: 13, ah: 15, ab: 15, rd: 25 },
   zhangfei: { n3: 20, fs: 11, la: 8, as: 13, rd: 22 }, drunkfei: { n3: 19, fs: 11, la: 8, as: 13, rd: 22 },
   caocao: { n3: 17, fs: 10, la: 8, as: 12, rd: 16 }, matador: { n3: 17, fs: 10, la: 8, as: 12, rd: 16 },
-  liubei: { n3: 15, fs: 12, la: 7, as: 10, au: 9, ah: 10, ab: 11, rd: 14 }, zhaoyun: { n3: 15, fs: 9, la: 7, as: 10, rd: 14 },
+  liubei: { n3: 15, fs: 12, la: 7, as: 10, au: 9, ah: 10, ab: 11, rd: 14 }, zhaoyun: { n3: 15, fs: 9, la: 7, as: 10, au: 9, ah: 10, ab: 10, rd: 14 },
   calavera: { n3: 13, fs: 8, la: 6, as: 9, rd: 13 }, huangzhong: { n3: 12, fs: 8, la: 6, rd: 13 },
 };
 /* Every hero's own moves, written at full length, so every number is a real step.
@@ -1402,12 +1402,12 @@ const MOVESET = {
   },
   zhaoyun: {
     n: { t: 14, dmg: 6 }, n2: { t: 14, dmg: 6 },
-    /* slides in on one knee, under anything high, and slices on the way past */
+    /* runs, drops and slides in on his back foot, under anything high. The blade goes past with him */
     fa: { t: 19, from: {
-      name: 'Dune Runner', total: 38, crouch: true, noWeak: true, drive: [8, 21, 4], legBase: STANCE,
-      legs: [[4, 22, -10, -20, 0], [8, 36, 0, -24, -2], [24, 40, 0, -30, -2], [32, 24, 0, -20, 0]], dip: [[5, 2], [9, 12], [24, 12], [32, 2]],
-      main: [[6, 2, -10, -2.6], [14, -14, -16, -3.0], [19, 40, 0, 0.05], [23, 28, 22, 1.1], [28, 2, 26, 1.9]], off: [[6, 34, -10, 0], [14, 38, -12, 0], [19, -18, -12, 0], [28, -26, -6, 0]],
-      lean: [[6, -0.24], [15, -0.3], [19, 0.1], [26, 0.04]],
+      name: 'Dune Runner', total: 38, crouch: true, noWeak: true, drive: [8, 21, 5], legBase: STANCE,
+      legs: [[4, 24, -14, -16, 0], [8, 44, -6, -8, -2], [12, 54, -1, 2, -2], [23, 54, -1, 4, -2], [28, 40, 0, -8, 0], [33, 24, 0, -18, 0]], dip: [[4, -8], [8, 6], [12, 13], [23, 13], [28, 10], [33, 2]],
+      main: [[5, -18, -14, -2.6], [12, -34, 10, 2.7], [16, -36, 6, 2.9], [19, 42, -6, -0.1], [22, 36, -26, -0.8], [28, 14, -26, -1.4]], off: [[5, 26, -10, 0], [12, -14, 26, 0], [17, -14, 26, 0], [20, -22, 22, 0], [28, 10, 8, 0]],
+      lean: [[4, 0.2], [8, -0.4], [12, -0.84], [17, -0.8], [19, -0.34], [23, -0.36], [28, -0.1], [33, 0.04]],
       hits: [{ from: 19, to: 23, arm: 'main', dmg: 6, kb: 4, up: 2 }],
     } },
     /* a skip back on light feet. The blade flashes where his chest was */
@@ -1437,9 +1437,9 @@ const MOVESET = {
     /* the hook catches the edge of the guard and hauls it down. A push of less than nothing: they come closer */
     fs: { from: {
       name: 'Ferryman\'s Hook', total: 48, noWeak: true, drive: [16, 25, 5.4], legBase: STANCE,
-      legs: [[7, 10, 0, -14, 0], [16, 10, 0, -16, 0], [20, 22, -16, -24, 0], [24, 38, 0, -30, 0], [30, 34, 0, -26, 0], [40, 30, 0, -24, 0]], dip: [[7, 2], [16, 4], [24, 10], [30, 24], [40, 18]],
+      legs: [[7, 10, 0, -14, 0], [16, 10, 0, -16, 0], [20, 22, -16, -24, 0], [24, 38, 0, -30, 0], [30, 40, 0, -22, 0], [40, 34, 0, -24, 0]], dip: [[7, 2], [16, 4], [24, 10], [30, 22], [40, 18]],
       main: [[7, -10, -32, -2.2], [16, -14, -34, -2.4], [24, 42, -14, 0.1], [26, 41, -10, 0.3], [31, 16, 20, 1.2], [40, 12, 22, 1.3]], off: [[7, 32, -8, 0], [16, 36, -10, 0], [24, 30, -4, 0], [31, 8, 20, 0], [40, 6, 20, 0]],
-      lean: [[7, -0.14], [16, -0.2], [24, 0.4], [30, -0.12], [40, -0.06]],
+      lean: [[7, -0.14], [16, -0.2], [24, 0.4], [30, -0.5], [38, -0.46], [43, -0.1]],
       hits: [{ from: 24, to: 28, arm: 'main', dmg: 9, kb: -5, up: 1 }],
     } },
     /* scoops them up with a wave of sand */
@@ -1450,13 +1450,39 @@ const MOVESET = {
       lean: [[7, 0.26], [18, 0.32], [22, 0.16], [27, -0.2], [46, -0.16]],
       hits: [{ from: 22, to: 26, arm: 'main', dmg: 7, kb: 1.6, up: 12, launch: true }],
     } },
-    /* folds his arms, then a steep slant down on them */
+    /* up on end like the stones back home, only the other way round: the point goes in first */
     as: { from: {
-      name: 'Falcon Stoop', total: 56, air: true, fin: true, noWeak: true, dive: [14, 7.5, 13], land: 30, legBase: [12, -12, -10, -6],
-      legs: [[7, 10, -30, 0, -32], [13, 8, -34, -2, -34], [16, -14, -10, -24, -14], [29, -14, -10, -24, -14], [31, 30, 0, -30, 0], [48, 24, 0, -24, 0]], dip: [[29, 0], [31, 28], [48, 18]],
-      main: [[7, 14, 6, -1.9], [13, 12, 4, -2.0], [16, 38, 20, 0.6], [29, 38, 20, 0.6], [31, 36, 26, 0.65], [46, 32, 26, 0.7]], off: [[7, 10, 8, 0], [13, 8, 8, 0], [16, -32, -20, 0], [29, -32, -20, 0], [31, -30, -10, 0], [46, -24, 2, 0]],
-      lean: [[7, -0.1], [13, -0.16], [16, 0.66], [29, 0.66], [31, 0.5], [48, 0.34]],
+      name: 'Obelisk', total: 62, air: true, fin: true, noWeak: true, dive: [14, 5, 15], land: 30, legBase: [12, -12, -10, -6],
+      legs: [[5, 18, -38, 6, -36], [9, 12, -64, 2, -62], [14, 3, -57, -2, -57], [31, 3, -57, -2, -57], [36, 16, -30, -2, -28], [41, 28, 0, -26, 0], [54, 24, 0, -24, 0]], dip: [[5, 4], [9, -30], [14, -60], [31, -60], [36, -14], [41, 26], [54, 16]],
+      rot: [[3, 0], [13, Math.PI - 0.16], [31, Math.PI - 0.16], [40, TAU], [62, TAU]],
+      main: [[5, 16, 8, -0.4], [12, 4, -42, -1.57], [31, 4, -42, -1.57], [36, 20, -24, -1.2], [41, 30, 18, 0.6], [54, 26, 18, 0.5]], off: [[5, 12, 10, 0], [12, -1, -40, 0], [31, -1, -40, 0], [36, -14, -20, 0], [41, -26, 4, 0], [54, -20, 6, 0]],
+      lean: [[5, 0.5], [12, 0], [31, 0], [41, 0.44], [54, 0.3]],
       hits: [{ from: 14, to: 28, arm: 'main', dmg: 10, kb: 9, up: 4 }],
+    } },
+    /* arms out like wings. Down, along the sand, and up again with whatever the claw has caught */
+    ah: { t: 16, from: {
+      name: 'Falcon Stoop', total: 64, air: true, fin: true, noWeak: true, fly: { n: 20, vx: 14, vy: 19, skim: 16, lift: [12, 8] }, land: 44, legBase: [12, -12, -10, -6],
+      legs: [[6, 10, -30, 0, -32], [14, 8, -36, -2, -36], [17, -30, -36, -40, -44], [25, -30, -34, -40, -42], [31, -26, -14, -34, -18], [42, 12, -24, -14, -18], [46, 30, 0, -28, 0], [57, 24, 0, -24, 0]], dip: [[43, 0], [46, 28], [57, 14]],
+      main: [[6, 12, 6, -1.9], [14, 10, 4, -2.0], [17, 28, 30, 0.3], [25, 34, 24, 0.1], [31, 36, -18, -0.7], [38, 34, -14, -0.6], [46, 28, 16, 0.5], [57, 24, 14, 0.2]], off: [[6, 10, 8, 0], [14, 8, 8, 0], [17, -16, -40, 0], [22, -24, -34, 0], [27, -14, -41, 0], [33, -36, -12, 0], [46, -28, -4, 0], [57, -14, 8, 0]],
+      lean: [[6, -0.1], [14, -0.2], [17, 1.25], [25, 1.15], [31, 0.5], [40, 0.3], [46, 0.46], [57, 0.24]],
+      hits: [{ from: 16, to: 32, arm: 'main', dmg: 10, kb: 9, up: 7, lv: 'm' }],
+    } },
+    /* goes round like the sun at midday: stretched right out, head over heels, and still climbing */
+    au: { t: 14, from: {
+      name: 'High Noon', total: 60, air: true, fin: true, noWeak: true, disc: [12, 31], fly: { n: 15, vx: 2, vy: -8 }, land: 42, legBase: [12, -12, -10, -6],
+      legs: [[5, 16, -40, 4, -38], [11, 16, -42, 4, -40], [15, 26, -8, -26, -8], [29, 26, -8, -26, -8], [36, 14, -30, -8, -28], [44, 24, 0, -24, 0], [54, 18, 0, -18, 0]], dip: [[41, 0], [44, 24], [54, 12]],
+      rot: [[10, 0], [14, 0.9], [30, TAU * 2 - 0.5], [34, TAU * 2], [60, TAU * 2]],
+      main: [[5, -14, 22, 2.4], [11, -20, 20, 2.6], [15, 32, -29, -0.75], [30, 32, -29, -0.75], [38, 26, 4, 0.2], [44, 24, 14, 0.4], [54, 20, 14, 0]], off: [[5, 12, 16, 0], [11, 10, 18, 0], [15, -31, -30, 0], [30, -31, -30, 0], [38, -26, -4, 0], [54, -8, 10, 0]],
+      lean: [[5, 0.4], [11, 0.46], [15, 0], [30, 0], [44, 0.3], [54, 0.16]],
+      hits: [{ from: 14, to: 28, arm: 'round', dmg: 9, kb: 8, up: 7, lv: 'm' }],
+    } },
+    /* the hook goes round their neck, he sits back, and they come out on the other side of him */
+    ab: { t: 17, from: {
+      name: 'Other Side of the River', total: 64, air: true, fin: true, noWeak: true, fly: { n: 14, vx: -2, vy: 2.5 }, land: 44, legBase: [12, -12, -10, -6],
+      legs: [[6, 4, -26, -14, -12], [13, 2, -30, -20, -14], [17, 32, -34, 14, -24], [24, 42, -38, 34, -26], [34, 36, -36, 26, -24], [42, 14, -22, -12, -16], [46, 28, 0, -28, 0], [57, 22, 0, -22, 0]], dip: [[43, 0], [46, 26], [57, 12]],
+      main: [[6, 14, -28, -1.4], [13, 6, -38, -1.9], [17, 38, 12, 0.7], [20, 37, 16, 0.9], [24, 16, -40, -1.2], [27, -32, -26, -2.6], [34, -36, 2, -3.3], [46, -20, 16, -3.6], [57, 6, 20, -5.4]], off: [[6, 26, 4, 0], [13, 32, 0, 0], [17, -14, 18, 0], [24, 18, -20, 0], [29, -24, -22, 0], [46, 18, 10, 0], [57, 20, 8, 0]],
+      lean: [[6, 0.1], [13, 0.1], [17, 0.34], [20, 0.3], [24, -0.5], [29, -0.95], [35, -0.7], [46, 0.1], [57, 0.1]],
+      hits: [{ from: 17, to: 23, arm: 'main', dmg: 10, kb: 2, up: 7, lv: 'm', ferry: 12 }],
     } },
     /* blade and open palm held out level like a pair of scales. The scales tip, and that is the verdict */
     rd: { from: {
@@ -1657,12 +1683,12 @@ const MOVESET = {
       lean: [[8, 0.2], [14, 0.1], [20, -0.2], [24, -0.5], [30, -0.4], [38, 0]],
       hits: [{ from: 24, to: 28, arm: 'foot', dmg: 7, kb: 5, up: 6, trip: true }],
     } },
-    /* two long glides, stick first */
+    /* once round on one skate, his back to them for a moment, and the stick comes out of it at the end of one arm */
     fa: { dmg: 9, from: {
-      name: 'Forecheck', total: 46, noWeak: true, drive: [8, 20, 1.4], legBase: STANCE,
-      legs: [[5, 20, 0, -30, 0], [10, 26, 0, -42, -10], [14, 4, 0, -10, 0], [18, 24, 0, -44, -12], [24, 36, 0, -36, 0], [34, 30, 0, -28, 0]], dip: [[5, 12], [10, 14], [14, 8], [18, 16], [24, 18], [34, 12]],
-      main: [[6, 12, 18, 0.72, 16], [18, -2, 16, 0.5, 16], [24, 40, 8, 0.22, 16], [29, 39, 10, 0.26, 16], [36, 20, 18, 0.6, 8]],
-      lean: [[5, 0.2], [18, 0.26], [24, 0.46], [34, 0.3]],
+      name: 'Spin-o-rama', total: 46, offPunch: true, noWeak: true, turn: [6, 21], drive: [8, 20, 1.4], legBase: STANCE,
+      legs: [[6, 16, 0, -20, 0], [11, 6, 0, -14, -16], [18, 6, 0, -22, -24], [24, 20, 0, -50, -40], [29, 18, 0, -50, -38], [36, 24, 0, -26, -4], [41, 18, 0, -18, 0]], dip: [[6, 10], [11, 4], [18, 6], [24, 14], [29, 14], [36, 10]],
+      main: [[6, 6, 16, 0.6, 20], [11, 24, 14, 0.3, 24], [18, 26, 12, 0.26, 24], [24, 40, 12, 0.18, 18], [29, 38, 16, 0.3, 18], [37, 20, 18, 0.6, 8]], off: [[6, 14, 18, 0], [11, -14, 12, 0], [18, -20, 4, 0], [24, -32, -26, 0], [29, -32, -24, 0], [37, 2, 14, 0]],
+      lean: [[6, 0.14], [11, 0.04], [18, 0.12], [24, 0.8], [29, 0.76], [37, 0.2]],
       hits: [{ from: 24, to: 28, arm: 'main', dmg: 9, kb: 4, up: 2 }],
     } },
     /* glides backwards while one hand jabs the stick out */
@@ -1681,19 +1707,19 @@ const MOVESET = {
       lean: [[7, 0.06], [14, 0.1], [20, 0.36], [25, 0.02]],
       hits: [{ from: 20, to: 24, arm: 'main', dmg: 6, kb: -2, up: 1, lv: 'l' }],
     } },
-    /* a skate kicks out */
+    /* the stick over his head, and down on theirs */
     j: { dmg: 6, from: {
-      name: 'Loose Skate', total: 36, air: true, dive: [9, 6, 3], legBase: [12, -12, -10, -6],
-      legs: [[5, 2, -34, -14, -18], [8, 0, -36, -16, -18], [10, 48, -16, -26, -14], [28, 48, -14, -26, -14]],
-      main: [[5, 14, 10, 0.8], [10, 24, -20, -0.7], [28, 24, -22, -0.8]],
-      lean: [[5, 0.16], [8, 0.14], [10, -0.24], [28, -0.24]],
-      hits: [{ from: 9, to: 28, arm: 'foot', dmg: 6, kb: 8, up: 5 }],
+      name: 'Slashing', total: 36, air: true, dive: [9, 5, 3], legBase: [12, -12, -10, -6],
+      legs: [[5, 16, -34, -14, -34], [8, 16, -36, -18, -38], [10, 18, -30, -2, -26], [28, 18, -28, -4, -24]],
+      main: [[5, 0, -36, -2.1, 22], [7, -4, -38, -2.3, 22], [10, 34, -2, 0.1, 22], [13, 30, 20, 0.75, 22], [28, 28, 22, 0.8, 22]],
+      lean: [[5, -0.2], [7, -0.26], [10, 0.4], [28, 0.44]],
+      hits: [{ from: 9, to: 28, arm: 'main', dmg: 6, kb: 8, up: 5 }],
     } },
-    /* turns a hip and keeps going. Into the wall it dazes them */
+    /* the stick over his back shoulder, out of the way. Turns a hip and keeps going. Into the wall it dazes them */
     fs: { t: 33, dmg: 11, from: {
       name: 'Into the Boards', total: 56, noWeak: true, drive: [20, 36, 5.6], legBase: STANCE,
       legs: [[7, 16, 0, -30, 0], [19, 18, 0, -34, 0], [24, 30, 0, -40, -8], [29, 22, 0, -8, 0], [33, 36, 0, -12, 0], [46, 34, 0, -16, 0]], dip: [[7, 14], [19, 18], [33, 18], [46, 14]],
-      main: [[8, 8, 0, 2.3], [19, 2, 2, 2.7], [27, -10, 10, 2.9], [33, -14, 12, 3.0], [46, -12, 12, 2.9]],
+      main: [[8, -6, 8, -2.0], [19, -8, 8, -2.1], [27, -12, 6, -2.4], [33, -14, 6, -2.5], [46, -12, 6, -2.4]],
       lean: [[7, 0.3], [19, 0.36], [26, 0.1], [33, -0.42], [46, -0.34]],
       hits: [{ from: 33, to: 38, arm: 'body', dmg: 11, kb: 15, up: 0 }],
     } },
@@ -1709,9 +1735,33 @@ const MOVESET = {
     as: { dmg: 12, from: {
       name: 'Ice Breaker', total: 62, air: true, fin: true, noWeak: true, skates: true, dive: [20, 5, 16], land: 36, legBase: [12, -12, -10, -6],
       legs: [[8, 14, -34, 0, -32], [19, 18, -40, 4, -38], [22, 24, 2, 10, 2], [35, 24, 2, 10, 2], [37, 28, 0, -20, 0], [54, 22, 0, -20, 0]], dip: [[35, 0], [37, 28], [54, 16]],
-      main: [[8, 20, -30, -0.5, 30], [19, 22, -38, 0, 34], [35, 22, -38, 0, 34], [38, 24, 4, 0.3, 20], [52, 18, 20, 0.8]],
+      main: [[8, 16, -24, -1.0], [19, 20, -34, -1.5], [22, 20, -36, -1.57], [35, 20, -36, -1.57], [40, 26, 2, -0.5], [52, 18, 20, 0.8]],
       lean: [[8, 0.1], [19, 0.14], [22, -0.1], [35, -0.1], [37, 0.34], [54, 0.2]],
       hits: [{ from: 20, to: 34, arm: 'foot', dmg: 12, kb: 9, up: 4 }],
+    } },
+    /* the stick held by the middle, three times round, and up he goes */
+    au: { t: 20, from: {
+      name: 'Traffic Report', total: 72, air: true, fin: true, noWeak: true, fly: { n: 20, vx: 1.5, vy: -6 }, turn: [13, 42, 3], land: 48, legBase: [12, -12, -10, -6],
+      legs: [[8, 18, -42, 4, -40], [17, 18, -44, 4, -42], [21, 8, -6, -4, -2], [40, 8, -8, -4, -4], [47, 14, -24, -14, -18], [50, 28, 0, -28, 0], [64, 22, 0, -22, 0]], dip: [[47, 0], [50, 28], [64, 14]],
+      main: [[8, 14, 12, -0.8, 20], [17, 16, -10, -0.3, 30], [20, 10, -36, 0, 34], [41, 10, -36, 0, 34], [50, 24, 6, 0.4, 14], [64, 18, 20, 0.8]],
+      lean: [[8, 0.3], [17, 0.36], [21, 0.02], [41, 0.02], [50, 0.34], [64, 0.16]],
+      hits: [{ from: 20, to: 39, arm: 'round', dmg: 14, kb: 8, up: 7, lv: 'm' }],
+    } },
+    /* the whistle went a while ago. Shoulder down, stick tucked in, all of him */
+    ah: { t: 21, from: {
+      name: 'Late Hit', total: 72, air: true, fin: true, noWeak: true, skates: true, fly: { n: 15, vx: 14, vy: 7, skim: 34 }, land: 46, legBase: [12, -12, -10, -6],
+      legs: [[8, 14, -34, -6, -30], [19, 4, -36, -16, -34], [23, 14, -34, -34, -18], [36, 14, -34, -36, -20], [45, 14, -24, -20, -18], [48, 34, 0, -32, 0], [64, 26, 0, -26, 0]], dip: [[45, 0], [48, 30], [64, 14]],
+      main: [[8, 10, 4, -1.8], [19, 2, 4, -2.2], [23, -6, 20, -2.75], [36, -6, 20, -2.75], [48, 6, 12, -2.0], [56, 16, 6, -0.8], [64, 18, 20, 0.6]],
+      lean: [[8, -0.2], [19, -0.4], [23, 0.82], [36, 0.8], [48, 0.5], [64, 0.2]],
+      hits: [{ from: 21, to: 35, arm: 'body', dmg: 15, kb: 14, up: 4, lv: 'm' }],
+    } },
+    /* glides off backwards to make room, winds all the way up, and they are the puck */
+    ab: { t: 22, from: {
+      name: 'Top Shelf', total: 74, air: true, fin: true, noWeak: true, fly: { n: 9, vx: 12, vy: 2, back: 4 }, land: 46, legBase: [12, -12, -10, -6],
+      legs: [[8, 20, -20, -14, -14], [19, 30, -26, -16, -10], [23, 26, -14, -26, -16], [28, 18, -10, -30, -30], [38, 16, -14, -24, -26], [45, 14, -22, -16, -16], [48, 32, 0, -30, 0], [64, 24, 0, -24, 0]], dip: [[45, 0], [48, 28], [64, 14]],
+      main: [[8, -16, 2, 2.9], [14, -18, -24, 3.9], [19, -18, -30, 4.15], [21, -8, 18, 2.2], [23, 24, 22, 0.8], [25, 37, 4, 0], [29, 22, -36, -1.2], [38, 10, -38, -1.8], [48, 20, 4, -0.2], [64, 18, 20, 0.8]],
+      lean: [[8, -0.16], [19, -0.36], [23, 0.4], [28, 0.06], [38, -0.16], [48, 0.34], [64, 0.2]],
+      hits: [{ from: 22, to: 28, arm: 'main', dmg: 15, kb: 14, up: 8, lv: 'm' }],
     } },
     /* side-on like a batter, the stick back at the hip in both hands. He glides in and it comes round flat, at the neck (ACRO twists the hips) */
     n3: { t: 35, dmg: 18, from: {
@@ -1993,6 +2043,7 @@ function airString(p, opp, ctrl) {
   if (p.g) { p.als = 0; return; }
   if (!AIR_L.has(p.mv) || p.af < 0) return;
   p.als |= AIR_BIT[p.mv];
+  if (p.c === 'enforcer' && ctrl && reeling(p, opp) && p.clT < 6) p.vy = Math.min(p.vy, 4); /* he jumps the lowest: one that lands holds him up long enough for the next */
   if (!ctrl || !reeling(p, opp) || p.clT < 4 || p.clT > 16 || !(p.ba > 0 || p.bu > 0)) return;
   const heavy = p.bu > 0, d = opp.x >= p.x ? 1 : -1;
   let kind;
@@ -2590,7 +2641,7 @@ const RED_FOUR = ['guanyu', 'zhangfei', 'drunkfei', 'enforcer'], RED_END = [...R
 const CHAINS = {
   liubei: [{ keys: 'AAA', name: 'Paper House', mv: ['n', 'n2', 'c3'] }],
   zhaoyun: [
-    { keys: 'AAAA', name: 'Dawn to Dusk', mv: ['n', 'n2', 'c3', 'ba'] },
+    { keys: 'AAAA', name: 'Dawn to Dusk', mv: ['n', 'n2', 'c3', 'x1'] }, /* ends on the heel: away + A stays a move of its own */
   ],
   guanyu: [{ keys: 'AAA', name: 'Day\'s Work', mv: ['n', 'n2', 'c3'] }],
   zhangfei: [
@@ -3470,6 +3521,8 @@ function staffSlide(p) {
   return mv.slide * ease01(Math.min(part01(p.af, at - 5, at), 1 - part01(p.af, mv.lastHitEnd, mv.lastHitEnd + 9)));
 }
 function bladeSeg(p, pose, arm, ox = p.x, oy = p.y) {
+  if (arm === 'round' && p.c === 'zhaoyun') return { ax: ox - 16, ay: oy - 60, bx: ox + 16, by: oy - 60, r: 52 * p.ws }; /* High Noon: all the way round him */
+  if (arm === 'round' && p.c === 'enforcer') return { ax: ox - 40, ay: oy - 108, bx: ox + 40, by: oy - 108, r: 26 * p.ws }; /* the stick over his head */
   if (arm === 'round') {
     /* on both sides of him at once: the Shinobi rolled up, the Highlander's whole sword */
     const [R, r] = p.c === 'liubei' ? [30, 40] : [104, 14];
@@ -4406,6 +4459,7 @@ function updatePlayer(p, inp, opp, ctrl) {
       else if (n < 0) { p.vy = Math.min(p.vy, F && F.back ? -1 : 1.2); p.vx = F && F.back && !(p.ac > 0) && p.af > 2 ? -p.f * F.back : p.vx * 0.94; }
       else if (F && n < F.n && !(p.ac > 0)) { p.vx = p.f * F.vx * (p.cl ? 0.4 : 1); p.vy = F.skim ? clamp((GROUND - F.skim - p.y) * 0.25, 0, F.vy) : F.vy * (1 - n / F.n * (F.vy < 0 ? 0.7 : 0)); }
       else if (F && n === F.n) p.vx *= 0.35;
+      if (F && F.lift && n >= F.lift[0] && n < F.n && !(p.ac > 0)) p.vy = -F.lift[1]; /* lift: [from, how fast] a swoop that comes up again */
     }
   }
   p.x += p.vx; p.y += p.vy; p.z += p.vz;
@@ -4830,6 +4884,8 @@ function damage(att, def, h, pt) {
         if (h.pull && def.hp > 0) { def.hit = amv.total - att.af + firstActive(CHAR[att.c].attack) + 10; if (Math.abs(def.x - att.x) > h.pull) { def.tow = 10; def.towX = att.x + dir * h.pull; } }
       }
       if (h.stun) def.hit = Math.max(def.hit, h.stun);
+      /* ferry: hauled past him in this many steps, and let go on his other side */
+      if (h.ferry && !def.lau && def.hp > 0) { def.tow = h.ferry; def.pas = 1; def.towX = clamp(att.x - dir * 110, 24, W - 24); def.vx = 0; def.slm = 0; def.hit = Math.max(def.hit, h.ferry + 20); }
       /* one sun a swing */
       if (att.c === 'zhaoyun' && att.st === ST.ATK && !h.sun && att.sunA !== att.an) { att.sunA = att.an; att.sun = Math.min(SUN.full, (att.sun | 0) + 1); att.sunT = SUN.fade; emit({ k: 'sun', n: att.sun, x: r1(def.x), y: r1(def.y - 130) }); }
       /* shoved: they slide, and a wall throws them back */
@@ -20627,6 +20683,14 @@ function drawBody(c, p, now, ox, oy, alpha) {
   if (!loose && game && !game.story && game.players[p.idx] === p && raging(p)) drawRage(c, p, pose, now, alpha);
   if (!loose && p.c === 'zhangfei' && game && !game.story && game.players[p.idx] === p && p.st !== ST.KO && !p.fin && p.hp > 0) { const n = furyOf(p); if (n) drawFury(c, pose, n, now, alpha); }
   if (!loose && game && !game.story && game.players[p.idx] === p && p.idx < 2 && p.st !== ST.KO && !p.fin) { const q = game.players[1 - p.idx]; if (q && q.c === 'zhaoyun' && q.sun > 0) drawSuns(c, pose, q.sun, now, alpha); }
+  if (amv && amv.disc && p.af > amv.disc[0] && p.af < amv.disc[1]) {
+    /* High Noon: the sun he is the spokes of */
+    const k = Math.sin(Math.PI * part01(p.af, amv.disc[0], amv.disc[1])), q = Math.min(1, k * 2), x = pose.hip.x, y = pose.hip.y - 10, R = 46 + 10 * q;
+    c.globalAlpha = alpha * 0.5 * q; c.fillStyle = '#ffcf5a'; c.beginPath(); c.arc(x, y, R, 0, TAU); c.fill();
+    c.globalAlpha = alpha * q; c.strokeStyle = '#d98a14'; c.lineWidth = 3;
+    for (let i = 0; i < 14; i++) { const a = i * TAU / 14 - p.af * 0.12; strokeLine(c, x + Math.cos(a) * (R + 4), y + Math.sin(a) * (R + 4), x + Math.cos(a) * (R + 13), y + Math.sin(a) * (R + 13), '#d98a14', 3); }
+    c.globalAlpha = alpha;
+  }
   if (p.tum && p.st === ST.DASH) { c.translate(0, -38); c.rotate(TAU * (1 - p.df / PARTY.roll)); c.translate(-(pose.hip.x + pose.hd.x) / 2, -(pose.hip.y + pose.hd.y) / 2); } /* head over heels */
   const flip = airFlip(p);
   if (flip) { c.translate(0, -SK.hip); c.rotate(flip); c.translate(0, SK.hip); }
@@ -24282,7 +24346,7 @@ const GUIDE = {
     play: 'Land three hits, then dash through them.',
     sp: 'Rushes through attacks, then three cuts',
     sig: 'Dash through 3 attacks',
-    tips: ['Jump and press {A} {A} {A} to bounce on them: three hits, three suns.', 'Every hit leaves a sun on them. With three, dash at them: you go through and the suns burst.', 'The suns go out after seven seconds without a hit.', 'TOWARD and {S} drags a blocker in close. AWAY and {S} lets a swing miss.'],
+    tips: ['Jump and press {A} {A} {A} to bounce on them: three hits, three suns.', 'Every hit leaves a sun on them. With three, dash at them and the suns burst. They go out after seven seconds without a hit.', 'In the air, AWAY and {S} swings them round to your other side. TOWARD and {S} swoops.', 'On the ground, TOWARD and {S} drags a blocker in close. AWAY and {S} lets a swing miss.'],
   },
   lubu: {
     play: 'Keep them at the tip.',
@@ -24300,7 +24364,7 @@ const GUIDE = {
     play: 'Shove them into a wall, hit them on the bounce.',
     sp: 'Armoured charge, one big hit',
     sig: 'Hit them 3 times while they recover or are dazed',
-    tips: ['Near a wall, TOWARD and {S} bounces them off it. Then press {A}.', 'The puck comes back off the wall. Hit it with {A} and it goes faster and hurts more.', 'A standing block does not stop the puck.'],
+    tips: ['Near a wall, TOWARD and {S} bounces them off it. Then press {A}.', 'The puck comes back off the wall. Hit it with {A} and it goes faster and hurts more.', 'A standing block does not stop the puck.', 'In the air, {S} does something else with every arrow. With none he spins the stick and goes up.'],
   },
 };
 const LV_NAME = { g: 'Air grab', h: 'High', l: 'Low', o: 'Overhead', r: 'Unblockable', u: 'Launcher' };                /* mid is the normal case and is left blank */
@@ -24909,10 +24973,10 @@ const OWN_MOVES = {
   zhangfei: [['{Away}+{S}', 'Hook them in. From far off: throw an axe, then go and get it'], ['{F}', 'Throw an axe up. It slams a jumper down'], ['{F} under 30% health', 'A red war cry. It dazes anyone near']],
   drunkfei: [['{Away}+{S}', 'Throw a wine jar'], ['{F}', 'Drink. Hits and drinks start the party'], ['{F} under 30% health', 'Whirling fists, then a red roar']],
   caocao: [['{W}', 'Raise your shield. Each hit it stops is an order'], ['{W} then {A}', 'Shove. Every order adds a spear. If they jump, a spear goes up'], ['{Away}+{S}', 'Arrows drop where they stand'], ['{F} under 30% health', 'A red stone drops where they stand']],
-  zhaoyun: [['Jump, {A} {A} {A}', 'Bounce on them. Three hits, three suns'], ['3 hits, dash', 'Dash through them and the suns burst'], ['{Toward}+{S}', 'Drag a blocker in close'], ['{F}', 'Rush through attacks, then three cuts']],
+  zhaoyun: [['Jump, {A} {A} {A}', 'Bounce on them. Three hits, three suns'], ['3 hits, dash', 'Dash through them and the suns burst'], ['Jump, {Toward}+{S}', 'Swoop down at them and up again'], ['Jump, {Away}+{S}', 'Hook them and swing them past you'], ['{Toward}+{S}', 'Drag a blocker in close'], ['{Away}+{S}', 'Let a swing miss, then cut back'], ['{F}', 'Rush through attacks, then three cuts']],
   lubu: [['{Away}+{S}', 'Stop a jump or a charge'], ['{F}', 'Spin through their hits']],
   huangzhong: [['{A}×3', 'Two long pokes and a stone'], ['Jump, {S}', 'Sling from the air. Jump again up there'], ['{F}', 'Call Goliath. He grabs them from behind']],
-  enforcer: [['{Toward}+{S}', 'Shove. Off a wall they bounce back to you'], ['{Away}+{S}', 'Shoot the puck. Hit it again when it comes back'], ['{F}', 'Charge through their hits, one big blow']],
+  enforcer: [['{Toward}+{S}', 'Shove. Off a wall they bounce back to you'], ['{Away}+{S}', 'Shoot the puck. Hit it again when it comes back'], ['Jump, {S}', 'Spin the stick over his head and fly up'], ['Jump, {Toward}+{S}', 'A flying shoulder check'], ['Jump, {Away}+{S}', 'Back off, then a slap shot. They are the puck'], ['{F}', 'Charge through their hits, one big blow']],
   matador: [['Land {S} 3 times', 'Three darts in their back, and the bull goes for them'], ['{Away}+{S}', 'Hold the cape. It catches blows and shots'], ['Jump, {A} {A}', 'Hit, then spring back out of reach'], ['{S} then {D}', 'Fake. Fool them 3 times for bull rage'], ['{F}', 'Call a bull. It runs them over'], ['{F} under 30% health', 'Three spinning cuts']],
   calavera: [['{Away}+{S}', 'Throw a dart'], ['{F}', 'Call a ghost. It strikes when you attack and shoves them off you'], ['{F} again', 'The ghost creeps at them and blows up']],
 };
