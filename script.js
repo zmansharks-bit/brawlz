@@ -10378,7 +10378,9 @@ async function buildRankScreen() {
  * Host-Authoritative: Host만 물리/충돌/체력을 계산하고 60Hz로 상태를 보낸다.
  * Client는 자신의 패드 입력만 보낸다. 입력의 "눌림"은 카운터로 보내므로 패킷 순서가 바뀌어도 누락되지 않는다.
  */
-const net = { peer: null, conn: null, role: null, code: '', joinTimer: 0, hostTries: 0, nat: null, linkTimer: 0, fans: [], fanEv: [] };
+const net = { peer: null, conn: null, role: null, code: '', joinTimer: 0, hostTries: 0, nat: null, linkTimer: 0, fans: [], fanEv: [],
+  seat: [], self: null, /* the host: who is player 1 and who is player 2, and the host's own place in the room */
+  tick: 0, lineN: 0, line: null }; /* line: what this page knows about the people waiting, { v, q: their names, y: my place or -1, o: sitting out } */
 
 /* PeerJS 기본 TURN(*.turn.peerjs.com)은 도메인이 사라져 DNS 오류만 내므로 STUN만 직접 지정한다. */
 const ICE_SERVERS = [
@@ -10438,23 +10440,68 @@ function startNatProbe() {
 }
 
 async function updateLinkInfo() {
-  if (game && game.watch) { netSend({ t: 'w' }); return; } /* somebody watching: a sign of life, nothing else */
+  if (game && game.watch && game.mode === 'client') { netSend({ t: 'w' }); return; } /* somebody watching: a sign of life, nothing else */
+  if (!game) return;
+  if (game.mode !== 'host') { const ms = await wireMs(net.conn); if (ms != null && game) game.link = `${Math.round(ms)} MS`; return; }
   for (const F of [...net.fans]) if (performance.now() - F.at > FAN_QUIET) dropFan(F);
-  const pc = net.conn && net.conn.peerConnection;
-  if (!pc || !game) return;
+  const g = game;
+  net.seat.forEach(async (M, i) => {
+    const ms = M.c && await wireMs(M.c);
+    if (ms == null || game !== g) return;
+    if (!g.watch) g.link = `${Math.round(ms)} MS`;
+    equalWire(g, ms, i);
+  });
+}
+/* the browser's own ping on this line in ms, or null */
+async function wireMs(conn) {
+  const pc = conn && conn.peerConnection;
+  if (!pc) return null;
   try {
-    const stats = await pc.getStats();
-    const byId = {};
+    const stats = await pc.getStats(), byId = {};
     let pair = null;
     stats.forEach(s => { byId[s.id] = s; });
     stats.forEach(s => { if (s.type === 'transport' && s.selectedCandidatePairId) pair = byId[s.selectedCandidatePairId]; });
     if (!pair) stats.forEach(s => { if (!pair && s.type === 'candidate-pair' && s.state === 'succeeded' && (s.nominated || s.selected)) pair = s; });
-    if (!pair || !game) return;
-    const rtt = pair.currentRoundTripTime;
-    game.link = rtt != null ? `${Math.round(rtt * 1000)} MS` : '';
-    if (rtt != null) equalWire(game, rtt * 1000);
-  } catch (e) { /* 통계 미지원 브라우저 */ }
+    return pair && pair.currentRoundTripTime != null ? pair.currentRoundTripTime * 1000 : null;
+  } catch (e) { return null; /* 통계 미지원 브라우저 */ }
 }
+
+/* ----------------------------- the record between friends -----------------------------
+ * Every browser makes up one random number for itself, and two players swap those when they meet. So two friends with the same name
+ * stay apart, and a friend who changes their name keeps the record. It is kept on this device only: { their number: [name, won, lost, last met] }.
+ * A match counts once it is decided. One that breaks off before that counts for nobody, a draw does not count either */
+const RIVAL_KEY = 'bz_rivals_v1', RIVALS_MAX = 100;
+const goodId = s => (typeof s === 'string' && /^[0-9a-f]{16}$/.test(s) ? s : '');
+const playerName = s => (typeof s === 'string' ? s.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069<>]/g, '').trim().slice(0, 10) : '');
+let myId = '', myName = '';
+try { myId = goodId(localStorage.getItem('bz_id')); myName = playerName(localStorage.getItem('bz_name')); } catch (e) { /* private mode */ }
+if (!myId) {
+  myId = [...crypto.getRandomValues(new Uint8Array(8))].map(b => b.toString(16).padStart(2, '0')).join('');
+  try { localStorage.setItem('bz_id', myId); } catch (e) { /* private mode */ }
+}
+function rivals() {
+  try { const v = JSON.parse(localStorage.getItem(RIVAL_KEY)); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch (e) { return {}; }
+}
+/* who the other fighter is, as { id, n } from their page */
+function setRival(g, o) {
+  const id = goodId(o && o.id), r = id && rivals()[id];
+  g.rival = id && id !== myId ? { id, n: playerName(o.n), w: r ? r[1] | 0 : 0, l: r ? r[2] | 0 : 0 } : null;
+}
+function rivalTick(g) {
+  const R = g.rival;
+  if (!R || g.watch || g.god) return;
+  const mw = matchWinner(g), done = mw !== -2 && (g.phase === PHASE.WIN || (g.phase === PHASE.KO && g.pt > 12)); /* by then a knockout on both sides is in */
+  if (!done) { if (mw === -2) R.in = 0; return; }
+  if (R.in) return;
+  R.in = 1;
+  if (mw < 0) return;
+  const all = rivals(), r = all[R.id];
+  R.w = (r ? r[1] | 0 : R.w) + (mw === g.me ? 1 : 0); R.l = (r ? r[2] | 0 : R.l) + (mw === g.me ? 0 : 1);
+  all[R.id] = [R.n, R.w, R.l, Date.now()];
+  for (const id of Object.keys(all).sort((a, b) => all[b][3] - all[a][3]).slice(RIVALS_MAX)) delete all[id];
+  try { localStorage.setItem(RIVAL_KEY, JSON.stringify(all)); } catch (e) { /* private mode */ }
+}
+const rivalLine = R => (R.w + R.l ? `You ${R.w}, ${R.n || 'them'} ${R.l}` : R.n ? `First fight against ${R.n}` : 'First fight');
 
 function genCode() {
   let s = '';
@@ -10463,8 +10510,12 @@ function genCode() {
 }
 
 function netSend(msg) {
-  const c = net.conn;
-  if (!c || !c.open || (game && game.watch && msg.t !== 'w')) return;
+  if (net.role === 'host') { for (const M of net.seat) if (M.c) wireSend(M.c, msg); return; }
+  if (game && game.watch && msg.t !== 'w' && msg.t !== 'sit') return;
+  wireSend(net.conn, msg);
+}
+function wireSend(c, msg) {
+  if (!c || !c.open) return;
   try {
     const dc = c.dataChannel;
     if (dc && dc.readyState !== 'open') return; /* the link is going down: nothing more to send */
@@ -10477,10 +10528,10 @@ function netClose() {
   clearTimeout(net.joinTimer);
   clearInterval(net.linkTimer);
   /* let go of the link first: closing it on purpose must not be reported as a lost connection */
-  const c = net.conn, p = net.peer;
-  net.peer = null; net.conn = null; net.role = null;
+  const lines = [net.conn, ...net.seat.map(M => M.c)], p = net.peer;
+  net.peer = null; net.conn = null; net.role = null; net.seat = []; net.self = null; net.line = null; net.fanEv = [];
   for (const F of net.fans.splice(0)) { fanSend(F, fanPack({ t: 'bye' })); try { F.c.close(); } catch (e) { /* ignore */ } }
-  if (c) { if (c.open) { try { c.send({ t: 'bye' }); } catch (e) { /* ignore */ } } try { c.close(); } catch (e) { /* ignore */ } }
+  for (const c of lines) if (c) { if (c.open) { try { c.send({ t: 'bye' }); } catch (e) { /* ignore */ } } try { c.close(); } catch (e) { /* ignore */ } }
   if (p) { try { p.destroy(); } catch (e) { /* ignore */ } }
 }
 
@@ -10514,23 +10565,25 @@ function hostRoom(retry) {
   peer.on('connection', conn => {
     if (net.peer !== peer) return;
     const theirs = conn.metadata && conn.metadata.nat;
-    let met = false, fan = null;
+    let met = false, M = null;
     if (!game) lobbyMsg('Friend found. Connecting.');
-    /* Whoever gets through first is the fighter, everybody after that watches. Only a real hello counts:
+    /* Whoever gets through first is the fighter, everybody after that stands in line and watches. Only a real hello counts:
      * an attempt that never got through (a reload, a second try) holds no place */
     conn.on('data', d => {
       if (net.peer !== peer || !d || typeof d !== 'object') return;
-      if (net.conn === conn) { onHostData(d); return; }
-      if (fan) { fanData(fan, d); return; }
+      if (M) { memberData(M, d); return; }
       if (met || d.t !== 'hello') return;
       met = true;
-      if (!net.conn && !game) { net.conn = conn; onHostData(d); } else fan = addFan(conn);
+      M = newMember(conn, d);
+      if (game) { addFan(M); return; }
+      const c = pickedHero();
+      net.self = newMember(null, { c, id: myId, n: myName, k: wearing(c), sk: skinMine(c), x: execWon(c) ? 1 : 0 });
+      startPair(net.self, M);
     });
     setTimeout(() => { if (!met) { try { conn.close(); } catch (e) { /* ignore */ } } }, 40000);
     const lost = (msg, lobbyText) => {
-      if (fan) { dropFan(fan); return; }
       if (net.peer !== peer) return;
-      if (net.conn === conn) { if (game) { onDisconnect(msg); return; } net.conn = null; }
+      if (M) { memberLost(M, msg); return; }
       try { conn.close(); } catch (e) { /* ignore */ }
       if (!game && !met) lobbyMsg(lobbyText);
     };
@@ -10553,27 +10606,15 @@ function hostRoom(retry) {
   });
 }
 
-function onHostData(d) {
-  if (!d || typeof d !== 'object') return;
-  if (game) game.lastRecv = performance.now();
+/* something a fighter's page sent. i: which of the two they are */
+function onHostData(d, M, i) {
   switch (d.t) {
-    case 'hello': {
-      const clientChar = inRoster(d.c) ? d.c : CHARACTERS[0].id;
-      if (!game) {
-        createGame({ mode: 'host', me: 0, chars: [selectedChar, clientChar], winRounds: ONLINE_ROUNDS, code: net.code, arena: mapPick });
-        game.players[1].look = lookNum(d.k); skinWear(game.players[1], d.sk); game.players[1].x1 = d.x === 1 ? 0 : 1;
-        enterGame();
-        openCard(game);
-      }
-      netSend({ t: 'init', chars: [game.players[0].c, game.players[1].c], arena: bgThemeId, k: game.players.map(p => p.look | 0), sk: game.players.map(skinCode) });
-      break;
-    }
     case 'god':
       if (game) startGod(d.p ? 1 : 0, clamp(d.s | 0, 1, 20000));
       break;
     case 'i':
-      if (game && !game.god) {
-        const inp = friendInput(game, d);
+      if (game && !game.god && (d.mn | 0) === (game.mn | 0)) {
+        const inp = friendInput(game, d, i);
         if (!inp) break;
         inp.l = !!d.l; inp.r = !!d.r; inp.f = !!d.f; inp.b = !!d.b; inp.j = !!d.j; inp.a = !!d.a; inp.d = !!d.d; inp.s = !!d.s; inp.u = !!d.u;
         inp.jc = d.jc | 0; inp.ac = d.ac | 0; inp.dc = d.dc | 0; inp.sc = d.sc | 0; inp.uc = d.uc | 0; inp.g = !!d.g; inp.gc = d.gc | 0; inp.dx = Math.sign(d.dx | 0);
@@ -10585,15 +10626,111 @@ function onHostData(d) {
       if (game && game.phase === PHASE.WIN) game.again = 1;
       break;
     case 'bye':
-      if (game) onDisconnect('Your friend left.');
-      else { net.conn = null; lobbyMsg('Your friend left. The room is still open.'); }
+      memberLost(M, 'Your friend left.');
+      break;
+    case 'sit':
+      M.out = !!d.o; tellLine();
       break;
   }
 }
 
+/* ----------------------------- winner stays on -----------------------------
+ * Everybody in the room is a member; the host has one too, without a line of its own (c: null). Two of them have a seat, the rest
+ * watch and wait. After a match the winner keeps the seat, the loser goes to the back of the line and the first in line steps in.
+ * The host runs the fight whether he is in it or not. If he is, he is always player 1. With nobody waiting there is only the rematch. */
+const NEXT_AT = 600; /* steps on the win screen until the next fight starts by itself */
+function newMember(c, d) {
+  return { c, hero: inRoster(d.c) ? d.c : CHARACTERS[0].id, id: goodId(d.id), n: playerName(d.n), k: lookNum(d.k), sk: d.sk, x: d.x === 1 ? 1 : 0,
+    at: performance.now(), q: ++net.tick, out: false, junk: 0, ev: [], from: 0 };
+}
+const memberName = M => M.n || CHAR[M.hero].name;
+const waiting = () => (net.seat.includes(net.self) || !net.self ? [...net.fans] : [...net.fans, net.self]).sort((a, b) => a.q - b.q);
+const inLine = () => waiting().filter(M => !M.out);
+/* everybody hears who is waiting, and their own place */
+function tellLine() {
+  if (!game || net.role !== 'host') return;
+  const L = inLine(), q = L.map(memberName), v = ++net.lineN, of = M => ({ t: 'line', v, q, y: L.indexOf(M), o: M.out ? 1 : 0 });
+  net.line = of(net.self);
+  for (const M of net.seat) if (M.c) wireSend(M.c, of(M));
+  for (const F of net.fans) fanSend(F, fanPack(of(F)));
+}
+/* what a page needs to open the match that is on now. i: their seat, or -1 to watch */
+function initFor(i) {
+  const g = game, o = net.seat[1 - i], m = { t: 'init', mn: g.mn, nm: net.seat.map(memberName), chars: g.players.map(p => p.c), arena: bgThemeId, k: g.players.map(p => p.look | 0), sk: g.players.map(skinCode), gone: g.gone || '' };
+  return i < 0 ? { ...m, w: 1, s: { ...packState(g), e: [] } } : { ...m, me: i, id: o.id, n: o.n };
+}
+/* a and b fight. gone: the name of somebody who left, which is why there is a new match */
+function startPair(a, b, gone = '') {
+  const was = game, seat = b === net.self ? [b, a] : [a, b], me = seat[0] === net.self ? 0 : NOBODY;
+  if (was) tidyMatch();
+  net.seat = seat; net.fans = net.fans.filter(F => !seat.includes(F)); net.fanEv = [];
+  createGame({ mode: 'host', me, chars: seat.map(M => M.hero), winRounds: ONLINE_ROUNDS, code: net.code, arena: was ? bgThemeId : mapPick });
+  const g = game;
+  g.mn = was ? (was.mn | 0) + 1 : 0; g.watch = me === NOBODY; g.gone = gone; g.nm = seat.map(memberName);
+  seat.forEach((M, i) => { const p = g.players[i]; M.at = performance.now(); M.out = false; p.look = M.k; skinWear(p, M.sk); p.x1 = M.x ? 0 : 1; });
+  setRival(g, me === 0 ? seat[1] : null);
+  if (was) swapIn(g);
+  enterGame();
+  if (!was) openCard(g);
+  seat.forEach((M, i) => { if (M.c) wireSend(M.c, initFor(i)); });
+  if (net.fans.length) { const all = fanPack(initFor(-1)); for (const F of net.fans) { F.ev = []; F.from = 0; fanSend(F, all); } }
+  tellLine();
+}
+/* a new pair skips the walk-in: they stand there under the VS banner */
+function swapIn(g) {
+  g.pt = IN_B;
+  introWalk(g);
+  for (const p of g.players) { p.rx = p.ox = p.x; p.ry = p.oy = p.y; }
+}
+/* the picture of the last match goes, the room stays */
+function tidyMatch() {
+  fx.stains.length = 0; fx.combo = null; fx.slow = 0; fx.cine = 0; fx.bars = 0; fx.exec = 0; fx.xs = null; fx.wf = null;
+  spReady = false; $('spBtn').classList.remove('ready');
+  for (const k of KEYS) padHeld[k] = false;
+  refreshInput();
+}
+/* `stay` keeps the seat, `next` takes the other one */
+function stepIn(stay, i, next, gone) { if (i) startPair(next, stay, gone); else startPair(stay, next, gone); }
+
+function memberData(M, d) {
+  M.at = performance.now();
+  const i = net.seat.indexOf(M);
+  if (i >= 0) onHostData(d, M, i); else fanData(M, d);
+}
+/* Somebody is gone. A fighter's place goes to the next in line, and if everybody is sitting out, to whoever has waited longest */
+function memberLost(M, msg) {
+  if (!game || net.role !== 'host' || game.god) return; /* each screen plays the god scene to its end and leaves by itself */
+  const i = net.seat.indexOf(M);
+  if (i < 0) { dropFan(M); return; }
+  const next = inLine()[0] || waiting()[0];
+  if (!next) { onDisconnect(msg); return; }
+  stepIn(net.seat[1 - i], 1 - i, next, memberName(M));
+  try { M.c.close(); } catch (e) { /* ignore */ }
+}
+/* host, before every step. True when there is a new match, or none at all any more */
+function roomTick(g) {
+  const quiet = net.seat.find(M => M.c && performance.now() - M.at > NET_TIMEOUT);
+  if (quiet) { memberLost(quiet, 'Connection lost.'); return game !== g; }
+  const next = g.phase === PHASE.WIN && inLine()[0];
+  if (!next || !(g.again || g.pt >= NEXT_AT)) return false;
+  const mw = matchWinner(g);
+  if (mw < 0) { g.again = 1; return false; } /* a draw: the same two again */
+  const stay = net.seat[mw], lost = net.seat[1 - mw];
+  lost.q = ++net.tick; lost.junk = 0; lost.at = performance.now();
+  if (lost.c) net.fans.push(lost);
+  stepIn(stay, mw, next);
+  return true;
+}
+/* sit out, or back in line */
+function sitOut() {
+  const on = !(net.line && net.line.o);
+  if (net.role === 'host') { if (net.self) { net.self.out = on; tellLine(); } } else netSend({ t: 'sit', o: on ? 1 : 0 });
+}
+const lineWords = L => (!L ? '' : L.o ? 'Sitting out' : L.y === 0 ? 'You are next' : L.y > 0 ? `You are number ${L.y + 1} in line` : L.q.length ? `Next: ${L.q[0]}` : '');
+
 /* ----------------------------- spectators (the host's side) -----------------------------
  * They get the same state as the friend, always after the friend, written out once for all of them. They only ever say that they
- * are still there: nothing here can reach the fight. One whose line is full misses steps instead of piling them up. */
+ * are still there, or that they sit out: nothing here can reach the fight. One whose line is full misses steps instead of piling them up. */
 const FAN_MAX = 8, FAN_FULL = 8192, FAN_QUIET = 12000, FAN_FRESH = 24; /* people, bytes waiting in a line, ms of silence, steps an event is still worth sending */
 const fanText = new TextEncoder();
 const fanPack = m => fanText.encode(JSON.stringify(m));
@@ -10603,37 +10740,36 @@ function fanSend(F, bytes) {
 }
 const fanFree = F => { const dc = F.c.dataChannel; return !!dc && dc.bufferedAmount <= FAN_FULL; };
 
-function addFan(conn) {
-  const F = { c: conn, at: performance.now(), n: 0, ev: [], from: 0 };
-  if (!game || net.fans.length >= FAN_MAX) {
-    fanSend(F, fanPack({ t: 'full' })); setTimeout(() => { try { conn.close(); } catch (e) { /* ignore */ } }, 500);
-    return null;
+function addFan(F) {
+  if (!game || game.god || net.fans.length >= FAN_MAX) {
+    fanSend(F, fanPack({ t: 'full' })); setTimeout(() => { try { F.c.close(); } catch (e) { /* ignore */ } }, 500);
+    return;
   }
   net.fans.push(F);
-  /* the state goes along, so they start where the fight is now */
-  fanSend(F, fanPack({ t: 'init', w: 1, chars: game.players.map(p => p.c), arena: bgThemeId, k: game.players.map(p => p.look | 0), sk: game.players.map(skinCode), s: { ...packState(game), e: [] } }));
-  return F;
+  fanSend(F, fanPack(initFor(-1))); /* the state goes along, so they start where the fight is now */
+  tellLine();
 }
 function dropFan(F) {
   const i = net.fans.indexOf(F);
   if (i < 0) return;
   net.fans.splice(i, 1);
   try { F.c.close(); } catch (e) { /* ignore */ }
+  tellLine();
 }
 function fanData(F, d) {
-  if (d.t === 'w') F.at = performance.now();
-  else if (d.t === 'bye' || ++F.n > 50) dropFan(F); /* a real page sends nothing else */
+  if (d.t === 'sit') { if (F.out !== !!d.o) { F.out = !!d.o; tellLine(); } }
+  else if (d.t === 'bye' || (d.t !== 'w' && d.t !== 'i' && d.t !== 'again' && ++F.junk > 50)) dropFan(F); /* keys still on their way from a match just lost are no harm */
 }
 function fansState(g, m) {
   const L = net.fans;
   net.fanEv.push(...m.e);
   if (L.length > 2 && (g.frame & 1)) return; /* from three on every second step, to keep the host's line free */
-  const e = net.fanEv, all = fanPack({ ...m, e, yw: undefined, yt: undefined }); /* the friend's own hints stay with the friend */
+  const e = net.fanEv, all = fanPack({ ...m, e });
   net.fanEv = [];
   for (const F of L) {
     const fresh = !F.from || g.frame - F.from < FAN_FRESH;
     if (!fanFree(F)) { F.from = F.from || g.frame; if (fresh) F.ev.push(...e); continue; }
-    fanSend(F, F.ev.length && fresh ? fanPack({ ...m, e: [...F.ev, ...e], yw: undefined, yt: undefined }) : all);
+    fanSend(F, F.ev.length && fresh ? fanPack({ ...m, e: [...F.ev, ...e] }) : all);
     F.ev = []; F.from = 0;
   }
 }
@@ -10675,7 +10811,8 @@ function joinRoom() {
     conn.on('open', () => {
       if (net.conn !== conn) { conn.close(); return; } /* given up meanwhile: it must not take the fighter's place */
       lobbyMsg('Connected.');
-      conn.send({ t: 'hello', c: selectedChar, v: 1, k: wearing(selectedChar), sk: skinMine(selectedChar), x: execWon(selectedChar) ? 1 : 0 }); /* k: which colours, 0 to 2. x: the second execution is unlocked. sk: outfit and weapon skin (skinMine) */
+      const c = pickedHero();
+      conn.send({ t: 'hello', id: myId, n: myName, c, v: 1, k: wearing(c), sk: skinMine(c), x: execWon(c) ? 1 : 0 }); /* k: which colours, 0 to 2. x: the second execution is unlocked. sk: outfit and weapon skin (skinMine) */
     });
     conn.on('data', onClientData);
     conn.on('close', () => { if (net.conn === conn) { if (game) onDisconnect(game.watch ? 'The match ended or the connection was lost.' : 'Connection lost.'); else fail('Connection lost. Join again.'); } });
@@ -10693,25 +10830,25 @@ function onClientData(d) {
   if (game) game.lastRecv = performance.now();
   switch (d.t) {
     case 'init':
-      if (!game) {
-        clearTimeout(net.joinTimer);
-        if (d.w === 1) { startWatch(d); break; }
-        createGame({ mode: 'client', me: 1, chars: d.chars, winRounds: ONLINE_ROUNDS, code: net.code, arena: d.arena });
-        game.players[0].look = lookNum(Array.isArray(d.k) && d.k[0]); skinWear(game.players[0], Array.isArray(d.sk) ? d.sk[0] : 0);
-        enterGame();
-      }
+      /* the room opens, or the next two fight */
+      if (game && (game.god || (d.mn | 0) <= (game.mn | 0))) break;
+      clearTimeout(net.joinTimer);
+      openMatch(d);
+      break;
+    case 'line':
+      if (Array.isArray(d.q) && !(net.line && d.v <= net.line.v)) net.line = { v: d.v | 0, q: d.q.slice(0, FAN_MAX + 1).map(playerName), y: d.y | 0, o: d.o ? 1 : 0 };
       break;
     case 'god':
       if (game) startGod(d.p ? 1 : 0, clamp(d.s | 0, 1, 20000));
       break;
     case 's':
-      if (game && !game.god) applyState(d);
+      if (game && !game.god && (d.mn | 0) === (game.mn | 0)) applyState(d);
       break;
     case 'full':
       netClose(); showScreen('heroes'); menuMsg('The room is full.');
       break;
     case 'bye':
-      onDisconnect(game && game.watch ? 'A player left. The match is over.' : 'Your friend left.');
+      onDisconnect(game && game.watch ? 'The room was closed.' : 'Your friend left.');
       break;
   }
 }
@@ -10719,15 +10856,22 @@ function onClientData(d) {
 /* Watching: the guest's screen without a fighter of its own. `me` is nobody, so everything that compares with it, or looks up
  * players[me], finds neither of the two (not -1 or -2: those already mean a draw and a match still going) */
 const NOBODY = 9;
-function startWatch(d) {
-  createGame({ mode: 'client', me: NOBODY, chars: d.chars, winRounds: ONLINE_ROUNDS, code: net.code, arena: d.arena });
+function openMatch(d) {
+  const was = !!game, watch = d.w === 1;
+  if (was) tidyMatch();
+  createGame({ mode: 'client', me: watch ? NOBODY : d.me === 0 ? 0 : 1, chars: d.chars, winRounds: ONLINE_ROUNDS, code: net.code, arena: d.arena });
   const g = game;
-  g.watch = true;
+  g.mn = d.mn | 0; g.watch = watch; g.gone = playerName(d.gone); g.nm = Array.isArray(d.nm) ? d.nm.slice(0, 2).map(playerName) : [];
   g.players.forEach((p, i) => { p.look = lookNum(Array.isArray(d.k) && d.k[i]); skinWear(p, Array.isArray(d.sk) ? d.sk[i] : 0); });
-  if (d.s && Array.isArray(d.s.p)) applyState(d.s);
-  for (const p of g.players) { p.rx = p.x; p.ry = p.y; p.hpLag = p.hp; }
-  g.vT = g.pt; /* on the win screen: the sounds so far are over */
+  setRival(g, watch ? null : d);
+  if (g.mn) swapIn(g);
+  if (watch && d.s && Array.isArray(d.s.p)) {
+    applyState(d.s);
+    for (const p of g.players) { p.rx = p.x; p.ry = p.y; p.hpLag = p.hp; }
+    g.vT = g.pt; /* on the win screen: the sounds so far are over */
+  }
   enterGame();
+  if (g.card) openCard(g); /* entering hides it */
 }
 
 function packPlayer(p) {
@@ -10768,17 +10912,17 @@ function packState(g) {
   const m = { t: 's', f: g.frame, ph: g.phase, pt: g.pt, rd: g.round, w: g.winner, p: g.players.map(packPlayer), e: g.pending, pj };
   if (g.players.some(p => p.gho)) m.gh = g.players.map(packGhost); /* only while a ghost is out */
   if (g.players.some(p => p.gol)) m.go = g.players.map(packGol); /* only while a Goliath is out */
-  packWhy(g, m);
   if (g.wf) m.wf = g.wf;
   if (g.card) m.cd = g.card; /* steps left on the loading screen. Without it there is none, so whoever joins late goes straight to the fight */
   if (g.slowNet) m.sl = 1; /* only past the limit of equal timing */
-  if (net.fans.length) m.wn = net.fans.length;
+  if (g.mn) m.mn = g.mn; /* which match of this room */
+  if (waiting().length) m.wn = waiting().length;
   return m;
 }
 function broadcastState() {
   const g = game, m = packState(g);
   equalSent(g);
-  netSend(m);
+  net.seat.forEach((M, i) => { if (M.c) wireSend(M.c, packWhy(g, { ...m }, i)); }); /* each with their own hints */
   if (net.fans.length) fansState(g, m);
   g.pending = [];
 }
@@ -10794,7 +10938,7 @@ function applyState(d) {
     if (g.seen.size > 2000) g.seen.clear();
   }
   if (d.f <= g.lastF) return;
-  g.lastF = d.f; g.slowNet = d.sl === 1; g.fans = clamp(d.wn | 0, 0, FAN_MAX);
+  g.lastF = d.f; g.slowNet = d.sl === 1; g.fans = clamp(d.wn | 0, 0, FAN_MAX + 1);
   if (d.cd > 0 !== !!g.card) { if (d.cd > 0) openCard(g); else closeCard(g); }
   if (g.card) g.card = clamp(d.cd | 0, 1, CARD_STEPS);
   const newRound = d.rd !== g.round;
@@ -10813,7 +10957,7 @@ const EQ_CAP = 140; /* ms: the longest the host's keys ever wait. Past it the fi
 const EQ_SPARE = 45; /* ms the friend's answer may take on top of the browser's own ping, so a friend who answers late on purpose gains little */
 const EQ_SIDES = ['l', 'r', 'f', 'b'];
 /* hold: how long the host's keys wait now. own, friend: key changes not used yet. sent: when each step left. trips: the last round trips. ping: the browser's */
-const equalOf = g => g.eq || (g.eq = { hold: 0, raw: 0, over: 0, own: [], told: '', friend: [], n: 0, shown: -1, sent: [], trips: [], ping: [] });
+const equalOf = (g, i = 1) => (g.eq || (g.eq = []))[i] || (g.eq[i] = { hold: 0, raw: 0, over: 0, own: [], told: '', friend: [], n: 0, shown: -1, sent: [], trips: [], ping: [] });
 
 /* a key changed: the guest sends it at once instead of with the next step, the host notes the moment. Once per key event, after all of it is done */
 let inputWait = false;
@@ -10834,7 +10978,7 @@ function sendInput(g, step) {
   const now = JSON.stringify(localInput);
   if (!step && now === g.told) return;
   g.told = now;
-  const m = { t: 'i', ...localInput, n: ++inputSeq };
+  const m = { t: 'i', ...localInput, n: ++inputSeq, mn: g.mn | 0 };
   if (step && g.drawnF >= 0) { m.e = g.drawnF; m.w = Math.round(performance.now() - g.drawnT); } /* the step on screen, and for how long already */
   netSend(m);
 }
@@ -10843,8 +10987,8 @@ function equalDrawn(g) {
 }
 
 /* host: the friend's keys. Returns a fresh input to fill in, or null for a message that came too late */
-function friendInput(g, d) {
-  const q = equalOf(g), now = performance.now(), n = d.n | 0, e = d.e | 0;
+function friendInput(g, d, i) {
+  const q = equalOf(g, i), now = performance.now(), n = d.n | 0, e = d.e | 0;
   if (n <= q.n) return null;
   q.n = n;
   const s = q.sent[e & 255];
@@ -10854,20 +10998,21 @@ function friendInput(g, d) {
     if (q.trips.length > 60) q.trips.shift();
     q.raw = [...q.trips].sort((a, b) => a - b)[q.trips.length >> 1]; /* the middle one: a single late message changes nothing */
   }
-  const i = newInput();
-  q.friend.push({ t: now, i });
+  const inp = newInput();
+  q.friend.push({ t: now, i: inp });
   if (q.friend.length > 120) q.friend.splice(0, 60);
-  return i;
+  return inp;
 }
-function equalSent(g) { equalOf(g).sent[g.frame & 255] = [g.frame, performance.now()]; }
-function equalWire(g, ms) {
-  const q = equalOf(g);
+function equalSent(g) { for (const i of g.watch ? [0, 1] : [1]) equalOf(g, i).sent[g.frame & 255] = [g.frame, performance.now()]; }
+function equalWire(g, ms, i) {
+  const q = equalOf(g, i);
   q.ping.push(ms);
   if (q.ping.length > 3) q.ping.shift();
 }
 
 /* host: note the host's own keys with the moment they changed */
 function holdInput(g) {
+  if (g.watch) return;
   const q = equalOf(g), now = JSON.stringify(localInput);
   if (now === q.told) return;
   q.told = now;
@@ -10899,9 +11044,18 @@ function equalBreak(opp) {
 
 /* host, before every step */
 function equalTick(g) {
-  const q = equalOf(g), now = performance.now(), trip = q.ping.length ? Math.min(q.raw, Math.max(...q.ping) + EQ_SPARE) : q.raw;
+  const q = equalOf(g), now = performance.now(), tripOf = q => (q.ping.length ? Math.min(q.raw, Math.max(...q.ping) + EQ_SPARE) : q.raw), trip = tripOf(q);
   /* the wait follows the connection slowly during a fight (about 10 ms a second) and quickly between rounds */
   const by = g.phase === PHASE.FIGHT ? 0.2 : 2;
+  if (g.watch) {
+    /* two friends fight and the host only runs it: the one with the quicker line waits for the difference */
+    for (const i of [0, 1]) {
+      const a = equalOf(g, i), more = clamp(tripOf(equalOf(g, 1 - i)) - tripOf(a), 0, EQ_CAP);
+      a.hold += clamp(more - a.hold, -by, by);
+      takeInputs(a.friend, g.inputs[i], now - a.hold);
+    }
+    return;
+  }
   q.hold += clamp(Math.min(trip, EQ_CAP) - q.hold, -by, by);
   q.over = clamp(q.over + (trip > EQ_CAP + 20 ? 1 : -1), 0, 144);
   g.slowNet = q.over > (g.slowNet ? 0 : 143); /* three seconds too slow shows the note, three good ones clear it */
@@ -19165,10 +19319,13 @@ function drawHUD(c) {
     hudText(c, 'HITS', 0, 20, `italic 800 20px ${HEAD}`, INK);
     c.restore();
   }
-  const fans = g.mode === 'host' ? net.fans.length : g.fans | 0;
-  const info = g.watch ? 'WATCHING' : [g.link, fans && `${fans} WATCHING`].filter(Boolean).join('  ·  ');
+  const fans = g.mode === 'host' ? waiting().length : g.fans | 0, online = g.mode === 'host' || g.mode === 'client';
+  const info = g.watch ? ['WATCHING', g.nm && g.nm.length > 1 && g.nm.join(' V ').toUpperCase()].filter(Boolean).join('  ·  ') : [g.link, fans && `${fans} WATCHING`].filter(Boolean).join('  ·  ');
   if (info) hudText(c, info, W / 2, 105, `700 ${g.watch ? 15 : 13}px ${HEAD}`, null, true);
-  if (g.slowNet && !g.watch) hudText(c, g.me === 0 ? 'SLOW CONNECTION: YOU ACT SOONER' : 'SLOW CONNECTION: YOUR FRIEND ACTS SOONER', W / 2, 122, `700 13px ${HEAD}`, null, true);
+  if (g.phase === PHASE.FIGHT) g.gone = '';
+  const next = online ? (g.gone && g.phase === PHASE.INTRO && g.round === 1 ? `${g.gone} left` : lineWords(net.line)) : '';
+  if (next) hudText(c, next.toUpperCase(), W / 2, 122, `700 14px ${HEAD}`, null, true);
+  if (g.slowNet && !g.watch) hudText(c, g.mode === 'host' ? 'SLOW CONNECTION: YOU ACT SOONER' : 'SLOW CONNECTION: YOUR FRIEND ACTS SOONER', W / 2, next ? 138 : 122, `700 13px ${HEAD}`, null, true);
 }
 
 function drawStoryHUD(c) {
@@ -19371,6 +19528,16 @@ function drawPlayerBar(c, p, left, isMe) {
 
 function drawPhaseBanner(c) {
   const g = game, P = g.players;
+  /* the record against this friend, under the last banners before the first round */
+  if (g.rival && !g.watch && g.phase === PHASE.INTRO && g.round === 1 && g.pt >= IN_B) {
+    const t = rivalLine(g.rival).toUpperCase(), y = 328;
+    c.save(); c.globalAlpha = clamp(Math.min((g.pt - IN_B) / 12, (INTRO1_FRAMES - g.pt) / 10), 0, 1);
+    c.textAlign = 'center'; c.textBaseline = 'middle'; fitFont(c, t, 'italic 800', 28, 400);
+    const w = c.measureText(t).width + 44;
+    c.fillStyle = '#17110e'; c.fillRect(W / 2 - w / 2, y - 20, w, 40); c.fillStyle = '#d9ae3c'; c.fillRect(W / 2 - w / 2, y + 20, w, 3);
+    c.fillStyle = '#f6ecd0'; c.fillText(t, W / 2, y + 1);
+    c.restore();
+  }
   if (g.mode === 'story') {
     const S = g.story;
     if (S.phase === 'clear') drawBanner(c, 'Victory!', `${S.st.name} pacified`, 76, '#e8b04a', S.phaseT / 10);
@@ -21179,10 +21346,11 @@ function drawTip(c, tip, x) {
 }
 
 /* the guest's word (yw) and tip (yt). Never the host's own */
-function packWhy(g, m) {
-  const w = g.taps && g.taps[1].word;
+function packWhy(g, m, i) {
+  const w = g.taps && g.taps[i].word;
   if (w && g.frame - w.at < PW.SEND) m.yw = [w.n, w.w];
-  if (g.phase === PHASE.WIN && matchWinner(g) === 0) m.yt = whyTip(g, 1) || 0;
+  if (g.phase === PHASE.WIN && matchWinner(g) === 1 - i) m.yt = whyTip(g, i) || 0;
+  return m;
 }
 function readWhy(g, d) {
   if (g.watch) return;
@@ -21287,9 +21455,12 @@ function drawWinScreen(c, g) {
     const name = ch.name.toUpperCase() + (g.watch ? ' WINS' : '');
     slab(name, 150, fitFont(c, name, 'italic 900', 100, 400));
     c.font = `800 40px ${HEAD}`; c.fillStyle = '#f6ecd0';
-    c.fillText(`${P[mw].wins} – ${P[1 - mw].wins}`, x, 214);
+    const score = `${P[mw].wins} – ${P[1 - mw].wins}`;
+    c.fillText(score, x, 214);
+    if (g.rival && g.rival.in && !g.watch) { const sx = x + c.measureText(score).width + 24, t = rivalLine(g.rival); fitFont(c, t, '700', 25, 290); c.fillStyle = '#e9c04c'; c.fillText(t, sx, 216); c.fillStyle = '#f6ecd0'; }
     if (tip) drawTip(c, tip, x);
     else if (g.first) { fitFont(c, firstLine(true), '700', 25, 430); c.fillText(firstLine(true), x, 254); }
+    else if (g.watch && lineWords(net.line)) { const t = lineWords(net.line); fitFont(c, t, '700', 25, 430); c.fillText(t, x, 254); }
     else if (V && V.quote) { fitFont(c, `“${V.quote}”`, 'italic 700', 22, 430); c.fillText(`“${V.quote}”`, x, 254); }
   }
   c.restore();
@@ -21311,6 +21482,7 @@ function placeWinUi() {
 function syncWinUi() {
   const g = game;
   const on = !!g && g.phase === PHASE.WIN && g.pt >= WIN_UI_AT && !g.trailer && !g.saga && !g.tut && g.mode !== 'story';
+  if (on && winUiOn) winLine(g);
   if (on === winUiOn) return;
   winUiOn = on;
   const el = $('winUi');
@@ -21324,9 +21496,21 @@ function syncWinUi() {
   $('winMenu').classList.toggle('hidden', !!g.first);
   $('winHero').classList.toggle('hidden', online || !!g.first);
   $('winEasy').classList.toggle('hidden', online || !g.ai || g.ai.lvl === 'easy' || cpuLosses < 2);
-  $('winMenu').textContent = g.watch ? 'Leave' : online ? 'Leave match' : 'Main menu';
+  $('winMenu').textContent = online ? 'Leave match' : 'Main menu';
+  $('winSit').classList.add('hidden');
+  winLine(g);
   placeWinUi();
   focusStart();
+}
+
+/* friends are waiting: who fights next and in how many seconds, and the button to sit out */
+function winLine(g) {
+  if (g.mode !== 'host' && g.mode !== 'client') return;
+  const L = net.line, mw = matchWinner(g), put = (id, t) => { if ($(id).textContent !== t) $(id).textContent = t; }, sit = !!L && mw !== g.me && (L.o || L.y >= 0 || (L.q.length > 0 && mw >= 0));
+  put('winAgain', L && L.q.length ? `${mw < 0 ? 'Rematch' : `Next: ${L.q[0]}`} (${Math.max(0, Math.ceil((NEXT_AT - g.pt) / 48))})` : 'Rematch');
+  put('winSit', L && L.o ? 'Join the line' : 'Sit out');
+  $('winSit').classList.toggle('hidden', !sit);
+  put('winMenu', g.mode === 'host' && waiting().length ? 'Close room' : g.watch ? 'Leave' : 'Leave match');
 }
 
 /* ----------------------------- 메인 루프 ----------------------------- */
@@ -21340,6 +21524,7 @@ function gameTick() {
     if (g.god) { godTick(g); return; }
     if (g.film) return; /* a story film is playing: the match waits */
     if (trainOpen || (phoneTall && g.mode === 'practice')) { for (const p of g.players) { p.ox = p.x; p.oy = p.y; if (p.gho) p.gho.ox = p.gho.x; } return; } /* the training settings are open, or a phone still has to be turned sideways */
+    if (g.mode === 'host' && roomTick(g)) return;
     if (g.card && g.mode !== 'client') { cardTick(g); return; }
     if (g.saga && g.saga.hold) return; /* a story scene is playing: the fight waits */
     if (g.mode === 'story') {
@@ -21353,7 +21538,6 @@ function gameTick() {
       if (g.tut && g.tut.exit) { tutLeave(); return; }
       if (g.mode === 'host') broadcastState();
       else g.pending.length = 0;
-      if (g.mode === 'host' && performance.now() - g.lastRecv > NET_TIMEOUT) onDisconnect('Connection lost.');
     } else {
       sendInput(g, true);
       if (performance.now() - g.lastRecv > NET_TIMEOUT) onDisconnect('Connection lost.');
@@ -21376,6 +21560,7 @@ function frame(ts) {
     while (acc >= SIM_MS && steps < 5 && game) { gameTick(); acc -= SIM_MS; steps++; }
     if (steps >= 5) acc = 0;
   }
+  if (game && game.rival) rivalTick(game);
   const behind = !game && menuBoutOn();
   if (behind) menuBout(dt);
   else if (bout) { bout = null; clearFx(); fx.stains.length = 0; fx.slow = 0; }
@@ -21396,6 +21581,16 @@ const oldLevel = localStorage.getItem('sb_cpu');
 let cpuLevel = localStorage.getItem('sb_level') || (oldLevel === 'hard' ? 'hard' : 'easy');
 let cpuLosses = 0; /* matches lost in a row to the Normal or Hard CPU */
 /* a match was finished: the START HERE mark goes */
+/* Random hero, for a friend or CPU match: nobody is shown, and the hero is drawn when the match starts */
+let surprise = false;
+const surpriseOn = () => surprise && (menuMode === 'friend' || menuMode === 'cpu');
+const pickedHero = () => (surpriseOn() ? CHARACTERS[(Math.random() * CHARACTERS.length) | 0].id : selectedChar);
+function syncSurprise() {
+  const on = surpriseOn();
+  $('randBtn').classList.toggle('on', on); $('randBtn').setAttribute('aria-pressed', on);
+  $('heroes').classList.toggle('lucky', on); $('surprise').classList.toggle('hidden', !on);
+  for (const pv of previews) { const me = !on && pv.p.c === selectedChar; pv.card.classList.toggle('selected', me); pv.card.setAttribute('aria-pressed', me); }
+}
 function matchDone() { try { localStorage.removeItem('sb_new'); } catch (e) { /* private mode */ } }
 const previews = [];
 const SCREENS = ['loading', 'home', 'heroes', 'saga', 'lobby'];
@@ -21407,10 +21602,11 @@ let menuMode = 'browse'; /* what the hero screen is for right now: friend, cpu, 
 
 /* Phones get calmer menus: body.phone, and body.tall while one is held upright. The menus work both ways up, a fight waits until the phone is turned.
  * Tablets and computers never get these classes. */
+const typing = el => !!el && (el.id === 'codeInput' || el.id === 'nameInput');
 const onPhone = () => document.body.classList.contains('phone');
 let phoneTall = false;
 function syncPhone() {
-  if (!onPhone() || document.activeElement === $('codeInput')) return; /* the keyboard changes the height, not the way the phone is held */
+  if (!onPhone() || typing(document.activeElement)) return; /* the keyboard changes the height, not the way the phone is held */
   phoneTall = innerHeight > innerWidth;
   document.body.classList.toggle('tall', phoneTall);
   sizePreviews();
@@ -21469,7 +21665,7 @@ function navStops(ctx) {
   const list = ctx === 'loading' ? [$('enterBtn')]
     : ctx === 'home' ? all('#homeMenu button')
     : ctx === 'options' ? all($('home').dataset.sub === 'more' ? '#homeMenu button' : `#${$('home').dataset.sub} button`)
-    : ctx === 'heroes' ? [heroCard(selectedChar), $('colourBtn'), ...all('[data-skin]'), $('movesBtn'), ...all('#heroAction [data-nav]')]
+    : ctx === 'heroes' ? [heroCard(selectedChar), $('randBtn'), $('colourBtn'), ...all('[data-skin]'), $('movesBtn'), ...all('#heroAction [data-nav]')]
     : ctx === 'saga' ? [...all('#sagaLadder li[data-nav]'), $('sagaFight'), $('sagaReset')]
     : ctx === 'lobby' ? [$('copyBtn'), $('cancelBtn')]
     : ctx === 'sheet' ? [$(SHEETS[topSheet()])]
@@ -21572,14 +21768,14 @@ let exitTimer = 0;
 function resetExit() {
   clearTimeout(exitTimer);
   $('exitBtn').classList.remove('sure');
-  $('exitBtn').textContent = game && game.watch ? 'Leave' : 'Exit';
+  $('exitBtn').textContent = game && game.watch && game.mode === 'client' ? 'Leave' : 'Exit';
 }
 function pressExit() {
   const b = $('exitBtn');
   b.blur(); /* the fight needs the keyboard back */
-  if (b.classList.contains('sure') || (game && game.watch)) { leaveGame(); return; } /* nobody's fight ends when a spectator goes */
+  if (b.classList.contains('sure') || (game && game.watch && game.mode === 'client')) { leaveGame(); return; } /* nobody's fight ends when a spectator goes, unless the room is theirs */
   b.classList.add('sure');
-  b.textContent = 'Leave';
+  b.textContent = net.role === 'host' && waiting().length ? 'Close room' : 'Leave';
   exitTimer = setTimeout(resetExit, 3000);
 }
 
@@ -21594,7 +21790,7 @@ function menuNav(e) {
   if (!ctx || ctx === 'game') return false;
   const enter = e.key === 'Enter', space = code === 'Space', esc = code === 'Escape';
   const dx = code === 'ArrowRight' ? 1 : code === 'ArrowLeft' ? -1 : 0, dy = code === 'ArrowDown' ? 1 : code === 'ArrowUp' ? -1 : 0;
-  if (e.target === $('codeInput') && !dy && !esc) return false; /* typing a room code */
+  if (typing(e.target) && !dy && !esc) return false; /* typing a room code or a name */
   if (!(enter || space || esc || dx || dy)) {
     if (code === 'Tab' && (ctx === 'sheet' || ctx === 'loading' || ctx === 'train')) e.preventDefault(); /* nothing behind these may take the cursor */
     return ctx === 'loading' || ctx === 'train' || ((ctx === 'win' || ctx === 'result') && code !== 'KeyH');
@@ -21654,7 +21850,7 @@ function menuNav(e) {
 function setupNav() {
   document.body.classList.add(FINE_POINTER ? 'keys' : 'touch');
   if (FINE_POINTER) document.body.classList.add('nav');
-  else if (Math.min(screen.width, screen.height) <= 500) { document.body.classList.add('phone'); syncPhone(); window.addEventListener('resize', syncPhone); $('codeInput').addEventListener('blur', () => setTimeout(syncPhone, 0)); }
+  else if (Math.min(screen.width, screen.height) <= 500) { document.body.classList.add('phone'); syncPhone(); window.addEventListener('resize', syncPhone); for (const id of ['codeInput', 'nameInput']) $(id).addEventListener('blur', () => setTimeout(syncPhone, 0)); }
   document.addEventListener('focusin', e => setCur(e.target.closest('[data-nav]')));
   document.addEventListener('pointerdown', e => { if (!e.target.closest('button')) introSkip(); });
   $('matchCard').addEventListener('click', cardSkip);
@@ -21662,11 +21858,11 @@ function setupNav() {
   if (!FINE_POINTER) return;
   /* the mouse moves the same cursor. A room code being typed keeps it, until something else is pressed */
   let mx = null, my = null;
-  const take = e => { const el = e.target.closest && e.target.closest('[data-nav]'); if (el && el !== navEl() && el.id !== 'codeInput') focusStop(el); };
+  const take = e => { const el = e.target.closest && e.target.closest('[data-nav]'); if (el && el !== navEl() && !typing(el)) focusStop(el); };
   document.addEventListener('pointermove', e => {
     if (e.screenX === mx && e.screenY === my) return;
     mx = e.screenX; my = e.screenY;
-    if (document.activeElement !== $('codeInput')) take(e);
+    if (!typing(document.activeElement)) take(e);
   });
   document.addEventListener('pointerdown', take);
 }
@@ -22075,7 +22271,7 @@ function buildRoster() {
 }
 
 /* phones: the hero screen only shows the heroes. 'info' is everything about the chosen one, 'match' what can be set for the match */
-const MATCH_PAGE = { friend: 'Code and map', cpu: 'Match', training: 'Dummy', browse: 'Play' };
+const MATCH_PAGE = { friend: 'Name and code', cpu: 'Match', training: 'Dummy', browse: 'Play' };
 function setPanel(page) {
   $('heroes').dataset.panel = page;
   if (!onPhone()) return;
@@ -22107,16 +22303,18 @@ function refreshHeroScreen() {
     pv.badge.classList.toggle('hidden', menuMode !== 'story');
   }
   $('roster').querySelector('.start-here').classList.toggle('hidden', !localStorage.getItem('sb_new'));
+  const lucky = surprise;
   selectChar(selectedChar);
+  surprise = lucky; syncSurprise();
   setPanel('');
 }
 
 function startCpuMatch() {
   menuMsg('');
   const pick = $('cpuFoe').value;
-  const others = CHARACTERS.filter(c => c.id !== selectedChar);
+  const mine = pickedHero(), others = CHARACTERS.filter(c => c.id !== mine);
   const foe = CHAR[pick] ? pick : others[(Math.random() * others.length) | 0].id;
-  createGame({ mode: 'practice', me: 0, chars: [selectedChar, foe], cpu: cpuLevel, arena: mapPick });
+  createGame({ mode: 'practice', me: 0, chars: [mine, foe], cpu: cpuLevel, arena: mapPick });
   enterGame();
   openCard(game);
 }
@@ -22167,6 +22365,9 @@ function buildMenu() {
   go('joinBtn', () => { goFullscreen(); menuMsg(''); joinRoom(); });
   /* preventDefault: the lobby takes the cursor at once, and the same Enter must not press its Cancel button */
   $('codeInput').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); if (!e.repeat) $('joinBtn').click(); } });
+  $('nameInput').value = myName;
+  $('nameInput').addEventListener('input', e => { myName = playerName(e.target.value); try { localStorage.setItem('bz_name', myName); } catch (err) { /* private mode */ } });
+  $('nameInput').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); if (!e.repeat) focusStop($('codeInput').value.length === 4 ? $('joinBtn') : $('codeInput')); } });
   $('codeInput').addEventListener('input', e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4); syncCode(); });
   $('cancelBtn').addEventListener('click', () => { netClose(); showScreen('heroes'); });
   let copied = 0;
@@ -22193,6 +22394,7 @@ function buildMenu() {
   }
   $('foePrev').addEventListener('click', () => stepFoe(-1));
   for (const id of ['foeName', 'foeNext']) $(id).addEventListener('click', () => stepFoe(1));
+  go('randBtn', () => { surprise = !surprise; syncSurprise(); });
   go('practiceBtn', () => { goFullscreen(); startCpuMatch(); });
   const setCpu = lv => {
     cpuLevel = AI_LEVELS[lv] ? lv : 'easy';
@@ -22228,6 +22430,7 @@ function buildMenu() {
     setCpu('easy'); localStorage.setItem('sb_level', 'easy');
     g.ai.lvl = 'easy'; g.again = 1;
   });
+  $('winSit').addEventListener('click', sitOut);
   $('winAdv').addEventListener('click', goAdvanced);
   $('winPlay').addEventListener('click', () => { leaveGame('home'); homeLast = 'mCpu'; openHeroes('cpu'); });
   $('winHero').addEventListener('click', () => leaveGame('heroes'));
@@ -22412,7 +22615,7 @@ function showCharGuide(id) {
 const STAT_NAME = { HP: 'Health', 'Atk Spd': 'Attack speed' };
 
 function selectChar(id) {
-  selectedChar = id;
+  selectedChar = id; surprise = false;
   localStorage.setItem('sb_char', id);
   const ch = CHAR[id];
   for (const pv of previews) {
@@ -22421,6 +22624,7 @@ function selectChar(id) {
     pv.card.setAttribute('aria-pressed', on);
     pv.card.tabIndex = on ? 0 : -1;
   }
+  syncSurprise();
   if (!stagePv.p || stagePv.p.c !== id) resetPv(stagePv, id);
   $('infoFlag').src = flagURL(ch.flag);
   $('infoRank').textContent = RANK[ch.id] || ''; $('infoRank').className = 'rank ' + (RANK[ch.id] || '');
@@ -22708,7 +22912,6 @@ function cardTick(g) {
   g.frame++;
   equalTick(g); /* the connection is measured meanwhile */
   broadcastState();
-  if (performance.now() - g.lastRecv > NET_TIMEOUT) onDisconnect('Connection lost.');
 }
 function drawMatchCard(g, now, k) {
   $('cardFill').style.width = (100 * (1 - g.card / CARD_STEPS)).toFixed(1) + '%';

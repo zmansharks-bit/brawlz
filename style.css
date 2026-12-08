@@ -2735,3 +2735,34 @@ body.phone.tall #sagaLadder .state { font-size: 15px; }
 }
 body.phone #roster .card[data-id] .rank { top: 3px; right: 3px; left: auto; padding: 2px 4px; font-size: 10px; letter-spacing: 0; }
 body.phone #roster .card:has(.start-here:not(.hidden)) .rank { top: 3px; }
+
+/* a random hero, and your name for a friend's screen */
+#randBtn { flex: none; display: none; height: 40px; margin-left: auto; font-size: 20px; background: rgba(246, 236, 208, 0.1); }
+#heroes:is([data-mode="friend"], [data-mode="cpu"]) #randBtn { display: inline-flex; }
+#heroes #randBtn.on { background: var(--gold); color: var(--ink); }
+#heroMsg:not(:empty) + #randBtn { margin-left: 0; }
+#heroes > #charInfo { position: relative; }
+#surprise { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; color: var(--cream); }
+#surprise.hidden,
+#heroes.lucky #charInfo > :not(#surprise) { display: none; }
+#surprise b { font: italic 900 clamp(70px, 20vh, 170px)/0.9 var(--head); color: var(--gold); }
+#surprise p { margin: 6px 0 0; font: italic 800 clamp(26px, 5vh, 46px)/1 var(--head); text-transform: uppercase; }
+#surprise small { margin-top: 8px; font: 600 clamp(16px, 2.6vh, 22px)/1.15 var(--head); color: var(--dim); }
+#nameInput {
+  width: 150px;
+  height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-bottom: 3px solid var(--gold);
+  border-radius: 0;
+  background: rgba(246, 236, 208, 0.1);
+  color: var(--cream);
+  caret-color: var(--gold-hi);
+  font: 700 24px/1 var(--head);
+}
+#nameInput::placeholder { color: var(--dim); opacity: 1; }
+@media (max-height: 470px) { #nameInput { width: 110px; height: 40px; font-size: 18px; } }
+body.phone #heroes[data-panel="match"] #nameInput { flex: 1 0 100%; height: 48px; font-size: 22px; }
+body.phone #heroes:not([data-panel=""]) #randBtn,
+body.phone #heroes.lucky #pInfo { display: none; }
+body.phone.tall #heroes #randBtn { margin-left: 0; }

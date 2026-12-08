@@ -132,11 +132,13 @@
         <button id="heroesBack" class="back" type="button" data-nav>Back</button>
         <h2 id="heroesTitle"></h2>
         <p id="heroMsg" role="status"></p>
+        <button id="randBtn" type="button" aria-pressed="false" data-nav>Random hero</button>
       </header>
 
       <div id="roster"></div>
 
       <div id="charInfo">
+        <div id="surprise" class="hidden"><b>?</b><p>Random hero</p><small>You find out who when the fight starts.</small></div>
         <div class="stage"><canvas id="heroStage"></canvas></div>
         <div class="info-main">
           <div id="infoName"></div>
@@ -176,6 +178,7 @@
         <button id="pInfo" class="only-phone" type="button" data-nav>Details</button>
         <button id="pMatch" class="only-phone" type="button" data-nav>Match<small></small></button>
         <div class="act act-friend">
+          <input id="nameInput" type="text" maxlength="10" autocomplete="off" spellcheck="false" placeholder="Your name" aria-label="Your name" data-nav>
           <label class="bar-label" for="codeInput">Room code</label>
           <input id="codeInput" type="text" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Room code" data-nav>
           <button id="joinBtn" type="button" data-nav>Join</button>
@@ -253,7 +256,7 @@
         <h2 id="lobbyTitle">Room code</h2>
         <div id="roomCode">----</div>
         <p id="lobbyMsg" role="status"></p>
-        <p id="lobbyWatch" class="hidden">The first to join fights you. Friends who join later watch. Same link for all.</p>
+        <p id="lobbyWatch" class="hidden">Same link for everyone. With three or more, the winner stays on and the loser goes to the back of the line.</p>
         <p id="lobbyTurn" class="only-phone">Turn your phone sideways for the fight.</p>
         <p id="netInfo"></p>
         <div class="lobby-actions">
@@ -317,6 +320,7 @@
     <!-- win screen buttons: laid over the winner's victory move when a match ends -->
     <div id="winUi" class="rows hidden">
       <button id="winAgain" type="button" data-nav>Rematch</button>
+      <button id="winSit" class="hidden" type="button" data-nav>Sit out</button>
       <button id="winAdv" class="hidden" type="button" data-nav>Advanced</button>
       <button id="winPlay" class="hidden" type="button" data-nav>Play now</button>
       <button id="winEasy" class="hidden" type="button" data-nav>Try Easy</button>
