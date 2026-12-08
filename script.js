@@ -9184,7 +9184,7 @@ function tutLeave() {
   if (won) setColour(id, (colours[id] & ~2) | 48);
   menuMode = 'tutorial';
   leaveGame('heroes');
-  if (won) { skinPlain(id); for (const pv of [...previews, stagePv, sagaPv, guidePv, homeA]) if (pv.p && pv.p.c === id) { pv.p.look = 2; skinWear(pv.p, skinMine(id)); } syncColour(); skinSync(); }
+  if (won) { skinPlain(id); for (const pv of [...previews, stagePv, sagaPv, guidePv]) if (pv.p && pv.p.c === id) { pv.p.look = 2; skinWear(pv.p, skinMine(id)); } syncColour(); skinSync(); }
   if (all) { localStorage.removeItem('sb_adv'); tutCourse = 'hero'; }
   menuMsg(all ? 'Advanced done. Next: what your hero does differently.' : won ? `New colours unlocked. ${who} is wearing them.` : `${who} done. Pick another hero, or fight the Easy CPU.`);
   focusStop(all ? $('tutorialBtn') : heroCard(selectedChar));
@@ -13278,6 +13278,7 @@ const TOGAS = ['#f6f0e2', '#efe4cc', '#e2d3b4', '#f3ead6', '#d9c9a8', '#b4483c',
 
 /* one spectator: a blob of cloth and a dot of hair. `tone` (0 to 1) picks the hair colour */
 function paintFolk(c, x, y, r, cloth, tone) {
+  if (folkLog) folkLog.push([x, y, r, cloth, tone]);
   c.fillStyle = cloth;
   c.beginPath(); c.ellipse(x, y, r * 1.25, r * 1.5, 0, 0, TAU); c.fill();
   c.fillStyle = tone < 0.5 ? '#4a3626' : tone < 0.8 ? '#2e2620' : '#8a6a48';
@@ -21751,11 +21752,7 @@ function frame(ts) {
     if (steps >= 5) acc = 0;
   }
   if (game && game.rival) rivalTick(game);
-  const behind = !game && menuBoutOn();
-  if (behind) menuBout(dt);
-  else if (bout) { bout = null; clearFx(); fx.stains.length = 0; fx.slow = 0; }
-  if (behind && bout) game = bout; /* lent to the drawing code for this frame only */
-  try { updateEffects(k); render(ts, k); } finally { if (behind) game = null; }
+  updateEffects(k); render(ts, k);
   if (!game) menuFrame(ts, k); else if (game.card) drawMatchCard(game, ts, k);
   syncWinUi();
 }
@@ -21879,6 +21876,8 @@ function setCur(el) {
 }
 function focusStop(el) {
   if (!el) return;
+  const old = document.querySelector('#home .cur');
+  if (old && old !== el && curScreen === 'home' && $('home').contains(el)) Sound.tone(190, 120, 0.05, 'triangle', 0.09); /* the cursor moves on the main menu */
   el.focus({ preventScroll: true });
   setCur(el);
 }
@@ -22367,13 +22366,13 @@ function flagURL(code) {
 function resetPv(pv, id) {
   pv.p = makePlayer(0, id);
   pv.p.f = 1;
-  pv.p.look = pv === homeB || pv === sagaFoe ? 0 : wearing(id);
-  skinWear(pv.p, pv === homeB || pv === sagaFoe ? 0 : skinMine(id));
+  pv.p.look = pv === sagaFoe ? 0 : wearing(id);
+  skinWear(pv.p, pv === sagaFoe ? 0 : skinMine(id));
   if (CHAR[id].drunk) pv.p.drunk = 60;
   pv.t = 0; pv.step = 0;
   pv.rest = pv === guidePv ? 0 : IDLES[id].len; /* heroes show their idle first; the move sheet starts with the moves */
 }
-const stagePv = { cv: $('heroStage') }, sagaPv = {}, sagaFoe = {}, guidePv = { cv: $('guideCanvas') }, champPv = { cv: $('champCanvas') }, homeA = {}, homeB = {};
+const stagePv = { cv: $('heroStage') }, sagaPv = {}, sagaFoe = {}, guidePv = { cv: $('guideCanvas') }, champPv = { cv: $('champCanvas') };
 
 /* ----------------------------- second colours -----------------------------
  * One number per hero, kept on this device: 1 unlocked + 2 worn + 4 the unlock has been shown + 8 the second execution is unlocked
@@ -22400,7 +22399,7 @@ function swapColour() {
   const open = COLOUR_ROW.filter(k => colourOpen(id, k)), k = open[(open.indexOf(wearing(id)) + 1) % open.length];
   if (open.length < 2) return;
   setColour(id, (colours[id] & ~34) | (k === 2 ? 32 : k * 2) | (colourWon(id) ? 5 : 0));
-  for (const pv of [...previews, stagePv, sagaPv, guidePv, homeA]) if (pv.p && pv.p.c === id) pv.p.look = wearing(id);
+  for (const pv of [...previews, stagePv, sagaPv, guidePv]) if (pv.p && pv.p.c === id) pv.p.look = wearing(id);
   syncColour();
 }
 function syncColour() {
@@ -22964,115 +22963,246 @@ function menuFrame(now, k) {
   }
 }
 
-/* main menu: two random heroes fight a real round, CPU against CPU, on the side the menu leaves free. New heroes every round.
- * It is a game of its own that is only lent to `game` while it steps or is drawn, so nothing else believes a match is running */
-let bout = null, boutLast = [];
-const BOUT_X = [W * 0.47, W * 0.95];
-const menuBoutOn = () => curScreen === 'home' && !topSheet() && !sceneStill;
-function newBout() {
-  const ids = CHARACTERS.map(c => c.id).filter(id => !boutLast.includes(id)), pick = () => ids.splice(Math.random() * ids.length | 0, 1)[0];
-  const chars = boutLast = [pick(), pick()];
-  const g = {
-    mode: 'practice', menu: 1, me: 0, code: '', winRounds: 99, label: '', players: chars.map((id, n) => makePlayer(n, id)),
-    phase: PHASE.FIGHT, pt: FIGHT_BANNER + 1, round: 2, frame: 0, hitstop: 0, winner: -1, inputs: [newInput(), newInput()], pending: [], lastF: -1, seen: new Set(),
-    ai: { t: 0, mode: 'approach', lvl: 'hard' }, ai0: { t: 0, mode: 'approach', lvl: 'hard' }, lastRecv: 0, projs: [],
-  };
-  g.players.forEach((p, n) => { p.x = p.rx = p.ox = W * (n ? 0.88 : 0.56); p.f = n ? -1 : 1; p.mp = METER_MAX * 0.6; });
-  return g;
-}
-function menuBout(dt) {
-  const snd = Sound.enabled;
-  if (!bout) { clearFx(); fx.stains.length = 0; bout = newBout(); acc = 0; }
-  acc += dt;
-  Sound.enabled = false; /* the menu keeps its music, the fight is silent */
-  try {
-    for (let n = 0; acc >= SIM_MS; n++) {
-      if (n >= 5) { acc = 0; break; }
-      acc -= SIM_MS;
-      if (!bout) { clearFx(); fx.stains.length = 0; bout = newBout(); }
-      const g = game = bout, P = g.players;
-      for (const p of P) { p.ox = p.x; p.oy = p.y; if (p.gho) p.gho.ox = p.gho.x; }
-      if (g.hitstop <= 0) updateAI(g.ai0, P[0], P[1], g.inputs[0]);
-      simStep();
-      g.pending.length = 0;
-      for (const p of P) if (p.st !== ST.GRAB && p.st !== ST.HELD) p.x = clamp(p.x, BOUT_X[0], BOUT_X[1]);
-      fx.cutin = fx.imp = fx.combo = null; fx.flash = fx.zoom = fx.cine = 0; fx.slow = 0; fx.shake = Math.min(fx.shake, 3); fx.texts.length = 0;
-      if (g.phase === PHASE.KO && g.pt >= KO_FRAMES - 2 || g.phase === PHASE.FIGHT && g.frame > 48 * 90) bout = null;
-    }
-  } catch (err) { console.error('[Brawlz]', err); bout = null; } finally { game = null; Sound.enabled = snd; }
+/* ----------------------------- title screen and main menu -----------------------------
+ * The last sun over the arena, and two heroes who circle, feint, trade a blow and clash. Then the next two walk in.
+ * Drawn in screen units, so it fills a phone held upright as well. The picture behind them is painted once per size */
+const TITLE_PAIRS = [['guanyu', 'zhangfei'], ['caocao', 'zhaoyun'], ['liubei', 'enforcer'], ['calavera', 'matador'], ['drunkfei', 'huangzhong']];
+const TITLE_LEN = 10400, TITLE_AT = { feint: 3100, poke: 5000, clash: 7900, stop: 130, wipe: 9950 };
+const TITLE = { i: -1, t0: 0, last: -1e9, p: [], reach: [], bg: null, key: '', folk: [] };
+let folkLog = null; /* while the picture is painted: who sits where, for the moments they jump up */
+
+function titlePair(i, now) {
+  TITLE.i = i; TITLE.t0 = now;
+  TITLE.p = TITLE_PAIRS[i].map((id, n) => { const p = makePlayer(n, id); Object.assign(p, { f: n ? -1 : 1, g: true, af: -1, st: ST.IDLE, rx: 0, ry: 0 }); return p; });
+  /* how far their heavy reaches when it can first hit: that is where the weapons meet */
+  TITLE.reach = TITLE.p.map(p => {
+    const q = Object.assign({}, p, { st: ST.ATK, mv: 'n3', f: 1 }), A = moveOf(q);
+    q.af = firstActive(A) + 1;
+    const g = bladeSeg(q, computePose(q, 0), 'main', 0, 0);
+    return [clamp(g.bx, 40, 125), clamp(g.by, -92, -36)];
+  });
 }
 
-/* ----------------------------- title screen -----------------------------
- * A low sun over the arena and two heroes about to hit each other, close up and in slow motion. The blow lands, and the next two are there.
- * [hero, move, hero, move]. Drawn in screen units, so it fills a phone held upright as well */
-const TITLE_PAIRS = [['guanyu', 'n3', 'zhangfei', 'n3'], ['caocao', 'n3', 'zhaoyun', 'n3'], ['liubei', 'n3', 'enforcer', 'n3'], ['calavera', 'n3', 'matador', 'n3'], ['drunkfei', 'n3', 'huangzhong', 'n3']];
-const TITLE = { len: 4200, i: -1, t0: 0, p: [] };
-function drawTitle(now) {
-  if (!$('loading').classList.contains('ready')) return;
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (TITLE.i < 0 || now - TITLE.t0 > TITLE.len && !calm) {
-    TITLE.i = TITLE.i < 0 ? 0 : (TITLE.i + 1) % TITLE_PAIRS.length; TITLE.t0 = now;
-    const [a, am, b, bm] = TITLE_PAIRS[TITLE.i];
-    TITLE.p = [[a, am, 1], [b, bm, -1]].map(([c, mv, f], i) => { const p = makePlayer(i, c); Object.assign(p, { st: ST.ATK, mv, f, g: true, af: 0 }); return p; });
+/* where things are: x0, y0 = the sand between the two, z = size of a fighter, s = size of the arena behind them */
+function titleSpot(w, h) {
+  const menu = curScreen === 'home', tall = menu ? onPhone() && phoneTall : h > w;
+  const x0 = menu && !tall ? w * 0.67 : w / 2, y0 = h * (tall ? (menu ? 0.6 : 0.8) : 0.85);
+  const z = tall ? Math.min(h * 0.36 / 125, w / 200) : Math.min(h * (menu ? 0.58 : 0.5) / 125, w / (menu ? 330 : 300));
+  return { menu, tall, x0, y0, z, s: Math.max(x0 / 455, (w - x0) / 455, y0 / 360) };
+}
+
+function titleBack(w, h, T) {
+  const key = [w, h, T.menu, T.tall].join();
+  if (TITLE.key === key) return;
+  TITLE.key = key;
+  const cv = TITLE.bg = TITLE.bg || document.createElement('canvas'), c = cv.getContext('2d'), { s, x0, y0, z } = T, th = JOURNEY_THEMES[2];
+  cv.width = Math.round(w); cv.height = Math.round(h); /* one dot per point: a little soft on a sharp screen, as the distance should be */
+  const X0 = W / 2 - x0 / s - 4, X1 = W / 2 + (w - x0) / s + 4, Y0 = GROUND - y0 / s - 4, Y1 = GROUND + (h - y0) / s + 4;
+  c.setTransform(s, 0, 0, s, x0 - W / 2 * s, y0 - GROUND * s);
+  const sky = c.createLinearGradient(0, Math.min(40, Y0), 0, 190);
+  sky.addColorStop(0, '#4a1620'); sky.addColorStop(0.55, '#b8432c'); sky.addColorStop(1, '#f7a04c');
+  c.fillStyle = sky; c.fillRect(X0, Y0, X1 - X0, Y1 - Y0);
+  const halo = c.createRadialGradient(W / 2, 128, 30, W / 2, 128, 230);
+  halo.addColorStop(0, 'rgba(255,196,96,0.95)'); halo.addColorStop(1, 'rgba(255,130,50,0)');
+  c.fillStyle = halo; c.fillRect(X0, Y0, X1 - X0, 400);
+  c.fillStyle = '#ffe3a0'; c.beginPath(); c.arc(W / 2, 128, 46, 0, TAU); c.fill();
+  folkLog = [];
+  paintColosseum(c, th, { x0: X0, x1: X1, y0: Y0, y1: Y1, rnd: mulberry32(77), sh: a => th.shade + a + ')' });
+  TITLE.folk = folkLog.filter((f, i) => i % 3 === 0 && f[1] > 200 && (f[1] < 285 || Math.abs(f[0] - W / 2) > 66)); folkLog = null;
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  /* evening: everything but the sand around the two goes dark */
+  c.globalCompositeOperation = 'multiply'; c.fillStyle = '#d99a86'; c.fillRect(0, 0, w, h); c.globalCompositeOperation = 'source-over';
+  const r = Math.max(z * 190, h * 0.6), dark = c.createRadialGradient(x0, y0 - z * 50, z * 50, x0, y0 - z * 50, r * 1.15);
+  dark.addColorStop(0, 'rgba(34,8,12,0.1)'); dark.addColorStop(0.45, 'rgba(34,8,12,0.5)'); dark.addColorStop(1, 'rgba(18,7,5,0.9)');
+  c.fillStyle = dark; c.fillRect(0, 0, w, h);
+  /* the sun still gets through, and lies on the sand between them */
+  const sunY = y0 - (GROUND - 128) * s, ray = c.createRadialGradient(x0, sunY, 10, x0, sunY, s * 150);
+  ray.addColorStop(0, 'rgba(255,190,90,0.85)'); ray.addColorStop(0.32, 'rgba(255,150,66,0.42)'); ray.addColorStop(1, 'rgba(255,110,40,0)');
+  c.fillStyle = ray; c.fillRect(0, 0, w, h);
+  const pool = c.createRadialGradient(0, 0, 0, 0, 0, 1);
+  pool.addColorStop(0, 'rgba(255,206,130,0.55)'); pool.addColorStop(1, 'rgba(255,170,90,0)');
+  c.save(); c.translate(x0, y0); c.scale(z * 130, z * 22); c.fillStyle = pool; c.fillRect(-1, -1, 2, 2); c.restore();
+}
+
+/* a fire bowl on three legs, with the light it throws */
+let emberGlow = null;
+function drawBrazier(c, x, y, z, now, n) {
+  if (!emberGlow) {
+    emberGlow = document.createElement('canvas'); emberGlow.width = emberGlow.height = 128;
+    const g = emberGlow.getContext('2d'), G = g.createRadialGradient(64, 64, 4, 64, 64, 64);
+    G.addColorStop(0, 'rgba(255,190,90,0.75)'); G.addColorStop(0.4, 'rgba(255,140,50,0.28)'); G.addColorStop(1, 'rgba(255,110,30,0)');
+    g.fillStyle = G; g.fillRect(0, 0, 128, 128);
   }
-  const c = ctx, w = canvas.width / view.dpr, h = canvas.height / view.dpr, tall = h > w, t = now - TITLE.t0, u = calm ? 0.5 : clamp(t / TITLE.len, 0, 1);
-  const z = Math.min(h * 0.5 / 135, w / 300), x0 = w / 2, y0 = h * (tall ? 0.78 : 0.85), sun = z * 92, sy = y0 - z * 74;
+  const t = now / 1000 + n * 7, f = Math.sin(t * 9) * 0.6 + Math.sin(t * 14.3) * 0.4;
+  c.save(); c.translate(x, y); c.scale(z, z);
+  c.globalAlpha = 0.8 + f * 0.14; c.drawImage(emberGlow, -62, -124, 124, 124); c.globalAlpha = 1;
+  c.lineCap = 'round';
+  for (const d of [-9, 0, 9]) strokeLine(c, d * 0.5, -44, d, d ? 0 : 2, '#1d1310', 2.4);
+  const tongue = (w, h, k, col) => {
+    const a = Math.sin(t * 7 + k) * w * 0.35;
+    c.fillStyle = col; c.beginPath(); c.moveTo(-w, -50); c.bezierCurveTo(-w * 1.35, -50 - h * 0.45, -w * 0.25 + a * 0.4, -50 - h * 0.5, a, -50 - h); c.bezierCurveTo(w * 0.35 + a * 0.4, -50 - h * 0.55, w * 1.3, -50 - h * 0.4, w, -50); c.closePath(); c.fill();
+  };
+  tongue(9.5, 27 + f * 4, 0, '#d9481f'); tongue(7, 20 + f * 3, 1.4, '#f58a2c'); tongue(4, 12 + f * 3, 2.6, '#ffdc7c');
+  c.fillStyle = '#1d1310'; c.beginPath(); c.moveTo(-13, -51); c.lineTo(13, -51); c.quadraticCurveTo(10, -41, 0, -41); c.quadraticCurveTo(-10, -41, -13, -51); c.fill();
+  strokeLine(c, -13, -51, 13, -51, '#b5823a', 1.6);
+  c.restore();
+}
+
+/* the backs of the front row. up: 0 they watch, 1 on their feet with their fists in the air */
+function drawFrontRow(c, w, h, size, now, up) {
+  const gap = size * 1.62, n = Math.ceil(w / gap) + 2;
+  c.lineCap = 'round'; c.lineJoin = 'round';
+  for (let i = -1; i < n; i++) {
+    const a = (i * 0.618 + 5) % 1, b = (i * 0.377 + 5) % 1, r = size * (0.42 + b * 0.1), j = up * Math.abs(Math.sin(now * 0.011 + i * 2.1));
+    const x = (i + a * 0.4) * gap, y = h - size * (0.42 + a * 0.4) - up * size * 0.25 - j * size * (0.2 + b * 0.25) + Math.sin(now * 0.0016 + i * 1.7) * size * 0.03;
+    c.fillStyle = c.strokeStyle = '#150a07';
+    if (up > 0.02 && i % 4 !== 1) for (const d of b > 0.5 ? [-1, 1] : [a > 0.5 ? 1 : -1]) {
+      const hx = x + d * r * (1.9 + Math.sin(now * 0.012 + i) * 0.2), hy = y + r * 1.6 - up * r * (3.2 + b);
+      c.lineWidth = r * 0.62; c.beginPath(); c.moveTo(x + d * r * 1.5, y + r * 2.4); c.lineTo(x + d * r * 2, y + r * 1.2 - up * r); c.lineTo(hx, hy); c.stroke();
+      c.beginPath(); c.arc(hx, hy, r * 0.42, 0, TAU); c.fill();
+    }
+    c.beginPath(); c.ellipse(x, y, r * 0.9, r * 1.08, 0, 0, TAU); c.fill();
+    if (i % 5 === 2) { c.beginPath(); c.moveTo(x - r * 0.22, y); c.lineTo(x - r * 0.3, y - r * 1.75); c.quadraticCurveTo(x, y - r * 2, x + r * 0.3, y - r * 1.75); c.lineTo(x + r * 0.22, y); c.fill(); c.beginPath(); c.arc(x, y + r * 0.1, r * 1.06, Math.PI, 0); c.fill(); } /* a guard with a crest */
+    else if (i % 5 === 4) { c.beginPath(); c.arc(x, y - r * 1.2, r * 0.46, 0, TAU); c.fill(); } /* hair pinned up */
+    else if (i % 7 === 1) { c.beginPath(); c.moveTo(x - r * 1.15, y + r * 1.4); c.quadraticCurveTo(x - r * 1.25, y - r * 1.1, x, y - r * 1.35); c.quadraticCurveTo(x + r * 1.25, y - r * 1.1, x + r * 1.15, y + r * 1.4); c.fill(); } /* a cloak over the head */
+    c.beginPath(); c.moveTo(x - r * 2.1, h + 4); c.bezierCurveTo(x - r * 2.1, y + r * 1.5, x - r * 0.5, y + r * 1.7, x - r * 0.42, y + r * 0.7); c.lineTo(x + r * 0.42, y + r * 0.7); c.bezierCurveTo(x + r * 0.5, y + r * 1.7, x + r * 2.1, y + r * 1.5, x + r * 2.1, h + 4); c.fill();
+  }
+}
+
+/* what one of the two does at t: sets the pose, returns [half the gap between them, how far round the circle, height off the sand] */
+function titleAct(p, n, t, dt) {
+  const { feint, poke, clash, stop } = TITLE_AT, meet = clamp((TITLE.reach[0][0] + TITLE.reach[1][0]) * 0.46, 44, 98);
+  const ease = (a, b) => ease01(part01(t, a, b)), was = p.gap;
+  let gap = mix(190, 66, 1 - (1 - part01(t, 0, 1100)) ** 2), y = 0, st = ST.IDLE, mv = '', af = -1;
+  const turn = Math.sin(ease(900, 2900) * Math.PI) * 0.75 - Math.sin(ease(3900, 4900) * Math.PI) * 0.6 + Math.sin(ease(5900, 7000) * Math.PI) * 0.5;
+  /* the first one starts a blow and takes it back, the other does not wait to find out */
+  const f = Math.sin(part01(t, feint, feint + 760) * Math.PI);
+  if (f > 0) { gap -= (n ? -15 : 17) * f; if (!n) { mv = 'n'; af = f * 0.82; } else if (f > 0.25) st = ST.GUARD; }
+  /* the second one means it: blocked */
+  const k = t - poke;
+  if (k > -700 && k < 700) {
+    const s = ease01(part01(k, -600, -40)) * (1 - ease01(part01(k, 160, 700)));
+    gap -= s * (n ? 24 : 16); if (!n && k > 0) gap += 10 * Math.sin(part01(k, 0, 420) * Math.PI);
+    if (n) { mv = 'n'; af = -2; } else if (k > -320 && k < 420) st = k > 0 && k < 260 ? ST.BLOCK : ST.GUARD;
+  }
+  gap += 14 * ease(6100, 7100);
+  /* both at once, with all they have */
+  const c = t - clash, held = c < 0 ? c : Math.max(0, c - stop);
+  if (c > -900) {
+    gap = c < 0 ? mix(80, meet, ease01(part01(c, -560, -20)) ** 1.6) : mix(meet, meet + 14, 1 - (1 - part01(held, 0, 700)) ** 3);
+    mv = 'n3'; af = -2;
+  }
+  if (af !== -1) {
+    p.mv = mv;
+    const A = moveOf(p), first = firstActive(A);
+    af = af === -2 ? first + 1 + (mv === 'n3' ? held : k) / SIM_MS : af * (first - 1);
+    if (af >= 0 && af < A.total) {
+      st = ST.ATK;
+      if (A.hop && af >= A.hop[0]) { const q = af - A.hop[0]; y = Math.min(0, -(A.hop[1] * q - 0.4 * q * q)); }
+      else if (A.arc && af > A.arc[0] && af < A.arc[2]) { const q = (af - A.arc[0]) / (A.arc[2] - A.arc[0]); y = -120 * q * (1 - q); }
+    } else { af = -1; if (mv === 'n3' && c > 0 && held < 1300) st = ST.GUARD; }
+  }
+  /* feet that move when they do */
+  const go = was === undefined ? 0 : Math.hypot(gap - was, (turn - p.turn) * 46) * (gap < was ? 1 : -1);
+  p.gap = gap; p.turn = turn; p.st = st; p.af = af; p.g = y === 0; p.vy = 0;
+  p.vx = dt > 0 ? clamp(go / dt * 20, -4, 4) * p.f : 0;
+  if (af < 0 && Math.abs(p.vx) > 0.25) { if (st === ST.IDLE) p.st = ST.WALK; p.wp = (p.wp || 0) + Math.abs(go) * 0.085 * Math.sign(go); }
+  return [gap, turn, y];
+}
+
+function drawTitle(now) {
+  if (curScreen === 'loading' && !$('loading').classList.contains('ready')) return;
+  const c = ctx, w = canvas.width / view.dpr, h = canvas.height / view.dpr, T = titleSpot(w, h), { x0, y0, z, s } = T;
+  if (TITLE.i < 0 || now - TITLE.last > 1000) titlePair(Math.max(0, TITLE.i), now - 500);
+  else if (!sceneStill && now - TITLE.t0 > TITLE_LEN) titlePair((TITLE.i + 1) % TITLE_PAIRS.length, now);
+  const dt = clamp(now - TITLE.last, 0, 100), t = sceneStill ? 1150 : now - TITLE.t0, hit = t - TITLE_AT.clash, knock = t - TITLE_AT.poke;
+  TITLE.last = now;
+  titleBack(w, h, T);
+  const shake = hit > 0 && hit < 380 ? (1 - hit / 380) ** 2 * z * 2.4 : 0, sx = Math.sin(now * 0.09) * shake, sy = Math.cos(now * 0.117) * shake;
+  /* the stands are up for the clash, and half of them for the blow before it */
+  const up = sceneStill ? 0 : Math.max(ease01(part01(hit, 40, 260)) * (1 - ease01(part01(hit, 1500, 2300))), 0.45 * ease01(part01(knock, 40, 240)) * (1 - ease01(part01(knock, 600, 1100))));
   c.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
-  c.fillStyle = 'rgba(58,18,10,0.5)'; c.fillRect(0, 0, w, h);
-  const glow = c.createRadialGradient(x0, sy, sun * 0.6, x0, sy, sun * 2.6);
-  glow.addColorStop(0, 'rgba(255,176,64,0.75)'); glow.addColorStop(1, 'rgba(255,120,30,0)');
-  c.fillStyle = glow; c.fillRect(0, 0, w, h);
-  const disc = c.createLinearGradient(0, sy - sun, 0, sy + sun);
-  disc.addColorStop(0, '#ffe9a8'); disc.addColorStop(0.55, '#ffb545'); disc.addColorStop(1, '#e8622a');
-  c.save(); c.beginPath(); c.rect(0, 0, w, y0 - z * 4); c.clip(); c.fillStyle = disc; c.beginPath(); c.arc(x0, sy, sun, 0, TAU); c.fill(); c.restore();
-  /* the sand they stand on, dark towards the front */
-  const floor = c.createLinearGradient(0, y0 - z * 5, 0, h);
-  floor.addColorStop(0, '#7a3d1e'); floor.addColorStop(1, '#1c0f0a');
-  c.fillStyle = floor; c.fillRect(0, y0 - z * 5, w, h);
-  const top = c.createLinearGradient(0, 0, 0, h * 0.5);
-  top.addColorStop(0, 'rgba(18,8,6,0.9)'); top.addColorStop(1, 'rgba(18,8,6,0)');
-  c.fillStyle = top; c.fillRect(0, 0, w, h * 0.5);
-  /* they come in fast, hang there, and let go at the end */
-  const come = calm ? 1 : 1 - (1 - clamp(t / 260, 0, 1)) ** 3, go = calm ? 0 : clamp((t - TITLE.len + 240) / 240, 0, 1);
-  for (const p of TITLE.p) {
-    const first = firstActive(moveOf(p)), d = p.f, x = x0 - d * (z * (72 - 14 * u - 12 * go) + (1 - come) * w * 0.6);
-    p.af = mix(first - 13, first - 6, u) + go * 7;
-    c.save(); c.translate(x, y0); c.scale(z, z);
-    c.fillStyle = 'rgba(20,8,4,0.45)'; c.beginPath(); c.ellipse(0, 3, 34, 5, 0, 0, TAU); c.fill();
-    drawFighter(c, p, now, 0, 0, 1);
+  c.drawImage(TITLE.bg, sx * 0.5 - 8, sy * 0.5 - 8, w + 16, h + 16);
+  if (up > 0.02) {
+    c.save(); c.translate(x0 + sx * 0.5, y0 + sy * 0.5); c.scale(s, s); c.translate(-W / 2, -GROUND); c.globalAlpha = 0.62;
+    TITLE.folk.forEach(([x, y, r, cloth, tone], i) => {
+      const q = up * (0.5 + 0.5 * Math.abs(Math.sin(now * 0.009 + i * 1.3))) * r * 1.5;
+      paintFolk(c, x, y - q, r, cloth, tone);
+      strokeLine(c, x - r, y - q, x - r * 1.5, y - q - r * 3.2, '#8a6a48', r * 0.5); strokeLine(c, x + r, y - q, x + r * 1.5, y - q - r * 3.2, '#8a6a48', r * 0.5);
+    });
     c.restore();
   }
-  /* sand in the wind */
-  if (!calm) for (let i = 0; i < 46; i++) {
-    const q = (i * 0.618 + now * (0.00004 + (i % 5) * 0.000016)) % 1, r = 1 + i % 3;
-    c.fillStyle = i % 3 ? 'rgba(255,214,140,0.55)' : 'rgba(255,140,60,0.6)';
-    c.beginPath(); c.arc(q * (w + 40) - 20, h * (0.35 + (i * 0.377 % 1) * 0.62) + Math.sin(now * 0.0012 + i) * 12, r, 0, TAU); c.fill();
+  for (const d of [-1, 1]) drawBrazier(c, x0 + d * z * (T.tall ? 78 : T.menu ? 106 : 138), y0 - z * 9, z * 0.95, now, d);
+
+  /* the one further round the circle stands in front */
+  const men = TITLE.p.map((p, n) => { const [gap, turn, y] = titleAct(p, n, t, dt), d = n ? 1 : -1; return { p, y, x: d * gap * Math.cos(turn * 0.8), fr: -d * Math.sin(turn) * 9 }; }).sort((a, b) => a.fr - b.fr);
+  const squeeze = T.tall ? 0.82 : 1;
+  for (const { p, y, x, fr } of men) {
+    const k = z * (1 + fr * 0.007);
+    c.save(); c.translate(x0 + x * z * squeeze + sx, y0 + fr * z * 0.55 + sy); c.scale(k, k);
+    c.fillStyle = 'rgba(30,10,4,0.45)'; c.beginPath(); c.ellipse(0, 2, 34, 5, 0, 0, TAU); c.fill();
+    p.rx = 0; p.ry = y;
+    updateTrails(p, now); drawTrail(c, p); drawFighter(c, p, now, 0, y, 1);
+    c.restore();
   }
-  const hit = calm ? 0 : Math.max(go > 0.8 ? (go - 0.8) * 4 : 0, TITLE.i || t < 0 ? 0.8 - t / 160 : 0);
-  if (hit > 0) { c.fillStyle = `rgba(255,246,220,${Math.min(0.8, hit).toFixed(3)})`; c.fillRect(0, 0, w, h); }
+
+  /* steel on steel */
+  if (!sceneStill) for (const [q, len, big, at] of [[hit, 520, 1, 0], [knock, 260, 0.45, -18]]) {
+    if (q < 0 || q > len) continue;
+    const [[ra, ya], [rb, yb]] = TITLE.reach, u = q / len, X = x0 + (big === 1 ? (ra - rb) * 0.5 : at) * z, Y = y0 + (big === 1 ? (ya + yb + men[0].y + men[1].y) / 2 : -62) * z;
+    if (u < 0.4) {
+      const R = z * big * (26 + 60 * u), k = 1 - u / 0.4;
+      c.fillStyle = `rgba(255,244,208,${(0.95 * k).toFixed(3)})`; c.beginPath();
+      for (let i = 0; i < 18; i++) { const a = i / 18 * TAU + 0.2, r = i % 2 ? R * 0.28 : R * (0.75 + (i * 0.618 % 1) * 0.6); c.lineTo(X + Math.cos(a) * r, Y + Math.sin(a) * r); }
+      c.closePath(); c.fill();
+    }
+    c.lineCap = 'round';
+    for (let i = 0; i < 26 * big; i++) {
+      const a = i * 2.399, v = (40 + (i * 0.618 % 1) * 90) * big, e = 1 - (1 - u) ** 2, e2 = Math.max(0, e - 0.12), g = 50 * u * u;
+      strokeLine(c, X + Math.cos(a) * v * e2 * z, Y + (Math.sin(a) * v * e2 * 0.8 + g) * z, X + Math.cos(a) * v * e * z, Y + (Math.sin(a) * v * e * 0.8 + g) * z, `rgba(255,${200 - i % 4 * 30},${110 - i % 3 * 30},${(1 - u).toFixed(3)})`, z * 0.8 * (1 - u * 0.6));
+    }
+  }
+  if (hit > 0 && hit < 1500) for (let i = 0; i < 14; i++) {
+    /* dust off their heels */
+    const u = hit / 1500, d = i % 2 ? 1 : -1, q = 1 - (1 - u) ** 3;
+    c.fillStyle = `rgba(226,172,112,${(0.34 * (1 - u)).toFixed(3)})`;
+    c.beginPath(); c.ellipse(x0 + d * z * (34 + q * (30 + i * 6)), y0 - z * q * (3 + i % 5 * 4), z * (5 + q * (8 + i % 4 * 3)), z * (3 + q * (5 + i % 3 * 2)), 0, 0, TAU); c.fill();
+  }
+  if (!sceneStill) for (let i = 0; i < 40; i++) {
+    /* sand and sparks in the wind */
+    const q = (i * 0.618 + now * (0.00003 + (i % 5) * 0.000014)) % 1;
+    c.fillStyle = i % 3 ? 'rgba(255,214,140,0.5)' : 'rgba(255,140,60,0.6)';
+    c.beginPath(); c.arc(q * (w + 40) - 20, y0 - z * 130 * (i * 0.377 % 1) + Math.sin(now * 0.0012 + i) * 12, 1 + i % 3, 0, TAU); c.fill();
+  }
+  if (hit > 0 && hit < 110 && !sceneStill) { c.fillStyle = `rgba(255,240,206,${(0.5 * (1 - hit / 110)).toFixed(3)})`; c.fillRect(0, 0, w, h); }
+  if (!(T.menu && T.tall)) drawFrontRow(c, w, h, Math.min(h * 0.082, w * 0.13), now, up);
+
+  /* who they are */
+  if (!onPhone() && !T.tall && w > 900) {
+    const in1 = sceneStill ? 1 : 1 - (1 - part01(t, 500, 900)) ** 3, size = Math.min(h * 0.044, w * 0.026), ph = size * 1.7;
+    c.textBaseline = 'middle'; c.lineJoin = 'miter';
+    TITLE.p.forEach((p, n) => {
+      const d = n ? 1 : -1, name = CHAR[p.c].name.toUpperCase();
+      c.font = `italic 900 ${size}px ${HEAD}`;
+      const fw = size * 1.3, pw = c.measureText(name).width + fw + size * 2.1, cx = x0 + d * (T.menu ? z * 60 : Math.max(w * 0.27, size * 10)), x = clamp(cx - pw / 2, 0, w - pw - 16) + d * (1 - in1) * w * 0.5, y = h - Math.max(h * 0.045, 12) - ph, sl = ph * 0.26;
+      c.fillStyle = '#17110e'; c.beginPath(); c.moveTo(x + sl, y); c.lineTo(x + pw, y); c.lineTo(x + pw - sl, y + ph); c.lineTo(x, y + ph); c.closePath(); c.fill();
+      c.fillStyle = n ? '#d9ae3c' : '#b3261e'; c.beginPath(); c.moveTo(x + sl * 0.2, y + ph * 0.86); c.lineTo(x + pw - sl * 0.86, y + ph * 0.86); c.lineTo(x + pw - sl, y + ph); c.lineTo(x, y + ph); c.closePath(); c.fill();
+      drawFlag(c, CHAR[p.c].flag, x + size * 0.8, y + ph * 0.43 - fw / 3, fw, fw * 2 / 3);
+      c.textAlign = 'left'; c.fillStyle = '#f6ecd0'; c.font = `italic 900 ${size}px ${HEAD}`; c.fillText(name, x + size * 1.15 + fw, y + ph * 0.46);
+    });
+  }
+  /* a dark blade of shadow sweeps the two away */
+  const wipe = part01(t, TITLE_AT.wipe, TITLE_LEN) || (TITLE.i >= 0 && t < 450 ? 1 + part01(t, 0, 450) : 0);
+  if (wipe > 0 && wipe < 2 && !sceneStill) {
+    const sl = h * 0.3, L = w + sl * 2, a = wipe > 1 ? (wipe - 1) * L : 0, b = wipe > 1 ? L : wipe * L;
+    const cut = (p, q, col) => { c.fillStyle = col; c.beginPath(); c.moveTo(p, 0); c.lineTo(q, 0); c.lineTo(q - sl, h); c.lineTo(p - sl, h); c.closePath(); c.fill(); };
+    cut(a, b, '#140b08'); cut(wipe > 1 ? a - w * 0.02 : b, wipe > 1 ? a : b + w * 0.02, '#b3261e');
+  }
 }
 
-/* with Reduce Motion on: your hero in the arena while their rival looks on */
 function drawMenuScene(now, k) {
-  if (curScreen === 'loading') { drawTitle(now); return; }
   if (curScreen === 'saga') { drawSaga(now, k); return; }
-  if (curScreen !== 'home' || topSheet()) return;
-  if (!homeA.p || homeA.p.c !== selectedChar) {
-    resetPv(homeA, selectedChar);
-    resetPv(homeB, SAGA[selectedChar].fights[SAGA_LEN - 2].foe);
-    homeB.p.f = -1;
-  }
-  const { dpr, scale, ox, oy } = view;
-  ctx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * ox, dpr * oy);
-  const hop = stepPreview(homeA, k);
-  for (const [pv, x, y] of [[homeB, W * 0.88, 0], [homeA, W * 0.62, hop]]) {
-    const p = pv.p;
-    ctx.fillStyle = 'rgba(31,26,23,0.22)';
-    ctx.beginPath(); ctx.ellipse(x, GROUND + 3, 30, 7, 0, 0, TAU); ctx.fill();
-    p.rx = x; p.ry = GROUND + y;
-    if (pv === homeA) { updateTrails(p, now); drawTrail(ctx, p); }
-    drawFighter(ctx, p, now, x, GROUND + y, 1);
-  }
+  if (curScreen === 'loading' || (curScreen === 'home' && !topSheet())) drawTitle(now);
 }
 
 /* ----------------------------- loading screen before a match -----------------------------
