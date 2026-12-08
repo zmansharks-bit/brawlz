@@ -14,7 +14,7 @@ const W = 960, H = 540, GROUND = 462;
 const TICK_MS = 1000 / 60;
 /* the fight runs a little slower than the screen refresh so moves are easier to read and react to */
 const GAME_SPEED = 0.8, SIM_MS = TICK_MS / GAME_SPEED;
-const PEER_PREFIX = 'brawlz-duel-v26-';
+const PEER_PREFIX = 'brawlz-duel-v27-';
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const BASE_HP = 150;
 const GRAVITY = 0.8, MOVE_SPEED = 5, JUMP_V = 15.5;
@@ -21464,6 +21464,7 @@ function drawHUD(c) {
   /* an execution has the screen to itself */
   fx.hudA = clamp((fx.hudA == null ? 1 : fx.hudA) + (P.some(isExec) ? -0.08 : 0.08), 0, 1);
   if (fx.hudA <= 0) return;
+  c.save(); /* or the next frame would be drawn as faint as the bars */
   { const d = c.createLinearGradient(0, 0, 0, 104); d.addColorStop(0, 'rgba(18,10,7,0.74)'); d.addColorStop(0.6, 'rgba(18,10,7,0.4)'); d.addColorStop(1, 'rgba(18,10,7,0)'); c.globalAlpha = fx.hudA; c.fillStyle = d; c.fillRect(-600, -300, W + 1200, 404); }
   for (let i = 0; i < 2; i++) {
     /* a high jump goes up behind the bars: they turn see-through on that side */
@@ -21496,6 +21497,7 @@ function drawHUD(c) {
   const next = online ? (g.gone && g.phase === PHASE.INTRO && g.round === 1 ? `${g.gone} left` : lineWords(net.line)) : '';
   if (next) hudText(c, next.toUpperCase(), W / 2, 122, `700 14px ${HEAD}`, null, true);
   if (g.slowNet && !g.watch) hudText(c, g.mode === 'host' ? 'SLOW CONNECTION: YOU ACT SOONER' : 'SLOW CONNECTION: YOUR FRIEND ACTS SOONER', W / 2, next ? 138 : 122, `700 13px ${HEAD}`, null, true);
+  c.restore();
 }
 
 function drawStoryHUD(c) {
