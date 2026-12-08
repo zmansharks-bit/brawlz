@@ -22726,7 +22726,14 @@ function sagaMatchEnd(g, mw) {
   S.exec = S.exec && execWon(S.hero); /* this win unlocked it */
   const lines = f.post.slice();
   if (last && !filmOf(S.hero, 'end')) for (const t of D.end) lines.push(['', t]);
-  showTalk(lines, () => playFilm(g, S.hero, last ? 'end' : '', () => showSagaResult(g, true, mw)));
+  /* the big ending, once: every hero's story has been won */
+  const all = last && filmOf('finale', 'one') && !localStorage.getItem('bz_finale') && CHARACTERS.every(ch => (sagaProgress()[ch.id] | 0) >= SAGA_LEN);
+  const result = () => showSagaResult(g, true, mw);
+  showTalk(lines, () => playFilm(g, S.hero, last ? 'end' : '', () => {
+    if (!all || game !== g) { result(); return; }
+    try { localStorage.setItem('bz_finale', '1'); } catch (e) { /* private mode */ }
+    playFilm(g, 'finale', 'one', () => playFilm(g, 'finale', 'two', result));
+  }));
 }
 
 function showSagaResult(g, won, mw) {
