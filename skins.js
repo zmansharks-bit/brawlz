@@ -193,6 +193,46 @@ const skLiubeiSmoke = (x, y, vx, vy, n, r, col, every = 2600) => {
     c.fill();
   }
 };
+/* David and the Enforcer: something that hangs. Inside fn, +y is down on the screen however the rest is turned */
+const skDavidHang = (x, y, at, fn, swing = 0.16) => { const c = Z.c, T = c.getTransform(), k = T.a * T.d - T.b * T.c < 0 ? -1 : 1; c.save(); c.translate(x, y); c.rotate(Math.atan2(T.a * k, -T.c * k) - Math.PI / 2 + Math.sin(Z.now * 0.005 + at) * swing); fn(); c.restore(); };
+/* a six-pointed star of two triangles */
+const skDavidStar = (x, y, r, a, fill, line, lw = 1.2) => {
+  const c = Z.c; c.save(); c.translate(x, y); c.rotate(a); c.beginPath();
+  for (let i = 0; i < 12; i++) { const q = i % 2 ? r * 0.577 : r, b = i * Math.PI / 6; c.lineTo(Math.cos(b) * q, Math.sin(b) * q); }
+  c.closePath(); c.fillStyle = fill; c.fill(); c.strokeStyle = line; c.lineWidth = lw; c.stroke();
+  if (r > 9) { c.beginPath(); for (const d of [0, 1]) { for (let i = 0; i < 3; i++) { const b = d * Math.PI / 3 + i * TAU / 3; c[i ? 'lineTo' : 'moveTo'](Math.cos(b) * r * 0.86, Math.sin(b) * r * 0.86); } c.closePath(); } c.lineWidth = lw * 0.8; c.stroke(); }
+  c.restore();
+};
+/* long thin beams of a bright star */
+const skDavidBeams = (x, y, r, a, col, n = 4) => { if (skFxOff.on || skinFlat) return; const c = Z.c; c.save(); c.translate(x, y); c.rotate(a); c.fillStyle = col; c.beginPath(); for (let i = 0; i < n * 2; i++) { const q = i % 2 ? r * 0.1 : r * (i % 4 ? 0.66 : 1), b = i * Math.PI / n; c.lineTo(Math.cos(b) * q, Math.sin(b) * q); } c.closePath(); c.fill(); c.restore(); };
+/* harp strings from [x, y] to [x, y]. One after the other is plucked and shakes */
+const skDavidStrings = (L, col, lw = 1.1) => {
+  const c = Z.c, t = Z.now / 420, k = Math.floor(t) * 3 % L.length, u = t % 1;
+  L.forEach(([x0, y0, x1, y1], i) => {
+    const on = i === k, q = on ? Math.sin(Z.now * 0.09) * 3.4 * (1 - u) : 0, d = Math.hypot(x1 - x0, y1 - y0);
+    if (on && !skinFlat) Z.l(x0, y0, x1, y1, `rgba(150,235,255,${(0.55 * (1 - u)).toFixed(2)})`, 6);
+    c.strokeStyle = on ? '#ffffff' : col; c.lineWidth = on ? lw + 0.8 : lw; c.beginPath(); c.moveTo(x0, y0); c.quadraticCurveTo((x0 + x1) / 2 + (y1 - y0) / d * q * 2, (y0 + y1) / 2 - (x1 - x0) / d * q * 2, x1, y1); c.stroke();
+  });
+};
+/* northern lights standing on a line of points: a curtain that always reaches for the top of the screen. cols: foot, middle, top as 'r,g,b' */
+const skEnfLights = (P, h, cols) => {
+  if (skFxOff.on || skinFlat) return;
+  const c = Z.c, T = c.getTransform(), m = Math.hypot(T.a, T.c) || 1, k = T.a * T.d - T.b * T.c < 0 ? -1 : 1, ux = T.c / m * k, uy = -T.a / m * k, t = Z.now * 0.002, n = P.length - 1;
+  const top = P.map(([x, y], i) => { const q = h * (0.3 + 0.7 * Math.sin(Math.PI * (i + 0.5) / (n + 1))) * (0.66 + 0.24 * Math.sin(t * 1.7 + i * 1.1) + 0.14 * Math.sin(t * 2.9 - i * 1.9)), s = Math.sin(t + i * 0.6) * h * 0.12; return [ux * q + uy * s, uy * q - ux * s]; });
+  for (let j = 6; j > 0; j--) {
+    const f = j / 6; c.fillStyle = `rgba(${cols[j > 4 ? 2 : j > 2 ? 1 : 0]},${j > 4 ? 0.2 : 0.27})`; c.beginPath(); c.moveTo(P[0][0], P[0][1]);
+    for (let i = 0; i < n; i++) { const a = [P[i][0] + top[i][0] * f, P[i][1] + top[i][1] * f], b = [P[i + 1][0] + top[i + 1][0] * f, P[i + 1][1] + top[i + 1][1] * f]; c.quadraticCurveTo(a[0], a[1], (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); }
+    c.lineTo(P[n][0], P[n][1]); for (let i = n - 1; i > 0; i--) c.lineTo(P[i][0], P[i][1]); c.fill();
+  }
+  c.strokeStyle = 'rgba(255,255,255,0.3)'; c.lineWidth = 1.2; c.beginPath(); P.forEach(([x, y], i) => { if (i && i < n) { c.moveTo(x, y); c.lineTo(x + top[i][0] * 0.62, y + top[i][1] * 0.62); } }); c.stroke();
+};
+/* a small oil lantern on its string, hung from (x, y) */
+const skEnfLamp = (x, y, at, s = 1) => skDavidHang(x, y, at, () => {
+  const c = Z.c; c.scale(s, s); Z.l(0, 0, 0, 7, Z.ink, 1.6); Z.glow(0, 13, 21, '255,196,84', 0.95 + 0.05 * Math.sin(Z.now * 0.02 + at));
+  Z.f('M-4.4 9L4.4 9L5.2 18L-5.2 18Z', '#ffd868', 1.4); Z.f('M0 10.4Q3 14 1.6 16.8L-1.6 16.8Q-3 14 0 10.4Z', '#fffbe8', 0); Z.f('M-5.6 9.4L0 5L5.6 9.4ZM-6 18L6 18L5 20.6L-5 20.6Z', '#3a2c28', 1);
+}, 0.24);
+/* half a moose's antler, root at 0, growing towards +x and up */
+const SK_MOOSE = 'M-1 2Q2-8 10-11Q13-15 11-25Q15-24 16-17Q20-24 18-35Q23-32 23.6-22Q29-29 30-40Q34-34 31.6-23Q38-28 42-36Q44-28 38-18Q43-19 48-24Q47-14 36-8Q24 1 13-3Q7-3 5 4Z';
 
 const SKIN_WEAPON = {
   liubei: [null,
@@ -349,26 +389,59 @@ const SKIN_WEAPON = {
       Z.star(10, 0, 6, 0.6); } }],
   /* David: d draws the staff (Z.foot: how much of it is below the hand), the rest colours his sling */
   huangzhong: [null,
-    { n: 'Olive Wood', cord: '#7fb0e8', hide: '#2f5fb8', stone: '#e4ddcf', d() { skStaff(Z.foot, '#c9a25a', '#2f5fb8'); for (const x of [12, 18, 24]) Z.l(x, -1.8, x + 2, 1.8, '#7a5a24', 1.2); Z.f('M30-2Q27-8 22-7Q25-3 30-2Z', '#7d9a3a', 0.9); } },
-    { n: 'Almond Branch', cord: '#f2d8e0', hide: '#b0607c', stone: '#f6efe8', d() {
-      skStaff(Z.foot, '#8a5a3c', '#f2d8e0', 3.6); Z.s('M14 0Q16-6 21-7M26 0Q28 5 25 8M-24 0Q-22 5-18 5', '#6b4028', 1.8); for (const [x, y] of [[21, -7], [25, 8], [46, 3], [42, 17], [-18, 5], [33, -2]]) { for (let i = 0; i < 5; i++) Z.o(x + Math.cos(i * 1.257) * 2.1, y + Math.sin(i * 1.257) * 2.1, 1.5, '#ffd9e6', 0.5); Z.o(x, y, 1.1, '#d04a7c', 0); } } },
-    { n: 'Ram Horn', cord: '#e8bd48', hide: '#6b2f20', stone: '#e8bd48', d() {
-      Z.b(-Z.foot, 0, 32, 0, '#4a2c1c', 4, 2.4); for (const x of [-22, 12, 20]) Z.l(x, 0, x + 3, 0, '#eab52e', 5); Z.l(-6, 0, 7, 0, '#a83a24', 4.6);
-      Z.f('M29-5C50-9 60 8 49 18C41 25 29 18 33 10C35 6 41 8 40 12C45 10 45 3 30 4Z', Z.m('bone', 1), 1.6); Z.s('M36-5L36 1M43-3L41 4M49 2L45 7M51 9L46 10M48 16L44 13M41 19L40 14', '#8a6f3c', 1.4); Z.f('M27-5L31-5L31 5L27 5Z', Z.m('gold'), 1.1); } },
+    /* the bell every lamb knows */
+    { n: 'Supper Bell', cord: '#f4ecd8', hide: '#a3542c', stone: '#e4ddcf', d() {
+      skStaff(Z.foot, '#c9a25a', '#8a4a24', 3.8); for (const x of [14, 21, -20]) Z.s(`M${x}-1.8Q${x + 3} 0 ${x + 1} 1.8`, '#7a5a24', 1.2);
+      Z.f('M14 2Q10 9 4 9Q7 3 14 2ZM46 2Q54 0 56-7Q48-7 46 2Z', '#7d9a3a', 1);
+      Z.b(27, 0, 31, -6, '#c9a25a', 2.4); skDavidHang(31, -7, 0, () => { Z.l(0, 0, 0, 5, Z.ink, 3); Z.l(0, 0, 0, 5, '#d8483a', 1.5); Z.o(0.4, 18.4, 2.3, '#5f3a1e', 1); Z.f('M-2.6 5Q0 3 2.6 5Q5.6 8 5.4 13L7.6 17.4L-7.6 17.4L-5.4 13Q-5.6 8-2.6 5Z', Z.m('gold', 1), 1.5); Z.l(-5.4, 14, 5.4, 14, '#8a5410', 1.2); Z.l(-2.4, 7.6, -2.8, 12, '#fffbe0', 1.6); }, 0.42); } },
+    /* the sharp end of Goliath's spear, whose shaft was like a weaver's beam */
+    { n: 'Giant\'s Toothpick', cord: '#e0a05a', hide: '#5a2a1a', stone: '#b9bec6', d() {
+      Z.b(-Z.foot, 0, 24, 0, '#8a5a34', 6, 2.6); Z.l(-Z.foot + 2, -1.6, 22, -1.6, '#b9834e', 1.2); Z.f(`M${-Z.foot - 1}-4L${-Z.foot + 4}-1L${-Z.foot - 1} 0L${-Z.foot + 3} 2L${-Z.foot - 1} 4Z`, '#e8c890', 0);
+      for (const x of [-24, -20, 10, 14]) { Z.b(x, -3.4, x + 2, 3.4, '#c23a2a', 2, 1.4); } Z.l(-5, 0, 6, 0, '#4a2a18', 6.6);
+      Z.f('M18-5L27-5.4L31-14Q46-11 53 0Q46 11 31 14L27 5.4L18 5Z', Z.m('steel', 1), 1.8); Z.f('M27 0L52 0Q45 10 32 12.4L28.4 4.4Z', 'rgba(50,62,78,0.42)', 0); Z.l(22, 0, 51, 0, '#4a5561', 1.4); Z.s('M32-11.6Q43-9 49-2', '#fff', 1.6); Z.f('M18-6L22-6L22 6L18 6Z', '#cf9233', 1.2); } },
+    /* a crook strung like a harp: the sling cord is the string that is missing */
+    { n: 'High Note', cord: '#c8f4ff', hide: '#3a3484', stone: '#d8f6ff', light: '140,225,255', d() {
+      Z.glow(32, 11, 25, '120,215,255', 0.75); const d = 'M30 0C54-5 58 21 42 22Q34 22 33 15M33 15L5 2';
+      skDavidStrings([[11, 1, 14, 6], [17, 1, 21, 9], [23, 1, 27, 12], [29, 0, 34, 15], [35, 0, 40, 21], [41, 2, 45, 20]], '#e8fbff', 1.3);
+      for (const [q, e] of [[Z.ink, 2.6], ['#352f6e', 0]]) { Z.l(-Z.foot, 0, 32, 0, q, 4 + e); Z.s(d, q, 3.8 + e); } Z.s('M34-1C50-3 53 17 43 20', '#8f88e0', 1.2);
+      for (const x of [11, 17, 23, 29]) Z.o(x, -2.6, 1.7, '#ffd86a', 0.9); for (const x of [-26, -14]) Z.l(x, 0, x + 3, 0, '#ffd86a', 5); Z.l(-5, 0, 6, 0, '#ffd86a', 4.4); Z.o(33, 15, 2.6, '#ffd86a', 1.1);
+      if (!skFxOff.on && !skinFlat) { const u = Z.now % 1260 / 1260, c = Z.c; c.strokeStyle = `rgba(170,238,255,${(0.8 * (1 - u)).toFixed(2)})`; c.lineWidth = 1.6; for (const r of [8, 14]) { c.beginPath(); c.arc(34, 11, r + u * 16, -0.8, 0.9); c.stroke(); } } } },
+    /* the star that comes up before the sun, caught in a shepherd's crook. The five smooth stones are set in the shaft, and light runs up from one to the next */
     { n: 'Morning Star', cord: '#fff0b0', hide: '#2f5fd0', stone: '#fff3a8', light: '255,232,140', d() {
-      Z.glow(42, 8, 30, '255,226,120', 0.9); skStaff(Z.foot, Z.m('gold'), '#2450b8', 4.2); for (const x of [-26, -14, 14, 24]) Z.gem(x, 0, 2.3, '#3f8ae8');
-      const c = Z.c, t = Z.now * 0.0012; c.save(); c.translate(42, 8); c.rotate(t); c.beginPath(); for (let i = 0; i < 12; i++) { const r = i % 2 ? 4 : 10, a = i * TAU / 12; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); } c.closePath(); c.fillStyle = '#fff8cc'; c.fill(); c.strokeStyle = '#a86c14'; c.lineWidth = 1.2; c.stroke(); c.restore(); Z.o(42, 8, 2.6, '#fff', 0); Z.star(20, -4, 7, 1.4); Z.star(-16, 4, 6, 3.6); } }],
+      const t = Z.now * 0.001, X = 45, Y = 7, beat = 1 + Math.sin(t * 3.4) * 0.07, at = t * 5 % 8;
+      Z.glow(X, Y, 29 * beat, '255,206,80', 0.7); Z.glow(X, Y, 18, '255,252,225', 1);
+      skDavidBeams(X, Y, 40 * beat, t * 0.35, 'rgba(255,240,160,0.95)', 4); skDavidBeams(X, Y, 27 * beat, -t * 0.5 + 0.4, '#fffdf0', 3);
+      for (const [q, w] of [[Z.ink, 7.4], ['#eab52e', 4.8], ['#fff3b0', 1.4]]) { Z.l(-Z.foot, 0, 31, 0, q, w); Z.s('M31 0C54-5 59 24 42 25Q32 25 31 16', q, w); }
+      Z.l(-Z.foot + 6, 0, 26, 0, '#1d3fae', 3); for (let x = -Z.foot + 8; x < 26; x += 5) Z.l(x, 1.8, x + 2.6, -1.8, '#ffd86a', 1.1);
+      Z.f(`M${-Z.foot + 6}-4L${-Z.foot - 3} 0L${-Z.foot + 6} 4Z`, Z.m('sun', 1), 1.2); Z.f('M27-5.6L31-3.4L31 3.4L27 5.6L25 0Z', Z.m('sun', 1), 1.2); Z.o(31, 16, 3, '#ffe98a', 1.1);
+      [-30, -19, -9, 10, 20].forEach((x, i) => { const on = Math.abs(at - i) < 0.9; if (on) Z.glow(x, 0, 12, '255,244,180', 1); Z.o(x, 0, 3.3, on ? '#fffce0' : '#bfe0ff', 1.2); Z.o(x - 1, -1, 1.1, '#fff', 0); });
+      skDavidStar(X, Y, 14.4 * beat, t * 0.9, '#fffbe0', '#b8740e', 1.5); Z.o(X, Y, 3.6, '#fff', 0);
+      /* star dust falls off it, down the screen */
+      if (!skFxOff.on && !skinFlat) skDavidHang(X, Y, 0, () => { const c = Z.c, a = c.globalAlpha; for (let i = 0; i < 9; i++) { const u = (t * 0.7 + i * 0.381) % 1; c.globalAlpha = a * (1 - u); Z.o(Math.sin(i * 2.4 + u * 4) * 13, 8 + u * 42, 2.1 * (1 - u * 0.6), i % 2 ? '#fff8cc' : '#ffd24a', 0); } c.globalAlpha = a; }, 0); } }],
   enforcer: [null,
-    { n: 'Black Ice', d() { skStick('#23262e', '#f4f4f0'); Z.l(8, 0, 20, 0, '#c8102e', 3.8); Z.l(24, 0, 46, 0, '#8fd8f2', 1.4); Z.f(SK_STICK, '#f4f4f0', 1.2); Z.l(75, -6.5, 80.5, -17, '#c8102e', 1.8); } },
-    { n: 'Maple', d() {
-      skStick('#c8552c', '#ffe3b0', 4); Z.s('M-30-1Q-10 1.6 6-1T40 1T68-1', '#7a2a14', 1.1); Z.l(8, 0, 20, 0, '#f4f4f0', 4.4); Z.f('M70 2.4L75-1L86-19L79-23L68.6-2.4Z', '#e8a03c', 1.4); Z.l(74, -5, 81, -18, '#fff0c8', 1.6);
-      for (const [x, y, s] of [[34, 0, 5.4], [54, 0, 5]]) { const c = Z.c; c.beginPath(); MAPLE.forEach(([a, b]) => c.lineTo(x + b * s, y + a * s)); for (let i = MAPLE.length - 1; i >= 0; i--) c.lineTo(x + MAPLE[i][1] * s, y - MAPLE[i][0] * s); c.closePath(); c.fillStyle = '#fff0c8'; c.fill(); c.strokeStyle = Z.ink; c.lineWidth = 0.9; c.stroke(); } } },
-    { n: 'Sawmill', d() {
-      skStick(Z.m('steel'), '#c8102e', 4); for (const x of [-26, -6, 24, 50]) Z.b(x, 0, x + 4, 0, '#f0b83a', 5.4, 1.4); Z.l(6, 0, 18, 0, '#23262e', 5);
-      Z.f('M69 3L75-1L77-2L80-1.4L79.4-6L83.4-6L82-10.6L86-11L84.4-15.4L88-16.6L85-20.6L79-23.4L68-3Z', Z.m('silver'), 1.4); Z.l(73, -4, 81, -19, '#7f8994', 1.4); for (const [x, y] of [[74.6, -5.6], [78, -12]]) Z.o(x, y, 1.4, '#f0b83a', 0.8); } },
-    { n: 'Polar Crown', d() {
-      Z.halo(20, 70, '120,220,255', 10); Z.glow(80, -12, 22, '150,230,255', 1); skStick(Z.m('ice'), Z.m('gold'), 4.6); for (const x of [-20, 22, 44, 62]) { Z.f(`M${x}-3.4L${x + 3}-8L${x + 6}-3.4Z`, '#dff8ff', 1); Z.b(x, 0, x + 5, 0, '#eab52e', 5, 1.4); } Z.l(4, 0, 17, 0, '#c8102e', 5);
-      Z.f('M68 3L75-1L83-4L81-8L88-10L85-14L90-18L84-20L80-25L77-20L68-3Z', Z.m('ice', 1), 1.4); Z.s('M73-3L82-20M77-10L84-11', '#fff', 1.4); Z.shine(-14, 66, 3); Z.star(86, -17, 9, 0); Z.star(30, -5, 6, 2); } }],
+    /* the neck, the stare and the bill of the worst-tempered bird in Canada */
+    { n: 'Long Neck', d() {
+      for (const y of [-5, 5, 0]) Z.f(`M-30-1L-43 ${y - 2.4}L-44 ${y + 2.4}L-30 1Z`, y ? '#4a3a30' : '#f4efe2', 1.1);
+      Z.b(-34, 0, 26, 0, '#94734f', 5); for (let x = -30; x < 24; x += 7) Z.s(`M${x}-2.4Q${x + 4} 0 ${x} 2.4`, '#f0dfbe', 1.4); Z.b(24, 0, 70, 0, '#23212a', 5); Z.l(28, -1.2, 66, -1.2, '#5a566a', 1.1); Z.s('M23-3L29-1L24 0.6L29 2.4L23 3', '#f0dfbe', 1.6);
+      Z.f('M77-10L80.6-11.6L89-21Q87.6-25 83-22.6L75-12Z', '#e8a23c', 1.4); Z.l(79, -13, 86, -21.4, Z.ink, 1.1);
+      Z.f('M66 3.4Q75 4 79-3Q83-9 79.6-12.4Q75-15 71-9Q69-3.4 65-3Z', '#23212a', 1.4); Z.f('M69 1.4Q75 1 77.4-4.6Q74-7 71.6-3.4Q71-0.6 69 1.4Z', '#fbf8ee', 0.8); Z.o(76.4, -9.6, 1.7, '#fff', 0); Z.o(76.8, -9.8, 0.9, '#000', 0); Z.l(73.6, -10.6, 77, -12, '#8a849c', 1.2); } },
+    /* he does the neighbours' driveway too */
+    { n: 'Snow Shovel', d() {
+      Z.b(-39, -6, -39, 6, '#8a4a24', 4.4); skStick('#c98f4e', '#8a4a24', 4.4); Z.l(-28, -1, 60, -1, '#eec384', 1.1); Z.l(8, 0, 20, 0, '#c8102e', 5); Z.b(62, 0, 69, 0, '#4a5058', 5.4, 1.8);
+      Z.f('M67-3Q59-6 62-13Q60-21 67-22Q69-30 77-27L82-20L71 0Z', '#ffffff', 1.5); Z.s('M66-9Q67-13 71-13M70-18Q71-22 75-22', '#b9d4e6', 1.5);
+      Z.f('M64 5L72 5.6L88-17L80-25L66-7Z', '#b0713a', 1.6); Z.s('M69 2L82-19.6', '#7a4a22', 1.2); Z.f('M86-14.4L90-18.6L80.4-27.4L77.4-22.6Z', Z.m('steel', 1), 1.3);
+      if (!skFxOff.on && !skinFlat) skDavidHang(68, -22, 0, () => { for (let i = 0; i < 5; i++) { const u = (Z.now * 0.0007 + i * 0.37) % 1; Z.o(Math.sin(i * 2.3 + u * 3) * 8, 4 + u * 40, 2.2 * (1 - u * 0.7), '#ffffff', 0); } }, 0); } },
+    /* a shed antler for a blade, and a lamp to find the puck by */
+    { n: 'Lamplighter', d() {
+      skStick('#6a4228', '#e8d2a4', 4.6); Z.s('M-30-1Q-10 1.6 6-1T40 1T60-1', '#a8764a', 1.1); Z.l(6, 0, 20, 0, '#c8102e', 5.2); for (const x of [58, 62, 66]) Z.b(x, -3, x + 2, 3, '#e8d2a4', 1.8, 1.4);
+      Z.f('M62 3.4L72 4Q80-6 87-24Q85-29 76-31Q79-26 78-22Q72-28 62-27Q70-22 72-16Q65-20 56-17Q65-14 67-7L62-3.4Z', '#f0dcae', 1.7); Z.s('M69 0Q77-8 82-23M75-10L68-15M79-18L72-24', '#a8845a', 1.4);
+      skEnfLamp(48, 2, 1.2, 0.86); } },
+    /* walrus ivory, with the northern lights still hanging from it */
+    { n: 'Northern Lights', d() {
+      const P = []; for (let x = -24; x < 74; x += 9) P.push([x, 0]); P.push([78, -10], [84, -20]);
+      skEnfLights(P, 46, ['60,245,150', '40,205,215', '150,90,255']); Z.glow(80, -11, 28, '110,255,200', 1);
+      skStick(Z.m('bone'), '#1d6a78', 5); for (const x of [-22, 24, 36, 48, 60]) { Z.l(x, -2.2, x, 2.2, '#1d6a78', 1.4); Z.o(x + 5, 0, 1.2, '#1d6a78', 0); } Z.l(4, 0, 18, 0, '#1d6a78', 5.4); Z.l(6, 0, 16, 0, '#7dffc8', 1.2);
+      Z.f('M66 4L74 1.6L91-19.6Q87-27 79-25L66-4Z', Z.m('ice', 1), 1.6); Z.f('M70 0L75-1.6L87-19Q84-22 80.4-21Z', '#8dffcf', 0); Z.s('M72-2L82.6-19', '#ffffff', 1.7); Z.shine(-14, 66, 3); Z.star(86, -19, 11, 0, '#f0fff8'); Z.star(40, -5, 7, 2, '#d8ffee'); Z.star(4, 4, 6, 4, '#e6d8ff'); } }],
   matador: [null,
     /* the workshop he ran errands for: a needle as long as a sword, still threaded */
     { n: 'Long Needle', d() {
@@ -456,6 +529,113 @@ const skTabard = (fill, trim) => { Z.f('M-4.6 2L4.8 2L5.4 34L-5.4 34Z', fill, 1.
 const skSleeve = col => (Zz, a, b) => Z.guard(a, b, col, col, 6, 0.1, 0.6);
 const skArm = (metal, trim) => (q, a, b) => Z.guard(a, b, Array.isArray(metal) ? Z.w[metal[0]] : SK_METAL[skSwap(metal, Z.w.look * 2)][1], trim, 5.4);
 const skLeg = (metal, trim) => (q, a, b) => Z.guard(a, b, Array.isArray(metal) ? Z.w[metal[0]] : SK_METAL[skSwap(metal, Z.w.look * 2)][1], trim, 5.8, 0.06, 0.84);
+/* the lamb that always gets lost, across his shoulders. wool, shade, face */
+const skDavidLamb = (wool, shade, face) => {
+  const t = Z.now * 0.001, kick = Math.sin(t * 5) * Math.max(0, Math.sin(t * 0.9)) * 2, ear = Math.max(0, Math.sin(t * 2.2 + 1) - 0.8) * 16;
+  Z.c.translate(1, -1); Z.c.scale(1.2, 1.16);
+  for (const [x, y, d] of [[-17, 3, -1], [-12, 5, -0.4], [6, 5, 0.3], [10, 4, 1]]) { const ex = x + d * 2 + kick * d; Z.b(x, y, ex, y + 11, face, 2.8, 2); Z.l(ex, y + 10.4, ex, y + 12, Z.ink, 3.4); }
+  Z.f('M-22-2Q-29-3-28-9Q-24-12-20-8Z', wool, 1.4);
+  Z.f('M-21 5Q-27 3-25-3Q-28-10-21-12Q-19-19-11-17Q-6-20 0-16Q7-18 10-12Q17-9 13-2Q14 5 6 5Q1 9-5 6Q-11 10-15 6Q-19 8-21 5Z', wool, 1.7); Z.s('M-20-3q2.4 3 4.6 0M-13-9q2.4 3 4.6 0M-12 1q2.4 3 4.6 0M-4-4q2.4 3 4.6 0M1 1q2.4 3 4.6 0', shade, 1.5);
+  Z.f('M9-11Q16-14 20-8L24-2Q25 3 20 3.4Q14 4 11-1Z', face, 1.5); Z.f(`M11-9Q4 ${-9 - ear * 0.4} 3 ${-4 - ear}Q8 ${-2 - ear * 0.4} 12-6Z`, face, 1.3);
+  Z.o(9.6, -11.4, 3.6, wool, 1.2); Z.o(13.6, -12.6, 3.2, wool, 1.2); Z.o(12, -10.6, 3, wool, 0);
+  if (t % 3.1 < 0.12) Z.l(16, -5, 18.6, -5, Z.ink, 1.2); else { Z.o(17.2, -5, 1.9, '#fff', 0.7); Z.o(17.8, -5, 1, '#000', 0); } Z.o(23, -0.4, 1, Z.ink, 0);
+};
+/* Goliath's own helmet on David's head: he looks out between the cheek guards */
+const skDavidBrass = () => {
+  const c = Z.c, m = Z.m('bronze', 1), l = Z.w.look ? '#8a92a4' : '#ffe0a0', d = Z.w.look ? '#14161e' : '#7a4a16';
+  c.rotate(0.1 + Math.sin(Z.now * 0.004) * 0.035 + Z.drag * 0.012); c.translate(0, -2);
+  Z.f('M-20-16Q-39-2-37 24L-27 15Q-29 0-17-10ZM-21-14Q-34-50 4-52Q26-52 34-42L22-28Q0-38-12-20Z', Z.w.x, 1.8); Z.s('M-31 2L-26 2M-33 11L-28 11M-27-12L-19-9M-25-26L-15-19M-15-40L-8-27M-1-48L0-32M14-49L10-31M26-45L18-30', 'rgba(20,10,8,0.45)', 1.8);
+  Z.f('M-21 8Q-28-32 2-33Q27-31 25-9L26-5L12-6Q4-6 3 2L8 21L-1 25Q-9 18-11 12L-24 15Z', m, 2);
+  Z.s('M-22-5Q0-18 25-9', d, 4); Z.s('M-22-5Q0-18 25-9', l, 1.6); Z.s('M-15-12Q-14-25-2-29', l, 3); for (const [x, y] of [[-17, 10], [-10, 8], [-4, 13], [0, 20]]) Z.o(x, y, 1.6, l, 0.8);
+  Z.f('M14-8L18.4-8L17.4 7L14.6 7Z', m, 1.3);
+};
+/* the harp that hung over his bed: the wind plays it at midnight. Its arms are the horns of an old goat */
+const skDavidHarp = () => {
+  const c = Z.c, { sh, hip } = Z.pose, gold = Z.w.look ? '#8a4ad8' : '#ffd86a';
+  c.save(); c.translate(sh.x, sh.y); c.rotate(Math.atan2(sh.x - hip.x, hip.y - sh.y) - 0.2); c.translate(-25, -2); c.scale(1.08, 1.08);
+  Z.glow(0, -8, 48, '110,205,255', 0.75);
+  for (const s of [-1, 1]) { const d = s < 0 ? 'M-9 30Q-28 12-21-18Q-17-38-34-52' : 'M9 30Q28 12 21-18Q17-38 34-52'; Z.s(d, Z.ink, 9.4); Z.s(d, '#e8dab4', 6.6); for (const [x, y] of [[17.6, 20], [21.6, 12], [23.4, 4], [23.4, -4], [22.2, -12], [21, -20], [21, -28], [23, -36], [27, -44]]) Z.l(s * (x - 3), y - 1, s * (x + 3.2), y + 1, '#94784a', 1.7); }
+  skDavidStrings([-12.5, -7.5, -2.5, 2.5, 7.5, 12.5].map((x, i) => [x, -24, x * 0.62, 26]), '#dff8ff', 1.5);
+  Z.b(-25, -26, 25, -26, gold, 5); for (const x of [-12.5, -7.5, -2.5, 2.5, 7.5, 12.5]) Z.o(x, -29, 1.9, gold, 1); Z.o(-27, -26, 3.6, gold, 1.3); Z.o(27, -26, 3.6, gold, 1.3);
+  Z.f('M-14 24L14 24Q16 38 0 41Q-16 38-14 24Z', '#7a4526', 1.7); Z.o(0, 31, 3.6, '#2a1610', 1);
+  if (!skFxOff.on && !skinFlat) for (let i = 0; i < 2; i++) { const u = (Z.now / 2520 + i / 2) % 1; c.strokeStyle = `rgba(160,236,255,${(0.75 * (1 - u)).toFixed(2)})`; c.lineWidth = 2; c.beginPath(); c.arc(0, -10, 30 + u * 34, -2.5, -0.64); c.stroke(); }
+  c.restore();
+};
+/* The king's cloak is the sky he used to sleep under: night at the collar, dawn at the hem (b: the same sky at noon), with the lion of Judah in its stars.
+ * It moves like Z.cloak, but is as wide as a tent */
+const SK_LEO = [[0.2, 0.62], [0.32, 0.4], [0.45, 0.34], [0.55, 0.52], [0.72, 0.42], [0.87, 0.62], [0.76, 0.8], [0.56, 0.76]];
+const skDavidSky = () => {
+  const c = Z.c, p = Z.p, { sh, hip } = Z.pose, t = Z.now * 0.006 + p.idx, day = Z.w.look, n = 8, F = [], B = [], lie = (p.st === ST.KO && p.rag) || p.fall, side = hip.x < sh.x ? -1 : 1;
+  const floor = lie ? GROUND + 3 : 2, lift = p.g ? 0 : clamp(p.vy, -12, 12), back = 9 + Math.max(0, clamp(p.vx * p.f, -6, 10)) * 3 + (p.st === ST.DASH ? 20 : 0) + (p.g ? 0 : 8);
+  for (let i = 0; i <= n; i++) {
+    const k = i / n; let x = sh.x + 1 - back * k * k + Math.sin(t + i * 0.7) * 2.4 * k, y = sh.y + 88 * k - (back * 0.35 + lift * 0.9) * k * k;
+    const over = Math.max(0, y - floor); y -= over; x += side * over * 0.9;
+    F.push([x + 5, y]); B.push([x - 9 - 50 * k ** 0.72 - 9 * k ** 4 + Math.sin(t * 1.3 + i * 0.8) * 3 * k, y - (lie ? 9 : 5) * k]);
+  }
+  const at = (k, q) => { const a = Math.min(n - 1, Math.floor(k * n)), u = k * n - a; return [mix(mix(F[a][0], F[a + 1][0], u), mix(B[a][0], B[a + 1][0], u), q), mix(mix(F[a][1], F[a + 1][1], u), mix(B[a][1], B[a + 1][1], u), q)]; };
+  const hem = () => { for (let i = 0; i < 5; i++) { const m = at(1, (i + 0.5) / 5), e = at(1, (i + 1) / 5); c.quadraticCurveTo(m[0], m[1] + (lie ? 1 : 3) + Math.sin(t * 1.4 + i) * 1.6, e[0], e[1] - 1.4); } };
+  const g = c.createLinearGradient(sh.x, sh.y, sh.x + (lie ? side * 80 : -26), sh.y + (lie ? 8 : 78));
+  (day ? ['#fffdf2', '#c8f2fa', '#58c4ea', '#1f7fd0'] : ['#0b1450', '#2a2aa0', '#b040a8', '#ff9a4a']).forEach((q, i) => g.addColorStop([0, 0.42, 0.78, 1][i], q));
+  c.beginPath(); c.moveTo(F[0][0], F[0][1]); for (const q of F) c.lineTo(q[0], q[1]); hem(); for (let i = n; i >= 0; i--) c.lineTo(B[i][0], B[i][1]); c.closePath(); c.fillStyle = g; c.fill(); c.strokeStyle = Z.ink; c.lineWidth = 2; c.stroke();
+  /* folds, the gold hem, the lion */
+  c.lineWidth = 5; c.strokeStyle = day ? 'rgba(20,90,170,0.16)' : 'rgba(6,8,50,0.25)'; c.beginPath(); for (const q of [0.22, 0.48, 0.74]) for (let i = 3; i <= 9; i++) { const [x, y] = at(i / 10, q); c[i > 3 ? 'lineTo' : 'moveTo'](x, y); } c.stroke();
+  for (const [q, w] of [[Z.ink, 7], ['#ffc52e', 4.6], ['#fff0a0', 1.3]]) { c.strokeStyle = q; c.lineWidth = w; c.beginPath(); c.moveTo(F[n][0], F[n][1] - 1); hem(); c.stroke(); }
+  const S = SK_LEO.map(([k, q]) => at(k, q)); c.strokeStyle = day ? '#ffffff' : 'rgba(255,246,190,0.75)'; c.lineWidth = 1.2; c.beginPath(); for (const [x, y] of S) c.lineTo(x, y); c.lineTo(S[3][0], S[3][1]); c.stroke();
+  c.fillStyle = day ? '#fff3a0' : '#fffbe0'; c.beginPath(); [...S, at(0.36, 0.86), at(0.62, 0.14), at(0.84, 0.2), at(0.9, 0.9), at(0.66, 0.95)].forEach(([x, y], i) => { const r = (i < 8 ? 4 : 2.6) + 1.4 * Math.sin(Z.now * 0.004 + i * 1.9); for (let j = 0; j < 8; j++) { const q = j % 2 ? 1 : r, a = j * Math.PI / 4; c[j ? 'lineTo' : 'moveTo'](x + Math.cos(a) * q, y + Math.sin(a) * q); } c.closePath(); }); c.fill();
+  const u = Z.now % 2100 / 600; if (u < 1 && !skFxOff.on && !skinFlat) { const [x0, y0] = at(0.2 + u * 0.66, 0.2 + u * 0.6), [x1, y1] = at(0.14 + u * 0.5, 0.14 + u * 0.46); Z.l(x0, y0, x1, y1, 'rgba(255,255,255,0.9)', 2.2); Z.o(x0, y0, 2.6, '#fff', 0); }
+};
+/* the five smooth stones are stars now: they wheel slowly behind his head */
+const skDavidFive = () => {
+  if (skFxOff.on) return;
+  const c = Z.c, t = Z.now * 0.0007, R = 41, Y = -7;
+  if (!skinFlat) { c.lineWidth = 3; for (let i = 0; i < 5; i++) { const a = t + i * TAU / 5; for (const [d, al] of [[0.95, 0.3], [0.6, 0.45], [0.3, 0.6]]) { c.strokeStyle = `rgba(255,226,120,${al})`; c.beginPath(); c.arc(0, Y, R, a - d, a); c.stroke(); } } }
+  for (let i = 0; i < 5; i++) { const a = t + i * TAU / 5, x = Math.cos(a) * R, y = Y + Math.sin(a) * R, r = 8 + Math.sin(Z.now * 0.005 + i * 2) * 0.7; Z.glow(x, y, 19, '255,226,120', 0.95); skDavidStar(x, y, r, -t * 3 + i, '#fffce4', '#b8740e', 1.1); }
+};
+/* the lion he beat as a boy is his collar: the mane stands out round his neck, the face rests on his chest */
+const skDavidLion = () => {
+  const c = Z.c, t = Z.now * 0.003;
+  for (const [n, r, col] of [[12, 25, '#d9841c'], [10, 18, '#ffc43c']]) {
+    const s = (Math.PI + 1.1) / n; c.beginPath(); c.moveTo(Math.cos(-0.55) * r * 0.6, 8 + Math.sin(-0.55) * r * 0.6);
+    for (let i = 0; i < n; i++) { const a = -0.55 + i * s, q = r + (i % 2 ? 3 : 0) + Math.sin(t + i * 1.7) * 0.9, m = a + s * 0.5; c.lineTo(Math.cos(m) * q, 8 + Math.sin(m) * q * 0.86); c.lineTo(Math.cos(a + s) * r * 0.76, 8 + Math.sin(a + s) * r * 0.66); }
+    c.closePath(); c.fillStyle = col; c.fill(); c.strokeStyle = Z.ink; c.lineWidth = r > 20 ? 1.8 : 1; c.stroke();
+  }
+  c.save(); c.translate(9, 20); c.scale(1.2, 1.2); Z.o(-6, -5, 2.8, '#ffc43c', 1.2); Z.o(6, -5, 2.8, '#ffc43c', 1.2); Z.f('M-7-3Q0-8 7-3Q8 4 4.6 8Q0 12-4.8 8Q-8.4 4-7-3Z', '#ffe094', 1.4); Z.f('M-4 4.4Q0 2 4 4.4Q4.4 9 0 9.8Q-4.4 9-4 4.4Z', '#fffaea', 0); Z.f('M-2.4 2.6L2.4 2.6L0 5.6Z', '#4a2210', 0); Z.o(-3.4, -0.6, 1.2, '#4a2210', 0); Z.o(3.4, -0.6, 1.2, '#4a2210', 0); Z.s('M-5.6-3.2L-1.8-1.4M5.6-3.2L1.8-1.4M0 5.4L0 7M-2.4 8Q-1 8.6 0 7Q1 8.6 2.4 8', '#4a2210', 1.2); c.restore();
+};
+/* the goose that moved into his helmet. He is too polite to ask her to leave */
+const skEnfGoose = () => {
+  const c = Z.c, t = Z.now * 0.001, p = Z.p, mad = p.st === ST.ATK, up = !p.g && !Z.ko, flap = up ? 0.75 + Math.sin(t * 24) * 0.5 : 0, look = Math.sin(t * 1.3) * 2.4; c.translate(0, -5); c.scale(0.88, 0.88);
+  const hx = mad ? 31 : 12 + look, hy = mad ? -36 : -55 + Math.sin(t * 2.1) * 1.2 + (Z.ko ? 10 : 0);
+  Z.f('M-15-21L-27-28L-25-22L-28-18L-14-17Z', '#3a2f2a', 1.4); Z.f('M-16-18L-23-18L-17-14Z', '#f8f4e8', 1);
+  Z.f('M-18-18Q-16-30-2-31Q12-31 13-21Q12-12-3-12Q-16-12-18-18Z', '#a07c56', 1.7); Z.f('M4-29Q14-29 13-20Q11-13 4-13Q8-21 4-29Z', '#eddcba', 0);
+  c.save(); c.translate(3, -25); c.rotate(flap); Z.f(up ? 'M3 2Q-12-9-34-5L-28-1L-33 2L-25 4L-27 8L-14 8Q0 8 3 2Z' : 'M3 0Q-6-6-19-1L-23 4L-16 4L-18 8Q-4 11 3 0Z', '#7a5a3e', 1.5); Z.s(up ? 'M-2 2L-24 0M-4 5L-20 5' : 'M-2 2Q-9 1-15 3M-4 5L-12 6', '#d8bd94', 1.3); c.restore();
+  const bx = mad ? 18 : 17, by = mad ? -42 : -36; for (const [q, w] of [[Z.ink, 8], ['#23212a', 5.4]]) { c.strokeStyle = q; c.lineWidth = w; c.beginPath(); c.moveTo(8, -24); c.bezierCurveTo(bx, by + 6, hx - (mad ? 10 : 10), hy + (mad ? -2 : 13), hx, hy); c.stroke(); }
+  c.save(); c.translate(hx, hy); if (mad) c.rotate(0.15);
+  if (mad) { Z.f('M4-3L16-5L15-1L5 0Z', '#3a3742', 1.1); Z.f('M4 1L14 4L13 6.4L3 3.6Z', '#3a3742', 1.1); Z.l(6, 0.6, 13, 0.8, '#f08a9a', 1.8); } else Z.f('M4-2.4L14.6 0L14 2.4L4 3Z', '#3a3742', 1.2);
+  Z.f('M-5.4 0Q-5-6 1-6Q6.4-5.6 6.4 0Q6 5 0 5Q-5 5-5.4 0Z', '#23212a', 1.2); Z.f('M-3.4-1Q-1-2 0.6 1.6Q2.4 4 1 5.2Q-4.6 5-3.4-1Z', '#fbf8ee', 0); Z.o(3, -1.8, 1.5, '#fff', 0); Z.o(3.4, -1.7, 0.8, '#000', 0); if (mad) Z.l(0.6, -4.4, 5, -3, '#8a849c', 1.2); c.restore();
+};
+/* his usual helmet: shell, stripe, visor */
+const skEnfShell = (shell, line) => { Z.f('M12-4Q11-14.6 0-13.6Q-14.2-13-13.2 2L-9 6.6L-3 4.6L-2-3.6Z', shell, 1.4); Z.s('M-12.4-4.6Q-2-17.6 10.4-6.6', line, 2.8); Z.o(-6.4, 0.4, 1.5, Z.ink, 0); Z.f('M-1.6-4L13.6-4.6L14.6 2.6L-0.6 2.8Z', 'rgba(165,215,240,0.5)', 1); Z.l(-3, 4.6, 5.2, 9.2, Z.ink, 1.2); };
+/* a cabin up to its eaves in snow. The fire is lit, and he is looking out of the window */
+const skEnfCabin = () => {
+  const c = Z.c, w = Z.w, log = w.look ? '#5f6f80' : '#9a6236', hi = w.look ? '#93a5b6' : '#cf9560';
+  if (!skFxOff.on && !skinFlat) for (let i = 0; i < 5; i++) { const u = (Z.now * 0.00045 + i / 5) % 1; c.globalAlpha = 0.85 * (1 - u); Z.o(-11 - u * (10 + Z.drag * 5) + Math.sin(u * 7 + i) * 3, -42 - u * 30, 3 + u * 6, '#e9edf2', 0.8); } c.globalAlpha = 1;
+  Z.f('M-16-22L-16-41L-6-41L-6-24Z', '#8d8a88', 1.6); Z.s('M-16-35L-6-35M-16-29L-6-29M-11-41L-11-35M-13-35L-13-29', '#55504e', 1.1); Z.f('M-18-40Q-18-45-11-45Q-4-45-4-40Z', '#fff', 1.3);
+  Z.f('M-16-12L16-12L16 12L-16 12Z', log, 1.7); for (const y of [-6, 0, 6]) { Z.l(-15.4, y, 15.4, y, Z.ink, 1.2); Z.l(-15, y + 1.8, 15, y + 1.8, hi, 1); } for (const y of [-9, -3, 3, 9]) { Z.o(-16, y, 3, '#e6bd84', 1.2); Z.o(16, y, 3, '#e6bd84', 1.2); }
+  Z.glow(5, 0, 17, '255,196,90', 0.9); Z.f('M-4-8L13-8L13 8L-4 8Z', '#ffdf90', 1.7); c.save(); c.beginPath(); c.rect(-3.2, -7.2, 15.4, 14.4); c.clip(); Z.o(0, 0, 10, '#f7eed8', 1.2); c.restore(); Z.f('M-9-9L-4-9L-4 9L-9 9Z', w.t, 1.3); Z.b(-5, 9, 14, 9, w.t, 2);
+  Z.f('M-25-10L0-32L25-10L20-6L0-21L-20-6Z', w.t, 1.6); Z.f('M-27-13Q-28-17-22-19L-4-36Q0-39 4-36L22-19Q28-17 27-13Q25-8 21-12Q17-8 14-14Q10-15 8-19Q4-20 0-25Q-4-19-8-19Q-11-13-15-14Q-18-8-21-11Q-25-8-27-13Z', '#ffffff', 1.6); Z.s('M-19-17L-4-31M6-31L16-21', '#c4dcea', 1.6);
+  for (const [x, l] of [[-23, 7], [-18.6, 4], [23, 8], [18.6, 5]]) Z.f(`M${x - 1.8}-10L${x + 1.8}-10L${x} ${l - 8}Z`, '#d4f0fb', 0.9);
+};
+/* the aurora as hair, cloak and breath. The old story says it is a ball game up there, played with the skull of a walrus */
+const skEnfSky = () => (Z.w.look ? ['170,100,255', '90,130,255', '70,235,225'] : ['60,245,150', '40,205,215', '150,90,255']);
+const skEnfWalrus = near => {
+  const iv = '#fff6de', e = Z.w.look ? '#d8b4ff' : '#a6ffd8';
+  if (!near) { Z.f('M11-8Q24 8 17 31Q11 14 6-4Z', '#d9c69a', 1.7); return; }
+  skEnfShell(Z.w.look ? '#5a34b0' : '#f4f4f0', Z.w.look ? '#f4f4f0' : '#c8102e');
+  Z.f('M-17-2Q-23-19-11-26Q0-32 10-26Q15-27 20-21Q26-18 25-10Q23-4 16-5Q11-7 6-6Q-2-8-6-4L-9 5Q-15 6-17-2Z', iv, 1.9);
+  Z.f('M-2-19Q7-23 10-16Q9-9 2-10Q-4-12-2-19Z', '#16222c', 1.4); Z.glow(4, -15.6, 11, skEnfSky()[0], 1); Z.o(4.4, -15.4, 2.5, e, 0); Z.f('M20-19Q24-18 23-14Q19-14 20-19Z', '#4a3a2c', 0.8);
+  Z.s('M-15-12Q-14-21-6-24M-13-1L-12-6M13-21Q16-17 14-12', '#bda676', 1.6); for (const [x, y] of [[17, -11], [20, -9], [16, -8]]) Z.o(x, y, 0.8, '#8a744a', 0);
+  Z.f('M12-8Q24-10 23-4Q27 16 13 36Q16 14 12-8Z', iv, 1.8); Z.s('M19-2Q21 12 16 26', '#d2bd8c', 1.6); Z.b(13.4, -5.4, 22.6, -5, Z.w.look ? '#8a5ae0' : '#1d8a88', 2.6, 1.6);
+};
 
 /* ---- Centurion and Medjay ---- */
 /* things on his back, in the torso space */
@@ -921,39 +1101,53 @@ const SKIN_OUTFIT = {
           Z.s('M-23-6.6Q0 1.4 23-6.6', blue, 2.8); Z.s('M-28-15L-32-14M-27-21L-32.6-20.6M28-15L32-14M27-21L32.6-20.6', blue, 2); Z.s('M-18-10Q0-4 18-10', b ? '#ffffff' : '#fff0a8', 1.3); }); },
       over() { const u = Z.w.look ? '#8fb4f0' : '#1f8fd0'; Z.skirt(21, 7, 12, Z.w.m, (l, w) => { Z.f('M-1-4L6-4L10 24L0 24Z', Z.m('gold', 1), 0.8); for (const y of [3, 9, 15]) Z.l(0, y, 9, y, u, 2.2); Z.l(-w, l - 2, w, l - 2, Z.w.t, 3.6); }); skScales(Z.m('gold', 1), u); Z.f('M-11-3Q0-8 10-3Q12 12 0 15Q-12 12-11-3Z', Z.m('sun', 1), 1.4); Z.s('M-8 2Q0 14 7 2', u, 2.6); Z.belt(u, Z.w.t); }, arm: skArm('gold', '#1f9ad0'), leg: skLeg('gold', '#1f9ad0') }],
   huangzhong: [null,
-    { n: 'Wool Coat', a: ['#b5763c', '#f4ecd8', '#5f3a1e'], b: ['#9a3a6a', '#f4ecd8', '#4a2a18'],
-      over() { Z.f('M-8-3Q-10 2-8 7Q-10 12-8 17Q-10 22-7 27L-1 28Q1 22-1 17Q1 12-1 7Q1 2 0-3Z', '#f4ecd8', 1.3); Z.f('M3-3L8-2Q9 4 8 8Q10 13 8 18Q9 23 7 27L4 27Z', '#f4ecd8', 1.2); Z.s('M-5 2q1.6 2 3 0M-6 9q1.6 2 3 0M-4 16q1.6 2 3 0M-6 22q1.6 2 3 0', '#b59a6c', 1.2); },
-      arm: skSleeve('#f4ecd8') },
-    { n: 'Harp Player', a: ['#2f8f8a', '#f0c860', '#f4ecd8'], b: ['#8e2f6e', '#f0c860', '#f4ecd8'],
-      back() { const c = Z.c, { sh, hip } = Z.pose; c.save(); c.translate(sh.x, sh.y); c.rotate(Math.atan2(sh.x - hip.x, hip.y - sh.y)); for (const [q, w] of [[Z.ink, 6], ['#d8963c', 3.6]]) Z.s('M-8 30Q-26 26-24 6Q-24-2-30-4M-8 30Q-4 14-10 2Q-12-4-8-8', q, w); Z.s('M-24 3L-10 3', Z.ink, 4); Z.s('M-24 3L-10 3', '#f0c860', 2); Z.s('M-21 4L-18 24M-17 4L-14 27M-13 4L-10 28', '#fffbe0', 1.1); c.restore(); },
-      hat() { Z.f('M-6-4Q-15 4-12 19L-3 17Q-7 6-3 0Z', Z.w.x, 1.3); Z.s('M-12 8L-5 8M-12.6 13L-5 13', Z.w.m, 2.2); Z.f('M-13-3Q-15-17 0-18Q13-17 13-6Q0-11-13-3Z', Z.w.x, 1.4); Z.s('M-12-7Q0-16 11-10M-8-13Q0-19 8-14', Z.w.m, 2.2); Z.s('M-13-3.4Q0-11 13-6', Z.w.t, 2.8); Z.s('M4 3Q7 5.6 9 2.6', Z.ink, 1.2); },
-      over() { Z.s('M-4 3L-5 30M2 3L3 30', Z.w.x, 2); Z.s('M-6 1Q0 8 6 1', Z.w.t, 3); } },
-    { n: 'Giant Helmet', a: ['#b5662c', '#e8c15a', '#8a2a20'], b: ['#7a2a5c', '#e8c15a', '#f4f0e4'],
-      hatB() { Z.f('M-12-8Q-30-12-28-34Q-12-46 10-34Q14-24 8-14Z', Z.w.x, 1.5); Z.s('M-14-12L-25-24M-9-14L-18-34M-3-16L-6-39M3-16L5-37', 'rgba(31,26,23,0.4)', 1.4); },
-      hat() { Z.f('M-16 9Q-20-18 0-21Q17-19 18-4L18 1L10 0L12 12L6 14L2 3L-2 4L-5 15Z', Z.m('bronze', 1), 1.7); Z.s('M-16-3Q0-12 18-4M-13 2Q-12-12 0-18', '#7a4a16', 1.5); Z.f('M9-1L14-1L13 8L10.6 8Z', Z.m('bronze', 1), 1.2); for (const [x, y] of [[-13, 8], [-10, 11], [-7, 13]]) Z.o(x, y, 1.1, '#ffe9a8', 0.6); },
-      over() { Z.strips(19, '#7a3f1c', Z.w.t); skScales(Z.m('bronze', 1), '#7a4a16'); Z.pauldron(Z.m('bronze', 1), '#ffe0a0', 1.15); Z.belt(Z.w.x, '#e8c15a'); Z.b(4, 0, -6, 32, '#5f3a1e', 2.4, 1.6); }, arm: skArm('bronze', '#ffe0a0'), leg: skLeg('bronze', '#ffe0a0') },
-    { n: 'The King', a: ['#2450c8', '#ffd548', '#f7f3e8'], b: ['#a02470', '#ffd548', '#f7f3e8'],
-      aura() { Z.glow(0, -70, 76, '255,232,150', 0.6); if (!skFxOff.on) for (const [x, y, q] of [[-32, -120, 0], [30, -104, 1.6], [-38, -62, 3], [34, -50, 4.4], [4, -152, 2.2]]) Z.star(x, y, 9, q, '#fff3a8'); },
-      back() { Z.cloak(Z.w.m, 'rgba(255,255,255,0.25)', { len: 70, dots: '#ffd548', r: 2.4, hem: '#ffffff', hemW: 7, wide: 18, flare: 22 }); },
-      hat() { davidHair(Z.c, { band: '#ffd548' }, Z.ink, 11, Z.drag, Z.fl); Z.f('M-13-6L-17-26L-9-18L-6-31L0-20L7-32L9-18L17-25L13-7Q0-13-13-6Z', Z.m('sun', 1), 1.5); for (const [x, y, q] of [[-8, -12, '#e0508e'], [0, -14.4, '#3f8ae8'], [8, -12.4, '#35b880']]) Z.gem(x, y, 2.4, q); for (const [x, y] of [[-17, -26], [-6, -31], [7, -32], [17, -25]]) Z.o(x, y, 2.1, '#fff', 0.9); Z.s('M3 3Q6 5.8 9 2.8', Z.ink, 1.2); },
-      over() { Z.skirt(27, 7.4, 13, Z.w.x, (l, w) => { Z.l(-w, l - 3, w, l - 3, '#ffd548', 5); Z.l(-w, l - 9, w, l - 9, Z.w.m, 2); Z.l(1, -4, 2, l, '#ffd548', 2.4); }); Z.plate(Z.w.x); Z.s('M1 0L1.4 33', '#ffd548', 2.4); Z.belt('#ffd548', '#3f8ae8'); Z.f('M-13-2Q0-9 11-2Q13 5 8 8Q0 13-9 9Q-14 5-13-2Z', '#ffffff', 1.4); for (const [x, y] of [[-8, 2], [-3, 5.6], [3, 5], [7, 1]]) Z.l(x, y, x, y + 2.4, Z.ink, 1.6); Z.gem(4, 10, 3, '#ffd548'); }, arm: skArm('gold', '#ffffff') }],
+    /* he left ninety-nine to find this one */
+    { n: 'Lost Lamb', a: ['#c8622c', '#f4e2b0', '#5f3a1e'], b: ['#9fdcd0', '#e8483a', '#4a2a18'],
+      over() { if (Z.w.look) skDavidLamb('#37303a', '#6e6474', '#171319'); else skDavidLamb('#fbf4e2', '#c8b48c', '#5a4238'); } },
+    /* Goliath is his friend now and gives him his old things */
+    { n: 'Hand-Me-Downs', a: ['#d9b878', '#8a3a20', '#c0342a'], b: ['#2f6f6a', '#e8dcc0', '#f2ead8'],
+      back() { Z.cloak(Z.w.look ? '#e4d9c2' : '#8c2a22', 'rgba(20,10,8,0.35)', { len: 100, cut: 1, wide: 20, flare: 24 }); },
+      hat() { skDavidBrass(); },
+      over() { const m = Z.m('bronze', 1), l = Z.w.look ? '#f2ead8' : '#ffe0a0'; skDavidHang(0, 33, 1, () => { Z.s('M-13-3Q0 6 13-3', Z.ink, 10); Z.s('M-13-3Q0 6 13-3', Z.w.look ? '#4a5060' : '#cf9233', 7.4); Z.s('M-12-4.4Q0 4 12-4.4', l, 1.5); Z.o(5, 1.4, 4, l, 1.4); }, 0.1); Z.f('M-17 7Q-19-12-2-12Q15-11 14 6Q4 13-17 7Z', m, 1.8); Z.s('M-15 4Q0 10 12 3.4', l, 2); Z.s('M-9-3Q-6-8 0-8.6', l, 2.6); } },
+    /* a harp that plays by itself when the night wind comes */
+    { n: 'Midnight Harp', a: ['#2c2f7a', '#ffd86a', '#8fdcf4'], b: ['#f4eefa', '#8a4ad8', '#c8a0f0'],
+      back() { skDavidHarp(); },
+      hat() { const s = Z.fl, d = Z.drag; Z.f('M9-11Q2-19-8-17Q-19-13-17 4Q-18 13-11 17L-2 13Q-7 5-4-2Q0-9 9-11Z', Z.w.m, 1.6); Z.tail(-14, -9, -24 - d, -8 + s, -29 - d * 2, 6 + s * 2, Z.w.m, 6); Z.o(-29 - d * 2, 8 + s * 2, 3.4, Z.w.t, 1.2); for (const [x, y, r] of [[-1, -8, 3.6], [4, -10, 3.4], [8.4, -8.4, 2.6]]) { Z.o(x, y, r, SLING.hair, 1.2); Z.o(x - 0.6, y - 0.8, r * 0.36, SLING.curl, 0); } Z.s('M9-12.6Q1-18-6-13Q-11-7-9 2Q-9 9-4 13', Z.w.t, 2.2); if (!Z.ko) Z.s('M4 3Q7 5.6 9 2.6', Z.ink, 1.2); },
+      over() { Z.skirt(34, 7.4, 13.6, Z.w.m, (l, w) => { Z.l(-w, l - 3, w, l - 3, Z.w.t, 3.4); for (const [x, y] of [[-5, 8], [3, 14], [-6, 21], [6, 23], [5, 4]]) Z.o(x, y, 1.1, Z.w.x, 0); }); Z.plate(Z.w.m); Z.f('M-11-3Q0-8 10-3L12 11L3 16L-4 14L-13 12Z', Z.w.m, 1.5); Z.s('M-12.4 10.6L-4 12.6L3 14.4L11.4 10', Z.w.t, 2); Z.belt(Z.w.t, Z.w.x); Z.o(1, 2, 3.4, Z.w.t, 1.2); Z.o(2.2, 1.2, 2.6, Z.w.m, 0); } },
+    /* everything that happened to him, worn at once: the lion, the five stones, the sky he slept under and the crown */
+    { n: 'Shepherd King', a: ['#fbf7ea', '#ffd548', '#2446c0'], b: ['#5a1f86', '#ffd548', '#fff6dc'],
+      aura() { Z.glow(0, -76, 92, Z.w.look ? '255,244,200' : '255,222,120', 0.7); Z.rise(12, ['#fff8cc', '#ffd24a', '#ffffff'], 2.4, 40, 150); },
+      back() { const { hd } = Z.pose; Z.c.save(); Z.c.translate(hd.x, hd.y); skDavidFive(); Z.c.restore(); skDavidSky(); },
+      hatB() { skDavidLion(); },
+      hat() { davidHair(Z.c, { band: Z.w.x }, Z.ink, 11, Z.drag, Z.fl); Z.f('M-13.4-6L-17.6-23L-10.6-17L-9.4-28L-3.6-19L0.6-33L5-19L11-27.6L11.4-16.6L18-22L13.4-6.6Q0-12-13.4-6Z', '#ffc21f', 1.8); Z.s('M-9.2-24L-7.4-15M0.6-28L0.8-19M10.6-24L9.2-15', '#fff2a8', 2); Z.s('M-12.6-8.6Q0-14.4 12.8-9', '#1d3fae', 3.6); for (const x of [-8.6, 8.6]) Z.gem(x, -10.6, 1.7, '#ffffff'); for (const [x, y] of [[-17.6, -23], [-9.4, -28.4], [0.6, -33.4], [11, -28], [18, -22.4]]) Z.o(x, y, 2.2, '#fff', 1); skDavidStar(0.6, -14, 6, -Math.PI / 2, '#fffbe0', '#b8740e', 1); if (!Z.ko) Z.s('M3 3Q6 5.8 9 2.8', Z.ink, 1.2); },
+      over() { Z.skirt(31, 7.6, 14, Z.w.m, (l, w) => { Z.l(-w, l - 3, w, l - 3, '#ffd548', 5.4); Z.l(-w, l - 9, w, l - 9, Z.w.x, 2.4); Z.f('M-1-4L5-4L8 34L0 34Z', Z.w.x, 0.9); for (const y of [4, 12, 20]) skDavidStar(3 + y * 0.06, y, 2.8, 0.5, '#ffd548', '#b8740e', 0.4); }); Z.plate(Z.w.m); Z.s('M2 12L2.6 33', Z.w.x, 4); Z.s('M2 12L2.6 33', '#ffd548', 1.2); Z.belt('#ffd548', Z.w.x); }, arm: skArm('gold', '#ffffff') }],
   enforcer: [null,
-    { n: 'Pond Hockey', a: ['#8e1a24', '#f0d8a0', '#6b4424'], b: ['#f0ead8', '#2a4f9a', '#6b4424'],
-      hat() { Z.f('M-12-3Q-13-18 0-19Q12-18 12.6-5Z', Z.w.m, 1.4); Z.s('M-11-11Q0-16 11-12', Z.w.t, 3.2); Z.b(-12.4, -3.6, 12.6, -5.4, Z.w.t, 4.6); Z.o(-1, -21.6, 5, Z.w.t, 1.3); Z.s('M-3-24L-1-21M1-24L0-20', 'rgba(31,26,23,0.4)', 1); },
-      over() { const s = Z.fl, d = Z.drag; Z.tail(-5, 1, -14, 4, -21 - d, 14 + s, Z.w.t, 5); Z.b(-7, 0, 7, 0, Z.w.t, 5.4); Z.s('M-18 6L-15 10', Z.w.m, 2.4); } },
-    { n: 'Lumberjack', a: ['#c8202c', '#1f1a1c', '#8a5a32'], b: ['#f4efe4', '#3a6a4a', '#8a5a32'],
-      hat() { Z.f('M-12 0Q-14-19 0-20Q12-19 13-6Z', Z.w.look ? '#3a6a4a' : '#7a2a1c', 1.4); Z.f('M-14-6Q-8-13 0-11Q9-14 15-9Q16-3 11-3Q0-5-11-1Q-15-2-14-6Z', '#c9a878', 1.4); Z.f('M-12-2Q-16 4-12 12Q-7 14-4 8Q-3 2-5-2Z', '#c9a878', 1.4); Z.s('M-9-8L-8-4M-2-9L-2-5M6-10L6-6M-10 3L-9 9', '#8a6a3c', 1.4); },
-      over() { Z.plate(Z.w.m); Z.s('M-3 0L-3 34M2.6 0L2.8 34M-6 7L6 7M-6.6 15L6.6 15M-6.4 23L6.4 23M-6 30L6 30', Z.w.t, 2.2); Z.f('M-10-4Q0-8 9-4L10 5L-10 6Z', Z.w.m, 1.4); Z.s('M-6-4L-6 5M0-6L0 5M5-5L6 5M-10 1L10 0', Z.w.t, 2); Z.belt('#5a3a22', '#e8c15a'); Z.f('M3-5L10-2L6 4L1 1Z', '#c9a878', 1.1); }, arm: skSleeve('#c9a878') },
-    { n: 'Net Keeper', a: ['#d01830', '#ffffff', '#23262e'], b: ['#f8f6f0', '#c8102e', '#2a5fc0'],
-      hat() { const a = Z.w.look ? '#2a5fc0' : '#f8f6f0', b = Z.w.look ? '#ffffff' : '#d01830'; Z.f('M-13 3Q-15-17 1-18Q13-17 15-5L16 4L11 13L2 13L-5 8Z', a, 1.6); Z.f('M-13-2Q-8-17 1-18L9-15Q0-10-3 0L-5 8L-13 3Z', b, 1.2); Z.f('M1-4Q8-7 14-3L14 1Q8 3 2 1Z', '#1b1d24', 1.2); Z.s('M5-5L5 2M9-5.4L9 2M1-1.6L14-1.6', '#dbe2ea', 1.3); for (const [x, y] of [[6, 6], [9, 6.4], [6, 9.4], [9, 9.6]]) Z.o(x, y, 0.95, Z.ink, 0); Z.f('M4-16L6-12L10-13L8-9L11-7L6-7L4-9L2-7L3-11L0-12Z', b, 0.8); }, noEye: 1,
-      over() { Z.f('M-9-1Q0-5 8-1L11 18L9 34L-9 34L-11 16Z', Z.w.m, 1.6); Z.f('M-5 8L6 8L7 24L-6 24Z', Z.w.t, 1.2); Z.s('M-9 29L9 29', Z.w.t, 3); Z.s('M0.6 10L3 14L6 13.4L4 17L1 22L-2 17L-4.6 13.4L-1.6 14Z', Z.w.m, 1.8); Z.f('M-14-5Q-2-10 12-5L13 5L-14 6Z', Z.w.m, 1.4); Z.l(-13, 2.6, 12, 1.8, Z.w.t, 2.4); },
-      leg(q, a, b) { Z.guard(a, b, Z.w.t, Z.w.m, 11, -0.16, 0.84); }, arm(q, a, b) { Z.guard(a, b, Z.w.m, Z.w.t, 9, 0.1, 0.8); } },
-    { n: 'Ice King', a: ['#b81232', '#dff6ff', '#8fd8f2'], b: ['#ffffff', '#7fd4f4', '#3f9ad0'],
-      aura() { Z.glow(0, -66, 78, '140,222,255', 0.6); Z.rise(15, ['#ffffff', '#c8f0ff', '#8fd8f2'], 2.6, 38, 150); },
-      back() { Z.cloak(Z.w.m, 'rgba(120,200,240,0.6)', { len: 60, cut: 1, hem: '#ffffff', hemW: 7, wide: 17, flare: 21 }); },
-      hatB() { Z.f('M-13-4L-22-28L-13-19L-11-38L-3-22L3-42L7-22L16-34L13-5Z', Z.m('ice', 1), 1.5); Z.s('M-11-34L-9-14M3-38L2-16M-20-25L-12-10M15-30L10-12', '#fff', 1.4); },
-      hat() { Z.f('M12-4Q11-15 0-14Q-14-13-13 2L-9 8L-3 6L-2-3.6Z', Z.w.look ? '#eaf8ff' : '#dff6ff', 1.5); Z.s('M-12-5Q0-13 12-7', '#eab52e', 3.4); for (const [x, y] of [[-7, -8.4], [0, -10], [7, -9]]) Z.gem(x, y, 1.9, '#3f9ae0'); Z.f('M-1.6-3L14-4L15 3L-0.6 3Z', 'rgba(110,205,245,0.7)', 1.1); Z.f('M-5 7L10 6L9 12L6 18L4 13L1 21L-1 13L-4 15Z', '#f4fcff', 1.2); },
-      over() { Z.plate(Z.w.m); Z.f('M0 6L4 12L2 16L5 22L0 28L-5 22L-2 16L-4 12Z', Z.m('ice', 1), 1.2); Z.f('M-12 5L-18-13L-9-5L-5-15L0-5L7-14L8-3L15-8L11 6Z', Z.m('ice', 1), 1.4); Z.fur('#ffffff', '#a8d0e4'); Z.belt('#eab52e', '#3f9ae0'); }, arm: skArm('ice', '#ffffff'), leg: skLeg('ice', '#eab52e') }],
+    /* she was there first */
+    { n: 'Goose Nest', a: ['#c8102e', '#f4f4f0', '#8a5a32'], b: ['#1f4f8f', '#ffd24a', '#f4f4f0'],
+      hat() { skEnfShell(Z.w.t, Z.w.m); skEnfGoose(); for (const x of [-5, 1]) Z.f(`M${x - 4}-14Q${x - 3}-21 ${x}-21Q${x + 3}-21 ${x + 4}-14Z`, '#f6f0dc', 1.1); Z.f('M-18-18Q0-11 16-19L12-10Q0-6-13-9Z', '#a5783e', 1.5); Z.s('M-20-15L-6-11L8-15M-14-19L-2-10L15-13M-17-10L2-13L19-20M-8-8L10-11M-11-13L-21-20', '#6a4620', 1.5); Z.s('M-12-14L4-9M2-15L14-11', '#e0b878', 1.2); },
+      over() { const s = Z.fl, d = Z.drag; Z.tail(-5, 1, -15 - d, 5 + s, -22 - d * 2, 19 + s * 2, Z.w.t, 6); Z.tail(-19 - d * 1.6, 13 + s, -21 - d * 1.8, 16 + s, -22 - d * 2, 19 + s * 2, Z.w.m, 3); Z.b(-8, -0.6, 8, -1, Z.w.t, 6); for (const x of [-5, 0, 5]) Z.l(x, -3, x - 1, 1.6, Z.w.m, 2); } },
+    /* December to April */
+    { n: 'Snowed In', a: ['#b8202c', '#c8302c', '#6b4424'], b: ['#e8eef2', '#2f8a5a', '#2f8a5a'],
+      hat() { skEnfCabin(); },
+      over() { Z.plate(Z.w.m); Z.s('M-6 20L6 20M-6 26L6 26', Z.w.look ? Z.w.t : '#f4efe4', 2.4); Z.f('M-20 8Q-22 0-14-2Q-12-9-3-7Q4-11 9-5Q17-5 17 3Q18 9 12 9Q9 13 4 9Q0 14-5 9Q-10 14-13 9Q-18 12-20 8Z', '#ffffff', 1.6); Z.s('M-14 4Q-10 7-6 3M2 4Q6 7 10 3', '#c4dcea', 1.6); },
+      leg(q, a, b) { Z.guard(a, b, '#ffffff', '#c4dcea', 8, 0.5, 0.86); } },
+    /* lamps in the antlers, so the pond stays open after dark */
+    { n: 'Night Game', a: ['#a8182a', '#f0d8a0', '#5a3a24'], b: ['#22365c', '#f4ecd8', '#8a5a32'],
+      aura() { Z.glow(0, -128, 74, '255,200,96', 0.5); },
+      hatB() { const c = Z.c; c.save(); c.translate(3, -13); Z.f(SK_MOOSE, '#a8845a', 1.8); Z.s('M8-5Q22-8 33-22M18-9L19-24M27-13L38-18', '#7a5a38', 1.4); c.restore(); skEnfLamp(40, -28, 0.4); skEnfLamp(21, -18, 2.6, 0.8); },
+      hat() { const c = Z.c; skEnfShell('#7a5236', Z.w.t); Z.f('M-14-5Q-14-19 0-19Q13-18 13-6Q0-12-14-5Z', '#6a442c', 1.5); Z.f('M-9-5Q-16-1-21 3Q-21-6-13-10Z', '#8a5f40', 1.4); Z.s('M-8-13L-7-9M-1-15L-1-11M6-14L6-10', '#a87c54', 1.6); c.save(); c.translate(-4, -14); c.scale(-1, 1); Z.f(SK_MOOSE, '#e2c592', 1.9); Z.s('M8-5Q22-8 33-22M18-9L19-24M27-13L38-18', '#a07c48', 1.6); c.restore(); skEnfLamp(-44, -30, 1.4); skEnfLamp(-25, -15, 3.4, 0.8); },
+      back() { Z.cloak('#6a442c', 'rgba(30,16,8,0.4)', { len: 44, cut: 1, wide: 11, flare: 16 }); },
+      over() { Z.plate(Z.w.m); Z.s('M-6 19L6 19', Z.w.t, 4); Z.belt('#3a2418', Z.w.t); Z.c.save(); Z.c.scale(1.2, 1.05); Z.fur('#8a5f40', '#5a3a24'); Z.c.restore(); } },
+    /* the northern lights are the oldest ball game there is */
+    { n: 'Oldest Game', a: ['#c8102e', '#eafff6', '#1d6a78'], b: ['#f2effc', '#8a5ae0', '#5a34b0'],
+      aura() { const v = skEnfSky(); Z.glow(0, -72, 92, v[0], 0.6); if (!skFxOff.on) for (const [x, y, q] of [[-44, -132, 0], [38, -146, 1.6], [-54, -70, 3], [46, -84, 4.4]]) Z.star(x, y, 8, q, '#ffffff'); },
+      back() {
+        const c = Z.c, { sh, hip } = Z.pose, lie = Z.p.st === ST.KO && Z.p.rag || Z.p.fall, g = c.createLinearGradient(sh.x, sh.y, sh.x + (lie ? (hip.x < sh.x ? -70 : 70) : -20), sh.y + (lie ? 8 : 66));
+        (Z.w.look ? ['#2a1f6a', '#6a3fd0', '#a88aff', '#7df0ea'] : ['#0c2440', '#0f6a70', '#3fe09a', '#c8ffe0']).forEach((q, i) => g.addColorStop([0, 0.42, 0.8, 1][i], q));
+        const F = Z.cloak(g, 'rgba(255,255,255,0.3)', { len: 72, wide: 22, flare: 32, cut: 1 }), P = []; for (let i = 0; i < 7; i++) P.push([F[i][0] - 10 - 32 * i / 6, F[i][1] - 3]); skEnfLights(P, 54, skEnfSky()); },
+      hatB() { const P = []; for (let i = 0; i < 8; i++) P.push([-17 + i * 4.6, -12 - Math.sin(i / 7 * Math.PI) * 12]); skEnfLights(P, 38, skEnfSky()); skEnfWalrus(false); },
+      hat() { skEnfWalrus(true); },
+      over() { Z.plate(Z.w.m); Z.s('M-6 22L6 22', Z.w.t, 4); Z.belt(Z.w.x, Z.w.t); Z.c.save(); Z.c.scale(1.25, 1.1); Z.fur('#ffffff', Z.w.look ? '#b8a8e0' : '#9ccfc8'); Z.c.restore(); }, arm: skArm(['x'], '#ffffff'), leg: skLeg(['x'], '#ffffff') }],
   matador: [null,
     /* half sewn and already worn: chalk, tacking thread, a pincushion for a hat, the cape mended twice */
     { n: 'Last Fitting', a: ['#f3e6c8', '#3f74b8', '#c8202a'], b: ['#2b3a68', '#f6f6fa', '#d0307e'],
