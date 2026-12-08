@@ -2532,7 +2532,7 @@ function computePose(p, now) {
     case ST.KO: case ST.DOWN: lean -= 0.5; m = [10, 26, 0.9]; o = [-20, 6, 0.3]; break;
     case ST.HELD: {
       const hp = heldPath(game && game.players[1 - p.idx]);
-      if (hp && hp.S) { LP = loserPose(hp.S, game.players[1 - p.idx].gt); m = [LP[0], LP[1], wd.to > 60 ? 2.7 : 1.1]; /* a long one trails behind them */ o = [LP[2], LP[3], 0.3]; lean = LP[4]; crouch = LP[5]; }
+      if (p.prop || (hp && hp.S)) { LP = p.prop || loserPose(hp.S, game.players[1 - p.idx].gt); m = [LP[0], LP[1], wd.to > 60 ? 2.7 : 1.1]; /* a long one trails behind them */ o = [LP[2], LP[3], 0.3]; lean = LP[4]; crouch = LP[5]; }
       else if (hp && hp.tag === 'gol') { const q = now * 0.016; lean = Math.sin(q * 0.7) * 0.1; m = [12 + Math.sin(q) * 13, -37 + Math.cos(q * 1.3) * 7, -1.2]; o = [-10 + Math.cos(q * 0.9) * 13, -37 + Math.sin(q * 1.2) * 7, -1.8]; }
       else { lean = hp && hp.tag === 'gut' ? 0.5 : -0.25; m = [10, 28, 1.1]; o = [-14, 22, 0.3]; }
       break;
@@ -4183,6 +4183,8 @@ const SCN = {
  *   lost      from this frame on the weapon is out of the hand until the next round
  *   hits, end one more value: the height of the effect.  Kinds tap, ink, soft and dust draw no blood
  *   draw      props, in scene space (x forward from where it began, y down from the sand). over = in front of the fighters
+ *   cut       [t, part]: from t on the loser is drawn only as that part: 'body' (no head), 'head', 'top', 'legs' or 'none'. It stays so on the ground.
+ *             The pieces that came off are props: drawPiece in draw. spurt and pool are the blood
  *   high      a tall scene: the round's banner is smaller and goes over the attacker
  *   cue       [t, what to play or pop up]. Both screens run draw and cue from the packed frame counter `gt` */
 const LOSER = {
@@ -15827,6 +15829,46 @@ function drawStuck(c, p, pose, now, ink, alpha) {
   if (second) blade(sh.x, sh.y + 10, up + Math.PI / 2 + 0.72, 27);
   c.restore();
 }
+/* ----------------------------- bodies in pieces (executions only) ----------------------------- */
+const BLOOD = '#a01c1c', BLOOD_DARK = '#6e1212';
+/* what is left of the loser right now, from the scene's cut keys */
+function cutPart(p) {
+  const s = fx.xs;
+  if (!s || s.q !== p) return p.st === ST.KO && p.rag && p.rag.cut || ''; /* the win screen: it stays off */
+  if (!s.S.cut || !(p.st === ST.HELD || p.st === ST.KO)) return '';
+  let part = '';
+  for (const [t, name] of s.S.cut) if (s.t >= t) part = name;
+  if (p.rag) p.rag.cut = part;
+  return part;
+}
+/* where a body is cut in two: a third of the way up, square to the spine */
+const waist = pose => ({ x: mix(pose.hip.x, pose.sh.x, 0.3), y: mix(pose.hip.y, pose.sh.y, 0.3), a: Math.atan2(pose.sh.x - pose.hip.x, pose.hip.y - pose.sh.y) });
+/* a cut end: red with a bit of bone. a = which way it looks, 0 is up */
+function stump(c, x, y, a, r) { at(c, x, y, a, () => { blob(c, 0, 0, r, r * 0.5, BLOOD, 1.2); blob(c, 0, -0.4, r * 0.38, r * 0.22, '#f3ead2', 0); }); }
+/* Draws the loser, or a piece of them, as a prop inside a scene's draw(c, s, over).
+ * part: 'all', 'body', 'head', 'top', 'legs'. x, y: where the middle of the head, the cut at the waist, or (all, body) the point on the sand between the feet goes.
+ * rot turns it round that point. o: { pose: a name from LOSER or 11 numbers, f: 1 looks forward and -1 at the attacker, k: size, kx, ky: squash, alpha } */
+function drawPiece(c, s, part, x, y, rot = 0, o = {}) {
+  const p = Object.create(s.q), now = performance.now(), f = o.f || -1;
+  Object.assign(p, { prop: Array.isArray(o.pose) ? o.pose : LOSER[o.pose || 'flat'], part: part === 'all' ? '' : part, st: ST.HELD, spin: 0, piv: 0, rag: null, fall: null, fl: 0, stk: 0, inv: 0, af: -1, vx: 0, f });
+  if (part === 'all') p.part = 'whole';
+  const z = sizeOf(p), pose = computePose(p, now), q = part === 'head' ? pose.hd : part === 'top' || part === 'legs' ? waist(pose) : { x: 0, y: 0 };
+  c.save(); c.translate(x, y); c.rotate(rot); c.scale(o.kx || o.k || 1, o.ky || o.k || 1); c.translate(-q.x * f * z, -q.y * z);
+  drawFighter(c, p, now, 0, 0, (o.alpha ?? 1));
+  c.restore();
+}
+/* blood out of a cut: n steps since it opened, a = which way it sprays (0 is up, positive forward), pow = how hard. Falls on the sand and is gone after about 40 steps */
+function spurt(c, x, y, a, n, pow = 1, count = 14) {
+  for (let i = 0; i < count; i++) {
+    const t = n - (i % 5) * 2.2, b = a + Math.sin(i * 2.4) * 0.42, v = (5 + (i * 7 % 5)) * pow;
+    if (t < 0 || t > 40) continue;
+    const q = tossed(x, y, Math.sin(b) * v, -Math.cos(b) * v, t, 1);
+    if (q[1] < -1.5) blob(c, q[0], q[1], 1.6 + i % 3 * 0.9, 2.2 + i % 3, i % 3 ? BLOOD : BLOOD_DARK, 0); else if (t < 36) blob(c, q[0], -1, 3.4, 1.1, BLOOD, 0);
+  }
+}
+/* a pool on the sand that grows with k from 0 to 1. Draw it when over is false */
+function pool(c, x, k, w = 34) { if (k > 0) { blob(c, x, 1, w * k, 5 * k, BLOOD, 0); blob(c, x + w * 0.3 * k, 1.6, w * 0.4 * k, 2.4 * k, BLOOD_DARK, 0); } }
+
 /* David is drawn smaller than the others. Only drawn: his reach and the box that gets hit are everybody's, so a high still hits him */
 const SMALL = { huangzhong: 0.84 };
 const sizeOf = p => SMALL[p.c] || 1;
@@ -15839,6 +15881,10 @@ function drawFighter(c, p, now, ox, oy, alpha) {
   const fall = !rag && p.fall && game && game.players[p.idx] === p ? p.fall : null, loose = rag || fall;
   const pose = loose ? ragPose(p, loose) : computePose(p, now);
   if (rag && rag.gone) return pose;
+  const part = p.part || cutPart(p), half = part === 'top' || part === 'legs', legs = part !== 'top' && part !== 'head', arms = part !== 'legs' && part !== 'head';
+  if (part === 'none') return pose;
+  /* half a body: clothes and torso end at the waist */
+  const trunk = fn => { if (part === 'head') return; if (!half) { fn(); return; } const w = waist(pose); c.save(); c.translate(w.x, w.y); c.rotate(w.a); c.beginPath(); c.rect(-200, part === 'top' ? -300 : 0, 400, 300); c.clip(); c.rotate(-w.a); c.translate(-w.x, -w.y); fn(); c.restore(); };
   const flash = p.fl > 0 && p.fl % 4 < 2;
   const ink = flash ? '#c0392b' : INK;
   const softInk = flash ? '#d0574b' : '#4a423b';
@@ -15881,7 +15927,7 @@ function drawFighter(c, p, now, ox, oy, alpha) {
     return seat;
   }
 
-  drawBackGear(c, ch, p, pose, now, ink);
+  trunk(() => drawBackGear(c, ch, p, pose, now, ink));
 
   /* things about to be thrown or shot: the jar in the throwing hand, the puck waiting on the sand */
   if (amv && amv.toss && p.af < amv.toss.f) drawJar(c, { x: pose.oh.x, y: pose.oh.y - 8 });
@@ -15890,17 +15936,17 @@ function drawFighter(c, p, now, ox, oy, alpha) {
 
   /* back arm (and the second sword of a twin-blade fighter) */
   /* weapons put away during a victory move or an execution; the loser of an execution has dropped theirs */
-  const scn = pose.scn, xs = fx.xs, gone = golDropped(p) || !!xs && ((xs.q === p && (p.st === ST.HELD || !!rag)) || (xs.p === p && !!xs.S.lost && xs.t >= xs.S.lost));
+  const scn = pose.scn, xs = fx.xs, gone = !!p.prop || golDropped(p) || !!xs && ((xs.q === p && (p.st === ST.HELD || !!rag)) || (xs.p === p && !!xs.S.lost && xs.t >= xs.S.lost));
   const away = gone || !!(pose.vic && pose.vic.hide) || !!(scn && (scn.away || scn.back));
   const wid = weaponId(p), wd = WEAPONS[wid], held = (!away || !!wd.nodrop) && (!rag || wd.nodrop);
   const behind = clayBehind(wid, pose) && held && !pose.drop;
   if (behind) drawWeapon(c, wid, pose.mh.x, pose.mh.y, pose.w, p.ws, now, ink, pose.grip);
   if (wd.dual && held && !wd.fist) drawWeapon(c, wid, pose.oh.x, pose.oh.y, pose.ow, p.ws, now, ink);
-  if (ch.id === 'caocao') drawVineStaff(c, pose, ink, amv && amv.thumb ? -1 : amv && amv.staff ? clamp(Math.min(p.af / 4, (amv.total - p.af) / 5), 0, 1) : 0);
-  if (OFF_GEAR[ch.id]) drawOffGear(c, ch, p, pose, now, ink, amv, gone);
-  limb(c, pose.sh, pose.oe, pose.oh, softInk, 4.2);
-  if (OFF_GEAR[ch.id]) drawSleeve(c, ch, pose.sh, pose.oe, pose.oh, ink);
-  if (ch.id === 'huangzhong') { if (wid === 'sling' && held && !pose.drop) drawDavidStaff(c, p, pose, ink, now, true); davidSleeve(c, ch, pose.sh, pose.oe, ink); }
+  if (ch.id === 'caocao' && !part) drawVineStaff(c, pose, ink, amv && amv.thumb ? -1 : amv && amv.staff ? clamp(Math.min(p.af / 4, (amv.total - p.af) / 5), 0, 1) : 0);
+  if (OFF_GEAR[ch.id] && arms) drawOffGear(c, ch, p, pose, now, ink, amv, gone);
+  if (arms) limb(c, pose.sh, pose.oe, pose.oh, softInk, 4.2);
+  if (OFF_GEAR[ch.id] && arms) drawSleeve(c, ch, pose.sh, pose.oe, pose.oh, ink);
+  if (ch.id === 'huangzhong' && arms) { if (wid === 'sling' && held && !pose.drop) drawDavidStaff(c, p, pose, ink, now, true); davidSleeve(c, ch, pose.sh, pose.oe, ink); }
   if (wd.fist && held) drawWeapon(c, wid, pose.oh.x, pose.oh.y, pose.ow, p.ws, now, ink);
   const line = amv && amv.cord && cordEnd(p, pose); /* the Berserker's thrown axe */
   if (wid === 'haxe' && held) {
@@ -15910,22 +15956,31 @@ function drawFighter(c, p, now, ox, oy, alpha) {
     c.beginPath(); c.moveTo(bx, by); c.quadraticCurveTo((ax + bx) / 2, Math.min(-4, Math.max(ay, by) + 24), ax, ay); c.stroke();
   }
 
-  limb(c, pose.hip, pose.kb, pose.fb, softInk, 4.6);
-  limb(c, pose.hip, pose.kf, pose.ff, ink, 4.6);
-  if (ch.id === 'enforcer') { drawSkate(c, pose.kb, pose.fb, softInk); drawSkate(c, pose.kf, pose.ff, ink); }
-  if (ch.id === 'huangzhong') { davidSandal(c, pose.kb, pose.fb); davidSandal(c, pose.kf, pose.ff); }
-  if (OFF_GEAR[ch.id]) { drawTrouser(c, ch, pose.hip, pose.kb, pose.fb, ink, true); drawTrouser(c, ch, pose.hip, pose.kf, pose.ff, ink); }
+  if (legs) {
+    limb(c, pose.hip, pose.kb, pose.fb, softInk, 4.6);
+    limb(c, pose.hip, pose.kf, pose.ff, ink, 4.6);
+    if (ch.id === 'enforcer') { drawSkate(c, pose.kb, pose.fb, softInk); drawSkate(c, pose.kf, pose.ff, ink); }
+    if (ch.id === 'huangzhong') { davidSandal(c, pose.kb, pose.fb); davidSandal(c, pose.kf, pose.ff); }
+    if (OFF_GEAR[ch.id]) { drawTrouser(c, ch, pose.hip, pose.kb, pose.fb, ink, true); drawTrouser(c, ch, pose.hip, pose.kf, pose.ff, ink); }
+  }
 
   /* torso: ink outline, then the fighter's colour, then clothes and armour */
-  strokeLine(c, pose.hip.x, pose.hip.y, pose.sh.x, pose.sh.y, ink, 9.5);
-  strokeLine(c, pose.hip.x, pose.hip.y, pose.sh.x, pose.sh.y, p.body || ch.body, 6);
-  drawOutfit(c, ch, p, pose, now, ink);
+  trunk(() => {
+    strokeLine(c, pose.hip.x, pose.hip.y, pose.sh.x, pose.sh.y, ink, 9.5);
+    strokeLine(c, pose.hip.x, pose.hip.y, pose.sh.x, pose.sh.y, p.body || ch.body, 6);
+    drawOutfit(c, ch, p, pose, now, ink);
+  });
+  if (half) { const w = waist(pose); stump(c, w.x, w.y, w.a + (part === 'top' ? Math.PI : 0), 5.4); }
 
   if (p.stk > 0) drawStuck(c, p, pose, now, ink, alpha);
 
   /* neck and head */
-  strokeLine(c, pose.sh.x, pose.sh.y, pose.hd.x, pose.hd.y, ink, 4);
-  drawHead(c, ch, p, pose, now, ink);
+  if (part !== 'body' && part !== 'legs') {
+    if (part !== 'head') strokeLine(c, pose.sh.x, pose.sh.y, pose.hd.x, pose.hd.y, ink, 4);
+    drawHead(c, ch, p, pose, now, ink);
+  }
+  if (part === 'body' || part === 'head') { const a = Math.atan2(pose.hd.x - pose.sh.x, pose.sh.y - pose.hd.y), d = SK.headR - 1; if (part === 'body') stump(c, pose.sh.x + Math.sin(a) * 3, pose.sh.y - Math.cos(a) * 3, a, 3.6); else stump(c, pose.hd.x - Math.sin(a) * d, pose.hd.y + Math.cos(a) * d, a + Math.PI, 3.6); }
+  if (!arms) { c.restore(); return pose; }
 
   /* main weapon and front arm */
   if (wid === 'bow') { if (!away && !(rag && rag.bare)) drawBow(c, p, pose, ink); }
