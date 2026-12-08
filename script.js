@@ -3161,7 +3161,7 @@ const MID = [6, -68];
 /* the same lift and roll for joints: a body that goes limp up there starts from where it was */
 const hopPoint = (q, H) => { const c = Math.cos(H.r), s = Math.sin(H.r), m = turnWide(H.t), x = q.x * m - MID[0], y = q.y - MID[1]; return { x: MID[0] + x * c - y * s, y: MID[1] + x * s + y * c - H.y }; };
 /* how wide somebody is drawn part of the way through a turn */
-const turnWide = t => { const q = Math.cos(t); return Math.abs(q) < 0.14 ? (q < 0 ? -0.14 : 0.14) : q; };
+const turnWide = t => { const q = Math.cos(t); return (q < 0 ? -1 : 1) * (0.42 + 0.58 * Math.abs(q)); }; /* never paper thin */
 
 function computePose(p, now) {
   const ch = CHAR[p.c], wd = WEAPONS[weaponId(p)];
