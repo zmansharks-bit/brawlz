@@ -22036,6 +22036,12 @@ function easeScene(g, k) {
 /* the same for a reach, a hold, a throw or a grab strike: the body is drawn between its last two steps, like its place. Not over a step that turns somebody round */
 function easeGrab(g) {
   if (!g || g.mode === 'client' || g.players.length !== 2) return null;
+  if (g.trailer && g.players.some(p => p.af > 0 && p.oaf === p.af - 1)) {
+    /* and every swing in the trailer, where slow motion would show the steps */
+    const L = g.players.filter(p => p.af > 0 && p.oaf === p.af - 1), was = L.map(p => p.af), al = clamp(acc / SIM_MS, 0, 1);
+    for (const p of L) p.af -= 1 - al;
+    return () => L.forEach((p, i) => { p.af = was[i]; });
+  }
   const L = g.players.filter(p => p.st === ST.GRAB && p.gt > 0 && !isExec(p) && p.gp !== GP.SHADOW && p.gp !== GP.GOL && p.ogt === p.gp * 1000 + p.gt - 1).filter(p => { const S = sceneOf(p), t = p.gt; return !S || stepAt(S.turn, t) === stepAt(S.turn, t - 1) && stepAt(S.vf, t) === stepAt(S.vf, t - 1); });
   if (!L.length) return null;
   const was = L.map(p => p.gt), al = clamp(acc / SIM_MS, 0, 1);
@@ -22832,13 +22838,13 @@ function frame(ts) {
   pollGamepad();
   if (game) {
     if (game.mode === 'client') equalDrawn(game);
-    acc += dt;
+    acc += dt * trailerRate();
     let steps = 0;
     while (acc >= SIM_MS && steps < 5 && game) { gameTick(); acc -= SIM_MS; steps++; }
     if (steps >= 5) acc = 0;
   }
   if (game && game.rival) rivalTick(game);
-  updateEffects(k); render(ts, k);
+  updateEffects(k * trailerRate()); render(ts, k);
   if (!game) menuFrame(ts, k); else if (game.card) drawMatchCard(game, ts, k);
   syncWinUi();
 }
@@ -24386,10 +24392,61 @@ function drawTitle(now) {
   }
 }
 
+/* ----------------------------- first screen -----------------------------
+ * A low sun and two heroes about to hit each other, close up and in slow motion. The blow lands, and the next two are there.
+ * [hero, move, hero, move]. len: how long one pair stays. Drawn in screen units, so it fills a phone held upright as well */
+const SUN_PAIRS = [['guanyu', 'n3', 'zhangfei', 'fa'], ['caocao', 'n3', 'zhaoyun', 'n3'], ['liubei', 'n3', 'enforcer', 'n3'], ['calavera', 'n3', 'matador', 'n3'], ['drunkfei', 'n3', 'huangzhong', 'n3']];
+const SUNSET = { len: 8000, i: -1, t0: 0, p: [] };
+function drawSunset(now) {
+  if (!$('loading').classList.contains('ready')) return;
+  const calm = sceneStill;
+  if (SUNSET.i < 0 || now - SUNSET.t0 > SUNSET.len && !calm) {
+    SUNSET.i = SUNSET.i < 0 ? 0 : (SUNSET.i + 1) % SUN_PAIRS.length; SUNSET.t0 = now;
+    const [a, am, b, bm] = SUN_PAIRS[SUNSET.i];
+    SUNSET.p = [[a, am, 1], [b, bm, -1]].map(([c, mv, f], i) => { const p = makePlayer(i, c); Object.assign(p, { st: ST.ATK, mv, f, g: true, af: 0 }); return p; });
+  }
+  const c = ctx, w = canvas.width / view.dpr, h = canvas.height / view.dpr, tall = h > w, t = now - SUNSET.t0, u = calm ? 0.5 : clamp(t / SUNSET.len, 0, 1);
+  const z = Math.min(h * 0.5 / 135, w / 300), x0 = w / 2, y0 = h * (tall ? 0.78 : 0.85), sun = z * 92, sy = y0 - z * 74;
+  c.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+  c.fillStyle = 'rgba(58,18,10,0.5)'; c.fillRect(0, 0, w, h);
+  const glow = c.createRadialGradient(x0, sy, sun * 0.6, x0, sy, sun * 2.6);
+  glow.addColorStop(0, 'rgba(255,176,64,0.75)'); glow.addColorStop(1, 'rgba(255,120,30,0)');
+  c.fillStyle = glow; c.fillRect(0, 0, w, h);
+  const disc = c.createLinearGradient(0, sy - sun, 0, sy + sun);
+  disc.addColorStop(0, '#ffe9a8'); disc.addColorStop(0.55, '#ffb545'); disc.addColorStop(1, '#e8622a');
+  c.save(); c.beginPath(); c.rect(0, 0, w, y0 - z * 4); c.clip(); c.fillStyle = disc; c.beginPath(); c.arc(x0, sy, sun, 0, TAU); c.fill(); c.restore();
+  /* the sand they stand on, dark towards the front */
+  const floor = c.createLinearGradient(0, y0 - z * 5, 0, h);
+  floor.addColorStop(0, '#7a3d1e'); floor.addColorStop(1, '#1c0f0a');
+  c.fillStyle = floor; c.fillRect(0, y0 - z * 5, w, h);
+  const top = c.createLinearGradient(0, 0, 0, h * 0.5);
+  top.addColorStop(0, 'rgba(18,8,6,0.9)'); top.addColorStop(1, 'rgba(18,8,6,0)');
+  c.fillStyle = top; c.fillRect(0, 0, w, h * 0.5);
+  /* they come in fast, hang there, and let go at the end */
+  const come = calm ? 1 : 1 - (1 - clamp(t / 900, 0, 1)) ** 3, go = calm ? 0 : clamp((t - SUNSET.len + 700) / 700, 0, 1);
+  for (const p of SUNSET.p) {
+    const first = firstActive(moveOf(p)), d = p.f, x = x0 - d * (z * (72 - 14 * u - 12 * go) + (1 - come) * w * 0.6);
+    p.af = mix(first - 13, first - 6, u) + go * 7;
+    c.save(); c.translate(x, y0); c.scale(z, z);
+    c.fillStyle = 'rgba(20,8,4,0.45)'; c.beginPath(); c.ellipse(0, 3, 34, 5, 0, 0, TAU); c.fill();
+    drawFighter(c, p, now, 0, 0, 1);
+    c.restore();
+  }
+  /* sand in the wind */
+  if (!calm) for (let i = 0; i < 46; i++) {
+    const q = (i * 0.618 + now * (0.00004 + (i % 5) * 0.000016)) % 1, r = 1 + i % 3;
+    c.fillStyle = i % 3 ? 'rgba(255,214,140,0.55)' : 'rgba(255,140,60,0.6)';
+    c.beginPath(); c.arc(q * (w + 40) - 20, h * (0.35 + (i * 0.377 % 1) * 0.62) + Math.sin(now * 0.0012 + i) * 12, r, 0, TAU); c.fill();
+  }
+  const hit = calm ? 0 : Math.max(go > 0.8 ? (go - 0.8) * 4 : 0, SUNSET.i || t < 0 ? 0.8 - t / 160 : 0);
+  if (hit > 0) { c.fillStyle = `rgba(255,246,220,${Math.min(0.8, hit).toFixed(3)})`; c.fillRect(0, 0, w, h); }
+}
+
 function drawMenuScene(now, k) {
+  if (curScreen === 'loading') { drawSunset(now); return; }
   if (curScreen === 'saga') { drawSaga(now, k); return; }
   if (curScreen === 'heroes' || curScreen === 'lobby') { drawHeroes(now, k); return; }
-  if (curScreen === 'loading' || (curScreen === 'home' && !topSheet())) drawTitle(now);
+  if (curScreen === 'home' && !topSheet()) drawTitle(now);
 }
 
 /* ----------------------------- loading screen before a match -----------------------------
@@ -25244,21 +25301,21 @@ function showSagaResult(g, won, mw) {
  *   beats       how long it lasts. `over` instead: the shot ends on the first beat after this is true
  *   a, b, x     who fights, and where they stand. run: the scripted presses
  *   from        the part before this is true is played out of sight, so a shot can open on the moment of a blow
- *   pace        how fast the fight runs, 1 = normal (leave out: 1)
+ *   pace        how fast the fight runs, 1 = normal (leave out: 1), asked again every step
  *   cam         [x, zoom] the camera goes to, or [x, zoom, height of the sand on the screen]. ease: how fast it gets there
  *   ex2         the second execution
  * No words at all until the logo */
 const BEAT = 48 * 60 / TRACKS.fight.bpm; /* steps */
 const TRAILER = [
-  { k: 'fight', beats: 1, a: 'zhangfei', b: 'caocao', arena: 'gate', x: [420, 500], run: shotHeavy, from: soon(5), cam: shotPunch },
-  { k: 'fight', beats: 1, a: 'zhaoyun', b: 'calavera', arena: 'rink', x: [420, 500], run: shotLaunch, from: soon(5), cam: camLaunch },
-  { k: 'fight', beats: 3, a: 'matador', b: 'guanyu', arena: 'glen', x: [430, 520], run: shotParry, from: (s, A, B) => B.af >= 0 && B.af >= firstActive(moveOf(B)) - 5, pace: (s, A) => (s.pa && s.f < s.pa + 5 ? 0.4 : A.af >= 0 && A.af < firstActive(moveOf(A)) - 4 ? 1.5 : 1), cam: shotPunch },
-  { k: 'fight', beats: 7, a: 'huangzhong', b: 'enforcer', arena: 'sands', x: [330, 560], run: shotGoliath, from: (s, A) => !!A.gol, cam: camGoliath, ease: 0.09 },
-  { k: 'fight', beats: 6, a: 'liubei', b: 'caocao', arena: 'kyoto', x: [325, 590], run: shotSmoke, from: (s, A) => A.mv === 's' && A.af >= moveOf(A).bomb.f - 8, cam: camSmoke, ease: 0.1 },
-  { k: 'fight', beats: 3, a: 'guanyu', b: 'caocao', arena: 'glen', x: [430, 530], run: shotClaymore, from: (s, A) => A.mv === 'hs' && A.af >= 14, cam: camPair },
-  { k: 'fight', a: 'liubei', b: 'zhangfei', arena: 'kyoto', x: [400, 456], run: shotExec, from: (s, A) => inScene(A, S => sceneCuts(S)[0] - 16), over: (s, A) => inScene(A, S => sceneCuts(S).pop() + 24), cam: camExec },
-  { k: 'fight', a: 'guanyu', b: 'matador', arena: 'glen', x: [400, 456], ex2: 1, run: shotExec, from: (s, A) => inScene(A, S => S.cut[0][0] - 22), over: (s, A) => inScene(A, S => S.cut[0][0] + 50), cam: camExec },
-  { k: 'cover', beats: 6, arena: 'gate' },
+  { k: 'fight', beats: 4, a: 'zhangfei', b: 'caocao', arena: 'gate', x: [420, 500], run: shotHeavy, from: soon(9), pace: slowBlow, cam: shotPunch },
+  { k: 'fight', beats: 5, a: 'zhaoyun', b: 'calavera', arena: 'rink', x: [420, 500], run: shotLaunch, from: soon(9), pace: slowBlow, cam: camLaunch },
+  { k: 'fight', beats: 6, a: 'matador', b: 'guanyu', arena: 'glen', x: [430, 520], run: shotParry, from: (s, A, B) => B.af >= 0 && B.af >= firstActive(moveOf(B)) - 5, pace: (s, A) => (s.pa && s.f < s.pa + 5 ? 0.25 : A.af >= 0 && A.af < firstActive(moveOf(A)) - 4 ? 0.9 : 0.5), cam: shotPunch },
+  { k: 'fight', beats: 10, pace: () => 0.72, a: 'huangzhong', b: 'enforcer', arena: 'sands', x: [330, 560], run: shotGoliath, from: (s, A) => !!A.gol, cam: camGoliath, ease: 0.09 },
+  { k: 'fight', beats: 9, pace: () => 0.68, a: 'liubei', b: 'caocao', arena: 'kyoto', x: [325, 590], run: shotSmoke, from: (s, A) => A.mv === 's' && A.af >= moveOf(A).bomb.f - 8, cam: camSmoke, ease: 0.1 },
+  { k: 'fight', beats: 6, pace: () => 0.5, a: 'guanyu', b: 'caocao', arena: 'glen', x: [430, 530], run: shotClaymore, from: (s, A) => A.mv === 'hs' && A.af >= 14, cam: camPair },
+  { k: 'fight', pace: () => 0.7, a: 'liubei', b: 'zhangfei', arena: 'kyoto', x: [400, 456], run: shotExec, from: (s, A) => inScene(A, S => sceneCuts(S)[0] - 16), over: (s, A) => inScene(A, S => sceneCuts(S).pop() + 24), cam: camExec },
+  { k: 'fight', pace: () => 0.7, a: 'guanyu', b: 'matador', arena: 'glen', x: [400, 456], ex2: 1, run: shotExec, from: (s, A) => inScene(A, S => S.cut[0][0] - 22), over: (s, A) => inScene(A, S => S.cut[0][0] + 50), cam: camExec },
+  { k: 'cover', beats: 8, arena: 'gate' },
 ];
 const COVER_HIT = Math.round(BEAT * 2); /* the logo lands on the third beat */
 
@@ -25301,7 +25358,7 @@ function endTrailer() {
 
 /* sets up the next scene */
 function trailerNext(T) {
-  T.i++; T.t = 0; T.s = { f: 0 }; T.cam = null; T.go = 0;
+  T.i++; T.t = 0; T.s = { f: 0 }; T.cam = null; T.rate = 1;
   const sc = TRAILER[T.i];
   if (!sc) { endTrailer(); return; }
   T.end = sc.beats ? Math.round((T.b += sc.beats) * BEAT) : 0;
@@ -25326,21 +25383,27 @@ function trailerNext(T) {
   }
   fx.stains.length = 0; fx.combo = null; fx.slow = 0; fx.cine = 0; fx.exec = 0; fx.xs = null;
   clearFx();
+  if (sc.pace) T.rate = sc.pace(T.s, ...game.players);
   const A = game.players[0];
   if (sc.k === 'fight' && isExec(A)) fx.xs = { p: A, q: game.players[1], S: sceneOf(A), t: A.gt, marks: {} }; /* the sounds of the part nobody saw stay quiet */
   T.s.t0 = T.s.f;
   if (T.i) { fx.flash = 0.14; Sound.tone(120, 46, 0.22, 'sine', 0.4); } /* every cut lands like a drum */
 }
 
+/* slow motion slows the clock of the shot, so it stays smooth. T.t and T.n go on in real time: the cuts keep to the music */
+const trailerRate = () => (game && game.trailer && game.trailer.rate) || 1;
 /* one tick of the trailer (in place of a normal game tick) */
 function trailerTick(g) {
   const T = g.trailer, sc = TRAILER[T.i];
-  T.t++; T.n++;
-  if (sc && !T.end && (sc.over(T.s, ...g.players) || T.t > 230)) { T.b = Math.ceil((T.n + 1) / BEAT); T.end = Math.round(T.b * BEAT); }
+  const rate = trailerRate();
+  T.t += 1 / rate; T.n += 1 / rate;
+  if (sc && !T.end && (sc.over(T.s, ...g.players) || T.t > 330)) { T.b = Math.ceil((T.n + 1) / BEAT); T.end = Math.round(T.b * BEAT); }
   if (!sc || (T.end && T.n >= T.end)) { trailerNext(T); return; }
   if (sc.k === 'fight') {
     for (const p of g.players) { p.ox = p.x; p.oy = p.y; if (p.gho) p.gho.ox = p.gho.x; }
-    for (T.go += sc.pace ? sc.pace(T.s, ...g.players) : 1; T.go > 0.999; T.go--) simStep();
+    for (const p of g.players) p.oaf = p.af;
+    simStep();
+    T.rate = sc.pace ? sc.pace(T.s, ...g.players) : 1;
     g.pending.length = 0;
     fx.texts = fx.texts.filter(t => sc.say && sc.say.includes(t.txt)); /* no damage numbers in a film */
     fx.cine = 0; fx.flash = Math.min(fx.flash, 0.3);
@@ -25395,6 +25458,8 @@ function camPair(s, A, B, t) { return [midX(A, B), 1.75 + Math.min(t, 90) * 0.00
 function camExec(s, A, B, t) { return [midX(A, B), 1.75 + Math.min(t, 140) * 0.002]; }
 function camLaunch(s, A, B, t) { return [midX(A, B), t < 8 ? 2 : 1.45]; }
 
+/* slow motion until the blow has landed, then a little faster */
+function slowBlow(s, A) { return A.af >= 0 && A.af < firstActive(moveOf(A)) + 3 ? 0.3 : 0.6; }
 function shotHeavy(s, A, B, ia) { if (s.f === 2) aiPress(A, B, ia, 'u'); }
 
 /* the Medjay launches the Calavera */
