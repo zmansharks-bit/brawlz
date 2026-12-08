@@ -694,7 +694,7 @@ const MOVE_PROP = {
   gc: 'skyAxe', /* the Berserker's axe against a jump */
   to: 'toroCall', /* the Matador calls a bull */
   wl: 'wall', wo: 'wallSpears', /* the Centurion's shield */
-  aj: 'airFwd', dj: 'airDown', au: 'airUp', ah: 'airRush', /* in the air: toward + A, down + A, S, toward + S. Only the heroes in TWELVE */
+  aj: 'airFwd', dj: 'airDown', au: 'airUp', ah: 'airRush', ab: 'airBack', bl: 'airAway', /* in the air: toward + A, down + A, S, toward + S, away + S, away + A. Only the heroes in TWELVE */
   x1: 'chainLight', x2: 'chainHeavy', /* only ever come out inside a chain: CHAINS */
 };
 /* fire: 프레임 숫자 | {f} | [프레임...] — 시위를 놓는 순간(들) */
@@ -905,10 +905,10 @@ const FAC_MOVES = {
     fa: { t: 24, dmg: 11 }, ba: { t: 22, dmg: 9 }, fs: { t: 34, dmg: 13 }, as: { t: 20, dmg: 15 }, rd: { t: 51, dmg: 26 } },
 };
 /* every attack in the air, light and heavy */
-const AIR_L = new Set(['j', 'aj', 'dj']), AIR_H = new Set(['as', 'au', 'ah']);
-/* TWELVE: the heroes with twelve plain attacks. A and S, each with no arrow, toward or down, on the ground and in the air. Away + S stays their trick, away + A is a plain A,
- * and the only chain is A, A, A. The air lights belong to the class (AIR_LIGHTS), every heavy to the hero.
- * fly: { n, vx, vy } carries an air heavy for n steps from its first active one. After that it falls, and pays for it on the ground (land) */
+const AIR_L = new Set(['j', 'aj', 'dj', 'bl']), AIR_H = new Set(['as', 'au', 'ah', 'ab']);
+/* TWELVE: the heroes with sixteen attacks. A and S, each with no arrow, toward, away or down, on the ground and in the air. The air lights belong to the class (AIR_LIGHTS),
+ * every heavy to the hero. A light that lands runs on into any other light, each arrow once, and then into a heavy. Away + S on the ground is their trick
+ * fly: { n, vx, vy } carries an air heavy for n steps from its first active one. skim: it swoops down to this height and goes on level. back: how fast he drifts off first After that it falls, and pays for it on the ground (land) */
 const TWELVE = new Set(['liubei', 'guanyu']);
 const AIR_LIGHTS = {
   skirmisher: {
@@ -919,6 +919,15 @@ const AIR_LIGHTS = {
       main: [[5, -12, 2, -0.2], [9, 40, 12, 0.4], [16, 40, 12, 0.4], [24, 34, 14, 0.5]], off: [[5, 14, -6, -0.6], [9, -34, -2, 3.1], [24, -34, 0, 3.1]],
       lean: [[5, -0.16], [9, 0.62], [24, 0.5]],
       hits: [{ from: 9, to: 18, arm: 'main', dmg: 6, kb: 8, up: 3 }],
+    } },
+    /* a heel under the chin on the way over backwards, and he is out of reach */
+    bl: { t: 9, dmg: 6, from: {
+      name: 'Good Evening', total: 38, air: true, dive: [16, -5, -5], legBase: [12, -12, -10, -6],
+      legs: [[5, 6, -34, -6, -30], [9, 44, -34, 0, -34], [14, 42, -40, 2, -36], [26, 14, -36, -6, -32]],
+      rot: [[13, 0], [30, -TAU], [38, -TAU]],
+      main: [[5, 18, 6, 0.6], [9, -14, 14, 2.6], [26, 12, 14, 0.4]], off: [[5, -10, 10, 2.4], [9, -28, 4, 2.9], [26, -16, 12, 2.6]],
+      lean: [[5, 0.2], [9, -0.3], [26, 0.1]],
+      hits: [{ from: 9, to: 18, arm: 'foot', dmg: 6, kb: 7, up: 3 }],
     } },
     /* both points straight down */
     dj: { t: 9, dmg: 6, from: {
@@ -938,6 +947,14 @@ const AIR_LIGHTS = {
       lean: [[6, 0.12], [10, 0.1], [13, -0.44], [30, -0.4]],
       hits: [{ from: 12, to: 26, arm: 'foot', dmg: 8, kb: 10, up: 4 }],
     } },
+    /* both boots at once. It sends them one way and him the other */
+    bl: { t: 12, dmg: 8, from: {
+      name: 'Two Boots', total: 42, air: true, dive: [20, -6, -4], legBase: [12, -12, -10, -6],
+      legs: [[6, 16, -42, 10, -40], [10, 16, -44, 10, -42], [13, 50, -36, 48, -26], [20, 48, -36, 46, -26], [32, 14, -28, -10, -22]],
+      main: [[6, -2, -20, -2.2], [13, -22, -8, -3.0], [32, -12, -8, -2.6]],
+      lean: [[6, 0.2], [10, 0.1], [13, -0.9], [20, -0.8], [32, -0.1]],
+      hits: [{ from: 12, to: 19, arm: 'foot', dmg: 8, kb: 10, up: 4 }],
+    } },
     /* both knees up, then the whole weight into one heel */
     dj: { t: 12, dmg: 8, from: {
       name: 'Heel Down', total: 42, air: true, dive: [12, 3, 10], legBase: [12, -12, -10, -6],
@@ -950,10 +967,10 @@ const AIR_LIGHTS = {
 };
 /* What the heavies do, by class and whatever the move itself says: Heavy Hitters most, then Grapplers, Brawlers, Skirmishers. The Ranged do their damage from far away, so up close they do the least */
 const HEAVY_DMG = {
-  guanyu: { n3: 26, fs: 19, la: 10, as: 15, au: 14, ah: 16, rd: 28 }, enforcer: { n: 9, n2: 9, c3: 9, n3: 23, fs: 13, la: 10, as: 14, rd: 25 },
+  guanyu: { n3: 26, fs: 19, la: 10, as: 15, au: 14, ah: 16, ab: 15, rd: 28 }, enforcer: { n: 9, n2: 9, c3: 9, n3: 23, fs: 13, la: 10, as: 14, rd: 25 },
   zhangfei: { n3: 20, fs: 11, la: 8, as: 13, rd: 22 }, drunkfei: { n3: 19, fs: 11, la: 8, as: 13, rd: 22 },
   caocao: { n3: 17, fs: 10, la: 8, as: 12, rd: 16 }, matador: { n3: 17, fs: 10, la: 8, as: 12, rd: 16 },
-  liubei: { n3: 15, fs: 12, la: 7, as: 10, au: 9, ah: 10, rd: 14 }, zhaoyun: { n3: 15, fs: 9, la: 7, as: 10, rd: 14 },
+  liubei: { n3: 15, fs: 12, la: 7, as: 10, au: 9, ah: 10, ab: 11, rd: 14 }, zhaoyun: { n3: 15, fs: 9, la: 7, as: 10, rd: 14 },
   calavera: { n3: 13, fs: 8, la: 6, as: 9, rd: 13 }, huangzhong: { n3: 12, fs: 8, la: 6, rd: 13 },
 };
 /* Every hero's own moves, written at full length, so every number is a real step.
@@ -1025,9 +1042,18 @@ const MOVESET = {
       lean: [[5, 0.4], [12, 0.46], [15, 0], [29, 0], [42, 0.3], [54, 0.2]],
       hits: [{ from: 14, to: 20, arm: 'main', dmg: 5, kb: 2, up: 5, lv: 'm' }, { from: 22, to: 28, arm: 'off', dmg: 5, kb: 8, up: 6, lv: 'm' }],
     } },
+    /* drifts off as if he had had enough, then comes back rolled up, blades out all round */
+    ab: { t: 20, from: {
+      name: 'Second Thoughts', total: 70, air: true, fin: true, noWeak: true, fly: { n: 17, vx: 17, vy: 9, skim: 14, back: 7 }, land: 44, legBase: [12, -12, -10, -6],
+      legs: [[5, 4, -18, -12, -10], [15, 8, -20, -8, -12], [20, 18, -44, 8, -42], [37, 18, -44, 8, -42], [43, 14, -22, -14, -16], [46, 30, 0, -28, 0], [62, 22, 0, -22, 0]], dip: [[43, 0], [46, 28], [62, 12]],
+      rot: [[17, 0], [38, TAU * 3], [64, TAU * 3]],
+      main: [[5, 22, 14, 0.9], [15, 20, 18, 1.1], [20, 34, 2, -0.5], [37, 34, 2, -0.5], [46, 30, 14, 0.4], [62, 24, 10, 0.3]], off: [[5, -14, 20, 2.4], [15, -14, 22, 2.3], [20, -32, 6, 2.6], [37, -32, 6, 2.6], [46, -28, 6, 2.9], [62, -20, 10, 2.7]],
+      lean: [[5, -0.24], [15, -0.3], [20, 0.5], [37, 0.5], [46, 0.4], [62, 0.2]],
+      hits: [{ from: 20, to: 36, arm: 'round', dmg: 11, kb: 8, up: 6, lv: 'm' }],
+    } },
     /* a straight line with two points at the end of it */
     ah: { t: 16, from: {
-      name: 'Arrow Without a Bow', total: 62, air: true, fin: true, noWeak: true, fly: { n: 13, vx: 16, vy: 6.5 }, land: 40, legBase: [12, -12, -10, -6],
+      name: 'Arrow Without a Bow', total: 62, air: true, fin: true, noWeak: true, fly: { n: 16, vx: 19, vy: 9, skim: 30 }, land: 40, legBase: [12, -12, -10, -6],
       legs: [[6, 18, -42, 8, -40], [14, 16, -44, 6, -42], [17, -24, -38, -34, -32], [30, -24, -38, -34, -32], [38, 12, -24, -14, -18], [42, 30, 0, -28, 0], [54, 24, 0, -22, 0]], dip: [[39, 0], [42, 28], [54, 14]],
       main: [[6, -8, 6, 0], [14, -14, 4, 0], [17, 38, 18, 0.36], [30, 38, 18, 0.36], [40, 28, 12, 0.5], [54, 24, 10, 0.4]], off: [[6, -12, 12, 0.1], [14, -18, 10, 0.1], [17, 33, 26, 0.36], [30, 33, 26, 0.36], [40, 16, 18, 0.8], [54, 14, 14, 0.8]],
       lean: [[6, 0.3], [14, 0.2], [17, 1.5], [30, 1.46], [40, 0.4], [54, 0.24]],
@@ -1126,9 +1152,17 @@ const MOVESET = {
       lean: [[8, 0.36], [18, 0.46], [22, 0.06], [28, -0.28], [42, 0.1], [60, 0.1]],
       hits: [{ from: 20, to: 29, arm: 'main', dmg: 14, kb: 7, up: 8, lv: 'm' }],
     } },
+    /* three times round with the sword at arm's length. It does not matter which side they are on */
+    ab: { t: 20, from: {
+      name: 'Round the Fire', total: 76, air: true, fin: true, noWeak: true, fly: { n: 24, vx: -1, vy: 3.8 }, turn: [12, 46, 3], land: 50, legBase: [12, -12, -10, -6],
+      legs: [[8, 14, -34, -4, -30], [18, 26, -20, -24, -18], [44, 26, -20, -24, -18], [49, 14, -22, -16, -16], [52, 32, 0, -32, 0], [68, 24, 0, -24, 0]], dip: [[49, 0], [52, 32], [68, 14]],
+      main: [[8, 10, 10, -1.4], [17, 30, 2, -0.3], [20, 42, 0, 0], [44, 42, 0, 0], [52, 28, 20, 0.5], [68, 24, 12, 0.2]],
+      lean: [[8, 0], [18, 0.06], [44, 0.06], [52, 0.36], [68, 0.2]],
+      hits: [{ from: 20, to: 43, arm: 'round', dmg: 15, kb: 11, up: 5, lv: 'm' }],
+    } },
     /* no sword needed: all of him, forehead in front */
     ah: { t: 22, from: {
-      name: 'Skull First', total: 72, air: true, fin: true, noWeak: true, fly: { n: 14, vx: 13, vy: 6 }, land: 46, legBase: [12, -12, -10, -6],
+      name: 'Skull First', total: 72, air: true, fin: true, noWeak: true, fly: { n: 16, vx: 14, vy: 8, skim: 26 }, land: 46, legBase: [12, -12, -10, -6],
       legs: [[8, 18, -40, 4, -38], [20, 22, -44, 8, -42], [24, -26, -36, -36, -28], [37, -26, -36, -36, -28], [45, -10, -24, -24, -18], [48, 34, 0, -32, 0], [64, 26, 0, -26, 0]], dip: [[45, 0], [48, 36], [64, 16]],
       main: [[8, 2, -18, -2.2], [20, -16, -20, -2.8], [24, -34, 6, -3.3], [37, -34, 6, -3.3], [48, -16, 16, -3.2], [64, -4, 8, -2.6]],
       lean: [[8, -0.3], [20, -0.5], [24, 1.5], [37, 1.46], [48, 0.6], [64, 0.3]],
@@ -1904,7 +1938,7 @@ function airChain(p, opp, ctrl) {
   if (!ctrl || p.st === ST.HIT || p.st === ST.HELD || riding(p)) { p.ac = 9; p.ach = 0; return false; }
   if (p.cl && p.acn !== p.an && p.ac < 9 && (AIR_L.has(p.mv) || AIR_H.has(p.mv)) && up && opp.y < GROUND - 30) {
     p.acn = p.an;
-    if (p.mv !== 'j' || p.ace) {
+    if (!(p.mv === 'j' || p.mv === 'aj' || p.mv === 'bl') || p.ace) {
       const down = p.mv === 'as' || p.mv === 'dj' || p.ace === 2, V = down ? AIRC.down : AIRC.away;
       p.ac = 9; p.ach = 0;
       knockDown(opp, d * V[0], V[1]);
@@ -1920,12 +1954,12 @@ function airChain(p, opp, ctrl) {
   p.vx *= 0.5; p.vy = -GRAVITY - 0.4;
   opp.x = clamp(opp.x + clamp(p.x + p.f * AIRC.gap - opp.x, -9, 9), 24, W - 24); { const m = (p.y - opp.y) * 0.3; if (m > 0) p.y -= m; else opp.y += m; } /* the lower one comes up */
   opp.vx = 0; opp.vy = -GRAVITY * LAUNCH_RISE - 0.4; opp.hit = Math.max(opp.hit, 4);
-  if (p.af >= 0 && !(p.cl && p.mv === 'j' && p.clT >= AIRC.next)) return true;
+  if (p.af >= 0 && !(p.cl && AIR_L.has(p.mv) && p.clT >= AIRC.next)) return true;
   if (p.bg > 0 && isGrappler(p)) { startMove(p, 'ag'); p.bg = p.bgn = 0; p.ak = true; p.ach = 22; }
   else if (p.bu > 0) {
     p.bu = 0; p.ak = true; p.ach = 16;
     if (flies(p)) { startMove(p, 'j'); p.ace = 2; } else { startMove(p, TWELVE.has(p.c) && p.bud === 'f' ? 'ah' : 'as'); p.af = firstActive(moveOf(p)) - 8; }
-  } else if (p.ba > 0 && (p.ac < 2 || p.af < 0 || p.clT >= AIRC.next + 5)) { /* a moment more before the last one, so S or D can still take its place */ const last = p.ac >= 2 ? 1 : 0, way = TWELVE.has(p.c) ? p.bad : 'n'; startMove(p, way === 'f' ? 'aj' : way === 'd' ? 'dj' : 'j'); p.ace = last; p.ak = true; p.ach = AIRC.hang; }
+  } else if (p.ba > 0 && (p.ac < 2 || p.af < 0 || p.clT >= AIRC.next + 5)) { /* a moment more before the last one, so S or D can still take its place */ const last = p.ac >= 2 ? 1 : 0, way = TWELVE.has(p.c) ? p.bad : 'n'; startMove(p, AIR_WAY[way]); p.ace = last; p.ak = true; p.ach = AIRC.hang; }
   return true;
 }
 
@@ -1953,6 +1987,32 @@ function skyStep(p, inp, dir, ctrl) {
  * jump: like David the Shinobi has a second jump, worth this much of the first one, and an air A that touches them hops off them by itself if he does not press A for the flip.
  * kick: jump again at a wall and the Shinobi leaps off it. p.wk: steps left of being carried by either of those two, signed */
 const NIMBLE = { liubei: { n: 1, v: 11.5, over: 80, kick: 12, jump: 0.82 }, zhaoyun: { n: 2, v: 8.5 }, matador: { n: 1, v: 9, back: 15 } };
+/* Air lights run on into each other (TWELVE): one that landed goes into any other, each once per jump (p.als), and S ends it. He is carried to where the next one reaches.
+ * A with no arrow again is the next one he has not used; for the Shinobi it is the flip over them */
+const AIR_BIT = { j: 1, aj: 2, dj: 4, bl: 8 };
+function airString(p, opp, ctrl) {
+  if (p.g) { p.als = 0; return; }
+  if (!AIR_L.has(p.mv) || p.af < 0) return;
+  p.als |= AIR_BIT[p.mv];
+  if (!ctrl || !reeling(p, opp) || p.clT < 4 || p.clT > 16 || !(p.ba > 0 || p.bu > 0)) return;
+  const heavy = p.bu > 0, d = opp.x >= p.x ? 1 : -1;
+  let kind;
+  if (heavy) kind = { n: 'au', f: 'ah', b: 'ab', d: 'as' }[p.bud];
+  else {
+    if (p.bad === 'n' && NIMBLE[p.c] && p.mv === 'j') return;
+    kind = AIR_WAY[p.bad];
+    if (p.als & AIR_BIT[kind]) kind = p.bad === 'n' ? Object.keys(AIR_BIT).find(k => !(p.als & AIR_BIT[k])) : null;
+    if (!kind) return;
+  }
+  startMove(p, kind);
+  p.ba = p.bu = 0; p.ak = true; p.f = d;
+  const m = moveOf(p), n = heavy ? 9 : 7, high = heavy ? (kind === 'as' ? 84 : kind === 'ah' ? 56 : kind === 'au' ? 16 : 48) : kind === 'dj' ? 84 : kind === 'j' ? 56 : 44;
+  p.af = Math.max(0, firstActive(m) - n);
+  opp.hit = Math.max(opp.hit, n + 14); opp.vx = 0; opp.vy = Math.max(opp.vy, 0);
+  p.vx = (opp.x - d * (kind === 'dj' || kind === 'as' ? 26 : 52) - p.x) / n; p.vy = (opp.y - high - p.y) / n - GRAVITY * (n + 1) / 2;
+  p.lks = heavy ? p.an : 0;
+  emit({ k: 'sw', p: p.idx, c: p.c, kick: m.arms[0] === 'foot' ? 1 : 0 });
+}
 function nimbleStep(p, opp, ctrl, dir) {
   const N = NIMBLE[p.c];
   if (p.g) { p.goat = p.jmp2 = p.wk = 0; return; }
@@ -1960,7 +2020,7 @@ function nimbleStep(p, opp, ctrl, dir) {
   if (p.wk) { p.vx = Math.sign(p.wk) * 8; p.wk -= Math.sign(p.wk); }
   if (N.jump && p.mv === 'j' && p.af >= 0 && p.tc && p.goat < N.n) p.vy = Math.min(p.vy, 0); /* he hangs on them for a moment: A now is the flip */
   if (N.over && p.goat && p.mv === 'j' && p.af >= 0 && p.af < firstActive(moveOf(p))) p.f = opp.x >= p.x ? 1 : -1;
-  if (p.ba > 0 && p.mv === 'j' && p.af >= 0 && (p.cl || (N.back && p.tc)) && p.goat < N.n && p.y < GROUND - 30) {
+  if (p.ba > 0 && !(TWELVE.has(p.c) && p.bad !== 'n') && p.mv === 'j' && p.af >= 0 && (p.cl || (N.back && p.tc)) && p.goat < N.n && p.y < GROUND - 30) {
     const d = opp.x >= p.x ? 1 : -1, clean = p.cl;
     p.goat++; p.af = -1; p.mv = 'n'; p.ak = false; p.jh = 0; p.airT = 0; p.vy = -N.v;
     if (N.back) { p.ba = 0; p.wk = -d * N.back; }
@@ -2722,7 +2782,7 @@ for (const ch of [...CHARACTERS, ...SOLDIERS]) {
   ch.sweep = buildMoveKeys(ch, kit ? retime(SWEEP, 19, 6) : { ...SWEEP });
   if (kit) {
     const F = FAC_MOVES[FACTION_OF[ch.id]], own = { n: ch.attack, n2: COMBOS[ch.id][0], n3: COMBOS[ch.id][1], s: ch.special };
-    for (const code of ['n', 'n2', 'c3', 'c4', 'lp', 'j', 'n3', 'la', 's', 'fa', 'ba', 'fs', 'bh', 'rd', 'as', 'x1', 'x2', 'aj', 'dj', 'au', 'ah']) {
+    for (const code of ['n', 'n2', 'c3', 'c4', 'lp', 'j', 'n3', 'la', 's', 'fa', 'ba', 'fs', 'bh', 'rd', 'as', 'x1', 'x2', 'aj', 'dj', 'au', 'ah', 'ab', 'bl']) {
       if (code === 'bh' && BACK_HEAVY[ch.id]) continue; /* their away + S is a projectile, built below */
       const H = MOVESET[ch.id][code] || (TWELVE.has(ch.id) && (AIR_LIGHTS[FACTION_OF[ch.id]] || {})[code]) || (code === 'bh' && HERO_TOOL[ch.id]), red = code === 'rd' && RED_END.includes(ch.id);
       if (!H && !own[code]) continue;
@@ -2738,7 +2798,7 @@ for (const ch of [...CHARACTERS, ...SOLDIERS]) {
         /* an air attack cannot hit before this step of the jump, so a jump is always seen coming. Its dive waits for that too */
         mv.airMin = AIR_L.has(code) ? (big ? 20 : 18) : big ? 28 : 24;
         if (ch.id === 'huangzhong') mv.airMin = 14; /* he is at home up there, see SKY */
-        if (mv.dive) mv.dive[0] = firstActive(mv);
+        if (mv.dive && mv.dive[2] > 0) mv.dive[0] = firstActive(mv);
       }
       if (red) {
         /* nothing blocks it, so a miss has to cost: open for 34 steps */
@@ -2806,7 +2866,7 @@ for (const ch of [...CHARACTERS, ...SOLDIERS]) {
   const lvl = (mv, lv, hv) => { if (mv) for (const h of mv.hits) { if (!h.lv) h.lv = lv; if (hv) h.hv = true; } };
   lvl(ch.attack, 'h'); lvl(ch.attack2, 'm'); lvl(ch.attack3, 'o', true); lvl(ch.special, 'm', true); if (kit) lvl(ch.launcher, 'm', true);
   lvl(ch.kick, 'm'); lvl(ch.airKick, 'o'); lvl(ch.punch, 'h');
-  lvl(ch.fwdLight, 'm'); lvl(ch.backLight, 'h'); lvl(ch.fwdHeavy, 'm', true); lvl(ch.backHeavy, 'm', true); lvl(ch.airHeavy, 'o', true); lvl(ch.airFwd, 'o'); lvl(ch.airDown, 'o'); lvl(ch.airUp, 'm', true); lvl(ch.airRush, 'm', true); lvl(ch.finisher, 'm', true); lvl(ch.chainLight, 'm'); lvl(ch.chainHeavy, 'm', true);
+  lvl(ch.fwdLight, 'm'); lvl(ch.backLight, 'h'); lvl(ch.fwdHeavy, 'm', true); lvl(ch.backHeavy, 'm', true); lvl(ch.airHeavy, 'o', true); lvl(ch.airFwd, 'o'); lvl(ch.airDown, 'o'); lvl(ch.airUp, 'm', true); lvl(ch.airRush, 'm', true); lvl(ch.airBack, 'm', true); lvl(ch.airAway, 'o'); lvl(ch.finisher, 'm', true); lvl(ch.chainLight, 'm'); lvl(ch.chainHeavy, 'm', true);
   /* only the launcher throws the opponent into the air: no other attack pops them up high */
   if (kit) for (const k of Object.values(MOVE_PROP)) if (ch[k] && k !== 'special' && k !== 'launcher') for (const h of ch[k].hits) { delete h.launch; if ((h.up ?? 3) > 8) h.up = 8; }
   if (ch.id === 'guanyu') clayMoves(ch);
@@ -2820,7 +2880,7 @@ const inRoster = id => CHARACTERS.some(ch => ch.id === id);
 
 const MOVES = MOVE_PROP;
 /* sent over the network by index: only ever append */
-const MOVE_CODES = ['n', 's', 'k', 'j', 'p', 'n2', 'n3', 'lp', 'sw', 'bh', 'la', 'fa', 'ba', 'fs', 'as', 'c3', 'c4', 'rd', 'ag', 'dl', 'dh', 'hs', 'hk', 'ho', 'x1', 'x2', 'sg', 'ax', 'st', 'wl', 'wo', 'to', 'gc', 'hu', 'cu', 'sb', 'aj', 'dj', 'au', 'ah'];
+const MOVE_CODES = ['n', 's', 'k', 'j', 'p', 'n2', 'n3', 'lp', 'sw', 'bh', 'la', 'fa', 'ba', 'fs', 'as', 'c3', 'c4', 'rd', 'ag', 'dl', 'dh', 'hs', 'hk', 'ho', 'x1', 'x2', 'sg', 'ax', 'st', 'wl', 'wo', 'to', 'gc', 'hu', 'cu', 'sb', 'aj', 'dj', 'au', 'ah', 'ab', 'bl'];
 const COMBO_MOVES = new Set(['n', 'n2', 'n3', 'k']);
 
 /* 루팅 무기: 비주얼만이 아니라 공격 모션·콤보도 무기 종류에 맞춤 */
@@ -3209,7 +3269,7 @@ function acroOf(p) {
 function hopAt(p, f) {
   const D = acroOf(p), mv = p.af >= 0 && p.st === ST.ATK ? moveOf(p) : null, T = (D && D.turn) || (mv && mv.turn), L = D && D.leap, R = D && D.roll, u = L ? part01(f, L[0], L[1]) : 0, v = R ? part01(f, R[0], R[1]) : 0;
   const y = L ? L[2] * 4 * u * (1 - u) : 0, w = D && D.air ? part01(f, D.air[0], D.air[1]) : 0;
-  return { y, up: y + 64 * w * (1 - w), r: R ? TAU * R[2] * mix(v, ease01(v), 0.5) : 0, t: D && D.twist ? 1.3 * Math.min(part01(f, D.twist[0], D.twist[1]), 1 - part01(f, D.twist[1], D.twist[2])) : T ? TAU * ease01(part01(f, T[0], T[1])) : 0 };
+  return { y, up: y + 64 * w * (1 - w), r: R ? TAU * R[2] * mix(v, ease01(v), 0.5) : 0, t: D && D.twist ? 1.3 * Math.min(part01(f, D.twist[0], D.twist[1]), 1 - part01(f, D.twist[1], D.twist[2])) : T ? TAU * (T[2] || 1) * ease01(part01(f, T[0], T[1])) : 0 };
 }
 /* a fighter in a live match. Cut short up there, by a hit or anything else, they drop and come round instead of snapping */
 const hopOf = p => (game && game.players[p.idx] === p && p.hop) || hopAt(p, p.af);
@@ -3440,6 +3500,11 @@ function staffSlide(p) {
   return mv.slide * ease01(Math.min(part01(p.af, at - 5, at), 1 - part01(p.af, mv.lastHitEnd, mv.lastHitEnd + 9)));
 }
 function bladeSeg(p, pose, arm, ox = p.x, oy = p.y) {
+  if (arm === 'round') {
+    /* on both sides of him at once: the Shinobi rolled up, the Highlander's whole sword */
+    const [R, r] = p.c === 'liubei' ? [30, 40] : [104, 14];
+    return { ax: ox - R, ay: oy - 66, bx: ox + R, by: oy - 66, r: r * p.ws };
+  }
   if (arm === 'foot') {
     return { ax: ox + p.f * pose.kf.x, ay: oy + pose.kf.y, bx: ox + p.f * pose.ff.x, by: oy + pose.ff.y, r: 9 * p.ws };
   }
@@ -3515,7 +3580,7 @@ function makePlayer(idx, charId) {
     x: 0, y: GROUND, z: 0, vx: 0, vy: 0, vz: 0, f: 1, g: true,
     st: ST.IDLE, af: -1, an: 0, hm: {}, df: 0, dd: 1, dcd: 0, inv: 0, fl: 0, hit: 0, kt: 0,
     mv: 'n', mp: 0, gd: GUARD_MAX, bs: 0, dz: 0, backT: 0, cs: 0, cw: 0, ak: false,
-    wins: 0, ad: false, ljc: 0, lac: 0, ldc: 0, lsc: 0, luc: 0, bj: 0, ba: 0, bd: 0, bsp: 0, bu: 0, prevSeg: null,
+    wins: 0, als: 0, ad: false, ljc: 0, lac: 0, ldc: 0, lsc: 0, luc: 0, bj: 0, ba: 0, bd: 0, bsp: 0, bu: 0, prevSeg: null,
     rx: 0, ry: GROUND, rz: 0, wp: 0, hpLag: maxHp, trails: {}, trailAf: -1, ghosts: [],
     mount: null, lootWep: null, jTap: 0, mountHit: null, mountTip: 0, drunk: 0, drunkRage: 0,
     gp: 0, gt: 0, lgc: 0, bg: 0, cr: 0, fin: 0, ex: 0, rg: 0, lk: 0,
@@ -3797,7 +3862,7 @@ function nextAttackKind(p) {
 
 /* ----------------------------- arrows and attacks -----------------------------
  * The arrow belongs to the button press: 'd' down, 'b' back, 'f' forward or 'n' none, as seen from where the opponent stands. */
-const HEAVY_MOVES = new Set(['n3', 'fs', 'bh', 'la', 'as', 'au', 'ah', 'rd', 'dh', 'ho', 'x2', 'ax']);
+const HEAVY_MOVES = new Set(['n3', 'fs', 'bh', 'la', 'as', 'au', 'ah', 'ab', 'rd', 'dh', 'ho', 'x2', 'ax']);
 function readArrow(p, inp, bits) {
   if (bits < 0) bits = arrowBits(inp);
   if (bits & 4) return 'd';
@@ -3819,14 +3884,17 @@ const redOn = p => {
 const canFeint = p => p.af >= 0 && p.g && !p.nfe && !!moveOf(p).feintEnd && p.af < moveOf(p).feintEnd;
 /* away counts for nothing against a dazed or beaten opponent: they get the full attack */
 const atStart = (d, opp) => (d === 'b' && (opp.fin || opp.dz > 0) ? 'n' : d);
+/* the air light for each arrow (TWELVE) */
+const AIR_WAY = { n: 'j', f: 'aj', d: 'dj', b: 'bl' };
 /* returns [move, chain step]. Inside a chain toward and away are ignored; toward + A is a chain's first hit. No move: the press waits */
 function pickLight(p, opp, chainOK) {
-  const T = TWELVE.has(p.c), d0 = atStart(p.bad, opp), d = T && d0 === 'b' ? 'n' : d0, map = CHAR[p.c].chainMap;
+  const T = TWELVE.has(p.c), d = atStart(p.bad, opp), map = CHAR[p.c].chainMap;
   p.nck = '';
-  if (!p.g) return [p.ak ? null : !T ? 'j' : d === 'f' ? 'aj' : d === 'd' ? 'dj' : 'j', -1];
+  if (!p.g) return [p.ak ? null : T ? AIR_WAY[d] : 'j', -1];
   if (ghostCopies(p, opp, chainOK)) { p.gho.want = GHOST_BLOWS.a[d]; return ['dl', -1]; }
   const at = chainAt(p, chainOK), R = chainOK && at[0] === 'A' && !at.includes('S') && reeling(p, opp) && !opp.stw && ARROW_LIGHTS[d];
   if (R && !(opp.cru & R[1])) { opp.cru |= R[1]; p.nck = at; return [R[0], p.cs, 1]; }
+  if (T && !chainOK && (d === 'd' || d === 'b')) { p.nck = 'A'; return [d === 'd' ? 'lp' : 'ba', 0]; }
   if (d === 'd') return [chainOK && at.endsWith('S') ? null : 'lp', -1];
   if (at && map[at + 'A']) { p.nck = at + 'A'; return [map[p.nck], at.length]; }
   if (chainOK && !(opp.lau && !opp.g)) return [null, -1];
@@ -3839,7 +3907,7 @@ const slingFar = (p, opp) => Math.abs(opp.x - p.x) > 200 && !opp.fin && !(opp.dz
 function pickHeavy(p, opp, chainOK) {
   const d = atStart(p.bud, opp);
   p.nck = '';
-  if (!p.g) return p.ak && !airLink(p) ? null : !TWELVE.has(p.c) || d === 'd' ? 'as' : d === 'f' ? 'ah' : 'au';
+  if (!p.g) return p.ak && !airLink(p) ? null : !TWELVE.has(p.c) || d === 'd' ? 'as' : d === 'f' ? 'ah' : p.bud === 'b' ? 'ab' : 'au';
   if (ghostCopies(p, opp, chainOK)) { p.gho.want = GHOST_BLOWS.u[d]; return 'dh'; }
   const at = chainAt(p, chainOK), slow = chainOK && at.endsWith('S'), arrow = slow ? 'n' : d; /* out of a heavy only the chain itself goes on */
   let kind = null;
@@ -3857,8 +3925,8 @@ function pickHeavy(p, opp, chainOK) {
   }
   return kind;
 }
-/* an air A that hit cleanly can go straight into the air S */
-const airLink = p => AIR_L.has(p.mv) && p.af >= 0 && !p.g && p.cl && p.clT <= 10;
+/* an air A that hit cleanly can go straight into the air S. TWELVE: see airString */
+const airLink = p => !TWELVE.has(p.c) && AIR_L.has(p.mv) && p.af >= 0 && !p.g && p.cl && p.clT <= 10;
 
 /* the Highlander's raised sword (CLAY): into it, out of it and everything that comes from it. True: a grab has begun */
 function clayGo(p, opp, code, af = 0) {
@@ -4056,7 +4124,7 @@ function updatePlayer(p, inp, opp, ctrl) {
       if (mv.dive && p.af === mv.dive[0]) {
         const dx = opp.x - p.x;
         if (Math.abs(dx) < 90 && dx) p.f = Math.sign(dx);
-        p.vx = p.f * Math.min(mv.dive[1], Math.max(0, Math.abs(dx) - 45) / 7); p.vy = Math.max(p.vy, mv.dive[2]);
+        p.vx = p.f * Math.min(mv.dive[1], Math.max(0, Math.abs(dx) - 45) / 7); p.vy = mv.dive[2] < 0 ? mv.dive[2] : Math.max(p.vy, mv.dive[2]);
       }
       if (mv.hop && p.af === mv.hop[0]) { p.vy = -mv.hop[1]; p.vx = p.f * mv.hop[2]; p.g = false; p.hopped = true; }
       if (mv.evade && p.af === mv.evade[0]) p.inv = Math.max(p.inv, mv.evade[1] - mv.evade[0] + 1);
@@ -4192,13 +4260,14 @@ function updatePlayer(p, inp, opp, ctrl) {
     const juggling = duel && airChain(p, opp, ctrl);
     if (juggling) mv = moveOf(p);
     if (duel && flies(p) && !juggling) { skyStep(p, inp, dir, ctrl); mv = moveOf(p); }
+    if (duel && TWELVE.has(p.c) && !juggling) { airString(p, opp, ctrl); mv = moveOf(p); }
     if (duel && NIMBLE[p.c] && !juggling) { nimbleStep(p, opp, ctrl, dir); mv = moveOf(p); }
     /* about to land: the button waits for the ground */
     const landing = duel && !p.g && p.vy > 0 && p.y > GROUND - 26;
     const free = p.af < 0 && p.df <= 0 && !(p.lk > 0) && !(p.tl > 0) && !landing;
     /* chains: the next attack can be started from the recovery of the last one. Out of a heavy, or in a chain that began with one, only if it touched them */
     const chainOK = duel && ctrl && p.af >= 0 && p.g && p.df <= 0 && p.af > mv.lastHitEnd + 2
-      && p.cs >= 0 && (p.tc || (p.ck[0] === 'A' && !p.ck.endsWith('S'))) && (chainGoes(p) || (p.cl && opp.lau && !opp.g)); /* on somebody in the air the chain starts over */
+      && p.cs >= 0 && (p.tc || (p.ck[0] === 'A' && !p.ck.endsWith('S'))) && (chainGoes(p) || (p.cl && (TWELVE.has(p.c) || (opp.lau && !opp.g)))); /* on somebody in the air the chain starts over */
     /* a clean S or toward + S runs straight into the special */
     const hs = duel && p.af >= 0 && (p.mv === 'n3' || p.mv === 'fs') && p.cl && p.clT <= 10 && opp.st === ST.HIT && !opp.fin && p.mp >= METER_MAX
       && mv.hits.every((h, i) => p.af < h.from || p.af > h.to || (p.hm[opp.idx] | 0) >> i & 1); /* twin blades: both land first */
@@ -4370,8 +4439,9 @@ function updatePlayer(p, inp, opp, ctrl) {
     /* a plunge hangs in the air while it winds up */
     if (AIR_H.has(p.mv) && p.af >= 0 && !p.g) {
       const m = moveOf(p), n = p.af - firstActive(m), F = m.fly;
-      if (n < 0) { p.vy = Math.min(p.vy, 1.2); p.vx *= 0.94; }
-      else if (F && n < F.n && !(p.ac > 0)) { p.vx = p.f * F.vx * (p.cl ? 0.4 : 1); p.vy = F.vy * (1 - n / F.n * (F.vy < 0 ? 0.7 : 0)); }
+      if (n < 0 && p.als && p.lks === p.an) { /* out of a light: airString carries him there */ }
+      else if (n < 0) { p.vy = Math.min(p.vy, F && F.back ? -1 : 1.2); p.vx = F && F.back && !(p.ac > 0) && p.af > 2 ? -p.f * F.back : p.vx * 0.94; }
+      else if (F && n < F.n && !(p.ac > 0)) { p.vx = p.f * F.vx * (p.cl ? 0.4 : 1); p.vy = F.skim ? clamp((GROUND - F.skim - p.y) * 0.25, 0, F.vy) : F.vy * (1 - n / F.n * (F.vy < 0 ? 0.7 : 0)); }
       else if (F && n === F.n) p.vx *= 0.35;
     }
   }
@@ -10422,7 +10492,7 @@ function updateAI(ai, me, opp, inp) {
   if (me.g) ai.pg = null;
   else if (me.st === ST.AIR) {
     if (ai.pg == null) ai.pg = Math.random() < L.plunge;
-    if (ai.pg && me.airT > 8 && dist < 130) { ai.pg = false; aiPress(me, opp, inp, TWELVE.has(me.c) && Math.random() < 0.35 ? 'a' : 'u', !TWELVE.has(me.c) ? 'n' : o.y < me.y - 30 ? 'n' : dist > 80 ? 'f' : 'd'); }
+    if (ai.pg && me.airT > 8 && dist < 130) { ai.pg = false; aiPress(me, opp, inp, TWELVE.has(me.c) && Math.random() < 0.35 ? 'a' : 'u', !TWELVE.has(me.c) ? 'n' : o.y < me.y - 30 ? 'n' : Math.random() < 0.25 ? 'b' : dist > 80 ? 'f' : 'd'); }
   }
   /* both in the air and close: a Grappler snatches, anybody else swats the Grappler first or dashes away */
   if (ai.lag && me.st === ST.AIR) { ai.lag = false; ai.ag = true; }
@@ -10636,7 +10706,7 @@ function heroSteps(id) {
   return own;
 }
 /* some lessons need a hero who can do it: the others never see them */
-const TUT_NEEDS = { feint: ch => ch.feints, fgrab: ch => ch.feints, fin: ch => !!ch.finisher.ub && !TWELVE.has(ch.id), lgrab: ch => !!ch.finisher.long && !TWELVE.has(ch.id), back: ch => !TWELVE.has(ch.id) };
+const TUT_NEEDS = { feint: ch => ch.feints, fgrab: ch => ch.feints, fin: ch => !!ch.finisher.ub && !TWELVE.has(ch.id), lgrab: ch => !!ch.finisher.long && !TWELVE.has(ch.id) };
 const tutAll = id => TUT_COURSES.all.steps.filter(S => !TUT_NEEDS[S.k] || TUT_NEEDS[S.k](CHAR[id]));
 const tutSteps = () => (game.tut.course === 'basics' ? TUT_COURSES.basics.steps : game.tut.course === 'all' ? game.tut.steps || (game.tut.steps = tutAll(game.players[0].c)) : game.tut.own || (game.tut.own = heroSteps(game.players[0].c)));
 /* What is kept: sb_basics once the basics are done, and sb_adv, the step Advanced goes on from.
@@ -24352,18 +24422,18 @@ function showCharGuide(id) {
   const add = (key, code, lv) => { rows += row(key, nameOf(code), lv || lvOf(ch[MOVES[code]])); };
   const T = TWELVE.has(id), arrows = (key, f, b, d, j) => {
     add(kbd('Toward') + '+' + key, f);
-    if (b) add(kbd('Away') + '+' + key, b, b === 'bh' && SHOT_LV[id]);
+    add(kbd('Away') + '+' + key, b, b === 'bh' && SHOT_LV[id]);
     add(kbd('Down') + '+' + key, d, d === 'la' && 'u');
     add(up + '+' + key, j);
   };
-  const air = (key, f, d) => { if (T) { add(up + '+' + kbd('Toward') + '+' + key, f); add(up + '+' + kbd('Down') + '+' + key, d); } };
-  arrows(kbd(K.a), 'fa', T ? '' : 'ba', 'lp', 'j'); air(kbd(K.a), 'aj', 'dj');
+  const air = (key, f, d, b) => { if (T) { add(up + '+' + kbd('Toward') + '+' + key, f); if (b) add(up + '+' + kbd('Away') + '+' + key, b); add(up + '+' + kbd('Down') + '+' + key, d); } };
+  arrows(kbd(K.a), 'fa', 'ba', 'lp', 'j'); air(kbd(K.a), 'aj', 'dj', 'bl');
   add(kbd(K.s), 'n3');
   if (id === 'guanyu') {
     const held = kbd(`Hold ${K.s}`);
     rows += row(held + '+' + kbd(K.a), CLAY_MOVES.clayKick.name, 'm') + row(held + '+' + kbd(K.d), CLAY_TOSS.name, '', 'Long throw') + row(held + '<i>let go</i>', CLAY_MOVES.clayOver.name, 'r');
   }
-  arrows(kbd(K.s), 'fs', 'bh', 'la', T ? 'au' : 'as'); air(kbd(K.s), 'ah', 'as');
+  arrows(kbd(K.s), 'fs', 'bh', 'la', T ? 'au' : 'as'); air(kbd(K.s), 'ah', 'as', 'ab');
   if (ch.feints) rows += row(kbd(K.s) + kbd(K.d), 'Feint', '', `Then ${K.d} grabs, Down + ${K.a} goes low`);
   if (ch.airGrab) rows += row(up + '+' + kbd(K.d), ch.airGrab.name, 'g');
   if (ch.wall) rows += row(kbd(`Hold ${K.f}`), ch.wall.name, '', 'Shield up. Each hit it stops is an order') + row(kbd(`Hold ${K.f}`) + '+' + kbd(K.a), ch.wallSpears.name, 'm', 'Every order adds a spear');
@@ -24914,8 +24984,8 @@ function drawMenuScene(now, k) {
  * ends it. Online the host counts and every state packet carries the number, so both screens change over together and nobody waits
  * for an answer. {H} is the heavy button held down, {W} the special; the rest is as in the tutorial. */
 const OWN_MOVES = {
-  liubei: [['{Toward}+{S}', 'Sword away, then one cut right through them'], ['Jump, {Toward}+{S}', 'Fly at them, both blades first'], ['{Away}+{S}', 'Flip over them and cut from behind'], ['Jump, {A} {A}', 'Hit, flip over, cut again. He can jump twice'], ['{F}', 'Leave a straw double. If they hit it, you stab them in the back for 15'], ['{F} again', 'Jump to the straw double'], ['{F} under 30% health', 'Vanish. Two stronger hits, or one big grab']],
-  guanyu: [['{Toward}+{S}', 'One whole turn with the sword out'], ['Jump, {Toward}+{S}', 'A flying headbutt'], ['{H} then {A}', 'Raise the sword, then kick'], ['{H} then {D}', 'Raise the sword, then throw them far'], ['{H} let go', 'Raise the sword, then a red swing'], ['{F}', 'Swing the sword up. It knocks a jumper away'], ['{F} under 30% health', 'Spin through their hits, then cut down']],
+  liubei: [['{Toward}+{S}', 'Sword away, then one cut right through them'], ['Jump, {Toward}+{S}', 'Swoop at them, both blades first'], ['Jump, {Away}+{S}', 'Drop back, then roll through them'], ['{Away}+{S}', 'Flip over them and cut from behind'], ['Jump, {A} {A}', 'Hit, flip over, cut again. He can jump twice'], ['{F}', 'Leave a straw double. If they hit it, you stab them in the back for 15'], ['{F} again', 'Jump to the straw double'], ['{F} under 30% health', 'Vanish. Two stronger hits, or one big grab']],
+  guanyu: [['{Toward}+{S}', 'One whole turn with the sword out'], ['Jump, {Toward}+{S}', 'A flying headbutt'], ['Jump, {Away}+{S}', 'Spin, sword out on both sides'], ['{H} then {A}', 'Raise the sword, then kick'], ['{H} then {D}', 'Raise the sword, then throw them far'], ['{H} let go', 'Raise the sword, then a red swing'], ['{F}', 'Swing the sword up. It knocks a jumper away'], ['{F} under 30% health', 'Spin through their hits, then cut down']],
   zhangfei: [['{Away}+{S}', 'Hook them in. From far off: throw an axe, then go and get it'], ['{F}', 'Throw an axe up. It slams a jumper down'], ['{Jump} then {D}', 'Catch them in the air. Ends an air combo too'], ['{F} under 30% health', 'A red war cry. It dazes anyone near']],
   drunkfei: [['{Away}+{S}', 'Throw a wine jar'], ['{Jump} then {D}', 'Catch them in the air. Ends an air combo too'], ['{F}', 'Drink. Hits and drinks start the party'], ['{F} under 30% health', 'Whirling fists, then a red roar']],
   caocao: [['{W}', 'Raise your shield. Each hit it stops is an order'], ['{W} then {A}', 'Shove. Every order adds a spear. If they jump, a spear goes up'], ['{Away}+{S}', 'Arrows drop where they stand'], ['{F} under 30% health', 'A red stone drops where they stand']],
