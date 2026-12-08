@@ -12383,9 +12383,9 @@ const ICE_SERVERS = [
   { urls: 'stun:stun.cloudflare.com:3478' },
 ];
 /* The relay: when two networks will not talk to each other directly, the match goes through a server in between. RELAY_URL hands out a pass
- * that works for a few hours; no key is kept here. Empty, or no answer: direct lines only, as before.
+ * that works for a few hours; no key is kept here. No answer: direct lines only, as before.
  * Every Peer holds RTC itself, so a pass that arrives later still counts for its next line */
-const RELAY_URL = '';
+const RELAY_URL = 'https://relay.brawlz-game.workers.dev/';
 const RTC = { iceServers: ICE_SERVERS };
 const relay = { at: 0, ask: null };
 const relayOn = () => relay.at > 0 && Date.now() - relay.at < 5 * 3600e3;
