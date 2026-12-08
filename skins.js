@@ -213,31 +213,57 @@ const SKIN_WEAPON = {
       for (const d of [-1, 1]) { Z.f(`M3 ${d * 2}L9 ${d * 3}Q20 ${d * 9} 23 ${d * 21}Q16 ${d * 15} 12 ${d * 15}Q14 ${d * 20} 12 ${d * 25}Q5 ${d * 16} 3 ${d * 2}Z`, Z.m('gold'), 1.4); Z.gem(8, d * 9, 2.2, '#35d6a0'); }
       Z.shine(12, 84, 5); Z.star(88, 0, 8, 2); } }],
   zhangfei: [null,
-    { n: 'Black Iron', d() {
-      Z.b(-11, 0, 29, 0, '#5c2f1c', 3.6, 1.8); Z.l(-11, 0, -7, 0, '#d8dee6', 4.6); Z.f('M20-3.6L29-3.6Q32 5 34 14Q23 18.5 14 13Q20 9 20 2Z', Z.m('dark'), 1.4); Z.s('M16 13.4Q24 16.6 33 13.4', '#f2f6fa', 2); Z.s('M25 0L27 8M23 8L29 7', '#d8dee6', 1.3); } },
-    { n: 'Wolf Jaw', d() {
-      Z.b(-12, 0, 29, 0, Z.m('bone'), 3.8, 2); for (const x of [-6, 0, 6, 12]) Z.l(x, -2, x, 2, '#8a6a3c', 1.2); Z.s('M-12 0L-17 5M-12 0L-18 1', '#3f6f96', 2.2);
-      Z.f('M18-6L30-5L34 14L30 12.4L28.4 16.6L25.6 13.8L23.4 17.4L21 13.6L17.4 16L14 11Q20 8 18-6Z', Z.m('bone'), 1.4); Z.o(26, 1.4, 2.4, '#2c6f9c', 1); Z.s('M21-3L19 5', '#8a6a3c', 1.3); } },
-    { n: 'Rune Twin', d() {
-      Z.b(-12, 0, 33, 0, '#2c2630', 4, 2); Z.o(-12, 0, 3, Z.m('gold'), 1); for (const x of [-4, 3, 10]) Z.l(x, 0, x + 3, 0, '#eab52e', 4.4);
-      Z.f('M19-3L29-3Q32 5 35 14Q23 19 13 13Q20 9 19 2Z', Z.m('steel'), 1.4); Z.f('M19 3L29 3Q31-4 33-12Q23-16.5 14-11.5Q20-8 19-2Z', Z.m('steel'), 1.4); Z.f('M18-3.6L30-3.6L30 3.6L18 3.6Z', Z.m('gold'), 1.1);
-      Z.s('M21 7L23 13M23 9L26 8M27 6L28 13M21-6L23-11M27-6L27-11M27-8L30-10', '#2f8fd0', 1.4); Z.s('M15 13.2Q24 17 34 13.6M16-11.6Q24-14.6 32-11.8', '#fff', 1.2); } },
-    { n: 'Thunder Ice', d() {
-      Z.glow(25, 4, 30, '130,215,255', 0.8); Z.b(-13, 0, 34, 0, '#1c3a66', 4.2, 2); for (const x of [-8, -1, 6]) Z.l(x, 0, x + 2.4, 0, '#f4cf5a', 4.8); Z.gem(-13, 0, 3.2, '#8fe2ff');
-      Z.f('M18-3L24-9L30-3L34 2L31 5L35 14L30 13L27 19L22 14.6L17 18L17 13L12 11L20 7Z', Z.m('ice'), 1.4); Z.s('M30-2L24 6L28 13M24 6L18 11M22-4L24 6', '#fff', 1.3);
-      if (!skFxOff.on) { const q = Math.floor(Z.now / 70) % 9; if (q < 5) { const d = ['M30-4L36-8L33-11L40-17', 'M33 14L39 15L37 19L43 22', 'M18 14L13 19L15 22L8 26', 'M24-8L22-14L26-16L23-23', 'M34 4L40 3L41 7L48 5'][q]; Z.s(d, 'rgba(60,140,240,0.6)', 4.4); Z.s(d, '#f4fdff', 1.8); } } } }],
-  /* the Reveler's hand wraps. The last strokes of each are the knuckles */
+    /* the axe went into the log and never came out again */
+    { n: 'Stuck Log', d() {
+      Z.b(-11, 0, 29, 0, '#9a6a3c', 3.8, 2); Z.l(-11, 0, -7, 0, '#b5402c', 4.8); Z.f('M19-3.8L30-3.8L33 12L14 12Q19 8 19 2Z', Z.m('steel'), 1.3);
+      Z.f('M11 8.6L34 7.6Q38.4 12.6 35 19.4L12 20Q7.6 14.6 11 8.6Z', '#f1ece0', 1.5); Z.s('M15 11.6L18 11.4M22 17L26 16.8M14 16.8L16.6 16.7M29 10.4L31 10.3', '#5a4a40', 1.6); Z.f('M34 7.6Q38.8 8 38.6 13.4Q38.4 19.6 35 19.4Q31 19 31 13.4Q31 8 34 7.6Z', '#dfa75e', 1.3); Z.s('M35 10.6Q33 13.4 35 16.4', '#9a6230', 1.2); Z.s('M18 8.6L21 14L24 8.4', Z.ink, 1.4); } },
+    /* the bear's own hands */
+    { n: 'Bear Paws', d() {
+      Z.b(-12, 0, 24, 0, '#5c3a22', 3.8, 2); for (const x of [-8, -4]) Z.l(x, -2, x + 2, 2, '#e0b45a', 1.5);
+      for (const x of [16, 21.6, 27.2, 32.4]) Z.f(`M${x - 2.6} 7Q${x + 3} 14 ${x - 3.6} 20.6Q${x + 6} 18 ${x + 2.8} 6Z`, '#fff6dc', 1.2);
+      Z.f('M5-4L8-5.6L13-5Q20-10 28-7.6Q36-5 36.4 2L13 6L10 4.4L7 5.4L7.6 1.6L4 0.6Z', '#80502c', 1.5); for (const x of [15.4, 21.4, 27.4, 33]) Z.o(x, 5.4, 3.9, '#93602f', 1.2); Z.f('M12 2Q12-5 22-6Q33-5 35 2Q24 5 12 2Z', '#80502c', 0); Z.s('M15-2L13 1.6M20-3.6L18.6 0M26-3.6L25 0', '#50301a', 1.4); Z.b(5, -4.6, 5, 4.6, '#e0b45a', 2, 1.6); } },
+    /* he rows with one hand and drops anchor with the other */
+    { n: 'Two Anchors', d() {
+      Z.o(-14.4, 0, 3.8, 'rgba(0,0,0,0)', 4.2); { const c = Z.c; c.strokeStyle = '#c3ccd6'; c.lineWidth = 1.9; c.beginPath(); c.arc(-14.4, 0, 3.8, 0, TAU); c.stroke(); }
+      Z.b(-10, 0, 31, 0, '#7f93aa', 4.2, 2.2); skGrip(-9, 5, '#d9b878', '#7a5628', 4.6); Z.b(9.6, -7.4, 9.6, 7.4, '#a8693a', 3.8, 2.2); for (const y of [-7.4, 7.4]) Z.o(9.6, y, 2.2, Z.m('gold'), 1);
+      Z.f('M37 0Q36 17 12 19.6Q24 12 28 0Q24-12 12-19.6Q36-17 37 0Z', '#aebccb', 1.5); for (const q of ['M11 20L15 8.6Q22 9 25 14Z', 'M11-20L15-8.6Q22-9 25-14Z']) Z.f(q, '#e6edf4', 1.4);
+      Z.s('M35.4 3Q33 13 20 17.2M35.4-3Q33-13 20-17.2', '#ffffff', 1.7); Z.l(25, -2.6, 25, 2.6, '#eab52e', 2.6); Z.f('M31-5.4L32.6-1.8L36.4-1.4L33.6 1.2L34.4 5L31 3L27.6 5L28.4 1.2L25.6-1.4L29.4-1.8Z', '#f08a3c', 1); } },
+    /* one of his two axes was his brother's. The sky they sailed under is still in the blade */
+    { n: 'Ulf\'s Axe', d() {
+      const c = Z.c, t = Z.now * 0.0016, H = 'M17-4L22-9L31-7Q33 4 37 15Q24 22 11 15Q18 9 18 3Z';
+      Z.glow(25, 6, 32, '96,240,180', 0.8);
+      if (!skFxOff.on && !skinFlat) for (const [k, col, w] of [[0, 'rgba(90,240,180,0.35)', 9], [1, 'rgba(190,130,255,0.5)', 4.4]]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(36, 15); c.bezierCurveTo(28, 22 + k * 2, 18, 22 + Math.sin(t * 3 + k) * 2, 11, 17); c.quadraticCurveTo(4, 14 + Math.sin(t * 3) * 3, -4, 20 + Math.sin(t * 3 + k) * 4); c.stroke(); }
+      Z.b(-13, 0, 30, 0, '#cfc6b4', 4, 2); for (const x of [-9, -5.6, -2.2]) Z.l(x, -2, x + 1.6, 2, '#b3563c', 1.8); Z.o(-13, 0, 3.2, Z.m('gold'), 1); Z.l(10, -2.4, 10, 2.4, '#eab52e', 2.6);
+      Z.f(H, '#142250', 1.5);
+      c.save(); c.clip(Z.path(H)); for (let k = 0; k < 3; k++) { c.strokeStyle = ['#2fd09a', '#8ff5c8', '#b48aff'][k]; c.lineWidth = [5, 2.2, 2.6][k]; c.beginPath(); for (let i = 0; i < 7; i++) c.lineTo(9 + i * 5, [8, 7, 1][k] + Math.sin(t * 2 + i * 1.1 + k) * 2.6); c.stroke(); } c.restore();
+      Z.s('M12 15Q24 20.6 36 14.6', '#f2fffa', 2); Z.f('M18-4L31-4L31 3L18 3Z', Z.m('gold'), 1.1); c.save(); c.translate(24.6, 1.6); c.scale(0.4, 0.4); skZhangfeiShip('#3a2410', '#3a2410'); c.restore(); Z.star(34, 14, 7, 1, '#eafff6'); } }],
+  /* the Reveler's fists. The last strokes of each are what hits */
   drunkfei: [null,
-    { n: 'Bronze Fists', d() { Z.b(-15, 0, -2, 0, '#7d3f22', 6.4, 2.2); for (const x of [-13, -8]) Z.l(x, -3, x, 3, '#e8c15a', 2); Z.f('M-4-6.6L5-7Q10-4 10 0Q10 4 5 7L-4 6.6Z', Z.m('bronze'), 1.3); for (const y of [-4, 0, 4]) Z.o(7.6, y, 1.9, '#ffe9a8', 0.8); } },
-    { n: 'Thorn Vines', d() {
-      Z.b(-15, 0, -2, 0, '#6b4424', 6.4, 2.2); Z.f('M-4-6.6L6-6.8Q10 0 6 6.8L-4 6.6Z', '#8a5a32', 1.3); Z.s('M-15-3Q-11 5-7-2T1 3T7-4', '#2c5c22', 3.4); Z.s('M-15-3Q-11 5-7-2T1 3T7-4', '#67b84a', 2);
-      for (const y of [-5, 0, 5]) Z.f(`M6 ${y - 2}L13 ${y}L6 ${y + 2}Z`, Z.m('bone'), 1); for (const [x, y] of [[-9, -5], [-7, -3.6], [-10, -2.6]]) Z.o(x, y, 1.9, '#7a3fb0', 0.7); } },
-    { n: 'Lion Heads', d() {
-      Z.b(-16, 0, -4, 0, '#7a2418', 6.8, 2.4); for (const x of [-14, -9]) Z.l(x, -4, x, 4, '#eab52e', 2.4);
-      Z.f('M-6-6L-8-10L-3-8.6L-1-11.6L3-8.8L7-10L8-5L13-3L12 3L9 4L11 7L5 10L1 8.4L-2 11L-4 8L-8 9L-6 5L-9 1Z', '#a85a1c', 1.3); Z.f('M-3-5L5-6L11-2L12 1.6L6 2.6L11 5L5 7L-3 5Z', Z.m('gold'), 1.2); Z.o(4, -2.6, 1.3, '#2a1a10', 0); Z.l(7, 2.8, 10, 3.6, '#fff', 1.4); } },
-    { n: 'Golden Touch', d() {
-      Z.glow(3, 0, 23, '255,205,70', 0.75); Z.b(-17, 0, -3, 0, Z.m('gold'), 8, 2.4); for (const [x, q] of [[-14, '#8e3fd0'], [-9, '#2fb58a'], [-4.6, '#8e3fd0']]) Z.gem(x, 0, 2.2, q);
-      Z.f('M-5-8L5-8.6Q12-6 12 0Q12 6 5 8.6L-5 8Z', Z.m('sun'), 1.4); for (const [y, q] of [[-5.2, '#2f8fe0'], [0, '#8e3fd0'], [5.2, '#2fb58a']]) Z.gem(9, y, 2.6, q); Z.s('M-2-5Q3-2-2 0T-2 5', '#9c6612', 1.2); Z.star(5, -7, 7, 0); Z.star(-12, 4, 6, 2.4); } }],
+    /* he reached for the last drop, twice */
+    { n: 'Bottoms Up', d() {
+      Z.b(-16, 0, -6, 0, '#b9763f', 6, 2.2); Z.s('M-14-3L-12 3M-10-3L-8 3', '#6b3d1e', 1.5);
+      Z.s('M-3-8Q-2-15 4-14Q8-13 6-7', Z.ink, 5); Z.s('M-3-8Q-2-15 4-14Q8-13 6-7', '#d9763c', 2.6); Z.f('M-7.6-8.6L-5-7.6Q3-10 9-7Q12 0 9 7Q3 10-5 7.6L-7.6 8.6Q-9.6 0-7.6-8.6Z', '#d9763c', 1.5); Z.f('M-0.6-8.7Q2.4-8.9 5-8.3Q7 0 5 8.3Q2.4 8.9-0.6 8.7Q1.6 0-0.6-8.7Z', '#2a1c18', 0); Z.s('M2-5.6L4-3.6L2-1.6L4 0.4L2 2.4L4 4.4', '#f2b06a', 1.1); Z.f('M9-6.4Q12.6-6 12.6 0Q12.6 6 9 6.4Q10.6 0 9-6.4Z', '#f4b070', 1.2); Z.s('M-7.4 5Q-10 7-9.6 11', '#7a2468', 2.2); } },
+    /* both knockers of the door he came through. The rings swing */
+    { n: 'Knock Knock', d() {
+      const c = Z.c, a = skDrunkfeiDown() + Math.sin(Z.now * 0.007) * 0.3;
+      Z.b(-16, 0, -4, 0, '#2f7f78', 6.8, 2.4); for (const x of [-14, -9]) Z.o(x, 0, 1.9, '#f2cf6a', 0.9);
+      Z.f('M-6-6L-8-10L-3-9L0-12L3-9.4L7-10.4L8.6-6L12-4L11 0L12 4L8.6 6L7 10.4L3 9.4L0 12L-3 9L-8 10L-6 6L-8.6 0Z', Z.m('bronze'), 1.4); Z.f('M-4-5.6Q4-8 9-4.6Q11 0 9 4.6Q4 8-4 5.6Z', Z.m('gold'), 1.1); Z.o(3, -3.4, 1.2, '#2a1a10', 0); Z.o(3, 3.4, 1.2, '#2a1a10', 0); Z.o(8, 0, 2.2, '#3a2416', 0);
+      c.save(); c.translate(8, 0); c.rotate(a - Math.PI / 2); for (const [col, w] of [[Z.ink, 5], ['#f6d27a', 2.6]]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.arc(0, 7, 6.4, 0, TAU); c.stroke(); } Z.o(0, 13.4, 2.6, '#ffe9a8', 1); c.restore(); } },
+    /* the goat lends him a pair for butting */
+    { n: 'Gilded Horns', d() {
+      Z.b(-17, 0, -4, 0, '#8e2f4e', 6.8, 2.4); Z.s('M-16-3Q-13 4-10-2T-4 3', '#7fc85a', 2.2);
+      for (const q of [-1, 1]) { Z.f(q < 0 ? 'M7-3Q11-14 0-18Q-11-19-13-10Q-8-14-3-11Q1-9-1-4Z' : 'M7 3Q11 14 0 18Q-11 19-13 10Q-8 14-3 11Q1 9-1 4Z', '#f5c542', 1.4); Z.s(q < 0 ? 'M8-10L3-7M4-16L1-10.6M-3-18L-3-11.6M-9-16L-7-12.4' : 'M8 10L3 7M4 16L1 10.6M-3 18L-3 11.6M-9 16L-7 12.4', '#9c6612', 1.3); }
+      Z.f('M-5-6.6L5-7.2Q12-4 12 0Q12 4 5 7.2L-5 6.6Z', '#f6eedd', 1.4); Z.s('M-3-3L1-2M-3 3L1 2', '#b8a888', 1.2); Z.gem(7, 0, 2.6, '#9a4fe8'); } },
+    /* two glasses on his fists. However he swings, the wine stays level */
+    { n: 'Not a Drop', d() {
+      const c = Z.c, a = skDrunkfeiDown();
+      Z.glow(3, 0, 25, '205,130,255', 0.8); Z.b(-18, 0, -6, 0, Z.m('gold'), 7.4, 2.4); for (const x of [-15, -10.6]) Z.gem(x, 0, 2.2, '#9a4fe8');
+      Z.o(2, 0, 11, '#efe4fb', 0); Z.o(1, 0, 5, '#3a2a30', 0);
+      c.save(); c.beginPath(); c.arc(2, 0, 10.4, 0, TAU); c.clip(); c.translate(2, 0); c.rotate(a - Math.PI / 2);
+      for (const [col, y] of [['#d05ae0', -3.4], ['#7a1f96', -1]]) { c.fillStyle = col; c.beginPath(); c.moveTo(-13, 14); for (let x = -13; x <= 13; x += 3.25) c.lineTo(x, y + Math.sin(Z.now * 0.008 + x * 0.36) * 1.5); c.lineTo(13, 14); c.fill(); }
+      for (let i = 0; i < 3; i++) { const q = (Z.now * 0.0007 + i * 0.34) % 1; Z.o(i * 4 - 4, 9 - q * 9, 1.1, '#f3c8ff', 0); } c.restore();
+      c.strokeStyle = Z.ink; c.lineWidth = 1.6; c.beginPath(); c.arc(2, 0, 11, 0, TAU); c.stroke(); Z.s('M-4-6.6Q0-10 5-8.6', '#ffffff', 2.2);
+      Z.f('M-9-6.4L-5-8.4L-1-13L-2-6L-5 0L-2 6L-1 13L-5 8.4L-9 6.4Z', Z.m('gold'), 1.2); for (const y of [-5.4, 0, 5.4]) Z.o(12.4 - Math.abs(y) * 0.36, y, 2.2, Z.m('sun'), 1); Z.star(7, -7, 7, 0); } }],
   caocao: [null,
     { n: 'Officer', d() { skGrip(-9, -1, '#8a1f1c', '#f0d38a', 4); Z.o(-11, 0, 3.6, Z.m('silver'), 1.1); Z.f('M-1.5-7L2.6-6L2.6 6L-1.5 7Z', Z.m('silver'), 1.1); Z.f(SK_GLAD, Z.m('blue'), 1.2); Z.l(6, 0, 42, 0, '#f4d878', 1.6); } },
     { n: 'Eagle', d() {
@@ -330,6 +356,20 @@ const SKIN_DYE = {
 };
 /* his face and hair, where his wardrobe has colours for them */
 const skReveler = () => { const c = Z.c, w = Z.w; if (!w.skin) return; c.save(); c.beginPath(); c.arc(0, 0, 9.6, 0, TAU); c.clip(); c.fillStyle = w.skin; c.fillRect(-11, -11, 22, 22); c.restore(); for (let i = 0; i < 5; i++) Z.o(Math.cos(2.5 + i * 0.34) * 10.5, Math.sin(2.5 + i * 0.34) * 10.5, 4, w.hair, 1.1); };
+/* things carried on the back, in the torso space. deep: how far they stick out. Lying on them presses them flat instead of into the sand */
+const skZhangfeiPack = (deep, draw) => {
+  const c = Z.c, p = Z.p, { sh, hip } = Z.pose, a = Math.atan2(sh.x - hip.x, hip.y - sh.y), s = -Math.sin(a), rag = (p.st === ST.KO && p.rag) || p.fall;
+  const k = s > 0.3 && Math.abs(p.spin || 0) < 0.3 ? clamp(((rag ? GROUND : p.ry > 200 ? GROUND - p.ry : 0) + 9 - Math.max(sh.y, hip.y)) / (deep * s), 0.3, 1) : 1;
+  c.save(); c.translate(sh.x, sh.y); c.rotate(a); c.scale(k, 1); draw(c); c.restore();
+};
+/* how awake the bear is: 0 asleep, 1 one lid up, 2 furious. It goes with his own fury, and a beaten man's bear dozes off again */
+const skZhangfeiBear = () => (Z.ko ? 0 : FURY.at.filter(k => Z.p.hp <= Z.p.maxHp * k).length >= 2 ? 2 : Z.p.hp <= Z.p.maxHp * FURY.at[0] ? 1 : 0);
+/* a small longship, its keel at 0, 0 */
+const skZhangfeiShip = (hull, sail) => { Z.f('M-9-3Q-11-7-9-10Q-7-4-4-3L5-3Q8-4 9-11L12-9Q11-3 6 1L-5 1Q-8 0-9-3Z', hull, 0); Z.l(0, -2, 0, -15, hull, 1.4); Z.f('M-5-14L5-14Q8-9 5-5L-5-5Q-2-9-5-14Z', sail, 0); };
+/* which way is down, as an angle in the space being drawn in */
+const skDrunkfeiDown = () => { const m = Z.c.getTransform(), s = m.a * m.d - m.b * m.c < 0 ? -1 : 1; return Math.atan2(m.a * s, -m.c * s); };
+/* one of the pirates who tried to rob the wine god. He turned them into dolphins */
+const skDrunkfeiDolphin = (x, y, a, k, fill, back) => { const c = Z.c; c.save(); c.translate(x, y); c.scale(back ? -k : k, k); c.rotate(a); Z.f('M19 3L13 0Q11-6 3-7Q1-13-5-14Q-3-10-4-6Q-11-4-15 2L-23-1Q-21 4-17 5Q-20 9-20 13Q-14 11-12 6Q-5 5 1 5Q1 10-3 13Q5 12 7 5L13 5Z', fill, 1.5); Z.o(10, -1, 1.2, Z.ink, 0); c.restore(); };
 const skMail = () => { Z.plate('#8f98a4'); Z.s('M-6 5L6 5M-6.6 10L6.6 10M-6.6 15L6.6 15M-6.4 20L6.4 20M-6 25L6 25M-5.6 30L5.6 30', '#5c646e', 1.4); };
 const skScales = (fill, line, y0 = 4) => { Z.plate(fill); for (let y = y0; y < 33; y += 5) Z.s(`M-6.4 ${y}Q-4 ${y + 5}-1.8 ${y}Q0.4 ${y + 5} 2.4 ${y}Q4.6 ${y + 5} 6.4 ${y}`, line, 1.1); };
 const skMuscle = (fill, line) => { Z.plate(fill); Z.s('M-3 9Q1 13 5.4 9M0.8 11L0.8 29M-2.6 18L4.6 18M-2.4 24L4.2 24', line, 1.3); };
@@ -380,43 +420,149 @@ const SKIN_OUTFIT = {
       hat() { Z.f('M-12-4L-13-14L-8-10L-5-18L-1-11L4-19L6-11L11-15L12-6Q0-10-12-4Z', Z.m('gold', 1), 1.4); for (const [x, y] of [[-7, -8], [0, -9.6], [7, -8.8]]) Z.gem(x, y, 1.9, '#35d090'); },
       over() { Z.skirt(25, 7.5, 13, Z.w.m, (l, w) => { for (const y of [5, 13]) Z.l(-w, y, w, y, Z.w.t, 1.6); for (const x of [-6, 0, 6]) Z.l(x, -4, x * 1.4, l, Z.w.t, 1.2); Z.l(-w, l - 2, w, l - 2, Z.w.t, 4); }); skScales(Z.m('gold', 1), '#8a5a14'); Z.fur('#f3ead2', '#b59a6c'); Z.belt('#4a2c1c', '#35d090'); Z.gem(3, 13, 3.4, '#35d090'); }, arm: skArm('gold', '#1c4a34'), leg: skLeg('gold', '#7a4a24') }],
   zhangfei: [null,
-    { n: 'Deep Sea', a: ['#d8a020', '#e8b42c', '#7a4a1c'], b: ['#2a4a90', '#d02f3c', '#f4f4f0'],
-      hat() { Z.f('M-9-6Q-10-19 1-19Q11-18 11-8Z', Z.w.t, 1.4); Z.f('M-24 3Q-16-8-10-9L12-11Q17-10 20-6Q4-7-10-3Q-17-1-24 3Z', Z.w.t, 1.4); Z.s('M1-19L0-9M-10-8L11-10', 'rgba(31,26,23,0.45)', 1.2); },
-      over() { Z.skirt(15, 7, 11, Z.w.m, l => Z.l(1, -4, 1.4, l, Z.w.x, 1.4)); Z.plate(Z.w.m); Z.s('M2 0L2.4 34', Z.w.x, 1.6); for (const y of [8, 17, 26]) Z.b(-1, y, 5, y, Z.w.x, 1.6, 1); Z.f('M-9-3L8-3L7 4L-8 5Z', Z.w.t, 1.2); } },
-    { n: 'Wolf Skin', a: ['#8a7a62', '#b9ab8e', '#5a3a22'], b: ['#263c7c', '#c0283a', '#f1ece0'],
-      back() { Z.cloak(Z.w.look ? '#d9dde4' : '#6d6a68', Z.w.look ? '#98a0ac' : '#47423f', { len: 56, cut: 1, wide: 12, flare: 15 }); },
-      hat() { const a = Z.w.look ? '#e8ecf2' : '#7d7977', b = Z.w.look ? '#a4acb8' : '#4c4745'; Z.f('M-14 9Q-18-4-12-12L-14-22L-4-16L1-23L6-14L19-9L22-5L18-3L8-4Q-3-5-5 4L-7 10Z', a, 1.5); Z.f('M-11-14L-12-19L-6-15ZM1-17L2-20L4-15Z', b, 0); Z.s('M-10-6L-12 4M-6-10L-9-4', b, 1.6); Z.f('M9-4L10.6-0.4L12.4-4L14.6-0.6L16.4-3.6Z', '#fff', 0.8); Z.o(20.6, -6.6, 1.7, Z.ink, 0); Z.f('M6-10L11-9L7-7.4Z', '#ffc53d', 0.6); },
-      over() { const a = Z.w.look ? '#e8ecf2' : '#8d8987'; Z.fur(a, '#5c5653'); Z.belt('#3a2a1c', '#c9d0d8'); } },
-    { n: 'Raider', a: ['#b98a4a', '#b5542c', '#e8c868'], b: ['#24408c', '#d02f3c', '#f4f4f0'],
-      back() { const c = Z.c, { sh, hip } = Z.pose; c.save(); c.translate(mix(sh.x, hip.x, 0.46) - 8, mix(sh.y, hip.y, 0.46)); c.rotate(Math.atan2(sh.x - hip.x, hip.y - sh.y)); c.scale(0.86, 1); Z.o(0, 0, 21, Z.w.t, 1.8); c.fillStyle = Z.w.x; for (const a of [0, Math.PI]) { c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, 18.6, a, a + Math.PI / 2); c.fill(); } c.strokeStyle = '#c3ccd6'; c.lineWidth = 2.6; c.beginPath(); c.arc(0, 0, 19, 0, TAU); c.stroke(); Z.o(0, 0, 5.6, Z.m('silver', 1), 1.4); c.restore(); },
-      hat() { Z.f('M-12 8Q-16-4-12-5L-4-5L-5 9L-9 13Z', '#8f98a4', 1.2); Z.s('M-13 0L-5 0M-13 5L-5 5', '#5c646e', 1.2); Z.f('M-12.4-4Q-12-18 0-20Q12-18 12.6-5L9-5.4L13 1.4L9 4L3 2L2-4.4Z', Z.m('steel', 1), 1.5); Z.s('M3-1.6Q7-5 11-1.6Q8 2.6 3.6 0.4Z', Z.ink, 1.6); Z.s('M-12-5L12-6.4M0-19.6L1-6', Z.w.x, 2.4); },
-      over() { Z.skirt(18, 7, 10.5, '#8f98a4', (l, w) => { for (let y = 1; y < l; y += 4) Z.l(-w, y, w, y, '#5c646e', 1.2); }); skMail(); Z.b(-5, 3, 4, 32, '#5a3a22', 3); Z.belt('#5a3a22', '#eab52e'); Z.pauldron(Z.w.m, Z.w.x, 1); }, arm: skArm('steel', '#d8b04a'), leg: skLeg(['t'], '#d8b04a') },
-    { n: 'Storm Jarl', a: ['#e8eef4', '#f0bc34', '#3a7fb0'], b: ['#1c2f74', '#f0bc34', '#c0283a'],
-      aura() { Z.glow(0, -70, 76, '130,215,255', 0.55); Z.rise(14, ['#ffffff', '#bfeaff', '#e8faff'], 2.6, 36, 150); if (!skFxOff.on) { const q = Math.floor(Z.now / 90) % 13; if (q < 2) { const d = ['M-34-120L-26-100L-36-92L-26-64L-34-58L-28-38', 'M36-128L28-104L37-96L26-70L34-60L30-44'][q]; Z.s(d, 'rgba(90,170,255,0.55)', 5); Z.s(d, '#f6fdff', 2); } } },
-      back() { Z.cloak(Z.w.x, 'rgba(255,255,255,0.35)', { len: 68, cut: 1, hem: '#ffffff', hemW: 6, wide: 17, flare: 20 }); },
-      hatB() { Z.f('M-6-9Q-22-12-31-28L-22-25L-24-34L-15-27L-14-35Q-6-24-1-12Z', '#ffffff', 1.4); Z.s('M-8-13L-22-23M-6-16L-15-27', '#8fb8d8', 1.2); },
-      hat() { Z.f('M-12.4-4Q-13-19 0-21Q12-19 12.6-5L9-5.4L13 1.4L9 4L3 2L2-4.4Z', Z.m('gold', 1), 1.5); Z.s('M3-1.6Q7-5 11-1.6Q8 2.6 3.6 0.4Z', Z.ink, 1.6); Z.f('M-4-8Q-12-20-8-38L-3-31L-1-37L3-28L5-32Q7-18 3-8Z', '#ffffff', 1.4); Z.s('M-3-12L-5-30M1-12L1-27', '#8fb8d8', 1.2); Z.gem(6.4, -10, 2.4, '#4fb8ff'); Z.l(-12, -5, 2, -5.6, '#9c6612', 1.6); },
-      over() { Z.strips(19, Z.w.m, Z.w.t); skScales(Z.m('gold', 1), '#8a5a14'); Z.fur('#ffffff', '#a8c4d8'); Z.gem(3.4, 14, 3.2, '#4fb8ff'); Z.belt('#24406e', '#4fb8ff'); }, arm: skArm('gold', '#ffffff'), leg: skLeg('gold', '#ffffff') }],
+    /* he went out for wood in the long winter. The bird came along */
+    { n: 'Firewood', a: ['#c98a3e', '#b5402c', '#f3ead2'], b: ['#27408c', '#f0ece0', '#c0283a'],
+      back() { skZhangfeiPack(34, c => {
+        const j = clamp((Z.p.vy || 0) * 0.3, -3, 3); c.translate(0, j);
+        Z.b(-9, -24, -8, 34, '#6b4424', 3); Z.b(-31, 33, -6, 33, '#6b4424', 3); Z.s('M-12-18L-30-38M-24-31L-34-31M-20-27L-19-38', Z.ink, 4.6); Z.s('M-12-18L-30-38M-24-31L-34-31M-20-27L-19-38', '#8a6038', 2.4);
+        for (const [x, y, r] of [[-16, 25, 7], [-29, 26, 6.4], [-15, 11, 7], [-28.6, 13, 6.8], [-16, -3, 7], [-29, -0.6, 6.4], [-17, -17, 7], [-28.6, -13, 5.6]]) { Z.o(x, y, r, '#f1ece0', 1.5); Z.o(x, y, r - 1.9, '#dfa75e', 0); Z.o(x, y, r * 0.34, '#b5783c', 0); }
+        Z.f('M-35-15Q-34-21-27-20Q-24-27-16-26Q-8-25-9-17Q-12-21-16-20Q-21-21-23-15Q-30-18-35-15Z', '#ffffff', 1.3); }); },
+      hat() {
+        const c = Z.c, up = Z.p.af >= 0 || !Z.p.g || Z.p.hit > 0, f = Math.sin(Z.now * 0.04), hop = Math.max(0, Math.sin(Z.now * 0.002) - 0.9) * 20;
+        Z.f('M-11.5-4.5Q-12-19-1-19.5Q11-17 11.5-6Z', Z.w.t, 1.3); Z.s('M-8-7L-6-16M-3-8L-2-17M3-8L2-17M8-8L6-15', 'rgba(31,26,23,0.3)', 1.2); Z.b(-11.5, -5, 11.5, -6.6, Z.w.x, 4.2); Z.f('M-11-13Q-12-22-3-23Q8-25 11-15Q12-11 8-12Q6-9 3-13Q0-10-3-14Q-7-10-11-13Z', '#ffffff', 1.3);
+        if (Z.ko) return; /* it has left */
+        c.save(); c.translate(up ? -8 : -1, (up ? -35 + f * 1.4 : -24 - hop)); Z.f('M-5-3L-13-1L-12-4L-5-6Z', '#3f6f96', 1); Z.f('M-6-3Q-6-9 0-9Q2-12 5-11Q9-10 8-6Q7 0 1 0Q-5 0-6-3Z', '#ffd23f', 1.3); Z.f('M1-9Q2-12.6 5-12Q8.6-11 8.4-8Q4-9 1-9Z', '#2c4f86', 0.8); Z.f('M8-8.6L11.6-7.4L8-6.6Z', '#5a4a40', 0.6); Z.o(5.6, -7.8, 1, '#17131a', 0);
+        c.translate(-2, -5); c.scale(1, up ? f : 0.5); Z.f('M3 0Q-2-11-9-9Q-7-2-3 2Z', '#5f9ac8', 1); c.restore();
+      },
+      over() { Z.skirt(17, 7.5, 11.5, Z.w.m, (l, w) => { Z.l(1, -4, 1.4, l, Z.w.x, 2.4); Z.l(-w, l - 2, w, l - 2, Z.w.x, 4.6); }); Z.plate(Z.w.m); Z.s('M2 4L2.4 34', Z.w.x, 3); Z.s('M-6 2Q-1 14-5 31', '#6b4424', 3); Z.belt('#3a2a1c', '#e8c15a'); Z.f('M-11 3Q-13-4-6-6Q0-9 6-6Q12-4 10 2Q7 6 4 3Q1 8-2 4Q-6 8-11 3Z', '#ffffff', 1.3); },
+      arm: (q, a, b) => Z.guard(a, b, Z.w.t, Z.w.x, 6.6, 0.4, 0.98), leg: (q, a, b) => Z.guard(a, b, '#6b4a30', '#ffffff', 6.4, 0.3, 0.9) },
+    /* a bear shirt with the bear still in it. Hurt him and it wakes up */
+    { n: 'Sleeping Bear', a: ['#b9ab8e', '#4f7f9c', '#80502c'], b: ['#27408c', '#c0283a', '#f4f2ea'],
+      back() { Z.cloak(Z.w.x, Z.w.look ? '#b4bccb' : '#50301a', { len: 60, cut: 1, wide: 14, flare: 20 }); },
+      hat() {
+        const c = Z.c, n = skZhangfeiBear(), L = Z.w.look, a = Z.w.x, d = L ? '#b4bccb' : '#50301a', s = L ? '#dfe3ea' : '#c08a56', br = Math.sin(Z.now * 0.0026), t = Z.now * 0.0004 % 1;
+        c.save(); c.translate(0, n ? -1 : br * 0.7); c.rotate(n > 1 ? -0.2 : n ? -0.06 : 0.05);
+        for (const [x, y] of [[-12, -23], [1, -27]]) { Z.o(x, y + (n > 1 ? 2 : 0), 5, a, 1.5); Z.o(x + 0.6, y + 0.8 + (n > 1 ? 2 : 0), 2.3, d, 0); }
+        if (n > 1) { Z.f('M5-7L20-2L16 1L8-1Z', a, 1.3); Z.f('M6-9L24-9L20-3Z', '#5a1f2c', 0); Z.f('M10-2.4L12-6L14-1.4L16-5L18-1.6Z', '#ffffff', 0.7); }
+        Z.f('M-14 11Q-21-3-17-15Q-13-26-1-25Q7-25 11-18Q22-19 27-13Q29-8 24-6L9-5Q-1-7-4-1Q-5 6-7 12L-10 8Z', a, 1.6);
+        Z.f('M13-16Q22-17.6 26-13Q28-8.6 24-7L13-7Q10-11 13-16Z', s, 0); Z.o(25.4, -13, 3, '#231a18', 0.8); Z.s('M14-6.6Q20-9.6 25-7.4', Z.ink, 1.3); Z.s('M-13-6L-14 2M-9-10L-11-3M-12-15L-8-18', d, 1.8);
+        if (n > 1) { for (const x of [12, 17, 21.6]) Z.f(`M${x - 1.6}-6.8L${x}-2.4L${x + 1.8}-6.8Z`, '#ffffff', 0.7); Z.glow(7, -15, 8, '255,200,60', 0.9); Z.f('M2.6-18.6L11-14.6Q8-11.6 4-13.6Z', '#ffc53d', 1); Z.o(7.4, -14.8, 1.3, '#17131a', 0); Z.s('M1-20L11-16', Z.ink, 2); }
+        else if (n) { Z.f('M3-15L11-15Q8-11.4 4-13Z', '#ffc53d', 0.9); Z.o(8, -14, 1.1, '#17131a', 0); Z.s('M2-15L11.6-15', Z.ink, 2); }
+        else { Z.s('M3-15Q6.6-11.6 10.6-14.6', Z.ink, 1.9); if (!skFxOff.on && !skinFlat && !Z.ko) { const k = c.globalAlpha; for (const o of [0, 0.5]) { const q = (t + o) % 1; c.globalAlpha = k * Math.sin(q * Math.PI) * 0.85; Z.o(30 + q * 12, -14 - q * 14, 2 + q * 4, '#ffffff', 0.8); } c.globalAlpha = k; } }
+        c.restore();
+      },
+      over() {
+        const a = Z.w.x, d = Z.w.look ? '#b4bccb' : '#50301a', s = Math.sin(Z.now * 0.004) * 0.06 - Z.drag * 0.03, c = Z.c;
+        Z.s('M-3.6 3L3.4 31', '#5a3a22', 2.6); Z.belt('#3a2a1c', '#c9d0d8'); Z.f('M-13 5Q-14-5-6-7Q4-10 10-4Q13 2 9 6Q0 2-13 5Z', a, 1.4);
+        for (const [x, y, k] of [[-6, 2, 0.9], [6, 1, 1]]) { c.save(); c.translate(x, y); c.rotate(s * k); c.scale(k, k); for (const q of [-3.4, 0, 3.4]) Z.f(`M${q - 1.3} 24L${q + 1} 31L${q + 1.8} 24Z`, '#fff6dc', 0.9); Z.f('M-4-3L4.6-3Q4 8 5 15Q8 20 5 25Q0 28-5 25Q-7 20-4.6 15Q-4 6-4-3Z', a, 1.4); Z.s('M-1 4L-1.6 10M2 9L1.6 15', d, 1.4); c.restore(); }
+      }, leg: (q, a, b) => Z.guard(a, b, Z.w.x, Z.w.look ? '#b4bccb' : '#e0b45a', 7, 0.3, 0.94) },
+    /* no crew, so he wears the ship: dragon, sail, planks and shields */
+    { n: 'One-Man Ship', a: ['#b07a44', '#2f6f9c', '#f3ead2'], b: ['#3b3230', '#e0622c', '#ffd98a'],
+      back() { skZhangfeiPack(44, c => {
+        const b = 5 + clamp((Z.p.vx || 0) * Z.p.f, -5, 10) * -1.1 + Math.sin(Z.now * 0.003) * 2, f = Z.fl;
+        Z.b(-16, 34, -16, -58, '#8a5a30', 4, 2.4);
+        c.beginPath(); c.moveTo(-42, -42); c.lineTo(10, -42); c.quadraticCurveTo(10 - b * 2, -12, 5, 18); c.quadraticCurveTo(-16, 23 + f, -39, 18); c.quadraticCurveTo(-42 - b * 2, -12, -42, -42); c.closePath(); c.fillStyle = Z.w.x; c.fill();
+        c.save(); c.clip(); c.strokeStyle = Z.w.t; c.lineWidth = 7.6; c.beginPath(); for (const x of [-37, -22, -7, 8]) { c.moveTo(x, -44); c.quadraticCurveTo(x - b * 2, -12, x + (x + 16) * -0.1, 24); } c.stroke(); c.restore();
+        c.strokeStyle = Z.ink; c.lineWidth = 1.8; c.stroke(); Z.b(-45, -42, 13, -42, '#8a5a30', 3.4, 2.4);
+        Z.tail(-18, -60, -28 - Z.drag, -64 + f, -38 - Z.drag * 1.4, -57 + f * 1.6, Z.w.t, 3.4); Z.o(-16, -59, 3.2, Z.m('gold', 1), 1.2); }); },
+      hatB() { const w = Z.w.look ? '#4a3d38' : '#b07a44'; Z.s('M-7-12Q-17-10-18 2Q-18 9-24 9Q-29 7-26 3', Z.ink, 8.4); Z.s('M-7-12Q-17-10-18 2Q-18 9-24 9Q-29 7-26 3', w, 5.4); },
+      hat() {
+        const w = Z.w.look ? '#4a3d38' : '#c08a50', g = Z.m('gold');
+        Z.f('M-8-17L-15-25L-5-21L-6-30L2-22L4-29L8-20Z', Z.w.t, 1.3); Z.f('M-12.6 3Q-16-9-10-16Q-3-23 8-21Q14-25 18-20L28-16Q33-12 29-8L24-10L18-7L11-6Q0-8-5-3L-7 5Z', w, 1.6);
+        Z.f('M9-6.4L18-7.4L24-3L20-1L11-3Z', w, 1.3); Z.f('M18-8L20-4.6L22-9ZM23-9.6L25-6L27-9Z', '#fff6dc', 0.7); Z.o(28, -14, 1.2, Z.ink, 0); Z.o(12.6, -15.6, 3.2, '#fff3c0', 1.2); Z.o(13.6, -15.4, 1.4, '#17131a', 0);
+        Z.s('M-10-4Q-12-11-5-14Q2-16 3-11Q2-7-2-10', g, 2); Z.s('M18-16L24-14', g, 1.6);
+      },
+      over() {
+        const c = Z.c, w = Z.w.look ? '#4a3d38' : '#c08a50', l = Z.w.look ? '#1f1715' : '#7a4d26';
+        Z.plate(w); Z.s('M-6.4 6Q0 9 6.6 6M-6.6 12Q0 15 7 12M-6.8 18Q0 21 7 18M-6.6 24Q0 27 6.6 24', l, 1.5); for (const y of [4, 10, 16, 22]) Z.o(0.6, y, 0.9, '#f0c850', 0);
+        Z.skirt(16, 8, 11, w, (n, q) => { Z.l(-q, 6, q, 6, l, 1.4); Z.l(-q, 12, q, 12, l, 1.4); });
+        for (const [x, col, e] of [[-10, Z.w.t, Z.w.x], [9.6, Z.w.t, Z.w.x], [-0.4, Z.w.x, Z.w.t]]) { Z.o(x, 35, 7.4, col, 1.6); c.fillStyle = e; c.beginPath(); c.moveTo(x, 35); c.arc(x, 35, 6.4, 0, 1.57); c.moveTo(x, 35); c.arc(x, 35, 6.4, 3.14, 4.71); c.fill(); Z.o(x, 35, 2.3, Z.m('gold', 1), 1); }
+        Z.s('M-9-1Q0 6 9-1', Z.ink, 5.4); Z.s('M-9-1Q0 6 9-1', '#e0c48a', 3.2);
+      }, arm: (q, a, b) => Z.guard(a, b, '#e0c48a', '#9a7440', 5.4, 0.3, 0.8), leg: (q, a, b) => Z.guard(a, b, Z.w.look ? '#4a3d38' : '#c08a50', '#f0c850', 5.8, 0.06, 0.84) },
+    /* the fjord on his head, the sky down his back, and Ulf's ship still racing him home. Own colours: northern lights. Second: midnight sun */
+    { n: 'The Way Home', a: ['#1d2f66', '#3fdca4', '#b48aff'], b: ['#f6e7d0', '#f08a3c', '#f7b0a0'],
+      aura() { const L = Z.w.look; Z.glow(-4, -76, 84, L ? '255,196,110' : '90,235,175', 0.5); Z.rise(13, L ? ['#fff3d0', '#ffd27a'] : ['#ffffff', '#bff5e0', '#d8c8ff'], 2.3, 38, 150); },
+      back() {
+        const L = Z.w.look, c = Z.c, F = Z.cloak(L ? '#f7a860' : '#17265c', L ? 'rgba(255,240,200,0.5)' : 'rgba(180,200,255,0.14)', { len: 70, wide: 20, flare: 28, dots: L ? '#fff3d0' : '#ffffff', star: 1, hem: L ? '#fff0c8' : '#8ff5c8', hemW: 4 }), n = F.length, t = Z.now * 0.003;
+        for (const [k, col, w] of L ? [[0, '#fbd08a', 6], [1, '#e87898', 5]] : [[0, '#2fc893', 7], [1, '#9a72f0', 4.6]]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); for (let i = 1; i < n - 1; i++) c.lineTo(F[i][0] - 6 - i * (2.6 + k * 1.5) + Math.sin(t + i * 1.4 + k * 2) * 2.2, F[i][1] - 1); c.stroke(); }
+      },
+      hatB() {
+        const L = Z.w.look, c = Z.c, t = Z.now * 0.0024, dr = Z.drag, y = x => -25 - x * 0.12 + Math.sin(t + x * 0.085) * 4 * Math.min(1, x / 20) + dr * x * 0.06, w = x => Math.min(1, (x + 4) / 16, (60 - x) / 26);
+        if (L) { Z.glow(2, -20, 34, '255,214,120', 0.9); Z.o(3, -22, 14, '#ffd45e', 1.3); }
+        for (const [a, b, col, lw] of L ? [[9, 7, '#f08a3c', 1.4], [5, 2, '#ffd27a', 0], [-1, 6, '#e87898', 0]] : [[10, 7, '#1fa87c', 1.4], [6, 1, '#6ff0bc', 0], [-1, 6, '#9a72f0', 0]]) { c.beginPath(); for (let x = 0; x <= 60; x += 6) c.lineTo(-x, y(x) - a * w(x)); for (let x = 60; x >= 0; x -= 6) c.lineTo(-x, y(x) + b * w(x)); c.closePath(); c.fillStyle = col; c.fill(); if (lw) { c.strokeStyle = Z.ink; c.lineWidth = lw; c.stroke(); } }
+        const x = 34 + Math.sin(Z.now * 0.0007) * 8; c.save(); c.translate(-x, y(x) - 8); c.rotate(Math.sin(t) * 0.12); c.scale(1.15, 1.15); Z.s('M-9-3Q-11-7-9-10Q-7-4-4-3L5-3Q8-4 9-11L12-9Q11-3 6 1L-5 1Q-8 0-9-3ZM-5-14L5-14Q8-9 5-5L-5-5Q-2-9-5-14Z', Z.ink, 2.6); skZhangfeiShip(L ? '#7a3f34' : '#fff6d8', L ? '#fff6e0' : '#ffd98a'); c.restore();
+      },
+      hat() {
+        const L = Z.w.look;
+        Z.f('M-13-3L-17-15L-12-21L-9-17L-4-31L1-23L4-26L9-15L12-18L15-8L13-4Q0-9-13-3Z', L ? '#7a6aa8' : '#3a5a9c', 1.6); Z.f('M-15.6-16.6L-12-21L-9-17L-4-31L1-23L4-26L7-19.6L4-21L1-17L-3-22L-7-13L-11-17Z', '#ffffff', 0.8); Z.f('M10-16L12-18L13.6-13L11.6-14Z', '#ffffff', 0);
+        Z.b(-12, -4, 12.4, -5.6, L ? '#e8dcc8' : '#24406e', 4); for (const x of [-8, -2, 4, 9]) { Z.glow(x, -8, 5, '255,214,110', 0.9); Z.l(x, -8.8, x, -7.4, '#ffe08a', 2.4); }
+      },
+      over() {
+        const L = Z.w.look, k = L ? '#c8503c' : '#f4f8ff';
+        Z.skirt(20, 7.5, 12.5, Z.w.m, (l, w) => { Z.s('M-12 8L-9 5L-6 8L-3 5L0 8L3 5L6 8L9 5L12 8', k, 1.7); Z.l(-w, l - 3, w, l - 3, Z.w.t, 5); });
+        Z.plate(Z.w.m); Z.f('M0.6 11L3 15.4L6.6 14L5 18L6.6 22L3 20.6L0.6 25L-1.8 20.6L-5.4 22L-3.8 18L-5.4 14L-1.8 15.4Z', k, 0); Z.o(0.6, 18, 1.4, Z.w.m, 0); Z.s('M-5 29L-2.6 27L0 29L2.6 27L5 29', k, 1.4); Z.belt('#4a3222', '#f0c850'); Z.fur('#ffffff', L ? '#d8b89c' : '#a8c4d8'); Z.o(5, 5, 3, Z.m('gold', 1), 1.1);
+      }, arm: (q, a, b) => Z.guard(a, b, Z.w.m, Z.w.t, 6, 0.3, 0.86), leg: (q, a, b) => Z.guard(a, b, '#ffffff', Z.w.t, 6.2, 0.1, 0.86) }],
   /* the Reveler. His body is drawn by his own code; these only add a hat, things behind him and round his neck, so they fit him fat or thin */
   drunkfei: [null,
-    { n: 'Harvest', a: ['#5f9a3c', '#f2d98a', '#3a6a24'], b: ['#4a8fe0', '#f4f0e4', '#1b4a91'],
-      hat() { skReveler(); Z.f('M-9-6Q-8-18 1-18Q10-17 10-8Z', '#e8c46a', 1.3); Z.f('M-19-2Q-12-8 0-9Q13-11 20-9Q12-4 0-4Q-11-3-19-2Z', '#e8c46a', 1.4); Z.s('M-9-8L10-10', Z.w.m, 2.8); Z.s('M-5-12L-6-17M0-12L0-17M5-12L5-16M-14-4L-10-6M12-7L16-8', '#b0862e', 1); for (const [x, y] of [[-10, -6], [-12.6, -3.6], [-9, -2.6]]) Z.o(x, y, 2.2, '#7a3fb0', 0.8); },
-      over() { Z.s('M-8 2Q-1 12 7 2', '#2c5c22', 4.6); Z.s('M-8 2Q-1 12 7 2', '#67b84a', 2.8); } },
-    { n: 'Leopard', a: ['#c86a24', '#f6e2b0', '#8a3f10'], b: ['#2f74cf', '#f6f2e4', '#1b4a91'],
-      back() { Z.cloak(Z.w.look ? '#eef2f8' : '#eebb54', Z.w.look ? '#a8b4c8' : '#b57a24', { len: 58, cut: 1, dots: '#3a2418', many: 1, r: 2.1, wide: 14, flare: 17 }); },
-      hat() { skReveler(); const a = Z.w.look ? '#eef2f8' : '#eebb54'; Z.f('M-14 8Q-17-4-12-13Q-15-21-8-19L-3-16L3-17Q8-22 9-15L16-10L18-6L12-4Q-2-6-6 4L-8 9Z', a, 1.5); for (const [x, y] of [[-10, -3], [-7, -10], [-11, 3], [-1, -11], [4, -13]]) Z.o(x, y, 1.5, '#3a2418', 0); Z.o(9, -10, 1.3, '#2f8f4a', 0.7); Z.o(16.6, -7.4, 1.7, Z.ink, 0); Z.f('M8-4.6L9.4-1L11-4.6L13-1.4L14-4.6Z', '#fff', 0.7); },
-      over() { const a = Z.w.look ? '#eef2f8' : '#eebb54'; Z.f('M-9-3Q0-6 8-2Q9 5 3 9L0 15L-3 8Q-9 5-9-3Z', a, 1.3); for (const [x, y] of [[-5, 1], [0, 3], [4, 0]]) Z.o(x, y, 1.4, '#3a2418', 0); } },
-    { n: 'Satyr', a: ['#8e2f4e', '#f0c040', '#5a1a30'], b: ['#2a62b8', '#bfe0f4', '#163a74'],
-      back() { Z.cloak(Z.w.look ? '#cfe6f6' : '#3f7a34', Z.w.look ? '#7fa8cc' : '#26521f', { len: 62, cut: 1, dots: '#8a4fc0', many: 1, r: 2.9, hem: '#7fc85a', wide: 15, flare: 18 }); },
-      hatB() { Z.f('M-2-9Q-5-27-21-27Q-32-25-30-14Q-29-8-23-9Q-26-14-23-18Q-17-21-13-7Z', Z.m('bone', 1), 1.5); Z.s('M-7-19L-3-16M-13-25L-11-19M-22-26L-21-20M-29-20L-24-18M-30-12L-25-12', '#8a6f3c', 1.4); },
-      hat() { skReveler(); Z.f('M-11 2Q-14-12-4-14Q8-16 11-6Q4-10-2-7Q-8-5-7 4Z', '#4a2c1c', 1.3); Z.f('M3-9Q5-27 20-29Q32-27 30-16Q28-11 23-13Q26-17 23-21Q15-21 12-7Z', Z.m('bone', 1), 1.5); Z.s('M6-18L11-16M13-26L15-20M23-28L22-22M30-20L25-19', '#8a6f3c', 1.4); Z.f('M-9-1L-18-4L-12 4Z', '#e8b88a', 1.2); for (const [x, y] of [[-8, -9], [-2, -11], [5, -11]]) Z.f(`M${x} ${y}q-4-4 0-7q4 3 0 7Z`, '#67b84a', 0.9); },
-      over() { Z.s('M-9 1Q-1 14 8 1', '#26521f', 5.6); Z.s('M-9 1Q-1 14 8 1', '#67b84a', 3.4); for (const [x, y] of [[-5, 6], [-1, 8.4], [3, 6.4]]) Z.o(x, y, 2.6, '#8a4fc0', 0.9); } },
-    { n: 'Wine God', a: ['#5a1f9a', '#ffd548', '#36107a'], b: ['#2f86f0', '#ffe88a', '#58b4ff'],
-      aura() { Z.glow(0, -68, 78, '186,110,255', 0.5); Z.rise(14, ['#c88aff', '#ffd548', '#8e3fd0'], 3.2, 34, 150); },
-      back() { Z.cloak(Z.w.x, 'rgba(255,255,255,0.2)', { len: 68, dots: '#fff0a8', star: 1, hem: '#ffd548', hemW: 4.4, wide: 18, flare: 22 }); },
-      hatB() { Z.glow(0, -4, 34, '255,214,90', 0.9); Z.rays(16, 14, 27, '#ffd548'); },
-      hat() { skReveler(); Z.f('M-11 2Q-14-12-4-14Q8-16 11-6Q4-10-2-7Q-8-5-7 4Z', '#3a2014', 1.3); for (let i = 0; i < 8; i++) { const a = -3.3 + i * 0.36, x = Math.cos(a) * 12.6, y = Math.sin(a) * 12.6, c = Z.c; c.save(); c.translate(x, y); c.rotate(a + (i % 2 ? 0.7 : -0.5)); Z.f('M-2 0Q2-4 8 0Q2 4-2 0Z', Z.m('sun'), 1); c.restore(); } for (const [x, y] of [[-13, -2], [-10, 1], [-15, 2], [-12, 5], [-13.4, 9]]) Z.gem(x, y, 2.7, '#9a4fe8'); Z.gem(6.6, -11, 2.8, '#9a4fe8'); },
-      over() { Z.f('M-9-3Q0-7 9-3L8 3Q0 13-9 4Z', Z.m('gold', 1), 1.3); for (const [x, y] of [[-5, 2], [0, 5], [4.6, 2]]) Z.gem(x, y, 1.9, '#9a4fe8'); } }],
+    /* he pulled the tablecloth off and everything came with it */
+    { n: 'Tablecloth', a: ['#8d46c4', '#e8b93a', '#5d2a8a'], b: ['#e0902c', '#f4f0e4', '#9a5614'],
+      back() {
+        const L = Z.w.look, c = Z.c, F = Z.cloak(L ? '#2f74cf' : '#f7f0dd', L ? '#8fc0f4' : '#d0563c', { len: 68, wide: 20, flare: 36, hem: L ? '#f7f0dd' : '#d0563c', hemW: 3.6, dots: L ? '#f7f0dd' : '#a8407c', r: 2.2 }), e = F[F.length - 1], m = F[3], s = Z.fl;
+        c.save(); c.translate(e[0] - 30, e[1] - 4); c.rotate(s * 0.08); Z.l(0, 0, 0, 5, Z.ink, 1.4); Z.f('M-6 5L6 5Q5 11 1 12L1 15L4 16L-4 16L-1 15L-1 12Q-5 11-6 5Z', '#c9683a', 1.2); c.restore();
+        c.save(); c.translate(m[0] - 20, m[1] + 2); c.rotate(0.3 + s * 0.05); Z.o(0, 0, 8.4, '#c9683a', 1.5); Z.o(0, 0, 5.8, '#2a1c18', 0); Z.f('M-5 0Q-1-4 3 0L6-2.6L6 2.6L3 0Q-1 4-5 0Z', '#f2b06a', 0); c.restore();
+      },
+      hat() { skReveler(); const s = Z.fl * 0.4, H = 'M-13-7Q-25-4-26-9Q-25-14-13-12M13-9Q25-8 25-13Q24-18 13-14'; Z.s(H, Z.ink, 5.4); Z.s(H, '#d9763c', 2.8); Z.b(-1, -20, -1, -27, '#d9763c', 4); Z.f('M-9-26Q-1-30 7-27L7-30Q-1-33-9-30Z', '#d9763c', 1.4); Z.f('M-17-4Q-15-17-1-20Q13-19 16.6-7Q0-10-17-4Z', '#d9763c', 1.6); Z.f('M-14.6-8.4Q-12-13-8-15.6Q0-18 8-16.6Q12-14 14.4-10.6Q0-13-14.6-8.4Z', '#2a1c18', 0); Z.s('M-9-11.6L-6-14.4L-4-11.8L-1-15L1-12.4L4-15.4L6-12.8L9-14.6', '#f2b06a', 1.5); Z.s('M-10-5Q-11 0-10 3M9.6-7Q10-5 9.6-3', '#7a2468', 2.4); Z.o(-10, 5 + s, 1.6, '#7a2468', 0); },
+      over() { const a = Z.w.look ? '#2f74cf' : '#f7f0dd', b = Z.w.look ? '#f7f0dd' : '#d0563c'; Z.f('M-11 0Q0-7 9 0Q4 7-1 6Q-8 7-11 0Z', a, 1.4); Z.f('M2 4L12 0L14 8L4 8Z', a, 1.3); Z.f('M2 6L8 13L1 17L-1 8Z', a, 1.3); Z.l(12, 1.6, 13.4, 7, b, 2); Z.l(6.6, 13, 2, 15.4, b, 2); Z.o(1.6, 5.6, 3, a, 1.2); } },
+    /* it was somebody's bedroom. He left in a hurry, with the nightcap and the door */
+    { n: 'Wrong Door', a: ['#f0e4cc', '#9a4fd0', '#c8b48c'], b: ['#2f74cf', '#f6f2e4', '#1b4a91'],
+      back() { skZhangfeiPack(38, c => {
+        const L = Z.w.look, d = L ? '#f0b83c' : '#2f9a8c', l = L ? '#a8741c' : '#1c6258', s = Math.sin(Z.now * 0.004) * 0.16 + Z.drag * 0.03;
+        c.rotate(-0.09); Z.f('M-38-40L-30-42L-27-37L-22-44L9-44L9-12L12-4L8 2L9 44L-38 44Z', d, 2); Z.s('M-27-36L-27 44M-15-43L-15 44M-3-43L-3 44', l, 2); for (const y of [-29, 30]) { Z.b(-37, y, 4, y, '#5c6470', 4.4, 2); for (const x of [-32, -21, -9]) Z.o(x, y, 1.3, '#dfe5ec', 0); }
+        Z.f('M-31-18L-22-18L-22-5L-31-5Z', '#1b1420', 1.5); Z.s('M-26.5-18L-26.5-5', '#5c6470', 1.8);
+        c.save(); c.translate(-38, 30); c.rotate(s); Z.b(0, 0, -8, 1, '#5c6470', 4, 2); c.restore(); c.save(); c.translate(-32, 8); c.rotate(s * 2); Z.o(0, 5, 4.4, 'rgba(0,0,0,0)', 4.4); c.strokeStyle = '#f6d27a'; c.lineWidth = 2.2; c.beginPath(); c.arc(0, 5, 4.4, 0, TAU); c.stroke(); c.restore(); }); },
+      hat() {
+        skReveler(); const c = Z.c, s = Z.fl, d = Z.drag, v = clamp(Z.p.vy || 0, -8, 8), x = -27 - d, y = 4 + s - v * 1.6, a = Z.w.look ? '#f6f2e4' : '#9a4fd0', b = Z.w.look ? '#f0b83c' : '#f0e4cc';
+        c.beginPath(); c.moveTo(-11.6, -4); c.quadraticCurveTo(-12, -22, 0, -24); c.quadraticCurveTo(-12, -34, -22 - d * 0.5, -20 - v * 0.5); c.quadraticCurveTo(-27 - d, -10 + s, x, y); c.quadraticCurveTo(-18 - d * 0.6, -6, -14, -14); c.lineTo(-11.6, -4); c.moveTo(0, -24); c.quadraticCurveTo(12, -20, 11.6, -7); c.lineTo(-11.6, -4); c.quadraticCurveTo(-14, -18, 0, -24); c.closePath(); c.strokeStyle = Z.ink; c.lineWidth = 3; c.stroke(); c.fillStyle = a; c.fill();
+        Z.s('M-10-10Q0-15 11-12M-8-18Q0-21 7-19', b, 3); Z.b(-12, -4, 12, -6.4, b, 4.4); Z.o(x, y + 2, 4.6, b, 1.4);
+      },
+      over() { const c = Z.c; Z.s('M-7-2Q2 12 8 1', '#5c6470', 2.2); c.save(); c.translate(2, 6); c.rotate(Math.sin(Z.now * 0.005) * 0.2 - Z.drag * 0.04); for (const [q, w] of [[Z.ink, 4.8], ['#f6d27a', 2.6]]) { c.strokeStyle = q; c.lineWidth = w; c.beginPath(); c.arc(0, 4, 3.6, 0, TAU); c.moveTo(0, 8); c.lineTo(0, 19); c.lineTo(5, 19); c.moveTo(0, 15); c.lineTo(4, 15); c.stroke(); } c.restore(); } },
+    /* the song never says whether the goat got home. So he carries her */
+    { n: 'Goat Song', a: ['#8e2f6e', '#f0c040', '#561a46'], b: ['#2a7fd0', '#f4f0e4', '#163a74'],
+      hatB() {
+        const c = Z.c, L = Z.w.look, a = L ? '#54443e' : '#fbf6ea', d = L ? '#2e2420' : '#cbbd9f', t = Z.now, ch = Math.sin(t * 0.012) * 1.1, n = Math.sin(t * 0.002) * 0.07 - Z.drag * 0.015, e = Z.drag * 0.05 + Math.sin(t * 0.005) * 0.12;
+        Z.f('M-40 9L-48 3L-46 12L-39 15Z', a, 1.4); Z.s('M-33 22L-35 33M-27 22L-27 35', Z.ink, 6.6); Z.s('M-33 22L-35 33M-27 22L-27 35', a, 4); Z.s('M-35 33L-35.4 36M-27 34L-27 37', L ? '#e8c15a' : '#4a3a34', 4.6);
+        Z.f('M-3 8Q-14 2-27 3Q-41 5-41 14Q-40 24-30 25Q-18 27-5 22L4 18Z', a, 1.6); Z.s('M-34 9L-36 14M-28 8L-30 13M-31 17L-33 21M-22 17L-24 21M-21 8L-23 12', d, 1.7);
+        c.save(); c.translate(-17, 8); c.rotate(n);
+        Z.f('M-8 2Q-8-16-2-26L9-20Q6-8 8 3Z', a, 1.6); Z.s('M-3-10L-4-4M-1-16L-2-12', d, 1.6); Z.s('M-8-2Q0 4 8-2', Z.ink, 6); Z.s('M-8-2Q0 4 8-2', '#67b84a', 3.8); for (const x of [-5, 0, 5]) Z.o(x, 0.4, 2, '#9a4fe8', 0.8);
+        c.translate(2, -25); Z.f('M-2-5Q-6-22-22-20Q-30-17-28-8Q-23-14-17-12Q-10-9-9-1Z', Z.m('sun'), 1.5); Z.s('M-8-13L-12-8M-14-19L-16-12M-22-20L-21-13', '#9c6612', 1.4);
+        Z.f('M9 8L15 14L12 8Z', a, 1.2); c.save(); c.translate(0, ch); Z.f('M3 4L18 5L16 8.6L4 8Z', a, 1.3); c.restore(); Z.f('M-9 1Q-8-8 1-8Q8-7 13-2L20 1Q21 5 17 5.6L4 6.4Q-8 8-9 1Z', a, 1.6);
+        Z.f('M15-1L19.6 1L19 3.6Z', L ? '#17131a' : '#e8a8a0', 0); Z.o(6, -2.4, 2.3, '#ffd548', 1); if (Z.ko) Z.o(6, -2.4, 1.3, '#17131a', 0); else Z.l(4.8, -2.4, 7.2, -2.4, '#17131a', 1.5);
+        c.save(); c.translate(-4, -2); c.rotate(e); Z.f('M1-2Q-9-4-14 3Q-6 7 2 3Z', a, 1.3); c.restore(); Z.s('M18 5Q22 8 25 6', '#2c5c22', 2); c.translate(24, 6 + ch); Z.f('M-2 0Q2-5 8 0Q2 5-2 0Z', '#67b84a', 1.1); c.restore();
+      },
+      hat() { skReveler(); const c = Z.c; for (let i = 0; i < 6; i++) { const a = -2.5 + i * 0.36; c.save(); c.translate(Math.cos(a) * 12, Math.sin(a) * 12); c.rotate(a + (i % 2 ? 0.8 : -0.6)); Z.f('M-3 0Q2-5 8 0Q2 5-3 0Z', i % 2 ? '#67b84a' : '#3f8f34', 1.1); c.restore(); } for (const [x, y] of [[6, -14], [10, -12], [7.6, -10]]) Z.o(x, y, 2.4, '#9a4fe8', 0.9); },
+      over() {
+        const c = Z.c, L = Z.w.look, a = L ? '#54443e' : '#fbf6ea', s = Z.fl * 0.04 - Z.drag * 0.02;
+        for (const [x, r] of [[-4, 0.14], [4, -0.06]]) { c.save(); c.translate(x, -1); c.rotate(r + s); Z.b(0, 0, 0, 13, a, 4.6); Z.b(0, 13, 2, 20, a, 3.6); Z.b(2, 20, 2.4, 22, L ? '#e8c15a' : '#4a3a34', 3.8); c.restore(); }
+        c.save(); c.translate(8, 2); c.rotate(s * 4); Z.l(0, -3, 0, 4, '#d8477a', 2.4); Z.f('M-5 12Q-4.4 4 0 3.6Q4.4 4 5 12Z', Z.m('gold', 1), 1.2); Z.o(0, 13, 1.7, '#3a2416', 0); c.restore();
+      } },
+    /* his friend's last jar never runs dry. What it pours down his back is the wine-dark sea, pirates included */
+    { n: 'Last Amphora', a: ['#4f1a8c', '#ffd548', '#36107a'], b: ['#f6f2e4', '#2f9af0', '#b8d4ec'],
+      aura() { const L = Z.w.look; Z.glow(-6, -72, 84, L ? '120,215,255' : '196,110,255', 0.5); Z.rise(13, L ? ['#bfeeff', '#ffffff', '#5ab8f0'] : ['#d08aff', '#ffd548', '#9a3fd0'], 3, 36, 150); },
+      back() {
+        const L = Z.w.look, c = Z.c, F = Z.cloak(L ? '#1a7fd0' : '#7a1f86', 'rgba(255,255,255,0)', { len: 70, wide: 20, flare: 30, hem: L ? '#ffffff' : '#f0b8ff', hemW: 5 }), t = Z.now * 0.004, e = F[F.length - 1], { sh, hd } = Z.pose, r = Z.pose.ht || 0, j = (x, y) => [hd.x + x * Math.cos(r) - y * Math.sin(r), hd.y + x * Math.sin(r) + y * Math.cos(r)], A = j(-17, -29), B = j(-17, -18), s = Math.sin(t * 1.6) * 1.6, d = Z.drag;
+        /* from the mouth of the jar it widens into the cape */
+        if (!(Z.p.st === ST.KO && Z.p.rag)) { c.lineWidth = 1.8; c.strokeStyle = Z.ink; c.fillStyle = L ? '#1a7fd0' : '#7a1f86'; c.beginPath(); c.moveTo(...A); c.bezierCurveTo(A[0] - 17 - d, A[1] + 2 + s, sh.x - 33 - d, sh.y - 12, F[2][0] - 13, F[2][1] + 3); c.lineTo(sh.x + 1, sh.y + 8); c.quadraticCurveTo(B[0] - 5, B[1] + 18, ...B); c.fill(); c.stroke(); for (const k of [0, 1]) { c.strokeStyle = L ? ['#8fdcff', '#4fb4f0'][k] : ['#e48af0', '#b044c0'][k]; c.lineWidth = 2.6 - k * 0.6; c.beginPath(); c.moveTo(A[0] - 2, A[1] + 3 + k * 4); c.bezierCurveTo(A[0] - 12 - d + k * 4, A[1] + 6 + k * 4 + s, sh.x - 25 - d + k * 7, sh.y - 12, F[2][0] - 10 + k * 5, F[2][1] + 4); c.stroke(); } }
+        for (let i = 1; i < F.length - 1; i++) { c.strokeStyle = i % 2 ? (L ? '#6fd0ff' : '#c85ad8') : (L ? '#0f559c' : '#4a0f60'); c.lineWidth = 2.6; c.beginPath(); for (let k = 0; k <= 5; k++) c.lineTo(F[i][0] - 2 - k * (1 + i * 0.95), F[i][1] + Math.sin(t + k * 1.5 - i) * 2.2); c.stroke(); }
+        if (skFxOff.on) return;
+        for (let i = 0; i < 3; i++) { const q = (Z.now * 0.00034 + i / 3) % 1; if (q > 0.72) continue; const u = q / 0.72, a = c.globalAlpha; c.globalAlpha = a * Math.min(1, u * 7, (1 - u) * 7); skDrunkfeiDolphin(e[0] - 4 - u * 46, e[1] - 12 - i * 9 - Math.sin(u * Math.PI) * 30, -0.9 + u * 1.8, 0.8, L ? '#e6eef6' : '#ffc93a', 1); c.globalAlpha = a; }
+      },
+      hat() {
+        skReveler(); const c = Z.c, L = Z.w.look, b = Math.sin(Z.now * 0.003) * 0.06;
+        c.save(); c.translate(3, -26); c.rotate(-1.74 + b); c.scale(0.86, 0.86); Z.s('M-6-18Q-20-20-15-6M6-18Q20-20 15-6', Z.ink, 6); Z.s('M-6-18Q-20-20-15-6M6-18Q20-20 15-6', L ? '#e8eef4' : '#eab52e', 3); Z.f('M-8-21L8-21L6-13C21-8 20 14 7 21L-7 21C-20 14-21-8-6-13Z', L ? '#e6eef6' : '#f5c542', 2); Z.s('M10-9Q15-6 15.4-5M11 14Q6 19 3 19', '#ffffff', 2); Z.f('M-15.6-4L15.6-4L15.6 6L-15.6 6Z', '#24163a', 0); Z.s('M-13 3L-10-1L-7 3L-4-1L-1 3L2-1L5 3L8-1L11 3L14-1', L ? '#8fdcff' : '#ffd548', 1.8); c.restore();
+        for (let i = 0; i < 8; i++) { const a = -3.4 + i * 0.4; c.save(); c.translate(Math.cos(a) * 11.6, Math.sin(a) * 11); c.rotate(a + (i % 2 ? 0.8 : -0.6)); Z.f('M-3 0Q2-4.6 8 0Q2 4.6-3 0Z', Z.m(L ? 'silver' : 'sun'), 1.1); c.restore(); }
+        for (const [x, y] of [[-13, 0], [-10, 3], [-15, 4], [-12, 7]]) Z.gem(x, y, 2.6, L ? '#2f9af0' : '#9a4fe8'); Z.star(8, -28, 8, 1);
+      },
+      over() { const g = Z.m('gold', 1); Z.f('M-11-1Q0-7 9-1Q9 5 3 8Q-6 10-11-1Z', g, 1.3); Z.s('M-8 1Q0 8 7 1', '#9c6612', 1.2); skDrunkfeiDolphin(2, 5, 0.5, 0.5, '#fff6dc'); } }],
   caocao: [null,
     { n: 'Veteran', a: ['#2a2a32', '#c9a227', '#8a2a22'], b: ['#2f9a58', '#f4f4f0', '#0e4a28'],
       hatB() { Z.f('M-13-8Q-19-28 0-31Q19-28 13-8Z', Z.w.look ? '#f4f4f0' : '#c0392b', 1.4); Z.s('M-11-12L-15-21M-6-14L-9-27M0-14L0-30M6-14L9-27M11-12L15-21', 'rgba(31,26,23,0.45)', 1.2); },
