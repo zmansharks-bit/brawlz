@@ -18966,7 +18966,7 @@ function fightCam(g, k) {
   const xs = [a.rx, b.rx]; for (const p of g.players) if (p.gho) xs.push(p.gho.rx ?? p.gho.x);
   const x0 = Math.min(...xs), x1 = Math.max(...xs), high = GROUND - Math.min(a.ry, b.ry);
   const wide = a.gol || b.gol || a.sm > 0 || b.sm > 0 || fx.xs || fx.wf || isExec(a) || isExec(b) || inIntro1() || g.card || (g.saga && g.saga.hold) || fx.slow > 0;
-  const want = wide ? 1 : clamp(Math.min(W / (x1 - x0 + 330), 393 / (high + 120)), 1, CAM_MAX);
+  const want = wide ? 1 : clamp(Math.min(W / (x1 - x0 + 330), 393 / (high + 120)), 1, g.tut ? 1.14 : CAM_MAX); /* the tutorial's card needs the room above their heads */
   C.z += (want - C.z) * Math.min(1, (want < C.z ? 0.13 : 0.045) * k);
   if (!(a.sm > 0 || b.sm > 0)) C.x += ((x0 + x1) / 2 - C.x) * Math.min(1, 0.11 * k);
   return camAt(C.x, C.z, CAM_FLOOR);
