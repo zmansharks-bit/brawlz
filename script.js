@@ -2628,11 +2628,170 @@ function gripOn(p, list, key, at, hip, rot, now) {
   out[0] = mix(key[0], hip.x + dx * c - dy * s - at.x, w); out[1] = mix(key[1], hip.y + dx * s + dy * c - at.y, w);
   return out;
 }
+/* ----------------------------- acrobatics -----------------------------
+ * What the body does during the later blows of a chain. Drawing only, like the idles: the simulation asks for poses with now = 0 and then none
+ * of this applies. They are back on their feet, and the weapon back where the simulation has it, on the first step that can hit.
+ * Everything comes from the move and its step, so a guest online sees the same. Steps are the finished move's own.
+ *   leap   [leaves the sand, lands, how high]. stomp: a heavy landing at this step
+ *   roll   [from, to, turns]: head over heels, forwards. turn: [from, to], a full turn on the spot, as in the move tables
+ *   main, off, legs, dip, lean   keys that take the place of the move's own between their first step and their last */
+const ACRO = {
+  liubei: {
+    /* a low hop over the blade, knees up */
+    n2: { leap: [5, 14, 22], dip: [[4, 16], [9, 4]], legs: [[4, 22, 0, -20, 0], [8, 18, -20, -6, -28], [11, 24, -12, -16, -18]] },
+    /* turns in the air and drops under their guard */
+    c3: { leap: [4, 14, 20], turn: [3, 13], legs: [[4, 14, 0, -14, 0], [8, 8, -20, -8, -12], [12, 16, -8, -16, -6]] },
+    /* a tucked somersault, both blades out of it */
+    c4: { leap: [5, 17, 46], roll: [5, 16.5, 1], dip: [[4, 18], [8, 4], [13, 6]], lean: [[4, 0.24], [9, 0.5], [13, 0.4]], legs: [[4, 18, 0, -18, 0], [8, 16, -30, 4, -28], [13, 18, -28, 4, -26], [15, 26, -10, -12, -10]],
+      main: [[4, -10, 18, -2.2], [9, 22, 22, -1.4], [13, 10, -20, -1.4]], off: [[4, -14, 22, 2.2], [9, 16, 26, 2.4], [13, -4, 26, 1.6]] },
+    x2: { leap: [13, 25, 32], legs: [[12, 20, 0, -24, 0], [16, 10, -4, -12, -26], [21, 10, -6, -12, -24], [24, 24, -4, -22, -6]] },
+  },
+  guanyu: {
+    n2: { leap: [14, 22, 15], stomp: 22, dip: [[13, 18], [18, 4]], legs: [[13, 22, 0, -24, 0], [17, 30, -20, -18, -6], [20, 36, -14, -24, -4]] },
+    /* all the way round, and the pommel comes out of the turn */
+    c3: { turn: [4, 18], leap: [13, 21, 9], stomp: 21, legs: [[4, 16, 0, -16, 0], [11, 8, 0, -10, 0], [17, 20, -14, -14, -4]] },
+    /* the turn leaves the sand, the scythe does not stop */
+    x2: { leap: [20, 33, 22], stomp: 34, legs: [[17, 26, 0, -30, 0], [23, 14, -12, -14, -4], [29, 16, -12, -16, -6]] },
+    x1: { leap: [13, 21, 13], stomp: 21, legs: [[12, 10, 0, -26, 0], [17, 24, -14, -26, -10]] },
+    rd: { leap: [45, 52, 28], stomp: 52, dip: [[44, 22], [48, 6]], legs: [[44, 16, 0, -30, 0], [48, 26, -26, -22, -10], [50, 36, -12, -32, -6]] },
+  },
+  zhangfei: {
+    n2: { leap: [8, 17, 20], stomp: 17, dip: [[6, 16], [12, 2]], legs: [[6, 18, 0, -18, 0], [12, 24, -24, -18, -8], [15, 26, -10, -20, -6]] },
+    /* the whole man goes round, axes first */
+    c3: { leap: [6, 17, 18], turn: [5, 17], stomp: 18, dip: [[5, 18], [11, 2]], legs: [[5, 18, 0, -18, 0], [10, 10, -10, -12, -20], [15, 18, -8, -18, -8]] },
+    x2: { leap: [17, 28, 34], stomp: 28, dip: [[15, 24], [21, 0]], legs: [[15, 20, 0, -24, 0], [21, 16, -26, -22, -24], [25, 32, -14, -24, -12]] },
+    /* off the back foot, knee first. He is still up there when it lands */
+    x1: { air: [12, 24], dip: [[5, 8], [11, 18], [14, 0], [17, -18], [20, -14], [24, 10]], legs: [[5, 18, 0, -18, 0], [11, 8, 0, -22, 0], [14, 24, -22, -20, -12], [17, 44, -42, -22, -24], [21, 42, -42, -20, -18], [24, 24, 0, -18, 0]] },
+    rd: { leap: [37, 44, 30], stomp: 44, dip: [[36, 24], [40, 4]], legs: [[36, 24, 0, -26, 0], [40, 24, -28, -22, -16], [42, 34, -12, -30, -8]] },
+    n3: { leap: [22, 30, 18], stomp: 30, dip: [[21, 14], [26, 0]], legs: [[21, 18, 0, -18, 0], [26, 22, -18, -18, -14]] },
+  },
+  drunkfei: {
+    /* a pirouette nobody asked for, on one leg */
+    n2: { turn: [1, 14], lean: [[4, -0.14], [8, 0.16]], dip: [[4, 4], [8, -2], [12, 4]], legs: [[3, 8, 0, -10, 0], [7, 24, -34, -2, 0], [11, 22, -26, -4, 0]], off: [[4, -20, -30, 0], [9, -30, -24, 0]], main: [[4, 10, -38, 0], [9, 12, -36, 0]] },
+    /* both feet go from under him */
+    c3: { leap: [7, 20, 26], stomp: 20, legs: [[5, 6, 0, -16, 0], [10, 30, -26, 8, -14], [15, 40, -30, 16, -22]] },
+    x1: { leap: [10, 19, 20], stomp: 19, dip: [[9, 18], [14, 0]], legs: [[9, 10, 0, -18, 0], [14, 26, -14, -24, -16], [17, 32, -8, -22, -8]] },
+    x2: { leap: [20, 30, 24], stomp: 30, dip: [[19, 18], [25, 0]], legs: [[19, 16, 0, -22, 0], [24, 22, -30, -18, -8], [27, 32, -16, -26, -10]] },
+    n3: { leap: [21, 30, 16], stomp: 30, dip: [[20, 14], [26, 0]], legs: [[20, 14, 0, -18, 0], [25, 28, -14, -22, -18]] },
+  },
+  caocao: {
+    /* a drill step: the knee comes up and the sandal comes down with the point */
+    n2: { leap: [9, 16, 9], stomp: 16, dip: [[7, 10], [12, 0]], legs: [[7, 12, 0, -16, 0], [11, 24, -28, -18, 0], [14, 34, -14, -28, -2]] },
+    /* up over the shield wall, down on one knee */
+    c3: { leap: [4, 15, 32], stomp: 15, dip: [[4, 2], [9, -18], [13, -4]], legs: [[4, 16, 0, -16, 0], [9, 16, -24, -12, -26], [13, 28, -10, -24, -10]] },
+    /* kicks off the back foot */
+    x1: { air: [11, 25], dip: [[5, 8], [10, 16], [14, -8], [18, -16], [22, -10], [25, 10]], legs: [[5, 18, 0, -18, 0], [10, 8, 0, -16, 0], [14, 16, -44, -16, -16], [18, 54, -56, -18, -28], [22, 53, -54, -18, -18], [25, 26, -2, -14, 0]] },
+    rd: { leap: [20, 30, 34], stomp: 30, dip: [[16, 12], [19, 22], [24, 2]], legs: [[16, 22, 0, -24, 0], [19, 18, 0, -24, 0], [24, 22, -24, -26, -20], [28, 38, -10, -36, -8]] },
+    n3: { leap: [23, 30, 14], dip: [[22, 12], [26, -2]], legs: [[19, 8, 0, -8, 0], [22, 12, 0, -14, 0], [26, 20, -22, -16, -8]] },
+  },
+  zhaoyun: {
+    /* a dancer's leap, round once under the raised blade */
+    n2: { leap: [4, 14, 22], turn: [3, 13], dip: [[3, 12], [8, -2]], legs: [[3, 8, 0, -8, 0], [8, 6, -2, -14, -24], [12, 20, -4, -18, -10]] },
+    /* walks over it: an open somersault, one leg after the other, and the blade comes out low */
+    c3: { leap: [4, 16, 44], roll: [4, 15.5, 1], dip: [[3, 2], [8, -16], [13, -8]], lean: [[3, 0.2], [8, 0.1], [12, 0.1]], legs: [[3, 18, 0, -18, 0], [7, 22, -18, -30, -16], [12, 20, -14, -30, -22], [14, 24, -8, -26, -8]] },
+    /* the turn leaves the sand, and so does the standing leg */
+    x1: { air: [5, 24], dip: [[4, 14], [9, -12], [16, -18], [20, -10], [24, 8]], legs: [[4, 10, 0, -10, 0], [9, 10, -24, -6, -18], [13, 30, -56, -10, -24], [16, 54, -80, -12, -32], [20, 50, -74, -12, -18], [24, 22, -8, -14, 0]] },
+    rd: { leap: [16, 26, 38], dip: [[12, 2], [15, 18], [20, 0]], legs: [[12, 5, 0, -5, 0], [15, 14, 0, -14, 0], [20, 8, -10, -18, -30], [24, 30, -12, -32, -14]] },
+    n3: { leap: [19, 26, 16], dip: [[18, 14], [22, 0]], legs: [[14, 12, 0, -12, 0], [18, 14, 0, -14, 0], [22, 8, -8, -16, -24]] },
+  },
+  huangzhong: {
+    n2: { leap: [5, 13, 14], dip: [[4, 14], [9, 2]], legs: [[4, 18, 0, -16, 0], [9, 20, -18, -16, -22]] },
+    /* springs up like a goat and lets the stone go from up there. The hand is where the stone is */
+    c3: { leap: [11, 27, 24], dip: [[6, 6], [10, 18], [15, 2], [22, 2], [27, 14]], legs: [[6, 18, 0, -20, 0], [10, 18, 0, -20, 0], [16, 18, -22, -16, -30], [22, 20, -18, -20, -26], [27, 20, 0, -22, 0]], off: [[10, -10, -36, 0], [17, -14, -34, 0], [20, 28, 0, 0], [23, 36, 14, 0], [27, 24, 12, 0]] },
+    /* plants the staff and swings himself over it on one hand */
+    x1: { leap: [5, 17, 30], lean: [[4, 0.5], [7, 1.2], [11, 1.3], [14, 0.4]], dip: [[4, -4], [7, -14], [10.5, -24], [14, -12]], legs: [[4, 14, 0, -26, 0], [7, -34, -36, -46, -30], [10.5, -44, -70, -50, -56], [12.5, -34, -24, -44, -36], [14, 4, -8, -22, -16], [16, 26, -6, -26, -8]],
+      main: [[4, 24, 0, 1.4 - TAU], [7, 4, 26, 1.5 - TAU], [11, -2, 44, 1.6 - TAU], [14, -16, 28, 1.9 - TAU]], off: [[4, 10, 14, 0], [9, -30, -12, 0], [14, -28, -20, 0]] },
+    n3: { leap: [20, 30, 32], dip: [[18, 18], [24, 0]], legs: [[15, 12, 0, -18, 0], [18, 16, 0, -18, 0], [24, 18, -24, -14, -34], [28, 30, -8, -26, -10]] },
+  },
+  enforcer: {
+    /* leaves his skates to finish the check */
+    n2: { leap: [11, 20, 13], stomp: 20, dip: [[10, 18], [15, 4]], legs: [[10, 16, 0, -28, 0], [15, 28, -14, -30, -14]] },
+    /* once round on one blade, then the heel */
+    c3: { turn: [5, 20], leap: [9, 20, 10], dip: [[5, 4], [9, -10], [16, -18]], legs: [[5, 8, 0, -16, 0], [9, 4, 0, -14, -14], [14, 4, -6, -20, -30], [18, 18, -22, -14, -14]] },
+    /* both skates off the ground behind the first fist */
+    x1: { leap: [11, 19, 16], stomp: 19, dip: [[10, 18], [15, 2]], legs: [[10, 14, 0, -26, 0], [15, 24, -22, -32, -22]] },
+    n3: { leap: [27, 35, 20], stomp: 35, dip: [[22, 6], [26, 18], [31, 0]], legs: [[22, 12, 0, -22, 0], [26, 14, 0, -24, 0], [31, 26, -24, -24, -12]] },
+  },
+  matador: {
+    /* a pirouette with the cloth round him */
+    n2: { turn: [1, 13], dip: [[3, -3], [10, -3], [13, 4]], legs: [[3, 5, 0, -5, 0], [7, 4, 0, 2, -22], [11, 6, 0, 0, -14]], off: [[4, -2, 4, -2.2], [9, -18, -8, -2.6]] },
+    /* straight up, heels together, and down behind the point */
+    c3: { leap: [5, 17, 34], dip: [[4, 18], [9, -4], [13, 0]], lean: [[4, 0.1], [9, -0.24], [13, -0.2]], legs: [[4, 12, 0, -12, 0], [8, -2, 2, -8, -4], [13, -8, -8, -14, -12]] },
+    x1: { leap: [11, 18, 18], legs: [[10, 12, 0, -10, 0], [13, 22, -30, -10, -16], [15, 34, -36, -14, -14]] },
+    rd: { leap: [22, 30, 34], dip: [[19, -2], [21, 18], [25, -2]], legs: [[19, 6, 0, -4, 0], [21, 12, 0, -14, 0], [25, 2, -2, -12, -14], [28, 32, -10, -30, -14]] },
+    n3: { leap: [23, 30, 18], dip: [[18, -3], [22, 14], [26, -3]], legs: [[18, 12, 0, -12, 0], [22, 12, 0, -12, 0], [26, 0, -2, -10, -20]] },
+  },
+  calavera: {
+    /* clicks his heels on the way */
+    n2: { leap: [5, 16, 24], dip: [[4, 18], [9, -2], [13, 6]], legs: [[4, 14, 0, -12, 0], [8, 18, -18, -28, -14], [10.5, -14, -18, -19, -14], [13, 14, -12, -22, -8]] },
+    /* a cartwheel up to the door */
+    c3: { leap: [3, 16, 26], roll: [3, 15.5, 1], dip: [[3, 8], [7, -6], [12, -6]], lean: [[3, 0.2], [7, 0], [12, 0]], legs: [[3, 22, 0, -16, 0], [7, 34, -12, -34, -12], [12, 30, -12, -34, -10]], main: [[3, 22, -18, -0.8], [7, 18, -40, -1.2], [12, 14, -30, -1.2]], off: [[3, 4, -20, -1.4], [7, -16, -40, -1.9], [12, -10, -24, -2]] },
+    x1: { air: [4, 27], dip: [[3, 8], [8, -12], [13, -8], [19, -16], [23, -8], [27, 8]], legs: [[3, 8, 0, -8, 0], [8, 6, -14, -10, -24], [13, 8, -18, -12, -16], [16, 18, -40, -16, -20], [19, 54, -54, -18, -28], [24, 50, -48, -16, -12], [27, 24, -2, -14, 0]] },
+    rd: { leap: [20, 30, 36], dip: [[16, 6], [19, 20], [24, 0]], legs: [[16, 18, 0, -18, 0], [19, 14, 0, -22, 0], [24, 26, -20, -22, -32], [28, 34, -10, -32, -12]] },
+    n3: { leap: [22, 30, 18], dip: [[18, 0], [21, 14], [26, 0]], legs: [[18, 12, 0, -14, 0], [21, 14, 0, -14, 0], [26, 24, -18, -24, -20]] },
+  },
+};
+/* own keys up to the first new one and after the last, where they are copied step by step so that the blow itself does not move */
+function acroKeys(own, add, at) {
+  if (!add) return null;
+  const a = add[0][0], b = add[add.length - 1][0], next = own.find(k => k[0] >= Math.max(b + 0.01, at)), back = [];
+  for (let f = Math.max(Math.ceil(b + 0.01), at); f < next[0]; f++) back.push([f, ...sampleKeys(own, f)]);
+  return [...own.filter(k => k[0] < a), ...add.map(k => (own[0].length > k.length ? [...k, 0] : k)), ...back, ...own.filter(k => k[0] >= next[0])];
+}
+function acroOf(p) {
+  const D = ACRO[p.c] && p.af >= 0 && p.st === ST.ATK && p.g && !p.ghost && !(game && game.story) && ACRO[p.c][p.mv];
+  if (!D) return null;
+  if (!D.mv) {
+    const mv = moveOf(p), at = firstActive(mv), K = {
+      legK: acroKeys(mv.legK || mv.leanK.map(([f, l]) => [f, 16 + l * 30, 0, -14 - l * 12, 0]), D.legs, at), dipK: acroKeys(mv.dipK || [[0, 0], [mv.total, 0]], D.dip, at),
+      leanK: acroKeys(mv.leanK, D.lean, at), mainK: acroKeys(mv.mainK, D.main, at), offK: D.off ? acroKeys(mv.offK, D.off, at) : null,
+    };
+    D.mv = Object.create(mv); /* the same move with the new keys */
+    for (const k in K) if (K[k]) D.mv[k] = K[k];
+  }
+  return D;
+}
+/* at step f: y how far off the sand (up: for the shadow, kicks from the air too), r head over heels, t the turn on the spot */
+function hopAt(p, f) {
+  const D = acroOf(p), mv = p.af >= 0 && p.st === ST.ATK ? moveOf(p) : null, T = (D && D.turn) || (mv && mv.turn), L = D && D.leap, R = D && D.roll, u = L ? part01(f, L[0], L[1]) : 0, v = R ? part01(f, R[0], R[1]) : 0;
+  const y = L ? L[2] * 4 * u * (1 - u) : 0, w = D && D.air ? part01(f, D.air[0], D.air[1]) : 0;
+  return { y, up: y + 64 * w * (1 - w), r: R ? TAU * R[2] * mix(v, ease01(v), 0.5) : 0, t: T ? TAU * ease01(part01(f, T[0], T[1])) : 0 };
+}
+/* a fighter in a live match. Cut short up there, by a hit or anything else, they drop and come round instead of snapping */
+const hopOf = p => (game && game.players[p.idx] === p && p.hop) || hopAt(p, p.af);
+function trackHop(p, k) {
+  const f = p.daf >= 0 && p.af >= 0 ? p.daf : p.af, N = hopAt(p, f), H = p.hop, key = p.af >= 0 && p.st === ST.ATK ? p.mv + p.an : '', D = acroOf(p);
+  if (!H || p.st === ST.KO || p.st === ST.DOWN || p.st === ST.HELD) { p.hop = { ...N, key, f, ry: 0, rr: 0, rt: 0 }; return; }
+  const off = (a, b) => nearAngle(a - b, 0);
+  if (key !== H.key) { H.ry = H.y - N.y; H.rr = off(H.r, N.r); H.rt = off(H.t, N.t); H.f = -1; }
+  else { const q = Math.pow(0.7, k); H.ry = H.ry < 0.5 ? 0 : H.ry * q; H.rr *= q; H.rt *= q; }
+  if (D) {
+    const up = D.leap ? D.leap[0] : D.air ? D.air[0] : 999, dn = D.leap ? D.leap[1] : D.air ? D.air[1] : 999, past = s => H.f < s && f >= s;
+    if (past(up)) hopDust(p, 3, 0.5);
+    if (D.stomp ? past(D.stomp) : past(dn)) hopDust(p, D.stomp ? 12 : 5, D.stomp ? 1.5 : 0.8, D.stomp);
+  }
+  H.key = key; H.f = f; H.y = Math.max(0, N.y + H.ry); H.up = Math.max(H.y, N.up); H.r = N.r + H.rr; H.t = N.t + H.rt;
+}
+function hopDust(p, n, v, stomp) {
+  for (let i = 0; i < n; i++) {
+    const d = i % 2 ? -1 : 1;
+    fx.parts.push({ x: p.rx + d * (6 + Math.random() * 18), y: GROUND - 2, vx: d * (0.6 + Math.random() * 2.4) * v, vy: -Math.random() * 1.4 * v, r: 2 + Math.random() * 3.4 * v, life: 22, max: 22, col: 'rgba(120,100,80,', g: -0.02 });
+  }
+  if (!stomp) return;
+  fx.shake = Math.max(fx.shake, 3); Sound.play('sand');
+}
+/* a roll goes round the middle of the body */
+const MID = [6, -68];
+/* the same lift and roll for joints: a body that goes limp up there starts from where it was */
+const hopPoint = (q, H) => { const c = Math.cos(H.r), s = Math.sin(H.r), m = turnWide(H.t), x = q.x * m - MID[0], y = q.y - MID[1]; return { x: MID[0] + x * c - y * s, y: MID[1] + x * s + y * c - H.y }; };
+/* how wide somebody is drawn part of the way through a turn */
+const turnWide = t => { const q = Math.cos(t); return Math.abs(q) < 0.14 ? (q < 0 ? -0.14 : 0.14) : q; };
+
 function computePose(p, now) {
   const ch = CHAR[p.c], wd = WEAPONS[weaponId(p)];
   const kit = lootKit(p);
   const style = kit || ch;
-  const A = p.af >= 0 ? moveOf(p) : null;
+  const AC = now > 0 ? acroOf(p) : null, A = AC ? AC.mv : p.af >= 0 ? moveOf(p) : null;
   const IM = idleMotion(p, now);
   let m, o, lean, GA = null;
   const VD = victoryOf(p), VP = VD ? victoryPose(p, VD, style, now) : null;
@@ -17584,7 +17743,10 @@ function drawBody(c, p, now, ox, oy, alpha) {
     puffs(c, 0, -56, part01(t, -1, 34), 46, '92,96,108');
     alpha *= 1 - 0.8 * Math.min(part01(t, 2, 12), 1 - part01(t, 50, 62));
   }
-  if (amv && amv.turn) { const q = Math.cos(TAU * ease01(part01(p.af, amv.turn[0], amv.turn[1]))); c.scale(Math.abs(q) < 0.14 ? (q < 0 ? -0.14 : 0.14) : q, 1); } /* a full turn on the spot */
+  const hop = loose ? null : hopOf(p);
+  if (hop && (hop.y || hop.r)) { c.translate(MID[0], MID[1] - hop.y); c.rotate(hop.r); c.translate(-MID[0], -MID[1]); }
+  if (hop && hop.t) c.scale(turnWide(hop.t), 1); /* a full turn on the spot */
+  if (hop && (hop.y || hop.r)) { p.lp = { ...pose }; for (const j of JOINTS) p.lp[j] = hopPoint(pose[j], hop); p.lp.w += hop.r; p.lp.ow += hop.r; }
   if (pose.twirl) { const q = Math.cos(TAU * ease01(pose.twirl)); c.scale(Math.abs(q) < 0.14 ? (q < 0 ? -0.14 : 0.14) : q, 1); }
   if (p.c === 'enforcer' && highPose(p, now)) { const q = Math.cos(now * 0.021 * Math.min(1, p.hk * 2)); c.scale(Math.abs(q) < 0.3 ? (q < 0 ? -0.3 : 0.3) : q, 1); }
   if (!loose && partying(p) && game && game.players[p.idx] === p) drawParty(c, p, now, alpha);
@@ -18499,9 +18661,10 @@ function updateTrails(p, now) {
   for (let s = 1; s <= steps; s++) {
     q.af = from + (p.af - from) * s / steps;
     q.iw = mix(iw, p.iw, s / steps); q.rw = mix(rw, p.rw, s / steps); /* the idle fades out evenly along the trail */
-    const pose = computePose(q, now);
+    const pose = computePose(q, now), hop = acroOf(q) && hopAt(q, q.af);
     for (const arm of arms) {
       const sg = bladeSeg(q, pose, arm, p.rx, p.ry), z = sizeOf(p);
+      if (hop) for (const e of ['a', 'b']) { const h = hopPoint({ x: (sg[e + 'x'] - p.rx) * p.f, y: sg[e + 'y'] - p.ry }, hop); sg[e + 'x'] = p.rx + p.f * h.x; sg[e + 'y'] = p.ry + h.y; }
       if (z !== 1) for (const e of ['a', 'b']) { sg[e + 'x'] = p.rx + (sg[e + 'x'] - p.rx) * z; sg[e + 'y'] = p.ry + (sg[e + 'y'] - p.ry) * z; }
       const t = p.trails[arm] || (p.trails[arm] = []);
       t.push([sg.ax + (sg.bx - sg.ax) * 0.3, sg.ay + (sg.by - sg.ay) * 0.3, sg.bx, sg.by]);
@@ -19466,6 +19629,7 @@ function renderAll(now, k) {
     p.lrx = p.rx; p.lry = p.ry;
     if (g.players.length === 2 && g.mode !== 'story') trackFall(p, g.hitstop > 0 ? 0 : Math.min(3, k * GAME_SPEED));
     trackHigh(p, k);
+    trackHop(p, g.hitstop > 0 ? 0 : k);
   }
   {
     /* ragdolls: frozen for the impact, then half speed during the slow-motion finish */
@@ -19498,7 +19662,7 @@ function renderAll(now, k) {
     if (unseen(p) || !smokeAlpha(g, p) || (p.st === ST.KO && p.rag && p.rag.gone)) continue;
     const gz = groundSy(p.rz || 0);
     const rg = p.st === ST.KO && p.rag ? p.rag.pts.hip : p.fall ? p.fall.pts.hip : null;
-    const hgt = rg ? Math.max(0, gz - rg.y - 30) : Math.max(0, gz - toScreen(p.rx, p.ry, p.rz || 0).sy), sc = clamp(1 - hgt / 320, 0.3, 1);
+    const hgt = rg ? Math.max(0, gz - rg.y - 30) : Math.max(0, gz - toScreen(p.rx, p.ry, p.rz || 0).sy) + 3 * hopOf(p).up, sc = clamp(1 - hgt / 320, 0.3, 1);
     const scx = rg ? rg.x : toScreen(p.rx, GROUND, p.rz || 0).sx;
     const mounted = !!p.mount;
     ctx.fillStyle = `rgba(31,26,23,${(mounted ? 0.28 : 0.22) * sc})`;
@@ -19614,7 +19778,7 @@ function renderAll(now, k) {
   const me = g.players[g.me];
   if (me && me.st !== ST.KO && !xs && !wall && !g.trailer && !g.menu && !(g.saga && g.saga.hold) && g.phase !== PHASE.WIN && !ult && me.st !== ST.GRAB && !inIntro1()) {
     const mscr = toScreen(me.rx, me.ry, me.rz || 0);
-    const yy = mscr.sy - 150 + Math.sin(now * 0.006) * 3;
+    const yy = mscr.sy - 150 - hopOf(me).y + Math.sin(now * 0.006) * 3;
     ctx.font = `800 13px ${HEAD}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
     ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.strokeText('YOU', mscr.sx, yy - 9); ctx.fillStyle = AMBER_WORD; ctx.fillText('YOU', mscr.sx, yy - 9);
     ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(mscr.sx - 7, yy); ctx.lineTo(mscr.sx + 7, yy); ctx.lineTo(mscr.sx, yy + 9); ctx.closePath(); ctx.stroke();
