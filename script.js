@@ -964,11 +964,40 @@ const AIR_LIGHTS = {
       hits: [{ from: 12, to: 32, arm: 'foot', dmg: 8, kb: 6, up: 2 }],
     } },
   },
+  /* the Wreckers throw themselves at people: no weapon in any of these */
+  grappler: {
+    /* one knee, arms swung back for more of it */
+    aj: { t: 9, dmg: 7, from: {
+      name: 'Bad Knee', total: 36, air: true, dive: [9, 8, 2], legBase: [12, -12, -10, -6],
+      legs: [[5, 4, -22, -10, -30], [9, 22, -34, -34, -24], [24, 22, -34, -36, -22]], hx: [[5, -4], [9, 12], [24, 10]],
+      main: [[5, 30, -12, -0.9], [9, -20, 10, 2.8], [24, -18, 12, 2.7]], off: [[5, 24, -8, -1.1], [9, -30, 2, 3.1], [24, -28, 6, 3.0]],
+      lean: [[5, 0.3], [9, -0.14], [24, -0.1]],
+      hits: [{ from: 9, to: 18, arm: 'body', dmg: 7, kb: 8, up: 3 }],
+    } },
+    /* sticks it out, bump, and both of them bounce */
+    bl: { t: 9, dmg: 7, from: {
+      name: 'Belly Bump', total: 38, air: true, dive: [15, -6, -5], legBase: [12, -12, -10, -6],
+      legs: [[5, 16, -30, 4, -28], [9, -14, -10, -24, -12], [17, -16, -10, -28, -14], [28, 10, -20, -10, -14]], hx: [[5, -6], [9, 14], [16, 10], [28, 0]],
+      main: [[5, 20, 16, 0.4], [9, -28, -24, -2.5], [17, -26, -26, -2.4], [28, 14, 8, -0.6]], off: [[5, 12, 20, 0.6], [9, -38, -12, -2.9], [17, -36, -14, -2.8], [28, -16, 12, -2.2]],
+      lean: [[5, 0.46], [9, -0.56], [17, -0.5], [28, 0]],
+      hits: [{ from: 9, to: 15, arm: 'body', dmg: 7, kb: 9, up: 3 }],
+    } },
+    /* legs out, and down he sits */
+    dj: { t: 9, dmg: 7, from: {
+      name: 'Take a Seat', total: 38, air: true, dive: [9, 2, 9], legBase: [12, -12, -10, -6],
+      legs: [[5, 16, -40, 8, -38], [9, 50, -52, 47, -43], [28, 50, -50, 47, -41]],
+      main: [[5, 20, 4, -0.8], [9, 18, -36, -1.1], [28, 18, -36, -1.1]], off: [[5, -10, 8, -2.2], [9, -22, -34, -2.0], [28, -22, -34, -2.0]],
+      lean: [[5, 0.3], [9, -0.16], [28, -0.12]],
+      hits: [{ from: 9, to: 28, arm: 'body', dmg: 7, kb: 6, up: 2 }],
+    } },
+  },
 };
+/* hand keys for a swing round the shoulder: from step f0 to f1, from angle a0 to a1, the weapon pointing outwards */
+const wheel = (f0, f1, a0, a1, R = 42) => { const n = Math.ceil(Math.abs(a1 - a0) / 0.6); return Array.from({ length: n + 1 }, (_, i) => { const a = a0 + (a1 - a0) * i / n; return [f0 + (f1 - f0) * i / n, Math.cos(a) * R, Math.sin(a) * R, a]; }); };
 /* What the heavies do, by class and whatever the move itself says: Heavy Hitters most, then Grapplers, Brawlers, Skirmishers. The Ranged do their damage from far away, so up close they do the least */
 const HEAVY_DMG = {
   guanyu: { n3: 26, fs: 19, la: 10, as: 15, au: 14, ah: 16, ab: 15, rd: 28 }, enforcer: { n: 9, n2: 9, c3: 9, n3: 23, fs: 13, la: 10, as: 14, rd: 25 },
-  zhangfei: { n3: 20, fs: 11, la: 8, as: 13, rd: 22 }, drunkfei: { n3: 19, fs: 11, la: 8, as: 13, rd: 22 },
+  zhangfei: { n3: 20, fs: 11, la: 8, as: 13, au: 12, ah: 13, ab: 13, rd: 22 }, drunkfei: { n3: 19, fs: 11, la: 8, as: 13, au: 12, ah: 13, ab: 12, rd: 22 },
   caocao: { n3: 17, fs: 10, la: 8, as: 12, rd: 16 }, matador: { n3: 17, fs: 10, la: 8, as: 12, rd: 16 },
   liubei: { n3: 15, fs: 12, la: 7, as: 10, au: 9, ah: 10, ab: 11, rd: 14 }, zhaoyun: { n3: 15, fs: 9, la: 7, as: 10, rd: 14 },
   calavera: { n3: 13, fs: 8, la: 6, as: 9, rd: 13 }, huangzhong: { n3: 12, fs: 8, la: 6, rd: 13 },
@@ -1203,12 +1232,12 @@ const MOVESET = {
       lean: [[6, 0.14], [11, 0.2], [16, 0.5], [20, 0.5], [27, 0.36]],
       hits: [{ from: 20, to: 24, arm: 'main', dmg: 8, kb: 4, up: 2 }],
     } },
-    /* both beards reach out over them, then he leans back and hauls on them like oars */
+    /* arms crossed, then thrown open like a pair of shutters, and he is a step further back */
     ba: { from: {
-      name: 'Pull the Oar', total: 40, noWeak: true, lunge: [[6, 2], [17, -10]], legBase: STANCE,
-      legs: [[6, 22, 0, -16, 0], [13, 24, 0, -16, 0], [17, 30, 0, -22, 0], [22, 34, -6, -22, 0], [30, 28, 0, -20, 0]], dip: [[6, 4], [13, 6], [17, 8], [22, 14], [30, 10]],
-      main: [[7, 12, -30, -1.7], [13, 10, -34, -1.9], [17, 42, -14, 0.1], [21, 22, 4, 0.5], [26, -4, 14, 0.4]], off: [[7, 4, -28, -1.8], [13, 2, -32, -2.0], [17, 41, -6, 0.2], [21, 18, 10, 0.6], [26, -10, 18, 0.4]],
-      lean: [[7, 0.06], [13, 0.02], [17, 0.1], [21, -0.36], [28, -0.4]],
+      name: 'Open the Shutters', total: 40, noWeak: true, lunge: [[6, 2], [17, -10]], legBase: STANCE,
+      legs: [[6, 14, 0, -16, 0], [13, 10, 0, -20, 0], [17, 26, 0, -22, 0], [22, 34, -14, -20, 0], [30, 26, 0, -20, 0]], dip: [[6, 10], [13, 14], [17, 4], [22, 2], [30, 8]],
+      main: [[6, 4, 16, 1.9], [13, -14, 14, 2.6], [15, 16, 12, 1.1], [17, 42, -8, 0.0], [21, 38, -20, -0.5], [29, 34, -14, -0.6]], off: [[6, 18, 10, 0.4], [13, 24, 10, 0.2], [15, 2, 16, 1.5], [17, -40, -6, 3.0], [21, -38, -20, 3.6], [29, -32, -14, 3.8]],
+      lean: [[6, 0.2], [13, 0.26], [17, 0.04], [21, -0.28], [29, -0.24]],
       hits: [{ from: 17, to: 20, arm: 'main', dmg: 6, kb: 6, up: 2 }],
     } },
     /* a backhand with the blunt side of the axe */
@@ -1227,13 +1256,40 @@ const MOVESET = {
       lean: [[4, 0.1], [7, -0.08], [11, 0.3], [24, 0.3]],
       hits: [{ from: 8, to: 24, arm: 'main', dmg: 7, kb: 8, up: 5 }],
     } },
-    /* hooks both beards over the guard, then tears it open. The tear decides the turn */
+    /* head over heels like a log down a hill. The axes get there when he does */
     fs: { from: {
-      name: 'Shield Biter', total: 56, noWeak: true, drive: [19, 30, 4.2], legBase: STANCE,
-      legs: [[8, 18, 0, -20, 0], [19, 18, 0, -24, 0], [23, 22, -16, -28, 0], [28, 36, 0, -32, 0], [44, 34, 0, -32, 0]], dip: [[8, 8], [19, 10], [28, 12], [36, 18], [44, 14]],
-      main: [[8, 30, -18, -0.9], [19, 28, -20, -1.1], [28, 38, -16, -0.1], [32, 36, -10, 0.1], [36, 24, -34, -1.1], [44, 20, -34, -1.2]], off: [[8, -30, -14, -2.2], [19, -32, -16, -2.1], [28, 37, -8, 0.1], [32, 35, -2, 0.3], [36, 26, 28, 1.2], [44, 22, 30, 1.3]],
-      lean: [[8, -0.1], [19, -0.16], [28, 0.34], [32, 0.36], [36, -0.04], [44, 0]],
+      name: 'Log Roll', total: 56, noWeak: true, drive: [10, 29, 3.4], legBase: STANCE,
+      legs: [[6, 22, 0, -20, 0], [9, 18, 0, -28, 0], [13, 22, -42, 10, -40], [21, 22, -42, 10, -40], [25, 24, -4, -20, 0], [28, 38, 0, -32, 0], [44, 34, 0, -32, 0]], dip: [[6, 18], [9, 20], [12, -2], [15, -13], [20, -8], [25, 16], [28, 12], [34, 20], [44, 16]],
+      rot: [[9, 0], [12, 0.7], [23, 5.8], [25, TAU]], ht: [[9, 0.6], [12, 1.8], [21, 1.8], [25, 0]],
+      main: [[6, 22, 8, 0.2], [9, 20, 18, 0.6], [13, 4, 20, 2.6], [21, 4, 20, 2.6], [24, -8, -30, 4.2], [26, -8, -42, 4.5], [28, 38, -8, 6.3], [32, 32, 18, 7.0], [44, 26, 22, 7.0]], off: [[6, -20, 12, 2.6], [9, 14, 22, 2.8], [13, -4, 18, 2.9], [21, -4, 18, 2.9], [24, -24, -20, 4.0], [29, -12, -40, 4.5], [33, 38, -6, 6.3], [36, 34, 14, 6.9], [44, 28, 22, 7.1]],
+      lean: [[6, 0.4], [9, 0.7], [13, 1.3], [21, 1.3], [25, -0.1], [28, 0.26], [33, 0.5], [44, 0.36]],
       hits: [{ from: 28, to: 31, arm: 'main', dmg: 4, kb: 1, up: 1 }, { from: 33, to: 37, arm: 'off', dmg: 6, kb: 4, up: 2 }],
+    } },
+    /* both arms go round like a mill, one axe always on its way */
+    au: { t: 16, from: {
+      name: 'Mill in a Gale', total: 64, air: true, fin: true, noWeak: true, fly: { n: 20, vx: 2.5, vy: -5 }, land: 44, legBase: [12, -12, -10, -6],
+      legs: [[6, 14, -40, 0, -38], [14, 12, -42, -6, -38], [18, -30, -42, -40, -34], [36, -30, -42, -40, -34], [43, 10, -22, -14, -16], [46, 28, 0, -28, 0], [58, 20, 0, -20, 0]], dip: [[43, 0], [46, 28], [58, 12]],
+      main: [[6, -10, -30, -2.2], [12, -22, -36, -2.12], ...wheel(14, 36, -2.1, -2.1 + TAU * 2.25), [46, 30, 18, 0.6 + TAU * 2], [58, 26, 18, -0.4 + TAU * 2]], off: [[6, 18, 20, 0.6], [12, 22, 34, 1.0], ...wheel(14, 36, 1.04, 1.04 + TAU * 2.25), [46, -28, 14, 2.7 + TAU * 2], [58, -18, 18, 3.6 + TAU * 2]],
+      lean: [[6, -0.06], [13, -0.16], [18, 1.0], [36, 1.0], [46, 0.4], [58, 0.2]],
+      hits: [{ from: 16, to: 22, arm: 'main', dmg: 6, kb: 2, up: 5, lv: 'm' }, { from: 24, to: 34, arm: 'off', dmg: 6, kb: 9, up: 6, lv: 'm' }],
+    } },
+    /* out of axes to throw, so he throws himself, end over end */
+    ah: { t: 18, from: {
+      name: 'The Third Axe', total: 68, air: true, fin: true, noWeak: true, round: [52, 34], fly: { n: 18, vx: 15.5, vy: 7, skim: 40 }, land: 44, legBase: [12, -12, -10, -6],
+      legs: [[7, 14, -36, -8, -30], [16, 4, -34, -22, -26], [19, 5, -2, -3, 0], [37, 5, -2, -3, 0], [43, 14, -22, -14, -16], [46, 32, 0, -30, 0], [60, 24, 0, -24, 0]], dip: [[43, 0], [46, 32], [60, 14]],
+      rot: [[7, -0.2], [16, -0.6], [38, TAU * 2], [62, TAU * 2]],
+      main: [[7, -4, -36, -2.0], [16, -18, -34, -2.5], [19, 8, -34, -1.35], [37, 8, -34, -1.35], [46, 32, 16, 0.6], [60, 26, 18, -0.2]], off: [[7, -12, -34, -2.2], [16, -26, -28, -2.8], [19, -6, -35, -1.7], [37, -6, -35, -1.7], [46, -28, 6, -2.9], [60, -18, 16, -2.4]],
+      lean: [[7, -0.16], [16, -0.36], [19, 0.04], [37, 0.04], [46, 0.5], [60, 0.24]],
+      hits: [{ from: 18, to: 36, arm: 'round', dmg: 13, kb: 12, up: 4, lv: 'm' }],
+    } },
+    /* both beards catch them, he goes over backwards, and they come out on his other side (over: how fast) */
+    ab: { t: 18, from: {
+      name: 'Man Overboard', total: 68, air: true, fin: true, noWeak: true, fly: { n: 14, vx: -3.5, vy: -6, swap: 112 }, land: 46, legBase: [12, -12, -10, -6],
+      legs: [[7, 8, -28, -12, -24], [16, -2, -30, -18, -28], [20, 2, -14, -14, -12], [26, 26, -34, 16, -26], [38, 18, -38, 6, -36], [45, 14, -20, -14, -16], [48, 26, 0, -30, 0], [62, 20, 0, -22, 0]], dip: [[45, 0], [48, 30], [62, 12]],
+      rot: [[19, 0], [39, -TAU], [64, -TAU]],
+      main: [[7, 14, 26, 1.2], [16, 4, 34, 1.5], [18, 38, 14, 0.5], [20, 38, -16, -0.5], [23, 10, -42, -1.6], [27, -16, -38, -2.3], [38, -10, -36, -2.1], [48, 28, 10, -0.6], [62, 24, 16, -0.6]], off: [[7, 6, 28, 1.4], [16, -6, 34, 1.7], [18, 36, 22, 0.7], [20, 40, -8, -0.3], [23, 18, -39, -1.3], [27, -8, -41, -2.1], [38, -2, -38, -1.9], [48, -26, 4, -2.6], [62, -16, 16, -2.3]],
+      lean: [[7, 0.3], [16, 0.5], [19, 0.1], [23, -0.5], [38, -0.3], [48, 0.36], [62, 0.2]],
+      hits: [{ from: 18, to: 25, arm: 'main', dmg: 13, kb: 4, up: 5, lv: 'm', over: 9 }],
     } },
     /* arms wide, hangs a beat, both axes down */
     as: { from: {
@@ -1282,13 +1338,13 @@ const MOVESET = {
       lean: [[5, -0.2], [9, -0.1], [14, 0.4], [21, 0.74], [26, 0.7], [31, -0.14], [37, -0.1]],
       hits: [{ from: 21, to: 25, arm: 'body', dmg: 8, kb: 4, up: 2 }],
     } },
-    /* lurches back with a loose backhand */
+    /* a deep bow on the way out. The forehead is an accident */
     ba: { t: 18, from: {
       name: 'Pardon Me', total: 40, noWeak: true, lunge: [[9, 5], [18, -10]], legBase: STANCE,
-      legs: [[6, 8, 0, -16, 0], [13, 24, 0, -14, 0], [18, 26, 0, -20, 0], [22, 20, -14, -30, 0], [28, 12, 0, -26, 0]], dip: [[6, 2], [13, 8], [18, 6], [22, 2], [28, 8]],
-      main: [[6, -4, -8, 0], [13, -16, -2, 0], [18, 43, -10, 0], [22, 30, -32, 0], [28, 10, -38, 0]], off: [[6, 14, 14, 0], [13, 16, 18, 0], [18, -22, 14, 0], [22, -34, 0, 0], [28, -32, 6, 0]],
-      lean: [[6, 0.1], [13, 0.26], [18, 0.12], [22, -0.34], [28, -0.4]],
-      hits: [{ from: 18, to: 21, arm: 'main', dmg: 6, kb: 6, up: 2 }],
+      legs: [[6, 8, 0, -8, 0], [13, 10, 0, -8, 0], [18, 22, 0, -20, 0], [23, 34, 0, -18, 0], [30, 24, 0, -14, 0]], dip: [[6, -2], [13, -2], [18, 8], [23, 12], [30, 6]],
+      main: [[6, 18, -30, 0], [13, 24, -34, 0], [18, -6, 22, 0], [28, -10, 20, 0], [34, 8, 10, 0]], off: [[6, -20, 4, 0], [13, -28, -6, 0], [18, -30, -22, 0], [24, -24, -32, 0], [30, -28, -18, 0]],
+      lean: [[6, -0.16], [13, -0.34], [18, 1.1], [24, 1.2], [30, 0.6]],
+      hits: [{ from: 18, to: 21, arm: 'helm', dmg: 6, kb: 6, up: 2 }],
     } },
     /* both arms swept across, as if clearing a table */
     j: { from: {
@@ -1298,13 +1354,41 @@ const MOVESET = {
       lean: [[4, -0.16], [7, -0.22], [10, 0.42], [28, 0.46]],
       hits: [{ from: 8, to: 28, arm: 'main', dmg: 7, kb: 8, up: 5 }],
     } },
-    /* falls forward through four rolling punches. The last one decides the turn */
+    /* arms out, everybody in a line: kick, kick, and the big one. The last one decides the turn */
     fs: { from: {
-      name: 'Everybody Dance', total: 66, noWeak: true, drive: [19, 43, 2.4], legBase: STANCE,
-      legs: [[7, 22, -16, -14, 0], [13, 10, 0, -14, 0], [19, 4, 0, -22, -14], [28, 28, 0, -24, 0], [33, 8, -12, -8, 0], [38, 28, 0, -24, 0], [43, 36, 0, -32, 0], [54, 32, 0, -28, 0]], dip: [[7, 0], [13, 6], [19, 4], [28, 10], [33, 5], [38, 11], [43, 14], [54, 10]],
-      main: [[7, 20, -32, 0], [13, 30, -18, 0], [20, -10, -32, 0], [28, 43, -8, 0], [31, 10, 22, 0], [34, -12, -26, 0], [38, 43, -2, 0], [41, 8, 22, 0], [54, -8, 14, 0]], off: [[7, -20, -30, 0], [13, -32, -16, 0], [20, 14, 14, 0], [28, -12, -30, 0], [33, 43, -6, 0], [36, 4, 22, 0], [39, -24, -28, 0], [43, 43, 4, 0], [48, 40, 14, 0], [54, 34, 18, 0]],
-      lean: [[7, 0.1], [13, -0.24], [20, -0.3], [28, 0.28], [33, 0.34], [38, 0.4], [43, 0.54], [54, 0.4]],
-      hits: [{ from: 28, to: 30, arm: 'main', dmg: 2, kb: 2, up: 1 }, { from: 33, to: 35, arm: 'off', dmg: 2, kb: 2, up: 1 }, { from: 38, to: 40, arm: 'main', dmg: 2, kb: 2, up: 1 }, { from: 43, to: 47, arm: 'off', dmg: 4, kb: 4, up: 2 }],
+      name: 'Everybody Dance', total: 66, noWeak: true, drive: [17, 42, 2.4], legBase: STANCE,
+      legs: [[6, 10, -18, -8, 0], [11, 10, 0, -8, 0], [16, 8, 0, -8, -18], [20, 8, 0, -8, 0], [24, 22, -34, -8, 0], [28, 54, -58, -8, 0], [30, 50, -54, -8, 0], [32, 10, -6, 10, -22], [33, 2, 0, 52, -64], [37, 2, 0, 52, -62], [39, 18, -40, 4, -6], [41, 50, -86, -6, -10], [47, 50, -84, -10, -8], [52, 34, 0, -20, 0], [58, 18, 0, -14, 0]],
+      dip: [[6, -3], [11, 8], [16, -3], [21, 10], [28, -3], [32, 6], [34, -2], [38, 10], [42, -14], [46, -10], [51, 16], [58, 4]],
+      main: [[6, 38, -18, 0], [11, 42, -6, 0], [16, 38, -18, 0], [21, 42, -4, 0], [28, 39, -20, 0], [32, 42, -4, 0], [36, 39, -20, 0], [42, 30, -32, 0], [47, 34, -26, 0], [54, 40, -2, 0]], off: [[6, -38, -18, 0], [11, -42, -6, 0], [16, -38, -18, 0], [21, -42, -4, 0], [28, -39, -20, 0], [32, -42, -4, 0], [36, -39, -20, 0], [42, -34, -28, 0], [47, -36, -22, 0], [54, -32, 0, 0]],
+      lean: [[6, -0.1], [11, 0.1], [16, -0.1], [21, 0.1], [28, -0.26], [32, 0.06], [35, -0.26], [38, 0.06], [42, -0.5], [46, -0.44], [51, 0.3], [58, 0.1]],
+      hits: [{ from: 28, to: 30, arm: 'foot', dmg: 3, kb: 2, up: 1 }, { from: 34, to: 36, arm: 'body', dmg: 3, kb: 2, up: 1 }, { from: 41, to: 46, arm: 'foot', dmg: 5, kb: 4, up: 2 }],
+    } },
+    /* a swing at their knees. The jug goes on up without asking, and he has not let go */
+    au: { t: 18, from: {
+      name: 'The Jug Decides', total: 68, air: true, fin: true, noWeak: true, jar: 'swing', fly: { n: 16, vx: 1.5, vy: -9 }, land: 46, legBase: [12, -12, -10, -6],
+      legs: [[7, 14, -32, -4, -28], [16, 16, -38, 2, -36], [20, -4, -6, -16, -8], [27, -6, 0, -14, -2], [40, -4, -4, -14, -6], [45, 10, -20, -14, -16], [48, 24, 0, -26, 0], [53, 10, 0, -22, 0], [60, 18, 0, -8, 0]], dip: [[45, 0], [48, 24], [53, 8], [60, 10]],
+      rot: [[24, 0], [42, -TAU], [64, -TAU]],
+      main: [[7, -4, 32, 0], [16, -22, 30, 0], [18, 22, 34, 0], [20, 42, 4, 0], [22, 28, -32, 0], [25, 4, -42, 0], [40, -2, -42, 0], [48, 30, 20, 0], [60, 24, 16, 0]], off: [[7, -10, 30, 0], [16, -28, 26, 0], [18, 14, 38, 0], [20, 42, 12, 0], [22, 34, -26, 0], [25, 12, -41, 0], [40, 6, -42, 0], [48, 24, 26, 0], [60, 18, 20, 0]],
+      lean: [[7, 0.2], [16, 0.5], [20, 0.1], [25, -0.1], [40, -0.1], [48, 0.5], [53, -0.2], [60, 0.2]],
+      hits: [{ from: 18, to: 27, arm: 'main', dmg: 12, kb: 7, up: 8, lv: 'm' }],
+    } },
+    /* knees up, the jar in the middle, and downhill he goes. Then he sits there and wonders */
+    ah: { t: 18, from: {
+      name: 'Loose Barrel', total: 76, air: true, fin: true, noWeak: true, jar: 'hug', round: [26, 36], fly: { n: 18, vx: 14.5, vy: 7, skim: 24 }, land: 42, legBase: [12, -12, -10, -6],
+      legs: [[7, 18, -24, -10, -20], [16, 24, -44, 16, -40], [37, 24, -44, 16, -40], [41, 30, -34, 20, -28], [44, 46, -4, 34, -2], [60, 46, -4, 34, -2], [70, 18, 0, -14, 0]], dip: [[16, 4], [37, 4], [41, 10], [44, 39], [60, 39], [70, 8]],
+      rot: [[12, 0], [38, TAU * 2], [72, TAU * 2]],
+      main: [[7, 18, 6, 0], [16, 16, 20, 0], [40, 16, 20, 0], [44, 17, 14, 0], [62, 17, 14, 0], [70, 18, 12, 0]], off: [[7, 20, 12, 0], [16, 22, 22, 0], [40, 22, 22, 0], [44, -26, 24, 0], [50, -24, 26, 0], [54, 6, -22, 0], [64, 8, -22, 0], [70, 6, 14, 0]],
+      lean: [[7, -0.2], [16, 0.9], [38, 0.9], [44, -0.3], [50, 0.06], [56, -0.16], [62, 0.04], [70, 0.2]],
+      hits: [{ from: 18, to: 36, arm: 'round', dmg: 13, kb: 11, up: 5, lv: 'm' }],
+    } },
+    /* a long yawn, hands behind his head, good night. He comes down when he comes down */
+    ab: { t: 20, from: {
+      name: 'Five Minutes', total: 84, air: true, fin: true, noWeak: true, round: [56, 18], nap: [22, 66], fly: { n: 26, vx: -1.4, vy: 3.4 }, land: 50, legBase: [12, -12, -10, -6],
+      legs: [[8, 10, -6, -10, -4], [15, 8, -4, -8, -2], [20, 20, -20, 2, 0], [49, 20, -20, 2, 0], [52, 18, 14, 2, 38], [66, 18, 14, 2, 38], [76, 18, 0, -16, 0]], dip: [[49, 0], [52, 37], [66, 37], [76, 12]],
+      rot: [[13, 0], [20, -1.5], [49, -1.5], [52, -1.56], [66, -1.56], [75, 0]],
+      main: [[7, 24, -32, 0], [14, 20, -38, 0], [20, -12, -14, 0], [66, -12, -14, 0], [76, 20, 10, 0]], off: [[7, -22, -32, 0], [14, -18, -38, 0], [20, -16, -8, 0], [66, -16, -8, 0], [76, 8, 14, 0]],
+      lean: [[8, -0.2], [14, -0.34], [20, 0], [66, 0], [76, 0.24]],
+      hits: [{ from: 20, to: 45, arm: 'round', dmg: 12, kb: 9, up: 5, lv: 'm' }],
     } },
     /* feet first, and then he treads them like a vat of grapes */
     as: { from: {
@@ -1323,7 +1407,8 @@ const MOVESET = {
       hits: [{ from: 44, to: 48, arm: 'body', dmg: 22, kb: 11, up: 4 }],
     } },
     lp: { from: { ...LOW_POKE, name: 'Dropped Coin', lunge: [3, 5], main: [[3, 6, 26, 0], [6, 36, 32, 0], [10, 33, 32, 0]] } },
-    la: { from: { ...LAUNCHER, name: 'Cork Pop', lunge: [3, 7], main: [[4, 6, 34, 0], [8, 34, 2, 0], [11, 22, -38, 0], [16, 16, -41, 0]], off: [[4, 14, 16, 0], [8, -10, 14, 0], [16, -12, 14, 0]], dip: [[3, 20], [5, 22], [7, 0], [16, 0]] } },
+    /* down into the bottle, then out of it stiff as a cork */
+    la: { from: { ...LAUNCHER, name: 'Cork Pop', lunge: [3, 7], legBase: STANCE, legs: [[4, 12, 0, -14, 0], [7, 8, 0, -4, 0], [11, 3, -18, -4, -16], [16, 3, -14, -4, -12], [20, 14, 0, -12, 0]], main: [[4, 6, 34, 0], [8, 34, 2, 0], [11, 22, -38, 0], [16, 8, -43, 0]], off: [[4, 14, 16, 0], [8, -4, 24, 0], [16, -6, 28, 0]], dip: [[3, 20], [5, 26], [7, 0], [11, -18], [16, -14], [20, 4]] } },
   },
   /* sword drill with the gladius. The vine staff raps faces and toes */
   caocao: {
@@ -3472,7 +3557,7 @@ function staffSlide(p) {
 function bladeSeg(p, pose, arm, ox = p.x, oy = p.y) {
   if (arm === 'round') {
     /* on both sides of him at once: the Shinobi rolled up, the Highlander's whole sword */
-    const [R, r] = p.c === 'liubei' ? [30, 40] : [104, 14];
+    const [R, r] = moveOf(p).round || (p.c === 'liubei' ? [30, 40] : [104, 14]);
     return { ax: ox - R, ay: oy - 66, bx: ox + R, by: oy - 66, r: r * p.ws };
   }
   if (arm === 'foot') {
@@ -4404,7 +4489,7 @@ function updatePlayer(p, inp, opp, ctrl) {
       const m = moveOf(p), n = p.af - firstActive(m), F = m.fly;
       if (n < 0 && p.als && p.lks === p.an) { /* out of a light: airString carries him there */ }
       else if (n < 0) { p.vy = Math.min(p.vy, F && F.back ? -1 : 1.2); p.vx = F && F.back && !(p.ac > 0) && p.af > 2 ? -p.f * F.back : p.vx * 0.94; }
-      else if (F && n < F.n && !(p.ac > 0)) { p.vx = p.f * F.vx * (p.cl ? 0.4 : 1); p.vy = F.skim ? clamp((GROUND - F.skim - p.y) * 0.25, 0, F.vy) : F.vy * (1 - n / F.n * (F.vy < 0 ? 0.7 : 0)); }
+      else if (F && n < F.n && !(p.ac > 0)) { p.vx = p.f * F.vx * (p.cl ? 0.4 : 1); p.vy = F.skim ? clamp((GROUND - F.skim - p.y) * 0.25, 0, F.vy) : F.vy * (1 - n / F.n * (F.vy < 0 ? 0.7 : 0)); if (F.swap && p.cl && (p.f > 0 ? p.x : W - p.x) < F.swap) p.vx = p.f * 9; } /* swap: no room behind him for the one he hauls past, so he makes some */
       else if (F && n === F.n) p.vx *= 0.35;
     }
   }
@@ -4829,6 +4914,7 @@ function damage(att, def, h, pt) {
         /* hauled in on the cord, and stunned for as long as it takes him to wind it in and land one light, with 10 steps to spare */
         if (h.pull && def.hp > 0) { def.hit = amv.total - att.af + firstActive(CHAR[att.c].attack) + 10; if (Math.abs(def.x - att.x) > h.pull) { def.tow = 10; def.towX = att.x + dir * h.pull; } }
       }
+      if (h.over && def.hp > 0 && !def.lau) { def.vx = -dir * h.over; def.vy = -5; def.slm = 0; def.hit = Math.max(def.hit, 24); } /* hauled past him: the Berserker in the air, away + S */
       if (h.stun) def.hit = Math.max(def.hit, h.stun);
       /* one sun a swing */
       if (att.c === 'zhaoyun' && att.st === ST.ATK && !h.sun && att.sunA !== att.an) { att.sunA = att.an; att.sun = Math.min(SUN.full, (att.sun | 0) + 1); att.sunT = SUN.fade; emit({ k: 'sun', n: att.sun, x: r1(def.x), y: r1(def.y - 130) }); }
@@ -20657,8 +20743,8 @@ function drawBody(c, p, now, ox, oy, alpha) {
   const wid = weaponId(p), wd = WEAPONS[wid], held = (!away || !!wd.nodrop) && (!rag || wd.nodrop);
   const behind = clayBehind(wid, pose) && held && !pose.drop;
   if (behind) drawWeapon(c, wid, pose.mh.x, pose.mh.y, pose.w, p.ws, now, ink, pose.grip);
-  const oneAxe = wid === 'haxe' && !!p.axe && !pose.scn && !rag;
-  if (wd.dual && held && !wd.fist && !oneAxe) drawWeapon(c, wid, pose.oh.x, pose.oh.y, pose.ow, p.ws, now, ink);
+  const oneAxe = wid === 'haxe' && !!p.axe && !pose.scn && !rag, passed = oneAxe && amv && p.mv === 'n2' && p.af > 2 && p.af < amv.total - 5; /* the blow of the other hand: he passes the one he has across */
+  if (wd.dual && held && !wd.fist && (!oneAxe || passed)) drawWeapon(c, wid, pose.oh.x, pose.oh.y, pose.ow, p.ws, now, ink);
   if (ch.id === 'caocao' && !part) drawVineStaff(c, pose, ink, amv && amv.thumb ? -1 : amv && amv.staff ? clamp(Math.min(p.af / 4, (amv.total - p.af) / 5), 0, 1) : 0);
   if (OFF_GEAR[ch.id] && arms) drawOffGear(c, ch, p, pose, now, ink, amv, gone);
   if (arms) { limb(c, pose.sh, pose.oe, pose.oh, softInk, 4.2); skinLimb('arm', c, ch, p, pose, now, ink, pose.oe, pose.oh); }
@@ -20717,7 +20803,7 @@ function drawBody(c, p, now, ox, oy, alpha) {
     for (const [col, w] of [[ink, 3.4], ['#8a6a44', 1.6]]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(pose.mh.x, pose.mh.y); c.quadraticCurveTo((pose.mh.x + x) / 2, (pose.mh.y + y) / 2 + sag, x, y); c.stroke(); }
     drawWeapon(c, wid, x - Math.cos(a) * 12, y - Math.sin(a) * 12, a, p.ws, now, ink);
   } else if (held && candleOut(p, pose)) drawWeapon(c, wid, pose.hip.x + 1, pose.hip.y - 3, 2.0, p.ws, now, ink);
-  else if (held && !wd.fist && !behind && !(amv && p.mv === 'cu')) drawWeapon(c, wid, pose.mh.x, pose.mh.y, pose.w, p.ws, now, ink, pose.grip);
+  else if (held && !wd.fist && !behind && !passed && !(amv && p.mv === 'cu')) drawWeapon(c, wid, pose.mh.x, pose.mh.y, pose.w, p.ws, now, ink, pose.grip);
   if (p.hb > 0 && held && !rag && ![ST.HELD, ST.DOWN].includes(p.st)) {
     /* a Brawler who has just blocked: the next hit is stronger */
     const r = 17 + Math.sin(now * 0.02) * 2.5, gl = c.createRadialGradient(pose.mh.x, pose.mh.y, 1, pose.mh.x, pose.mh.y, r);
@@ -24264,13 +24350,13 @@ const GUIDE = {
     play: 'Get hurt, get angry, get faster.',
     sp: 'Red. Dazes anyone near who does not jump or dash',
     sig: 'Knock them down 3 times',
-    tips: ['The less health you have, the faster you swing.', 'AWAY and {S} hooks them in. From far off it throws an axe instead: walk over it to pick it up.', 'With one axe your hits do less.'],
+    tips: ['The less health you have, the faster you swing.', 'AWAY and {S} hooks them in. From far off it throws an axe instead: walk over it to pick it up.', 'With one axe your hits do less.', '{S} does something else with every arrow, on the ground and in the air. In the air, AWAY and {S} hauls them past you: good with your back to a wall.'],
   },
   drunkfei: {
     play: 'Drink, punch, start the party.',
     sp: 'Whirling fists, then a red roar that dazes',
     sig: 'Knock them down 3 times',
-    tips: ['{F} is a drink. Drinks and hits fill the wine bar.', 'A full bar is PARTY TIME: you are faster, and a dash at them rolls past them.'],
+    tips: ['{F} is a drink. Drinks and hits fill the wine bar.', 'A full bar is PARTY TIME: you are faster, and a dash at them rolls past them.', '{S} does something else with every arrow, on the ground and in the air. In the air, AWAY and {S} is a nap, and it hits on both sides.'],
   },
   caocao: {
     play: 'Stop their hits, then send the spears.',
@@ -24906,8 +24992,8 @@ function drawMenuScene(now, k) {
 const OWN_MOVES = {
   liubei: [['{Toward}+{S}', 'Sword away, then one cut right through them'], ['Jump, {Toward}+{S}', 'Swoop at them, both blades first'], ['Jump, {Away}+{S}', 'Drop back, then roll through them'], ['{Away}+{S}', 'Flip over them and cut from behind'], ['Jump, {A} {A}', 'Hit, flip over, cut again. He can jump twice'], ['{F}', 'Leave a straw double. If they hit it, you stab them in the back for 15'], ['{F} again', 'Jump to the straw double'], ['{F} under 30% health', 'Vanish. Land two stronger hits']],
   guanyu: [['{Toward}+{S}', 'One whole turn with the sword out'], ['Jump, {Toward}+{S}', 'A flying headbutt'], ['Jump, {Away}+{S}', 'Spin, sword out on both sides'], ['{H} then {A}', 'Raise the sword, then kick'], ['{H} let go', 'Raise the sword, then a red swing'], ['{F}', 'Swing the sword up. It knocks a jumper away'], ['{F} under 30% health', 'Spin through their hits, then cut down']],
-  zhangfei: [['{Away}+{S}', 'Hook them in. From far off: throw an axe, then go and get it'], ['{F}', 'Throw an axe up. It slams a jumper down'], ['{F} under 30% health', 'A red war cry. It dazes anyone near']],
-  drunkfei: [['{Away}+{S}', 'Throw a wine jar'], ['{F}', 'Drink. Hits and drinks start the party'], ['{F} under 30% health', 'Whirling fists, then a red roar']],
+  zhangfei: [['{Toward}+{S}', 'Roll in, then both axes'], ['{Away}+{S}', 'Hook them in. From far off: throw an axe, then go and get it'], ['Jump, {S}', 'Both axes go round like a mill'], ['Jump, {Toward}+{S}', 'Throw yourself, end over end'], ['Jump, {Away}+{S}', 'Hook them and haul them past you'], ['{F}', 'Throw an axe up. It slams a jumper down'], ['{F} under 30% health', 'A red war cry. It dazes anyone near']],
+  drunkfei: [['{Toward}+{S}', 'Dance in. Three kicks'], ['{Away}+{S}', 'Throw a wine jar'], ['Jump, {S}', 'Swing the jug. It takes you along'], ['Jump, {Toward}+{S}', 'Roll at them like a barrel'], ['Jump, {Away}+{S}', 'Fall asleep. It hits on both sides'], ['{F}', 'Drink. Hits and drinks start the party'], ['{F} under 30% health', 'Whirling fists, then a red roar']],
   caocao: [['{W}', 'Raise your shield. Each hit it stops is an order'], ['{W} then {A}', 'Shove. Every order adds a spear. If they jump, a spear goes up'], ['{Away}+{S}', 'Arrows drop where they stand'], ['{F} under 30% health', 'A red stone drops where they stand']],
   zhaoyun: [['Jump, {A} {A} {A}', 'Bounce on them. Three hits, three suns'], ['3 hits, dash', 'Dash through them and the suns burst'], ['{Toward}+{S}', 'Drag a blocker in close'], ['{F}', 'Rush through attacks, then three cuts']],
   lubu: [['{Away}+{S}', 'Stop a jump or a charge'], ['{F}', 'Spin through their hits']],
