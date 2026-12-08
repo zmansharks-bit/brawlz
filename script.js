@@ -12382,6 +12382,25 @@ const ICE_SERVERS = [
   { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] },
   { urls: 'stun:stun.cloudflare.com:3478' },
 ];
+/* The relay: when two networks will not talk to each other directly, the match goes through a server in between. RELAY_URL hands out a pass
+ * that works for a few hours; no key is kept here. Empty, or no answer: direct lines only, as before.
+ * Every Peer holds RTC itself, so a pass that arrives later still counts for its next line */
+const RELAY_URL = '';
+const RTC = { iceServers: ICE_SERVERS };
+const relay = { at: 0, ask: null };
+const relayOn = () => relay.at > 0 && Date.now() - relay.at < 5 * 3600e3;
+function getRelay() {
+  if (!RELAY_URL || (relay.at && Date.now() - relay.at < 2 * 3600e3)) return Promise.resolve();
+  if (relay.ask) return relay.ask;
+  const stop = new AbortController(), t = setTimeout(() => stop.abort(), 5000);
+  relay.ask = fetch(RELAY_URL, { signal: stop.signal, cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(d => {
+    if (!d || !Array.isArray(d.urls) || !d.username || !d.credential) return;
+    RTC.iceServers = [...ICE_SERVERS, { urls: d.urls, username: d.username, credential: d.credential }];
+    relay.at = Date.now();
+  }).catch(() => { /* direct lines only */ }).finally(() => { clearTimeout(t); relay.ask = null; });
+  return relay.ask;
+}
+setInterval(() => { if (net.role === 'host' && net.peer) getRelay(); }, 600e3); /* a room that stays open keeps a fresh pass */
 const isBadNat = k => k === 'symmetric' || k === 'blocked';
 
 /* 같은 로컬 포트인데 STUN 서버마다 바깥 포트가 다르게 보이면 대칭형 NAT라서 홀 펀칭이 거의 불가능하다. */
@@ -12417,7 +12436,7 @@ function probeNat() {
 }
 
 function natText(r) {
-  return r && isBadNat(r.kind) ? 'This network may block online play.' : '';
+  return r && isBadNat(r.kind) && !relayOn() ? 'This network may block online play.' : '';
 }
 
 function p2pFailMsg() {
@@ -12548,8 +12567,8 @@ function hostRoom(retry) {
   const code = genCode();
   net.role = 'host'; net.code = code;
   showLobby(code, 'Connecting.', false);
-  startNatProbe();
-  const peer = new Peer(PEER_PREFIX + code, { debug: 1, config: { iceServers: ICE_SERVERS } });
+  startNatProbe(); getRelay();
+  const peer = new Peer(PEER_PREFIX + code, { debug: 1, config: RTC });
   net.peer = peer;
   const waitingMsg = net.party ? 'Waiting for your friends.' : 'Waiting for your friend.';
   peer.on('open', () => {
@@ -12786,8 +12805,8 @@ function joinRoom() {
   if (code.length !== 4) { menuMsg('Enter all 4 characters.'); return; }
   net.role = 'client'; net.code = code;
   showLobby(code, 'Connecting.', false);
-  const natReady = startNatProbe();
-  const peer = new Peer({ debug: 1, config: { iceServers: ICE_SERVERS } });
+  const natReady = startNatProbe(), relayReady = getRelay();
+  const peer = new Peer({ debug: 1, config: RTC });
   net.peer = peer;
   const fail = msg => {
     if (net.peer !== peer || game) return;
@@ -12799,6 +12818,7 @@ function joinRoom() {
     if (net.peer !== peer) return;
     lobbyMsg('Finding the room.');
     const nat = await Promise.race([natReady, new Promise(r => setTimeout(() => r(null), 2500))]);
+    await relayReady;
     if (net.peer !== peer) return;
     const conn = peer.connect(PEER_PREFIX + code, {
       reliable: false, serialization: 'json',
