@@ -3000,7 +3000,7 @@ function computePose(p, now) {
     case ST.KO: case ST.DOWN: lean -= 0.5; m = [10, 26, 0.9]; o = [-20, 6, 0.3]; break;
     case ST.HELD: {
       const hp = heldPath(game && game.players[1 - p.idx]);
-      if (p.prop || (hp && hp.S)) { LP = p.prop || loserPose(hp.S, game.players[1 - p.idx].gt); m = [LP[0], LP[1], wd.to > 60 ? 2.7 : 1.1]; /* a long one trails behind them */ o = [LP[2], LP[3], 0.3]; lean = LP[4]; crouch = LP[5]; }
+      if (p.prop || (hp && hp.S)) { LP = p.prop || loserPose(hp.S, game.players[1 - p.idx].gt); m = [LP[0], LP[1], LP[11] ?? (wd.to > 60 ? 2.7 : 1.1)]; /* a long one trails behind them */ o = [LP[2], LP[3], LP[12] ?? 0.3]; lean = LP[4]; crouch = LP[5]; }
       else if (hp && hp.tag === 'gol') { const q = now * 0.016; lean = Math.sin(q * 0.7) * 0.1; m = [12 + Math.sin(q) * 13, -37 + Math.cos(q * 1.3) * 7, -1.2]; o = [-10 + Math.cos(q * 0.9) * 13, -37 + Math.sin(q * 1.2) * 7, -1.8]; }
       else { lean = hp && hp.tag === 'gut' ? 0.5 : -0.25; m = [10, 28, 1.1]; o = [-14, 22, 0.3]; }
       break;
@@ -4618,7 +4618,7 @@ const VICTORY = {
 /* the winner's victory move: only on the win screen */
 function victoryOf(p) {
   const g = game;
-  if (!g || g.phase !== PHASE.WIN || p.st === ST.KO || matchWinner(g) !== p.idx) return null;
+  if (!g || p.film || g.phase !== PHASE.WIN || p.st === ST.KO || matchWinner(g) !== p.idx) return null;
   return VICTORY[p.c] || null;
 }
 
@@ -10703,6 +10703,10 @@ const KEYMAP = {
 window.addEventListener('keydown', e => {
   if (e.isComposing || e.metaKey || e.ctrlKey || e.altKey) return;
   if (window.godListen) godListen(e);
+  if (game && game.film) {
+    if (['Escape', 'Enter', 'Space'].includes(e.code)) { e.preventDefault(); if (!e.repeat) endFilm(); }
+    return;
+  }
   if (game && game.trailer) {
     /* intro trailer: Esc, Enter or Space skips it */
     if (['Escape', 'Enter', 'Space'].includes(e.code)) { e.preventDefault(); if (!e.repeat) endTrailer(); }
@@ -10774,7 +10778,7 @@ function gpList() {
 /* where pad presses go right now: 'fight', or the menu or overlay on top */
 function gpContext() {
   if (!document.hasFocus()) return 'away'; /* like the keyboard, a pad only reaches the window in front */
-  if (game && game.trailer) return 'trailer';
+  if (game && (game.trailer || game.film)) return 'trailer';
   if (talkState) return 'talk';
   const sheet = ['controlsGuide', 'charGuide', 'installGuide'].find(id => !$(id).classList.contains('hidden'));
   if (sheet) return sheet;
@@ -11370,7 +11374,7 @@ const Music = {
   /* looks at the game about 25 times a second and keeps the right music and crowd going */
   tick() {
     const m = this.live();
-    if (!m || (game && game.god)) return;
+    if (!m || (game && (game.god || game.film))) return;
     try {
       const now = m.c.currentTime, g = game, L = this.last;
       const over = !!g && !g.trailer && (g.phase === PHASE.WIN || !!(g.saga && g.saga.ended));
@@ -17025,7 +17029,8 @@ function drawHead(c, ch, p, pose, now, ink) {
     c.strokeStyle = ink; c.lineWidth = 1.6;
     c.beginPath(); c.moveTo(3, -3); c.lineTo(7, 1); c.moveTo(7, -3); c.lineTo(3, 1); c.stroke();
   } else if (id !== 'calavera') {
-    c.fillStyle = ink; c.beginPath(); c.arc(5, -0.5, 1.7, 0, TAU); c.fill();
+    if (p.lid) strokeLine(c, 3.2, 0, 7, 0.4, ink, 1.5); else { c.fillStyle = ink; c.beginPath(); c.arc(5, -0.5, 1.7, 0, TAU); c.fill(); }
+    if (p.mouth > 0 && id !== 'liubei') FILM.mouth(c, p.mouth); /* only in a film */
     if (id === 'zhangfei' || id === 'guanyu' || id === 'enforcer' || id === 'lubu') strokeLine(c, 1.5, -5.5, 8.5, -3, ink, 1.8);
   }
 
@@ -18249,7 +18254,7 @@ function drawBody(c, p, now, ox, oy, alpha) {
 
   /* back arm (and the second sword of a twin-blade fighter) */
   /* weapons put away during a victory move or an execution; the loser of an execution has dropped theirs */
-  const scn = pose.scn, xs = fx.xs, gone = !!p.prop || golDropped(p) || !!xs && ((xs.q === p && (p.st === ST.HELD || !!rag)) || (xs.p === p && !!xs.S.lost && xs.t >= xs.S.lost));
+  const scn = pose.scn, xs = fx.xs, gone = (!!p.prop && !p.film) || !!p.bare || golDropped(p) || !!xs && ((xs.q === p && (p.st === ST.HELD || !!rag)) || (xs.p === p && !!xs.S.lost && xs.t >= xs.S.lost));
   const away = gone || !!(pose.vic && pose.vic.hide) || !!(scn && (scn.away || scn.back));
   const wid = weaponId(p), wd = WEAPONS[wid], held = (!away || !!wd.nodrop) && (!rag || wd.nodrop);
   const behind = clayBehind(wid, pose) && held && !pose.drop;
@@ -20118,6 +20123,7 @@ function render(now, k) {
 }
 function renderAll(now, k) {
   if (game && game.god) { drawGod(ctx, now); if (game) return; }
+  if (game && game.film) { drawFilm(ctx, now); if (!game || game.film) return; }
   const { dpr, scale, ox, oy } = view;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   const wall = trackWall(k);
@@ -20766,6 +20772,7 @@ function gameTick() {
   try {
     if (g.trailer) { trailerTick(g); return; }
     if (g.god) { godTick(g); return; }
+    if (g.film) return; /* a story film is playing: the match waits */
     if (trainOpen) { for (const p of g.players) { p.ox = p.x; p.oy = p.y; if (p.gho) p.gho.ox = p.gho.x; } return; } /* the training settings are open */
     if (g.card && g.mode !== 'client') { cardTick(g); return; }
     if (g.saga && g.saga.hold) return; /* a story scene is playing: the fight waits */
@@ -21298,6 +21305,7 @@ async function enterGame() {
 function leaveGame(to) {
   const g = game;
   if (g && g.god) { document.body.classList.remove('god'); Music.hush(false); }
+  if (g && g.film) stopFilm(g);
   if (!to) to = g ? (g.saga ? 'saga' : g.trailer || g.tut || g.first ? 'home' : 'heroes') : (curScreen === 'lobby' ? 'heroes' : 'home');
   netClose();
   game = null;
@@ -21605,7 +21613,7 @@ function buildMenu() {
   /* loading screen and trailer */
   $('enterLabel').textContent = FINE_POINTER ? 'Press Enter' : 'Tap to start';
   $('enterBtn').addEventListener('click', enterArena);
-  $('introSkip').addEventListener('click', () => endTrailer());
+  $('introSkip').addEventListener('click', () => { if (game && game.film) endFilm(); else endTrailer(); });
 
   setupInstallGuide();
 }
@@ -22210,17 +22218,13 @@ const SAGA = {
     ],
   },
   zhangfei: {
-    title: 'The Long Winter',
-    intro: [
-      'Once in a generation, the Arena of Nations opens its gates. The champion carries home the Golden Laurel, and enough gold to fill a longship.',
-      'In a fjord in Norway, the harvest has failed and the ice is coming early. The Berserker has sailed south to win bread for a whole village.',
-    ],
+    title: 'The Long Winter', /* opened and closed by the films in story/zhangfei.js */
     fights: [
       { foe: 'huangzhong', name: 'Hailstones', arena: 'dusk',
         pre: [['', 'The first bout. David of Judea would like the Berserker to stay very far away.'],
           ['huangzhong', 'You are very big and very loud. I have a friend you would like.'],
           ['zhangfei', 'HA! Throw, little shepherd! I have walked through hail bigger than your stones!']],
-        post: [['zhangfei', 'You throw well! Come north some day. Bring the big friend. We have a boat that needs pushing.']] },
+        post: [['zhangfei', 'You throw well! Come north some day. Bring the big friend. We have a boat that needs pushing. I have a boat.']] },
       { foe: 'zhaoyun', name: 'Sun and Snow', arena: 'sands',
         pre: [['', 'The Medjay of Egypt has never seen snow. The Berserker has never seen a fighter this fast.'],
           ['zhaoyun', 'You are far from your ice, northerner. Here the sun is on my side.'],
@@ -22237,8 +22241,7 @@ const SAGA = {
           ['zhangfei', 'And they were DELICIOUS! Come, take your revenge!']],
         post: [['guanyu', 'Ach. Go on then, ye great bear. Feed yer village.']] },
       { foe: 'calavera', name: 'What Weighs More',
-        pre: [['', 'The semi-final. The Calavera of Mexico sets a table for the dead wherever the road stops. The Berserker counts the empty chairs, and stops smiling.'],
-          ['calavera', 'Everyone has a place here. Nobody is in a hurry to fill it.'],
+        pre: [['calavera', 'Everyone has a place here. Nobody is in a hurry to fill it.'],
           ['zhangfei', 'I have forty hungry children at home. I fight so that your table gets NONE of them!']],
         post: [['calavera', 'Take the bread north. All of it. My dead say they have eaten.']] },
       { foe: 'caocao', name: 'The Eagle and the Bear',
@@ -22246,10 +22249,6 @@ const SAGA = {
           ['caocao', 'A barbarian in the final. The Senate will laugh for a year.'],
           ['zhangfei', 'Let them laugh with full bellies! Mine will be full too. COME!']],
         post: [['caocao', '…Bring this one bread. And wine. All of it.']] },
-    ],
-    end: [
-      'The longship rides low in the water all the way home, heavy with grain and gold.',
-      'That winter, nobody in the fjord goes hungry. The Golden Laurel hangs over the door of the hall, and the children are told to touch it for luck.',
     ],
   },
   drunkfei: {
@@ -22709,9 +22708,10 @@ function startSaga(hero, i, lvl, again) {
   g.pt = IN_B; /* both fighters are already in place: the scene takes the place of the walk-in */
   g.onMatchEnd = mw => { sagaMatchEnd(g, mw); return true; };
   enterGame();
-  const lines = (i === 0 ? S.intro.map(t => ['', t]) : []).concat(f.pre);
+  const film = i === 0 ? 'open' : i === SAGA_LEN - 2 ? 'turn' : '';
+  const lines = (i === 0 && !filmOf(hero, 'open') ? S.intro.map(t => ['', t]) : []).concat(f.pre);
   const scene = () => showTalk(lines, () => { if (game === g) g.saga.hold = false; });
-  if (again) scene(); else openCard(g, scene); /* a retry is against the same hero, who is known by now */
+  if (again) scene(); else playFilm(g, hero, film, () => openCard(g, scene)); /* a retry is against the same hero, who is known by now */
 }
 
 function sagaMatchEnd(g, mw) {
@@ -22725,8 +22725,8 @@ function sagaMatchEnd(g, mw) {
   sagaSave(S.hero, S.i + 1);
   S.exec = S.exec && execWon(S.hero); /* this win unlocked it */
   const lines = f.post.slice();
-  if (last) for (const t of D.end) lines.push(['', t]);
-  showTalk(lines, () => showSagaResult(g, true, mw));
+  if (last && !filmOf(S.hero, 'end')) for (const t of D.end) lines.push(['', t]);
+  showTalk(lines, () => playFilm(g, S.hero, last ? 'end' : '', () => showSagaResult(g, true, mw)));
 }
 
 function showSagaResult(g, won, mw) {

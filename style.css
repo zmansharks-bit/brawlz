@@ -2524,3 +2524,7 @@ body.nav .card.cur .badge i { background: rgba(246, 236, 208, 0.25); }
 body.nav .card.cur .badge i.on { background: var(--gold-hi); }
 
 body.god #pad, body.god #exitBtn, body.god #trainBtn, body.god #winUi { visibility: hidden; }
+
+/* a story film: nothing but the picture and Skip */
+body.film #pad,
+body.film #exitBtn { visibility: hidden; }
