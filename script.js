@@ -23164,24 +23164,31 @@ function drawHeroes(now, k) {
 }
 
 /* ----------------------------- title screen and main menu -----------------------------
- * The last sun over the arena, and two heroes who circle, feint, trade a blow and clash. Then the next two walk in.
+ * The last sun over the arena, and two heroes in slow motion. First screen: both let their heavy go, and the blows meet. Behind the menu they fight:
+ * a blow is blocked, one gets through, the answer lands, and then both at once. Then the next two come in. The scene has its own clock (TITLE.s), see titleSpeed
  * Drawn in screen units, so it fills a phone held upright as well. The picture behind them is painted once per size */
 const TITLE_PAIRS = [['guanyu', 'zhangfei'], ['caocao', 'zhaoyun'], ['liubei', 'enforcer'], ['calavera', 'matador'], ['drunkfei', 'huangzhong']];
-const TITLE_LEN = 10400, TITLE_AT = { feint: 3100, poke: 5000, clash: 7900, stop: 130, wipe: 9950 };
-const TITLE = { i: -1, t0: 0, last: -1e9, p: [], reach: [], bg: null, key: '', folk: [] };
+/* at: the step of the scene's clock (ms) the blow lands. who: 0 left, 1 right, 2 both. how: what becomes of it. end: the last one to look at */
+const TITLE_HIT = { end: 1050, list: [{ at: 700, who: 2, mv: 'n3', how: 'clash' }] };
+const TITLE_FIGHT = { end: 4350, list: [{ at: 620, who: 0, mv: 'n', how: 'block' }, { at: 1330, who: 1, mv: 'n2', how: 'hit' }, { at: 2500, who: 0, mv: 'n3', how: 'hit' }, { at: 3850, who: 2, mv: 'n3', how: 'clash' }] };
+const TITLE = { i: -1, t0: 0, s: 0, out: 0, last: -1e9, p: [], F: TITLE_HIT, reach: {}, bg: null, key: '', folk: [] };
+/* they come in fast. After that it is slow, and slowest around every blow */
+const titleSpeed = s => (s < 150 ? 1 : TITLE.F.list.some(e => s > e.at - (TITLE.F === TITLE_HIT ? 999 : 130) && s < e.at + 170) ? 0.15 : 0.36);
 let folkLog = null; /* while the picture is painted: who sits where, for the moments they jump up */
 
 function titlePair(i, now) {
-  TITLE.i = i; TITLE.t0 = now;
+  TITLE.i = i; TITLE.t0 = now; TITLE.s = TITLE.out = 0; TITLE.F = curScreen === 'home' ? TITLE_FIGHT : TITLE_HIT;
   TITLE.p = TITLE_PAIRS[i].map((id, n) => { const p = makePlayer(n, id); Object.assign(p, { f: n ? -1 : 1, g: true, af: -1, st: ST.IDLE, rx: 0, ry: 0 }); return p; });
-  /* how far their heavy reaches when it can first hit: that is where the weapons meet */
-  TITLE.reach = TITLE.p.map(p => {
-    const q = Object.assign({}, p, { st: ST.ATK, mv: 'n3', f: 1 }), A = moveOf(q);
+  /* how far each blow reaches when it lands: that is where they have to stand */
+  TITLE.p.forEach((p, n) => { for (const mv of ['n', 'n2', 'n3']) {
+    const q = Object.assign({}, p, { st: ST.ATK, mv, f: 1 }), A = moveOf(q);
     q.af = firstActive(A) + 1;
-    const g = bladeSeg(q, computePose(q, 0), 'main', 0, 0);
-    return [clamp(g.bx, 40, 125), clamp(g.by, -92, -36)];
-  });
+    const g = bladeSeg(q, computePose(q, 0), A.hits[0] ? A.hits[0].arm : 'main', 0, 0);
+    TITLE.reach[n + mv] = [clamp(g.bx, 34, 125), clamp(g.by, -92, -36)];
+  } });
 }
+/* half the distance between them when blow e lands */
+const titleGap = e => (e.who === 2 ? clamp((TITLE.reach['0' + e.mv][0] + TITLE.reach['1' + e.mv][0]) * 0.46, 44, 98) : clamp((TITLE.reach[e.who + e.mv][0] + 8) / 2, 30, 66));
 
 /* where things are: x0, y0 = the sand between the two, z = size of a fighter, s = size of the arena behind them */
 function titleSpot(w, h) {
@@ -23269,58 +23276,42 @@ function drawFrontRow(c, w, h, size, now, up) {
   }
 }
 
-/* what one of the two does at t: sets the pose, returns [half the gap between them, how far round the circle, height off the sand] */
-function titleAct(p, n, t, dt) {
-  const { feint, poke, clash, stop } = TITLE_AT, meet = clamp((TITLE.reach[0][0] + TITLE.reach[1][0]) * 0.46, 44, 98);
-  const ease = (a, b) => ease01(part01(t, a, b)), was = p.gap;
-  let gap = mix(190, 66, 1 - (1 - part01(t, 0, 1100)) ** 2), y = 0, st = ST.IDLE, mv = '', af = -1;
-  const turn = Math.sin(ease(900, 2900) * Math.PI) * 0.75 - Math.sin(ease(3900, 4900) * Math.PI) * 0.6 + Math.sin(ease(5900, 7000) * Math.PI) * 0.5;
-  /* the first one starts a blow and takes it back, the other does not wait to find out */
-  const f = Math.sin(part01(t, feint, feint + 760) * Math.PI);
-  if (f > 0) { gap -= (n ? -15 : 17) * f; if (!n) { mv = 'n'; af = f * 0.82; } else if (f > 0.25) st = ST.GUARD; }
-  /* the second one means it: blocked */
-  const k = t - poke;
-  if (k > -700 && k < 700) {
-    const s = ease01(part01(k, -600, -40)) * (1 - ease01(part01(k, 160, 700)));
-    gap -= s * (n ? 24 : 16); if (!n && k > 0) gap += 10 * Math.sin(part01(k, 0, 420) * Math.PI);
-    if (n) { mv = 'n'; af = -2; } else if (k > -320 && k < 420) st = k > 0 && k < 260 ? ST.BLOCK : ST.GUARD;
+/* what one of the two does at t: sets the pose, returns [half the gap between them, height off the sand] */
+function titleAct(p, n, t) {
+  let gap = 74, y = 0, st = ST.GUARD, was = -999;
+  p.af = -1; p.hit = 0;
+  for (const e of TITLE.F.list) {
+    const k = t - e.at, G = titleGap(e), push = e.how === 'block' ? 12 : 22;
+    if (t > was + 200) gap = k < 0 ? mix(gap, G, ease01(part01(k, -380, -10))) : G + push * (1 - (1 - part01(k, 0, 420)) ** 3);
+    was = e.at;
+    if (e.who === 2 || e.who === n) {
+      const A = moveOf(Object.assign({}, p, { mv: e.mv })), af = firstActive(A) + 1 + k / SIM_MS;
+      if (af >= 0 && af < A.total) {
+        st = ST.ATK; p.mv = e.mv; p.af = af; y = 0;
+        if (A.hop && af >= A.hop[0]) { const q = af - A.hop[0]; y = Math.min(0, -(A.hop[1] * q - 0.4 * q * q)); }
+        else if (A.arc && af > A.arc[0] && af < A.arc[2]) { const q = (af - A.arc[0]) / (A.arc[2] - A.arc[0]); y = -120 * q * (1 - q); }
+      }
+    } else if (k >= 0 && k < 340) { st = e.how === 'block' ? ST.BLOCK : ST.HIT; p.af = -1; p.hit = 17 * (1 - k / 340); }
   }
-  gap += 14 * ease(6100, 7100);
-  /* both at once, with all they have */
-  const c = t - clash, held = c < 0 ? c : Math.max(0, c - stop);
-  if (c > -900) {
-    gap = c < 0 ? mix(80, meet, ease01(part01(c, -560, -20)) ** 1.6) : mix(meet, meet + 14, 1 - (1 - part01(held, 0, 700)) ** 3);
-    mv = 'n3'; af = -2;
-  }
-  if (af !== -1) {
-    p.mv = mv;
-    const A = moveOf(p), first = firstActive(A);
-    af = af === -2 ? first + 1 + (mv === 'n3' ? held : k) / SIM_MS : af * (first - 1);
-    if (af >= 0 && af < A.total) {
-      st = ST.ATK;
-      if (A.hop && af >= A.hop[0]) { const q = af - A.hop[0]; y = Math.min(0, -(A.hop[1] * q - 0.4 * q * q)); }
-      else if (A.arc && af > A.arc[0] && af < A.arc[2]) { const q = (af - A.arc[0]) / (A.arc[2] - A.arc[0]); y = -120 * q * (1 - q); }
-    } else { af = -1; if (mv === 'n3' && c > 0 && held < 1300) st = ST.GUARD; }
-  }
-  /* feet that move when they do */
-  const go = was === undefined ? 0 : Math.hypot(gap - was, (turn - p.turn) * 46) * (gap < was ? 1 : -1);
-  p.gap = gap; p.turn = turn; p.st = st; p.af = af; p.g = y === 0; p.vy = 0;
-  p.vx = dt > 0 ? clamp(go / dt * 20, -4, 4) * p.f : 0;
-  if (af < 0 && Math.abs(p.vx) > 0.25) { if (st === ST.IDLE) p.st = ST.WALK; p.wp = (p.wp || 0) + Math.abs(go) * 0.085 * Math.sign(go); }
-  return [gap, turn, y];
+  p.st = sceneStill ? ST.IDLE : st; p.g = y === 0; p.vx = p.vy = 0;
+  if (sceneStill) { p.af = -1; y = 0; }
+  return [gap + 170 * (1 - part01(t, 0, 150)) ** 3, y];
 }
 
 function drawTitle(now) {
   if (curScreen === 'loading' && !$('loading').classList.contains('ready')) return;
   const c = ctx, w = canvas.width / view.dpr, h = canvas.height / view.dpr, T = titleSpot(w, h), { x0, y0, z, s } = T;
-  if (TITLE.i < 0 || now - TITLE.last > 1000) titlePair(Math.max(0, TITLE.i), now - 500);
-  else if (!sceneStill && now - TITLE.t0 > TITLE_LEN) titlePair((TITLE.i + 1) % TITLE_PAIRS.length, now);
-  const dt = clamp(now - TITLE.last, 0, 100), t = sceneStill ? 1150 : now - TITLE.t0, hit = t - TITLE_AT.clash, knock = t - TITLE_AT.poke;
+  if (TITLE.i < 0 || now - TITLE.last > 1000 || T.menu !== (TITLE.F === TITLE_FIGHT)) { titlePair(Math.max(0, TITLE.i), now - 500); TITLE.s = 100; }
+  else if (TITLE.out && now - TITLE.out > 450) titlePair((TITLE.i + 1) % TITLE_PAIRS.length, now);
+  const rt = now - TITLE.t0;
+  TITLE.s = sceneStill ? 150 : TITLE.s + clamp(now - TITLE.last, 0, 100) * titleSpeed(TITLE.s);
+  if (TITLE.s > TITLE.F.end && !TITLE.out) TITLE.out = now;
+  const t = TITLE.s, L = TITLE.F.list, blow = sceneStill ? null : L.filter(e => t >= e.at).pop(), hit = blow ? t - blow.at : -1, big = blow ? { block: 0.5, hit: 0.75, clash: 1 }[blow.how] : 0;
   TITLE.last = now;
   titleBack(w, h, T);
-  const shake = hit > 0 && hit < 380 ? (1 - hit / 380) ** 2 * z * 2.4 : 0, sx = Math.sin(now * 0.09) * shake, sy = Math.cos(now * 0.117) * shake;
-  /* the stands are up for the clash, and half of them for the blow before it */
-  const up = sceneStill ? 0 : Math.max(ease01(part01(hit, 40, 260)) * (1 - ease01(part01(hit, 1500, 2300))), 0.45 * ease01(part01(knock, 40, 240)) * (1 - ease01(part01(knock, 600, 1100))));
+  const shake = hit >= 0 && hit < 70 ? (1 - hit / 70) ** 2 * z * 2.4 * big : 0, sx = Math.sin(now * 0.09) * shake, sy = Math.cos(now * 0.117) * shake;
+  /* the stands jump up with every blow, all of them for the clash */
+  const up = blow ? big * ease01(part01(hit, 5, 50)) * (1 - ease01(part01(hit, 260, 520))) : 0;
   c.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
   c.drawImage(TITLE.bg, sx * 0.5 - 8, sy * 0.5 - 8, w + 16, h + 16);
   if (up > 0.02) {
@@ -23334,12 +23325,12 @@ function drawTitle(now) {
   }
   for (const d of [-1, 1]) drawBrazier(c, x0 + d * z * (T.tall ? 78 : T.menu ? 106 : 138), y0 - z * 9, z * 0.95, now, d);
 
-  /* the one further round the circle stands in front */
-  const men = TITLE.p.map((p, n) => { const [gap, turn, y] = titleAct(p, n, t, dt), d = n ? 1 : -1; return { p, y, x: d * gap * Math.cos(turn * 0.8), fr: -d * Math.sin(turn) * 9 }; }).sort((a, b) => a.fr - b.fr);
+  /* the one who strikes stands in front */
+  const next = L.find(e => t < e.at + 300) || L[L.length - 1], men = TITLE.p.map((p, n) => { const [gap, y] = titleAct(p, n, t); return { p, y, x: (n ? 1 : -1) * gap }; });
+  if (next.who === 0) men.reverse();
   const squeeze = T.tall ? 0.82 : 1;
-  for (const { p, y, x, fr } of men) {
-    const k = z * (1 + fr * 0.007);
-    c.save(); c.translate(x0 + x * z * squeeze + sx, y0 + fr * z * 0.55 + sy); c.scale(k, k);
+  for (const { p, y, x } of men) {
+    c.save(); c.translate(x0 + x * z * squeeze + sx, y0 + sy); c.scale(z, z);
     c.fillStyle = 'rgba(30,10,4,0.45)'; c.beginPath(); c.ellipse(0, 2, 34, 5, 0, 0, TAU); c.fill();
     p.rx = 0; p.ry = y;
     updateTrails(p, now); drawTrail(c, p); drawFighter(c, p, now, 0, y, 1);
@@ -23347,9 +23338,9 @@ function drawTitle(now) {
   }
 
   /* steel on steel */
-  if (!sceneStill) for (const [q, len, big, at] of [[hit, 520, 1, 0], [knock, 260, 0.45, -18]]) {
-    if (q < 0 || q > len) continue;
-    const [[ra, ya], [rb, yb]] = TITLE.reach, u = q / len, X = x0 + (big === 1 ? (ra - rb) * 0.5 : at) * z, Y = y0 + (big === 1 ? (ya + yb + men[0].y + men[1].y) / 2 : -62) * z;
+  if (blow && hit < 320) {
+    const m = blow.mv, w2 = blow.who, ra = TITLE.reach['0' + m], rb = TITLE.reach['1' + m], G = titleGap(blow), u = hit / 320;
+    const X = x0 + (w2 === 2 ? (ra[0] - rb[0]) * 0.5 : (w2 ? -1 : 1) * (G - 10)) * z * squeeze, Y = y0 + (w2 === 2 ? (ra[1] + rb[1]) / 2 : w2 ? rb[1] : ra[1]) * z;
     if (u < 0.4) {
       const R = z * big * (26 + 60 * u), k = 1 - u / 0.4;
       c.fillStyle = `rgba(255,244,208,${(0.95 * k).toFixed(3)})`; c.beginPath();
@@ -23362,9 +23353,9 @@ function drawTitle(now) {
       strokeLine(c, X + Math.cos(a) * v * e2 * z, Y + (Math.sin(a) * v * e2 * 0.8 + g) * z, X + Math.cos(a) * v * e * z, Y + (Math.sin(a) * v * e * 0.8 + g) * z, `rgba(255,${200 - i % 4 * 30},${110 - i % 3 * 30},${(1 - u).toFixed(3)})`, z * 0.8 * (1 - u * 0.6));
     }
   }
-  if (hit > 0 && hit < 1500) for (let i = 0; i < 14; i++) {
+  if (blow && hit < 400) for (let i = 0; i < 14 * big; i++) {
     /* dust off their heels */
-    const u = hit / 1500, d = i % 2 ? 1 : -1, q = 1 - (1 - u) ** 3;
+    const u = hit / 400, d = i % 2 ? 1 : -1, q = 1 - (1 - u) ** 3;
     c.fillStyle = `rgba(226,172,112,${(0.34 * (1 - u)).toFixed(3)})`;
     c.beginPath(); c.ellipse(x0 + d * z * (34 + q * (30 + i * 6)), y0 - z * q * (3 + i % 5 * 4), z * (5 + q * (8 + i % 4 * 3)), z * (3 + q * (5 + i % 3 * 2)), 0, 0, TAU); c.fill();
   }
@@ -23374,12 +23365,12 @@ function drawTitle(now) {
     c.fillStyle = i % 3 ? 'rgba(255,214,140,0.5)' : 'rgba(255,140,60,0.6)';
     c.beginPath(); c.arc(q * (w + 40) - 20, y0 - z * 130 * (i * 0.377 % 1) + Math.sin(now * 0.0012 + i) * 12, 1 + i % 3, 0, TAU); c.fill();
   }
-  if (hit > 0 && hit < 110 && !sceneStill) { c.fillStyle = `rgba(255,240,206,${(0.5 * (1 - hit / 110)).toFixed(3)})`; c.fillRect(0, 0, w, h); }
+  if (blow && hit < 18) { c.fillStyle = `rgba(255,240,206,${(0.5 * big * (1 - hit / 18)).toFixed(3)})`; c.fillRect(0, 0, w, h); }
   if (!(T.menu && T.tall)) drawFrontRow(c, w, h, Math.min(h * 0.082, w * 0.13), now, up);
 
   /* who they are */
   if (!onPhone() && !T.tall && w > 900) {
-    const in1 = sceneStill ? 1 : 1 - (1 - part01(t, 500, 900)) ** 3, size = Math.min(h * 0.044, w * 0.026), ph = size * 1.7;
+    const in1 = sceneStill ? 1 : 1 - (1 - part01(rt, 500, 900)) ** 3, size = Math.min(h * 0.044, w * 0.026), ph = size * 1.7;
     c.textBaseline = 'middle'; c.lineJoin = 'miter';
     TITLE.p.forEach((p, n) => {
       const d = n ? 1 : -1, name = CHAR[p.c].name.toUpperCase();
@@ -23392,7 +23383,7 @@ function drawTitle(now) {
     });
   }
   /* a dark blade of shadow sweeps the two away */
-  const wipe = part01(t, TITLE_AT.wipe, TITLE_LEN) || (TITLE.i >= 0 && t < 450 ? 1 + part01(t, 0, 450) : 0);
+  const wipe = TITLE.out ? part01(now - TITLE.out, 0, 450) : rt < 450 ? 1 + part01(rt, 0, 450) : 0;
   if (wipe > 0 && wipe < 2 && !sceneStill) {
     const sl = h * 0.3, L = w + sl * 2, a = wipe > 1 ? (wipe - 1) * L : 0, b = wipe > 1 ? L : wipe * L;
     const cut = (p, q, col) => { c.fillStyle = col; c.beginPath(); c.moveTo(p, 0); c.lineTo(q, 0); c.lineTo(q - sl, h); c.lineTo(p - sl, h); c.closePath(); c.fill(); };
