@@ -2472,6 +2472,36 @@ body.touch #trainUi h2 { margin-left: 22px; }
   #infoName { font-size: 26px; }
 }
 
+/* ---------- progress with a hero ---------- */
+#heroProg { width: 272px; font: 700 18px/1 var(--head); letter-spacing: 0.08em; text-transform: uppercase; color: var(--gold); }
+#heroProg .top { display: flex; justify-content: space-between; }
+#heroProg b { color: var(--cream); letter-spacing: 0; }
+#heroProg .line { height: 12px; margin: 8px 0 10px; transform: skewX(-12deg); background: rgba(246, 236, 208, 0.16); }
+#heroProg .line i { display: block; height: 100%; background: var(--gold); }
+#heroProg dl { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 24px; margin: 0; font-size: 16px; letter-spacing: 0.02em; }
+#heroProg dl div { display: flex; justify-content: space-between; }
+#heroProg dt { color: var(--cream); }
+#heroProg dd { margin: 0; color: var(--dim); }
+#heroProg .full dd { color: var(--gold-hi); }
+@media (max-height: 760px) and (min-height: 471px) {
+  .info-side { gap: 10px; }
+  #infoStats { grid-auto-rows: 22px; }
+}
+@media (max-height: 640px) and (min-height: 471px) {
+  #heroProg dl { gap: 4px 24px; }
+  #heroProg .line { margin: 5px 0 6px; }
+  #infoStats { grid-auto-rows: 18px; font-size: 15px; }
+}
+/* phones: the numbers say enough, and only the ones the rows beside them do not show */
+@media (max-height: 470px) {
+  #heroProg { width: 161px; font-size: 12px; letter-spacing: 0.02em; }
+  #heroProg .line { height: 6px; margin: 3px 0 4px; }
+  #heroProg dl { grid-template-columns: 1fr; gap: 2px; font-size: 12px; }
+  #heroProg dl div:nth-child(n + 2) { display: none; }
+  #infoStats { grid-auto-rows: 13px; }
+  #movesBtn { flex: none; }
+}
+
 /* ---------- the cursor (last, so it wins over every plate above) ---------- */
 body.nav .cur,
 body.nav .rows button.cur,

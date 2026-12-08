@@ -20665,6 +20665,21 @@ function syncColour() {
   });
 }
 
+/* how far a player is with the hero they look at. The story opens the executions and the second colour, rounds open the looks: each is half of the bar */
+function syncProgress() {
+  const id = selectedChar, box = $('heroProg'), won = colourWon(id) ? SAGA_LEN : Math.min(SAGA_LEN, sagaProgress()[id] | 0), n = skinOf(id)[0];
+  const open = kind => SKIN_AT[kind].filter(q => q <= n).length, pct = Math.floor(50 * won / SAGA_LEN + 50 * Math.min(1, n / 100));
+  box.querySelector('b').textContent = pct + '%';
+  box.querySelector('.line i').style.width = pct + '%';
+  const list = box.querySelector('dl');
+  list.innerHTML = '';
+  for (const [name, have, all] of [['Executions', execWon(id) ? 2 : 1, 2], ['Story', won, SAGA_LEN], ['Outfits', open('o'), SKIN_AT.o.length], ['Weapons', open('w'), SKIN_AT.w.length]]) {
+    const row = document.createElement('div'), a = document.createElement('dt'), b = document.createElement('dd');
+    a.textContent = name; b.textContent = `${have}/${all}`; row.classList.toggle('full', have === all);
+    row.append(a, b); list.append(row);
+  }
+}
+
 /* the roster: one card per hero, grouped by faction */
 function buildRoster() {
   const list = $('roster');

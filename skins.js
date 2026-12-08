@@ -579,7 +579,10 @@ function skinShade(c, draw) {
   const w = c.canvas.width, h = c.canvas.height, T = c.getTransform(), [a, b] = skinSheets || (skinSheets = [0, 1].map(() => document.createElement('canvas').getContext('2d')));
   for (const q of [a, b]) { if (q.canvas.width !== w || q.canvas.height !== h) { q.canvas.width = w; q.canvas.height = h; } q.setTransform(1, 0, 0, 1, 0, 0); q.globalCompositeOperation = 'source-over'; q.globalAlpha = 1; q.clearRect(0, 0, w, h); }
   a.save(); a.setTransform(T); skinFlat = true; try { draw(a); } finally { skinFlat = false; } a.restore();
-  a.setTransform(1, 0, 0, 1, 0, 0); a.globalAlpha = 1; b.drawImage(a.canvas, 0, 0);
+  a.setTransform(1, 0, 0, 1, 0, 0); a.globalAlpha = 1;
+  /* a see-through shine has no outline: what is half clear goes, what is nearly solid becomes solid */
+  for (const op of ['destination-in', 'source-over']) { a.globalCompositeOperation = op; for (let i = 0; i < 3; i++) a.drawImage(a.canvas, 0, 0); }
+  b.drawImage(a.canvas, 0, 0);
   for (const [q, col] of [[a, SKIN_DARK], [b, SKIN_RIM]]) { q.globalCompositeOperation = 'source-in'; q.fillStyle = col; q.fillRect(0, 0, w, h); q.globalCompositeOperation = 'source-over'; }
   const d = Math.max(1, w / 260);
   c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
@@ -666,6 +669,7 @@ function skinSync() {
     row.nextElementSibling.textContent = !open ? `Play ${skinMore(SKIN_AT[kind][k] - n)}` : next ? `Next: ${skinMore(next - n)}` : '';
     row.nextElementSibling.classList.toggle('locked', !open);
   }
+  syncProgress();
   for (const pv of [...previews, sagaPv, guidePv, homeA]) if (pv.p && pv.p.c === id) skinWear(pv.p, skinMine(id));
   if (stagePv.p && stagePv.p.c === id) { stagePv.p.osk = skinTry.o || skinWorn(id, 'o'); stagePv.p.wsk = skinTry.w || skinWorn(id, 'w'); stagePv.p.hidO = skinTry.o ? 1 : 0; stagePv.p.hidW = skinTry.w ? 1 : 0; }
 }
