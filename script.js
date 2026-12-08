@@ -7833,7 +7833,7 @@ const TUT_COURSES = {
     { k: 'tow', t: 'Charge', n: 1, d: 'Hold toward and press {S} to get in, even if they block.' },
     { k: 'air', t: 'Plunge', n: 1, d: 'Press {^} to jump, then {S} in the air.', dt: 'Press {JUMP} then {S} in the air.' },
     { k: 'duck', t: 'Duck', n: 2, d: 'Hold {v} and HIGH attacks and grabs miss you.', dt: 'Hold the stick down. HIGH attacks and grabs miss you.' },
-    { k: 'over', t: 'Overhead', n: 1, d: 'Watch the marker. Block OVERHEAD standing up.' },
+    { k: 'over', t: 'Overhead', n: 1, d: 'Watch the marker. STAND + BLOCK: let go of down.' },
     { k: 'low', t: 'Low', n: 1, d: 'Block LOW crouching: hold {v} and away.', dt: 'Block LOW crouching: hold the stick down and away.' },
     { k: 'combo', t: 'Combo', n: 1, d: 'If {A} lands, {S} lands too. Press {A} then {S}' },
     { k: 'launch', t: 'Air combo', n: 3, d: 'Hold {v} and press {S} then keep pressing {A}', dt: 'Stick down and {S} then keep pressing {A}' },
@@ -10902,11 +10902,11 @@ document.addEventListener('click', e => { if (e.target.closest && e.target.close
 const fx = { parts: [], slashes: [], texts: [], rings: [], bursts: [], streaks: [], cutin: null, shake: 0, flash: 0, zoom: 0, zx: W / 2, zy: H / 2, stains: [], combo: null, slow: 0, koT: -1, cine: 0, bars: 0, exec: 0, marks: [] }; /* marks: craters, and arrows stuck in the sand */
 
 function impact(x, y, col, big) {
-  fx.bursts.push({ x, y, r: big ? 70 : 40, life: big ? 14 : 9, max: big ? 14 : 9, col });
+  fx.bursts.push({ x, y, r: big ? 44 : 26, life: big ? 11 : 8, max: big ? 11 : 8, col });
   const n = big ? 10 : 6;
   for (let i = 0; i < n; i++) {
     const a = Math.random() * TAU;
-    fx.streaks.push({ x, y, a, len: (big ? 70 : 40) + Math.random() * 30, w: big ? 4 : 3, life: 10, max: 10, col: i % 2 ? '255,253,240' : col });
+    fx.streaks.push({ x, y, a, len: (big ? 44 : 24) + Math.random() * 18, w: big ? 3.4 : 2.4, life: 10, max: 10, col: i % 2 ? '255,253,240' : col });
   }
   if (big) { fx.zoom = Math.max(fx.zoom, 0.09); fx.zx = x; fx.zy = y; }
 }
@@ -10977,7 +10977,7 @@ function handleEvent(ev) {
       /* one word beside the number, the most important one */
       if (ev.hb) popText(clamp(ev.x, 70, W - 70), Math.min(ev.y - 50, GROUND - 184), 'HIT BACK', 24, '#c98a12', 50); /* above SIGNATURE, which comes with it */
       else if (ev.la) popText(ev.x, ev.y - 50, 'LAUNCH!', 26, '#c98a12', 50);
-      else if (ev.m) popText(ev.x, ev.y - 50, ev.m === 'l' ? 'LOW!' : ev.m === 'x' ? 'STOPPED!' : 'OVERHEAD!', 20, RED, 46);
+      else if (ev.m) popText(ev.x, ev.y - 50, ev.m === 'l' ? 'DUCK TO BLOCK' : ev.m === 'x' ? 'STOPPED!' : 'STAND TO BLOCK', 20, RED, 46);
       else if (ev.pu) popText(ev.x, ev.y - 50, 'PUNISH!', 22, '#c98a12', 46);
       fx.shake = Math.max(fx.shake, ev.fin ? 10 : ev.g ? 3 : ev.hv ? 12 : 5);
       if (ev.hv && !ev.g) fx.flash = 0.35;
@@ -17209,6 +17209,10 @@ function drawnPose(p, now) {
   if (!game || game.players[p.idx] !== p || p.prop || p.part || game.phase === PHASE.WIN) return computePose(p, now);
   const af = p.af, B = p.bl || (p.bl = { t: 0, len: 0 });
   if (af >= 0 && p.daf >= 0 && af - p.daf < 6 && af >= p.daf) p.af = p.daf;
+  if (p.mv === 's' && af >= 0 && af < 9 && !p.spc) { /* they wind up slowly in the close-up, and the move goes on from there */
+    const to = Math.min(8, firstActive(moveOf(p)) * 0.6), u = ultAt();
+    p.af = Math.max(p.af, u && u.p === p ? to * ease01(u.t / 34) : to);
+  }
   let pose;
   try { pose = computePose(p, now); } finally { p.af = af; }
   if (p.st >= ST.HELD || p.st === ST.KO || pose.rot || game.round !== B.rd) { B.last = null; B.from = null; B.rd = game.round; B.key = ''; return pose; }
@@ -17878,47 +17882,17 @@ function drawControlsHint(c) {
 }
 
 function drawCutin(c) {
-  /* special move cut-in: the screen dims, a slanted band in the fighter's colour sweeps in with the fighter drawn large */
-  const ci = fx.cutin;
-  if (!ci) return;
-  const t = 1 - ci.life / ci.max, P = game && game.players[ci.idx];
-  const inn = clamp(t / 0.16, 0, 1), out = clamp((1 - t) / 0.16, 0, 1), a = Math.min(inn, out);
-  const left = ci.idx === 0, ch = CHAR[ci.c] || {}, col = ch.fx || '#a8322a';
+  /* the close-up of a special: only its name, low on the empty side. ultCam and drawUlt do the rest */
+  const u = ultAt();
+  if (!u || game.trailer) return;
+  const ch = CHAR[u.p.c], side = u.p.f, k = ease01(clamp((u.t - 5) / 9, 0, 1)) * ease01(Math.min(1, fx.cutin.life / 6)), nm = String(fx.cutin.name).toUpperCase();
   c.save();
-  c.fillStyle = `rgba(20,16,14,${0.62 * a})`; c.fillRect(-20, -20, W + 40, H + 40);
-  const e = inn * inn * (3 - 2 * inn);
-  c.translate((1 - e) * W * (left ? -1 : 1) + (1 - out) * (1 - out) * W * (left ? 1 : -1), 0);
-  const y0 = 150, hgt = 190, sk = 46;
-  const band = () => { c.beginPath(); c.moveTo(-80, y0 + sk); c.lineTo(W + 80, y0); c.lineTo(W + 80, y0 + hgt); c.lineTo(-80, y0 + hgt + sk); c.closePath(); };
-  band(); c.fillStyle = col; c.fill();
-  c.save(); band(); c.clip();
-  c.fillStyle = 'rgba(20,16,14,0.22)'; c.fillRect(-80, y0 + hgt * 0.62, W + 160, hgt);
-  c.strokeStyle = 'rgba(255,248,230,0.4)'; c.lineWidth = 3;
-  for (let i = 0; i < 14; i++) {
-    const ly = y0 + 10 + ((i * 37) % (hgt + sk - 20));
-    const lx = (((i * 211 + renderFrame * (left ? 46 : -46)) % (W + 300)) + W + 300) % (W + 300) - 150;
-    c.beginPath(); c.moveTo(lx, ly); c.lineTo(lx + 170, ly - 8); c.stroke();
-  }
-  c.restore();
-  c.strokeStyle = PAPER_LIGHT; c.lineWidth = 5;
-  c.beginPath(); c.moveTo(-80, y0 + sk); c.lineTo(W + 80, y0); c.moveTo(-80, y0 + hgt + sk); c.lineTo(W + 80, y0 + hgt); c.stroke();
-  if (P && P.st !== ST.KO) {
-    /* the whole fighter, feet just inside the band's slanted lower edge; head and weapon may stand out over the top */
-    const px = left ? W * 0.22 : W * 0.78;
-    c.save();
-    c.translate(px, y0 + hgt + sk * (1 - (px + 80) / (W + 160)) - 14); c.scale(1.85, 1.85);
-    drawFighter(c, P, performance.now(), 0, 0, 1);
-    c.restore();
-  }
-  c.textAlign = left ? 'right' : 'left'; c.textBaseline = 'middle';
-  const tx = left ? W - 60 : 60, ty = y0 + hgt / 2 + (left ? 8 : 42); /* the middle of the slanted band on that side */
-  let size = 74;
-  const nm = String(ci.name).toUpperCase();
-  c.font = `italic 900 ${size}px ${HEAD}`;
-  const tw = c.measureText(nm).width;
-  if (tw > W * 0.56) { size = Math.floor(size * W * 0.56 / tw); c.font = `italic 900 ${size}px ${HEAD}`; }
-  c.lineWidth = 8; c.strokeStyle = INK; c.lineJoin = 'round'; c.strokeText(nm, tx, ty);
-  c.fillStyle = PAPER_LIGHT; c.fillText(nm, tx, ty);
+  c.globalAlpha = k; c.textAlign = side > 0 ? 'right' : 'left'; c.textBaseline = 'alphabetic';
+  const x = (side > 0 ? W - 48 : 48) + side * (1 - k) * 26, y = H - 72, size = fitFont(c, nm, 'italic 900', 50, W * 0.42);
+  c.fillStyle = '#fff6e2'; c.fillText(nm, x, y);
+  const w = c.measureText(nm).width;
+  c.fillStyle = `rgb(${rgbOf(ch.fx || '#d9ae3c')})`; c.fillRect(side > 0 ? x - w * k : x, y + 12, w * k, 3);
+  c.font = `800 17px ${HEAD}`; c.fillStyle = 'rgba(255,246,226,0.75)'; c.fillText(ch.name.toUpperCase(), x, y - size * 0.86);
   c.restore();
 }
 
@@ -18246,7 +18220,8 @@ function drawJar(c, a, s = 1, wear) {
 /* Attack marker shown in front of a fighter while an attack winds up: where the blow will land.
  * Above the head = overhead (block standing), feet = low (block crouching), chest/head = mid/high.
  * Ink, one arrow = light. Amber, two arrows = heavy (a trickster's may be a feint). Red is kept for what blocking cannot stop. */
-const TELL = { o: ['OVERHEAD', -160], h: ['HIGH', -108], m: ['MID', -74], l: ['LOW', -20] };
+/* the words say what to do, the place of the arrow says where it lands */
+const TELL = { o: ['STAND + BLOCK', -160], h: ['BLOCK', -108], m: ['BLOCK', -74], l: ['DUCK + BLOCK', -20] };
 const AMBER = '#c98a12', AMBER_WORD = '#ffc53d', RED_HOT = '#e0201a';
 /* red is only a warning while they can still do something about it: a special out of a landed heavy is already a hit */
 const redSeen = p => redOn(p) && !(p.mv === 's' && game.players[1 - p.idx].st === ST.HIT);
@@ -18264,9 +18239,9 @@ function toolTell(p, mv) {
   const o = game.players[1 - p.idx];
   if (mv.cape) return p.af <= mv.cape.off ? ['CAPE', 'GRAB OR WAIT', 'cape'] : ['OPEN', 'HIT HIM', 'open'];
   if (mv.arc) return ['FLIP', (p.af < mv.arc[0] ? (arcGoal(p, o) - o.x) * (p.x - o.x) < 0 : (p.x - o.x) * p.f > 0 || p.af < mv.arc[1] && Math.abs(p.vx) > 2) ? 'BLOCK THE OTHER WAY' : 'BLOCK', 'flip'];
-  if (mv.evade) return p.af <= mv.evade[1] ? ['MIRAGE', 'WAIT, THEN BLOCK'] : ['MID', 'BLOCK'];
-  if (mv.once) return p.af <= mv.armor[1] && !p.abs ? ['ARMOUR', 'GRAB OR BLOCK', 'shield'] : ['MID', 'BLOCK'];
-  return mv.cord ? ['HIGH', 'DUCK OR BLOCK'] : ['MID', 'STAY BACK OR BLOCK'];
+  if (mv.evade) return p.af <= mv.evade[1] ? ['MIRAGE', 'WAIT, THEN BLOCK'] : ['BLOCK', ''];
+  if (mv.once) return p.af <= mv.armor[1] && !p.abs ? ['ARMOUR', 'GRAB OR BLOCK', 'shield'] : ['BLOCK', ''];
+  return ['BLOCK', mv.cord ? 'OR DUCK' : 'OR STAY BACK'];
 }
 /* the first three matches in which this player meets a cape or a ghost, it also says what to do about it */
 function newTo(what) {
@@ -18301,6 +18276,7 @@ function clayTell(c, p) {
 function drawTell(c, p) {
   if (p.mv === 'hs') { clayTell(c, p); return; }
   const mv = moveOf(p), first = firstActive(mv);
+  if (p.idx === game.me) return; /* a warning is for whoever is about to be hit, never for your own swing */
   if (redSeen(p)) { drawDodge(c, p, mv); return; }
   if (p.mv === 's' || p.mv === 'j' || p.mv === 'as' || p.mv === 'ag' || first > 900 || p.af >= (mv.cape ? 61 : mv.hits[0] && mv.hits[0].anti ? mv.lastHitEnd : first)) return;
   if (mv.ub) { /* a red finisher on its way: the word stands where DODGE will be */
@@ -18312,7 +18288,7 @@ function drawTell(c, p) {
   }
   const hit = mv.hits[0], lv = hit ? hit.lv || 'm' : 'm', heavy = p.ghost ? HEAVY_MOVES.has(p.mv) || p.mv === 'c3' : hit ? !!hit.hv : p.mv !== 'c3' && p.mv !== 'dl';
   const tool = p.mv === 'bh' && HERO_TOOL[p.c] ? toolTell(p, mv) : null, icon = tool && tool[2];
-  const label = tool ? tool[0] : hit ? TELL[lv][0] : mv.puck ? 'LOW' : mv.call ? 'ARROWS' : p.c === 'huangzhong' || p.c === 'calavera' ? 'HIGH' : 'RANGED', dy = tool ? (p.c === 'zhangfei' ? -186 : p.c === 'guanyu' || p.c === 'lubu' ? -214 : mv.cape ? -172 : -160) : hit ? TELL[lv][1] : mv.puck ? -20 : -100;
+  const label = tool ? tool[0] : hit ? TELL[lv][0] : mv.puck ? 'DUCK + BLOCK' : mv.call ? 'ARROWS' : mv.toss ? 'STAND + BLOCK' : 'BLOCK', dy = tool ? (p.c === 'zhangfei' ? -186 : p.c === 'guanyu' || p.c === 'lubu' ? -214 : mv.cape ? -172 : -160) : hit ? TELL[lv][1] : mv.puck ? -20 : -100;
   const k = clamp(p.af / first, 0, 1), s = (heavy ? 12 : 9) * (0.75 + 0.45 * k);
   const open = icon === 'open', col = open ? '#4f9e45' : heavy ? AMBER : INK, word = open ? '#b5ee9a' : heavy ? AMBER_WORD : INK, edge = heavy ? INK : PAPER_LIGHT;
   const lean = p.mv === 'fs' && p.c !== 'enforcer'; /* head down and forward: keep the marker off the face */
@@ -18344,7 +18320,7 @@ function drawTell(c, p) {
   c.lineWidth = heavy ? 4 : 3; c.strokeStyle = edge; c.strokeText(label, 0, ty);
   c.fillStyle = word; c.fillText(label, 0, ty);
   /* against the Easy CPU and in the tutorial: what to do about it */
-  const coach = (easyHelp() && p.idx === 1 || (mv.cape && p.idx !== game.me && !game.trailer && capeNew())) && !mv.walk && (tool ? tool[1] : !hit && label === 'HIGH' ? 'DUCK OR BLOCK' : { OVERHEAD: 'BLOCK STANDING', LOW: 'CROUCH AND BLOCK' }[mv.toss ? 'OVERHEAD' : label]); /* the lobbed jar comes down from above */
+  const coach = (easyHelp() && p.idx === 1 || (mv.cape && p.idx !== game.me && !game.trailer && capeNew())) && !mv.walk && tool && tool[1];
   if (coach) { c.globalAlpha = 1; c.lineWidth = 4; c.strokeText(coach, 0, s + 12); c.fillText(coach, 0, s + 12); }
   c.restore();
 }
@@ -18373,14 +18349,14 @@ function dodgeWord(c, x, y, k, hint) {
 
 /* the red glow: the fighter's own outline, weapon included, painted red. Dull and growing while a finisher winds up, bright once it flashes */
 let redCv = null;
-function redShape(p, now) {
+function redShape(p, now, col) {
   if (!redCv) { redCv = document.createElement('canvas'); redCv.width = 780; redCv.height = 480; }
   const c = redCv.getContext('2d');
   c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, 780, 480);
   c.setTransform(1.5, 0, 0, 1.5, 390, 450);
   drawFighter(c, p, now, 0, 0, 1);
   c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-in';
-  c.fillStyle = redSeen(p) ? RED_HOT : '#9c2018'; c.fillRect(0, 0, 780, 480);
+  c.fillStyle = col || (redSeen(p) ? RED_HOT : '#9c2018'); c.fillRect(0, 0, 780, 480);
 }
 function drawGlow(c, x, y, a, rad) {
   c.globalAlpha = a;
@@ -18975,6 +18951,47 @@ function easeScene(g, k) {
   if (q.st === ST.HELD && p.xd < S.end[0]) { placeHeld(p, q); q.ox = q.x; q.oy = q.y; }
   return () => { [p.gt, p.x, p.ox, p.y, p.oy, q.x, q.ox, q.y, q.oy] = was; };
 }
+/* The fight is filmed close enough to read: the camera follows the two of them, and steps back when they part, when somebody is high up,
+ * for a giant, an execution or an arena finish, and while somebody is invisible (it would give them away).
+ * Returns [x, y, zoom]: the picture grows about the point x, y */
+const CAM_MAX = 1.42, CAM_FLOOR = 480; /* CAM_FLOOR: where the sand is on the screen when close */
+const camAt = (x, z, floor) => (z < 1.002 ? null : [clamp((x * z - W / 2) / (z - 1), 0, W), clamp((GROUND * z - mix(GROUND, floor, clamp((z - 1) / 0.42, 0, 1))) / (z - 1), 0, H), z]);
+function fightCam(g, k) {
+  if (g.menu || g.mode === 'story' || g.players.length !== 2 || g.phase === PHASE.WIN) return null;
+  const [a, b] = g.players, C = g.fcam || (g.fcam = { x: W / 2, z: 1 });
+  const xs = [a.rx, b.rx]; for (const p of g.players) if (p.gho) xs.push(p.gho.rx ?? p.gho.x);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), high = GROUND - Math.min(a.ry, b.ry);
+  const wide = a.gol || b.gol || a.sm > 0 || b.sm > 0 || fx.xs || fx.wf || isExec(a) || isExec(b) || inIntro1() || g.card || (g.saga && g.saga.hold) || fx.slow > 0;
+  const want = wide ? 1 : clamp(Math.min(W / (x1 - x0 + 330), 393 / (high + 120)), 1, CAM_MAX);
+  C.z += (want - C.z) * Math.min(1, (want < C.z ? 0.13 : 0.045) * k);
+  if (!(a.sm > 0 || b.sm > 0)) C.x += ((x0 + x1) / 2 - C.x) * Math.min(1, 0.11 * k);
+  return camAt(C.x, C.z, CAM_FLOOR);
+}
+/* a special: for as long as the fight stands still the camera is right in front of them */
+const ultAt = () => { const u = fx.cutin, p = u && game && game.players[u.idx]; if (!p || p.st === ST.KO) return null; const t = u.max - u.life; return { p, t, k: ease01(Math.min(t / 7, u.life / 7)) }; };
+function ultCam(cam) {
+  const u = ultAt();
+  if (!u) return cam;
+  const c = cam || [W / 2, H / 2, 1], z = 2.15 + u.t * 0.006, to = camAt(u.p.rx + u.p.f * 34, z, 468), q = mix(c[2], z, u.k);
+  return q < 1.002 ? null : [mix(c[0] * (1 - c[2]), to[0] * (1 - z), u.k) / (1 - q), mix(c[1] * (1 - c[2]), to[1] * (1 - z), u.k) / (1 - q), q];
+}
+/* the arena goes dark and only they are lit, in their own colour */
+function drawUlt(c, u, now) {
+  const { p, t, k } = u, col = rgbOf(CHAR[p.c].fx || '#d9ae3c'), x = p.rx, y = p.ry;
+  c.fillStyle = `rgba(9,7,10,${0.84 * k})`; c.fillRect(-600, -600, W + 1200, H + 1200);
+  const G = c.createRadialGradient(x, y - 60, 8, x, y - 60, 170);
+  G.addColorStop(0, `rgba(${col},${0.5 * k})`); G.addColorStop(0.5, `rgba(${col},${0.16 * k})`); G.addColorStop(1, `rgba(${col},0)`);
+  c.fillStyle = G; c.fillRect(x - 170, y - 230, 340, 340);
+  c.fillStyle = `rgba(${col},${0.3 * k})`; c.beginPath(); c.ellipse(x, GROUND + 3, 58, 9, 0, 0, TAU); c.fill();
+  /* dust lifts off the ground around them */
+  for (let i = 0; i < 16; i++) {
+    const q = (t * (0.018 + (i % 5) * 0.004) + i * 0.137) % 1, dx = ((i * 47) % 130) - 65;
+    c.fillStyle = `rgba(255,246,224,${(0.75 * k * Math.sin(q * Math.PI)).toFixed(3)})`;
+    c.beginPath(); c.arc(x + dx + Math.sin(q * 5 + i) * 4, GROUND - q * 130, 0.8 + (i % 3) * 0.5, 0, TAU); c.fill();
+  }
+  redShape(p, now, `rgb(${col})`);
+  drawGlow(c, x, y, 0.22 * k, 5); drawGlow(c, x, y, 0.9 * k, 1.6);
+}
 function render(now, k) {
   const back = easeScene(game, k), show = introPose(game);
   try { renderAll(now, k); } finally { if (show) show(); if (back) back(); }
@@ -18984,7 +19001,8 @@ function renderAll(now, k) {
   const { dpr, scale, ox, oy } = view;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   const wall = trackWall(k);
-  const cam = !game ? null : game.trailer ? trailerCam(k) : wallCam(game.phase === PHASE.WIN ? winCam(k) : null);
+  const cam = !game ? null : game.trailer ? trailerCam(k) : ultCam(wallCam(game.phase === PHASE.WIN ? winCam(k) : null) || fightCam(game, k));
+  const clear = !!game && !game.trailer && !game.menu && game.phase !== PHASE.WIN && game.mode !== 'story';
   if (cam) {
     /* the arena is one painted picture: enlarge it about the same point as the fighters */
     const px = dpr * (ox + cam[0] * scale), py = dpr * (oy + cam[1] * scale);
@@ -18994,6 +19012,8 @@ function renderAll(now, k) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
   } else { ctx.drawImage(bgCanvas, 0, 0); sceneMotion(now, k); }
   if (!game) { drawMenuScene(now, k); return; }
+  /* a thin haze over the stands, so the fighters are what stands out */
+  if (clear) { ctx.fillStyle = 'rgba(244,236,218,0.2)'; ctx.fillRect(0, 0, canvas.width, canvas.height); }
   const g = game;
   renderFrame++;
   if (g.phase === PHASE.WIN) winFx(g, k); else g.wcam = null;
@@ -19094,8 +19114,10 @@ function renderAll(now, k) {
   if (xs) { order[0] = xs.q; order[1] = xs.p; if (xs.S.under && xs.S.under.some(r => inSpan(r, xs.t))) order.reverse(); }
   else if (order.length === 2 && order[1].st !== ST.GRAB && order[0].st === ST.GRAB && order[0].gp >= GP.HOLD && order[0].gp !== GP.GOL) order.reverse(); /* the hands that hold are in front */
   if (order.length === 2 && (riding(order[0]) || (capeOf(order[0]) && !capeOf(order[1])))) order.reverse(); /* the cape is always drawn in front: it has to be seen, and whoever runs into it goes behind the cloth */
-  const meP = g.players[g.me];
+  const meP = g.players[g.me], ult = g.mode === 'story' ? null : ultAt();
+  if (ult) { order.splice(order.indexOf(ult.p), 1); order.push(ult.p); }
   for (const p of order) {
+    if (ult && ult.p === p) drawUlt(ctx, ult, now);
     if (unseen(p)) continue;
     if (p.sm > 0) smokeTrail(p);
     if (!smokeAlpha(g, p)) continue;
@@ -19103,7 +19125,7 @@ function renderAll(now, k) {
     drawLift(ctx, p, scr.sx, scr.sy, now, 1);
     drawTrail(ctx, p);
     const fade = g.mode === 'story' && p !== meP && p.st === ST.KO ? clamp(1 - (p.kt - 40) / 30, 0, 1) : 1;
-    const rmv = g.mode !== 'story' && p.af >= 0 && p.st === ST.ATK ? moveOf(p) : null, hot = !!rmv && redSeen(p), glow = hot || (!!rmv && !!rmv.ub && p.af < rmv.red);
+    const rmv = g.mode !== 'story' && p.af >= 0 && p.st === ST.ATK ? moveOf(p) : null, hot = !!rmv && redSeen(p), glow = !ult && (hot || (!!rmv && !!rmv.ub && p.af < rmv.red));
     if (glow) {
       redShape(p, now);
       if (hot) drawGlow(ctx, scr.sx, scr.sy, 0.16, 11);
@@ -19113,7 +19135,7 @@ function renderAll(now, k) {
     if (shim) for (const d of [-1, 1, -2, 2]) drawFighter(ctx, p, now, scr.sx + d * (9 + 5 * Math.sin(p.af * 0.9 + d)), scr.sy, Math.abs(d) > 1 ? 0.12 : 0.26);
     const pose = drawFighter(ctx, p, now, scr.sx, scr.sy, shim ? 0.7 : fade * smokeAlpha(g, p));
     if (shim) drawShimmer(ctx, scr.sx - p.f * 12, scr.sy, p.af);
-    if (hot) drawGlow(ctx, scr.sx, scr.sy, 0.62, 0);
+    if (hot && glow) drawGlow(ctx, scr.sx, scr.sy, 0.62, 0);
     if (p !== meP && g.mode === 'story' && p.af >= 0 && p.st === ST.ATK) {
       const mv = moveOf(p);
       const ff = fireFrames(mv);
@@ -19180,10 +19202,12 @@ function renderAll(now, k) {
 
   // 내 캐릭터 표시
   const me = g.players[g.me];
-  if (me && me.st !== ST.KO && !xs && !wall && !g.trailer && !g.menu && !(g.saga && g.saga.hold) && g.phase !== PHASE.WIN) {
+  if (me && me.st !== ST.KO && !xs && !wall && !g.trailer && !g.menu && !(g.saga && g.saga.hold) && g.phase !== PHASE.WIN && !ult && me.st !== ST.GRAB && !inIntro1()) {
     const mscr = toScreen(me.rx, me.ry, me.rz || 0);
     const yy = mscr.sy - 150 + Math.sin(now * 0.006) * 3;
-    ctx.fillStyle = RED;
+    ctx.font = `800 13px ${HEAD}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+    ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.strokeText('YOU', mscr.sx, yy - 9); ctx.fillStyle = AMBER_WORD; ctx.fillText('YOU', mscr.sx, yy - 9);
+    ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(mscr.sx - 7, yy); ctx.lineTo(mscr.sx + 7, yy); ctx.lineTo(mscr.sx, yy + 9); ctx.closePath(); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(mscr.sx - 7, yy); ctx.lineTo(mscr.sx + 7, yy); ctx.lineTo(mscr.sx, yy + 9); ctx.closePath(); ctx.fill();
   }
 
@@ -19220,7 +19244,7 @@ function renderAll(now, k) {
     ctx.beginPath(); ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2); ctx.stroke();
   }
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  for (const t of fx.texts) {
+  if (!ult) for (const t of fx.texts) {
     ctx.globalAlpha = Math.min(1, t.life / 15);
     ctx.font = `italic 800 ${Math.round(t.size * 1.2)}px ${HEAD}`;
     ctx.lineWidth = 4; ctx.strokeStyle = PAPER_LIGHT; ctx.strokeText(t.txt, t.x, t.y);
@@ -19228,8 +19252,9 @@ function renderAll(now, k) {
     ctx.globalAlpha = 1;
   }
   /* the markers go over both fighters and the damage numbers, or the one drawn last would hide them */
+  const quiet = !!ult;
   if (g.menu) return; /* behind the main menu: the fight only, no markers, banners or bars */
-  if (g.mode !== 'story' && !g.trailer && !inIntro1()) for (const p of order) if (p.af >= 0 && p.st === ST.ATK && !unseen(p) && smokeAlpha(g, p)) drawTell(ctx, p);
+  if (!quiet && g.mode !== 'story' && !g.trailer && !inIntro1()) for (const p of order) if (p.af >= 0 && p.st === ST.ATK && !unseen(p) && smokeAlpha(g, p)) drawTell(ctx, p);
   if (!xs) for (const p of g.players) if (p.gho) { drawGhostBar(ctx, p); if (p.gho.gs === 2) drawTell(ctx, p.gho); }
   if (g.mode !== 'story') drawCallsAbove(ctx, g);
   if (!g.trailer) for (const p of g.players) if (p.gol && !xs) drawGolTell(ctx, g, p);
@@ -19240,7 +19265,7 @@ function renderAll(now, k) {
   /* no touch buttons and no EXIT over a story scene or the win screen */
   const hide = game.card ? 1 : scene ? 2 : wall ? 1 : 0; /* an arena finish happens right behind the touch buttons, but EXIT (and Esc) stay */
   if (hide !== padScene) { padScene = hide; $('pad').classList.toggle('off', hide > 0); $('exitBtn').classList.toggle('off', hide === 2); }
-  fx.bars += ((scene ? 42 : fx.slow > 8 || fx.cine > 8 || (inIntro1() && game.pt < IN_B) ? 30 : 0) - fx.bars) * Math.min(1, 0.22 * k);
+  fx.bars += ((scene || ult ? 42 : fx.slow > 8 || fx.cine > 8 || (inIntro1() && game.pt < IN_B) ? 30 : 0) - fx.bars) * Math.min(1, 0.22 * k);
   if (fx.bars > 0.5) {
     const bh = fx.bars, bb = bh;
     ctx.fillStyle = 'rgba(20,16,14,0.92)';
@@ -19248,7 +19273,7 @@ function renderAll(now, k) {
   }
   drawImpactFrame(ctx);
   drawCutin(ctx);
-  if (!(inIntro1() && game.pt < IN_B) && !scene) drawHUD(ctx);
+  if (!(inIntro1() && game.pt < IN_B) && !scene && !ult) drawHUD(ctx);
   if (game.tut) drawTutorial(ctx);
   if (introCanSkip(game) && game.pt < IN_B) drawKeyText(ctx, FINE_POINTER ? '{ENTER} Skip' : 'Tap to skip', W - 112, H - 16, 96);
   if (game.first && game.phase <= PHASE.FIGHT && FINE_POINTER) drawFirstKeys(ctx);
