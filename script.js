@@ -66,6 +66,7 @@ const SK = { hip: 52, torso: 40, neck: 5, headR: 11, upper: 22, fore: 22, thigh:
 const INK = '#1f1a17', PAPER = '#e6ddc5', PAPER_LIGHT = '#f3ead2', RED = '#a8322a';
 /* type: a bold condensed sans for titles, banners and labels; the system font for running text */
 const HEAD = '"Barlow Condensed","Avenir Next Condensed","DIN Condensed","Roboto Condensed","Arial Narrow",sans-serif';
+const STONE_FONT = '"Cinzel","Trajan Pro","Optima",Georgia,serif'; /* letters like the ones cut in stone: hero names, calls and executions */
 const SANS = 'system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif';
 const TAU = Math.PI * 2;
 
@@ -4758,7 +4759,6 @@ function updatePlayer(p, inp, opp, ctrl) {
   }
   p.airT = p.g ? 0 : p.airT + 1;
   if (p.slm && p.st !== ST.HIT) p.slm = 0;
-  if (p.slm && !p.wb && Math.abs(p.vx) > 6 && (p.x < 24 || p.x > W - 24)) { p.slm = 0; emit({ k: 'wslam', x: p.x < 24 ? 8 : W - 8, y: r1(p.y - 60) }); }
   if (p.x < 24) { p.x = 24; if (p.vx < 0) p.vx = 0; }
   if (p.x > W - 24) { p.x = W - 24; if (p.vx > 0) p.vx = 0; }
   if (duel) boardsStep(p, opp);
@@ -12683,7 +12683,7 @@ function swapIn(g) {
 }
 /* the picture of the last match goes, the room stays */
 function tidyMatch() {
-  fx.stains.length = 0; fx.combo = null; fx.slow = 0; fx.cine = 0; fx.bars = 0; fx.exec = 0; fx.xs = null; fx.wf = null;
+  fx.stains.length = 0; fx.combo = null; fx.slow = 0; fx.cine = 0; fx.bars = 0; fx.exec = 0; fx.xs = fx.title = null; fx.wf = null;
   spReady = false; $('spBtn').classList.remove('ready');
   for (const k of KEYS) padHeld[k] = false;
   refreshInput();
@@ -14322,6 +14322,7 @@ const WINE = '#8e2464';
 function wineSplash(x, y, n, v) {
   for (let i = 0; i < n; i++) fx.parts.push({ x: x + (Math.random() - 0.5) * 12, y: y + (Math.random() - 0.5) * 12, vx: (Math.random() - 0.5) * v * 1.6, vy: -Math.random() * v, r: 2 + Math.random() * 3, life: 30, max: 30, col: i % 3 ? 'rgba(128,24,72,' : 'rgba(176,60,120,', g: 0.3 });
 }
+const POP_COL = { [RED]: '#ff6a4d', [INK]: '#f6ecd0', '#c98a12': '#ffd25a', '#c8701a': '#ffa94a', '#4a5060': '#cdd6ea', '#2e8b3d': '#8ee68a', '#3d5a80': '#a8c8f0', '#6b7a90': '#cdd6ea', '#6b5a45': '#e6cfa6', '#8a7355': '#e6cfa6', '#e07028': '#ffa94a' };
 function popText(x, y, txt, size, col, life = 50) {
   fx.texts.push({ x, y, txt, life, max: life, size, col });
 }
@@ -14348,10 +14349,6 @@ function handleEvent(ev) {
     case 'lunge':
       Sound.swing(true); if (ev.b) Sound.dash();
       for (let i = 0; i < (ev.b ? 16 : 8); i++) fx.parts.push({ x: ev.x - ev.f * Math.random() * 26, y: GROUND - 2, vx: -ev.f * (1 + Math.random() * 5), vy: -Math.random() * 2.6, r: 3 + Math.random() * 5, life: 26, max: 26, col: 'rgba(120,100,80,', g: -0.02 });
-      break;
-    case 'wslam':
-      Sound.slam(); fx.shake = Math.max(fx.shake, 13);
-      for (let i = 0; i < 20; i++) fx.parts.push({ x: ev.x, y: ev.y + (Math.random() - 0.5) * 110, vx: (ev.x < W / 2 ? 1 : -1) * (1 + Math.random() * 5), vy: -Math.random() * 3, r: 3 + Math.random() * 5, life: 30, max: 30, col: 'rgba(120,100,80,', g: 0.05 });
       break;
     case 'hit': {
       whipLands(ev);
@@ -14781,8 +14778,7 @@ function handleEvent(ev) {
       sparks(ev.x, ev.y, 8, 'rgba(31,26,23,', 4);
       fx.shake = Math.max(fx.shake, 5);
       if (ev.m === 2) {
-        const name = EXEC[ev.c][ev.dn ? 1 : 0].name.toUpperCase(), room = 70 + name.length * 12; /* a long name near the edge stays on the screen */
-        popText(clamp(ev.x, room, W - room), ev.y - 44, name, 36, RED, 50); fx.cine = 200; Sound.special();
+        fx.title = { txt: EXEC[ev.c][ev.dn ? 1 : 0].name.toUpperCase(), t: 0, len: 130 }; fx.cine = 200; Sound.special();
       }
       else if (ev.m === 4) { popText(clamp(ev.x, 130, W - 130), ev.y - 60, SHADOWS.name.toUpperCase(), 32, RED, 60); fx.cine = 90; }
       else if (ev.m === 3) {
@@ -14801,7 +14797,6 @@ function handleEvent(ev) {
     case 'finish':
       Sound.gbreak();
       fx.flash = Math.max(fx.flash, 0.5); fx.shake = Math.max(fx.shake, 14);
-      popText(ev.x, ev.y - 72, 'BEATEN!', 34, RED, 90);
       break;
     case 'bam':
       Sound.hit(false);
@@ -14826,8 +14821,7 @@ function handleEvent(ev) {
       fx.flash = Math.max(fx.flash, 0.55); fx.parts.length = 0;
       break;
     case 'bare': {
-      const name = bareScene(ev.n).name.toUpperCase(), room = 70 + name.length * 12;
-      popText(clamp(ev.x, room, W - room), ev.y, name, 36, RED, 50); fx.cine = 200; Sound.special();
+      fx.title = { txt: bareScene(ev.n).name.toUpperCase(), t: 0, len: 130 }; fx.cine = 200; Sound.special();
       break;
     }
     case 'execd':
@@ -19982,12 +19976,11 @@ function drawPrompt(c, x, y, key, text, col, now, timer) {
   c.translate(clamp(x, 90, W - 90), Math.max(60, y)); c.scale(pulse, pulse);
   c.font = `800 18px ${HEAD}`; c.textAlign = 'center'; c.textBaseline = 'middle';
   const kw = caps.reduce((n, k) => n + capWidth(c, k) + 3, -3), tw = c.measureText(text).width, w = kw + tw + 30, x0 = -w / 2;
-  c.fillStyle = 'rgba(23,17,14,0.9)';
-  c.beginPath(); c.moveTo(x0, -15); c.lineTo(x0 + w, -15); c.lineTo(x0 + w - 8, 15); c.lineTo(x0, 15); c.closePath(); c.fill();
-  let cx = x0 + 5;
+  c.beginPath(); c.roundRect(x0 - 1, -17, w + 2, 34, 5); c.fillStyle = 'rgba(18,10,7,0.9)'; c.fill(); c.strokeStyle = '#d9ae3c'; c.lineWidth = 1.2; c.stroke();
+  let cx = x0 + 6;
   for (const k of caps) { const cw = capWidth(c, k); drawCap(c, cx, 0, cw, k); cx += cw + 3; }
-  c.fillStyle = '#f6ecd0'; c.fillText(text, x0 + 5 + kw + 8 + tw / 2, 0);
-  if (timer != null) { c.fillStyle = col; c.fillRect(x0, 15, (w - 8) * clamp(timer, 0, 1), 3); }
+  c.fillStyle = '#f6ecd0'; c.fillText(text, x0 + 6 + kw + 8 + tw / 2, 0.5);
+  if (timer != null) { c.fillStyle = col; c.fillRect(x0 + 4, 12.5, (w - 8) * clamp(timer, 0, 1), 2.5); }
   c.restore();
 }
 
@@ -21366,34 +21359,94 @@ let renderFrame = 0;
 let spReady = false;
 let padScene = 0; /* 2 = touch buttons and EXIT are hidden (a story scene, the win screen), 1 = only the buttons (an arena finish) */
 
-/* Roman plaque: a flat crimson band with a gold edge, near-black for a knockout. Long text shrinks to fit the screen. */
+/* letters cast in metal: gold for a call, bone for a death. Centred on x, y */
+const METAL = { gold: ['#fff6cf', '#f2c650', '#a86a14'], bone: ['#ffffff', '#eee0bd', '#b09a6c'], blood: ['#ff9a80', '#d63a28', '#7a120e'] };
+function castText(c, txt, x, y, size, kind, gap = 0) {
+  const g = c.createLinearGradient(0, y - size * 0.42, 0, y + size * 0.4);
+  METAL[kind].forEach((q, i) => g.addColorStop([0, 0.5, 1][i], q));
+  c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+  if ('letterSpacing' in c) c.letterSpacing = gap + 'px';
+  c.lineWidth = Math.max(3, size * 0.13); c.strokeStyle = 'rgba(18,10,7,0.92)'; c.strokeText(txt, x + gap / 2, y + size * 0.045);
+  c.fillStyle = g; c.fillText(txt, x + gap / 2, y);
+  if ('letterSpacing' in c) c.letterSpacing = '0px';
+}
+/* a dark band that fades out at both ends, with a gold hairline along the top and the bottom */
+function fadeBand(c, y, h, half, rgb = '18,10,7', a = 0.86) {
+  const g = c.createLinearGradient(-half, 0, half, 0), l = c.createLinearGradient(-half, 0, half, 0);
+  for (const [k, v] of [[0, 0], [0.24, 1], [0.76, 1], [1, 0]]) { g.addColorStop(k, `rgba(${rgb},${a * v})`); l.addColorStop(k, `rgba(226,180,74,${0.95 * v})`); }
+  c.fillStyle = g; c.fillRect(-half, y - h / 2, half * 2, h);
+  c.fillStyle = l; c.fillRect(-half, y - h / 2, half * 2, 1.6); c.fillRect(-half, y + h / 2 - 1.6, half * 2, 1.6);
+}
+/* A call across the arena. A death is cut in two by a blade. Long text shrinks to fit the screen */
 function drawBanner(c, text, sub, size, col, popT) {
-  const s = popT < 1 ? 1 + (1 - Math.max(0, popT)) * 0.6 : 1;
+  const t = Math.max(0, popT), e = 1 - Math.pow(1 - Math.min(1, t), 3), dead = col === '#e0463a';
+  text = String(text).toUpperCase(); size = Math.round(size * 0.94);
   c.save();
   c.translate(W / 2, H * 0.4);
-  c.scale(s, s);
-  c.globalAlpha = clamp(popT * 2, 0, 1);
-  c.textAlign = 'center'; c.textBaseline = 'middle';
-  text = String(text).toUpperCase(); size = Math.round(size * 1.16);
-  c.font = `italic 900 ${size}px ${HEAD}`;
+  c.globalAlpha *= clamp(t * 2, 0, 1);
+  c.font = `900 ${size}px ${STONE_FONT}`;
   let tw = c.measureText(text).width;
-  if (tw > W - 170) { size = Math.max(22, Math.floor(size * (W - 170) / tw)); c.font = `italic 900 ${size}px ${HEAD}`; tw = c.measureText(text).width; }
-  const bw = Math.max(420, tw + 110), bh = size * 1.32, dark = col === '#e0463a';
-  c.fillStyle = dark ? 'rgba(23,17,14,0.95)' : 'rgba(124,22,20,0.95)';
-  c.beginPath();
-  c.moveTo(-bw / 2 - 20, 0); c.lineTo(-bw / 2, -bh / 2); c.lineTo(bw / 2, -bh / 2); c.lineTo(bw / 2 + 20, 0); c.lineTo(bw / 2, bh / 2); c.lineTo(-bw / 2, bh / 2);
-  c.closePath(); c.fill();
-  c.strokeStyle = '#d9ae3c'; c.lineWidth = 2.5; c.lineJoin = 'miter'; c.stroke();
-  c.fillStyle = 'rgba(0,0,0,0.5)'; c.fillText(text, 2, 6);
-  c.fillStyle = col === PAPER_LIGHT ? '#f8efd6' : col;
-  c.fillText(text, 0, 3);
+  if (tw > W - 250) { size = Math.max(20, Math.floor(size * (W - 250) / tw)); c.font = `900 ${size}px ${STONE_FONT}`; tw = c.measureText(text).width; }
+  const bh = size * 1.5;
+  fadeBand(c, 0, bh * (0.3 + 0.7 * e), (tw * 0.5 + 190) * (0.5 + 0.5 * e), dead ? '58,8,8' : '18,10,7', 0.9);
+  const word = () => castText(c, text, 0, 2, size, dead ? 'bone' : 'gold', size * 0.05), s = 1 + (1 - e) * 0.5;
+  c.save(); c.scale(s, s);
+  if (!dead) word();
+  else {
+    /* the cut runs from low left to high right, and the halves slip apart along it */
+    const k = part01(t, 0.9, 1.5), gap = 5 * k * (2 - k), X = tw / 2 + 90, r = -0.1, dx = Math.cos(r), dy = Math.sin(r), far = size * 2;
+    for (const q of [-1, 1]) {
+      c.save(); c.translate(q * gap * 0.8 * dx, q * gap * 0.8 * dy + q * gap * 0.14);
+      c.beginPath(); c.moveTo(-X, -X * dy); c.lineTo(X, X * dy); c.lineTo(X, q * far); c.lineTo(-X, q * far); c.closePath(); c.clip();
+      word(); c.restore();
+    }
+    const f = t > 0.8 ? clamp(1 - (t - 0.8) / 1.2, 0, 1) : 0;
+    if (f > 0) strokeLine(c, -X * dx, -X * dy, X * dx, X * dy, `rgba(255,255,255,${f})`, 1 + 4 * f);
+  }
+  c.restore();
   if (sub) {
-    sub = String(sub).toUpperCase();
-    const fs = Math.round(Math.max(15, size * 0.48));
+    const fs = Math.round(Math.max(17, size * 0.42));
     c.font = `700 ${fs}px ${HEAD}`;
-    const sw = c.measureText(sub).width + 40, sy = bh / 2 + fs * 1.05;
-    c.fillStyle = 'rgba(23,17,14,0.9)'; c.fillRect(-sw / 2, sy - fs * 0.85, sw, fs * 1.7);
-    c.fillStyle = '#f0dfae'; c.fillText(sub, 0, sy + 1);
+    c.globalAlpha *= part01(t, 0.6, 1.4);
+    c.lineWidth = 5; c.lineJoin = 'round'; c.strokeStyle = 'rgba(18,10,7,0.9)'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.strokeText(String(sub).toUpperCase(), 0, bh / 2 + fs * 0.95); c.fillStyle = '#f6ecd0'; c.fillText(String(sub).toUpperCase(), 0, bh / 2 + fs * 0.95);
+  }
+  c.restore();
+}
+/* what an execution is called: a line of film lettering low on the screen */
+function drawSceneTitle(c, k) {
+  const T = fx.title;
+  if (!T) return;
+  T.t += k;
+  if (T.t > T.len) { fx.title = null; return; }
+  const a = Math.min(part01(T.t, 4, 20), 1 - part01(T.t, T.len - 18, T.len)), e = 1 - Math.pow(1 - part01(T.t, 0, 60), 2);
+  if (a <= 0) return;
+  c.save(); c.globalAlpha = a; c.translate(W / 2, H - 42);
+  const size = fitFont(c, T.txt, '900', 32, 560, STONE_FONT), w = c.measureText(T.txt).width;
+  fadeBand(c, 2, 44, w / 2 + 150, '18,10,7', 0.9);
+  castText(c, T.txt, 0, 4, size, 'gold', 1 + 5 * e);
+  c.restore();
+}
+/* Someone is beaten and on their feet for the last time: the word, the time that is left, and for the winner the two ways to end it */
+function drawVerdict(c, foe, mine, now) {
+  const t = FINISH_FRAMES - foe.dz, e = 1 - Math.pow(1 - part01(t, 0, 12), 3), left = clamp(foe.dz / FINISH_FRAMES, 0, 1);
+  c.save(); c.translate(W / 2, game.tut ? 236 : 142); c.globalAlpha = part01(t, 0, 6);
+  if (game.tut) c.scale(0.8, 0.8);
+  fadeBand(c, 0, 54 * e, 250 + 60 * e);
+  const s = 1 + (1 - e) * 0.6;
+  c.save(); c.scale(s, s); c.font = `900 40px ${STONE_FONT}`; castText(c, 'BEATEN', 0, 3, 40, 'blood', 5); c.restore();
+  c.fillStyle = '#f2c650'; c.fillRect(-150 * left, 26, 300 * left, 3);
+  if (mine) {
+    const L = [[FINE_POINTER ? 'D' : 'DODGE', 'EXECUTE'], [FINE_POINTER ? 'W' : 'SPECIAL', bareScene(false).name.toUpperCase()]];
+    c.font = `800 20px ${HEAD}`; c.textBaseline = 'middle';
+    const ws = L.map(([k, n]) => capWidth(c, k) + 9 + c.measureText(n).width), gap = 34;
+    let x = -(ws[0] + ws[1] + gap) / 2;
+    c.globalAlpha *= part01(t, 6, 14);
+    L.forEach(([k, n], i) => {
+      const cw = capWidth(c, k); drawCap(c, x, 50, cw, k);
+      c.textAlign = 'left'; c.lineJoin = 'round'; c.lineWidth = 5; c.strokeStyle = 'rgba(18,10,7,0.92)'; c.strokeText(n, x + cw + 9, 50.5); c.fillStyle = '#f6ecd0'; c.fillText(n, x + cw + 9, 50.5);
+      x += ws[i] + gap;
+    });
   }
   c.restore();
 }
@@ -21408,24 +21461,32 @@ function hudText(c, txt, x, y, font, col, light) {
 function drawHUD(c) {
   const g = game, P = g.players;
   if (g.mode === 'story') { drawStoryHUD(c); return; }
+  /* an execution has the screen to itself */
+  fx.hudA = clamp((fx.hudA == null ? 1 : fx.hudA) + (P.some(isExec) ? -0.08 : 0.08), 0, 1);
+  if (fx.hudA <= 0) return;
+  { const d = c.createLinearGradient(0, 0, 0, 104); d.addColorStop(0, 'rgba(18,10,7,0.74)'); d.addColorStop(0.6, 'rgba(18,10,7,0.4)'); d.addColorStop(1, 'rgba(18,10,7,0)'); c.globalAlpha = fx.hudA; c.fillStyle = d; c.fillRect(-600, -300, W + 1200, 404); }
   for (let i = 0; i < 2; i++) {
     /* a high jump goes up behind the bars: they turn see-through on that side */
     const up = Math.min(...P.map(p => (i ? p.rx > W * 0.5 : p.rx < W * 0.5) ? p.ry : GROUND));
-    c.globalAlpha = mix(0.35, 1, part01(up, 190, 230));
+    c.globalAlpha = mix(0.35, 1, part01(up, 190, 230)) * fx.hudA;
     drawPlayerBar(c, P[i], i === 0, i === g.me);
   }
-  c.globalAlpha = 1;
+  c.globalAlpha = fx.hudA;
+  if (g.tut || g.train) { c.font = `900 17px ${STONE_FONT}`; castText(c, g.tut ? 'TUTORIAL' : 'TRAINING', W / 2, 66, 17, 'gold', 1); }
+  else {
+    c.font = `700 12px ${HEAD}`; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillStyle = '#f6ecd0'; c.fillText('ROUND', W / 2, 54);
+    c.font = `900 30px ${STONE_FONT}`; castText(c, String(g.round), W / 2, 73, 30, 'gold');
+  }
   c.textAlign = 'center'; c.textBaseline = 'alphabetic';
-  hudText(c, g.tut ? 'TUTORIAL' : g.train ? 'TRAINING' : `ROUND ${g.round}`, W / 2, 88, `italic 800 28px ${HEAD}`, null, true);
-  if (g.label) hudText(c, g.label.toUpperCase(), W / 2, 108, `700 16px ${HEAD}`, null, true);
+  if (g.label) hudText(c, g.label.toUpperCase(), W / 2, 106, `700 16px ${HEAD}`, null, true);
   if (fx.combo && fx.combo.n >= 2) {
     const cb = fx.combo, left = cb.t === 1; /* shown on the attacker's side */
     c.save();
     c.translate(left ? 64 : W - 64, 196); c.rotate(left ? -0.08 : 0.08);
     const sc = 1 + cb.pop * 0.5; c.scale(sc, sc);
     c.textAlign = 'center'; c.globalAlpha = clamp(cb.gap / 15, 0, 1);
-    hudText(c, String(cb.n), 0, 0, `italic 900 56px ${HEAD}`, RED);
-    hudText(c, 'HITS', 0, 20, `italic 800 20px ${HEAD}`, INK);
+    c.font = `900 54px ${STONE_FONT}`; castText(c, String(cb.n), 0, -18, 54, 'gold');
+    c.textBaseline = 'alphabetic'; hudText(c, 'HITS', 0, 24, `800 19px ${HEAD}`, null, true);
     c.restore();
   }
   const fans = g.mode === 'host' ? waiting().length : g.fans | 0, online = g.mode === 'host' || g.mode === 'client';
@@ -21488,142 +21549,113 @@ function drawStoryHUD(c) {
   c.fillText(`${S.st.name} · ${wave}`, W / 2, 98);
 }
 
-function drawPlayerBar(c, p, left, isMe) {
-  const bw = 340, bh = 20, by = 36;
-  const bx = left ? 26 : W - 26 - bw, ax = left ? bx : bx + bw, dir = left ? 1 : -1;
-  const ch = CHAR[p.c] || {}, revel = !!ch.drunk, duel = !!game && game.mode !== 'story';
-  const edge = (x, w) => (left ? x : x - w); /* left edge of something w wide that starts at x and runs towards the middle */
-
-  /* night plate behind the bars, from the screen edge to a slanted inner end */
-  const bull = duel && p.c === 'matador', top = 1, ph = 83 + (revel || bull || (duel && (p.c === 'zhaoyun' || p.c === 'zhangfei' || p.c === 'liubei' || p.c === 'caocao')) ? 22 : 0) + (p.mount ? 18 : p.lootWep ? 16 : 0), in0 = ax + dir * (bw + 14), out0 = left ? -600 : W + 600;
-  c.fillStyle = 'rgba(23,17,14,0.86)';
-  c.beginPath(); c.moveTo(out0, top); c.lineTo(in0, top); c.lineTo(in0 - dir * 16, top + ph); c.lineTo(out0, top + ph); c.closePath(); c.fill();
-  c.fillStyle = '#d9ae3c'; c.fillRect(Math.min(out0, in0 - dir * 16), top + ph - 2, Math.abs(in0 - dir * 16 - out0), 2);
-  /* traces a bar that starts at the outer end and has a slanted inner one; f is how much of it is filled */
-  const strip = (y, h, f, sl) => {
-    const w = bw * f;
-    c.beginPath(); c.moveTo(ax, y); c.lineTo(ax + dir * w, y); c.lineTo(ax + dir * Math.max(0, w - sl), y + h); c.lineTo(ax, y + h); c.closePath();
-  };
-  const empty = 'rgba(246,236,208,0.14)';
-
-  c.textBaseline = 'alphabetic';
-  let tx = ax;
-  if (ch.flag) { drawFlag(c, ch.flag, edge(tx, 23), 13, 23, 15); tx += dir * 29; }
-  c.textAlign = left ? 'left' : 'right';
-  c.font = `italic 800 24px ${HEAD}`; c.fillStyle = isMe ? '#f6d568' : '#f6ecd0';
-  const name = fighterName(p).name.toUpperCase();
-  c.fillText(name, tx, by - 8);
-  tx += dir * (c.measureText(name).width + 8);
-  const tag = (label, col) => {
-    c.font = `700 11px ${SANS}`;
-    const tw = c.measureText(label).width + 10, x = edge(tx, tw);
-    c.fillStyle = col; c.fillRect(x, by - 22, tw, 16);
-    c.fillStyle = PAPER_LIGHT; c.textAlign = 'center'; c.fillText(label, x + tw / 2, by - 10);
-    c.textAlign = left ? 'left' : 'right';
-    tx += dir * (tw + 4);
-  };
-  if (p.isBoss) tag('BOSS', '#6a2c8f');
-
-  if (duel && !game.tut && !game.train) {
-    /* round markers, on the inner end of the name row (the tutorial has no rounds) */
-    const need = game.winRounds || WIN_ROUNDS;
-    for (let wv = 0; wv < need; wv++) {
-      slantBox(c, left ? bx + bw - 26 - wv * 30 : bx + wv * 30, by - 21, 26, 12, wv < p.wins ? '#d9ae3c' : 'rgba(246,236,208,0.2)');
-    }
+/* the hero's face for the bars, drawn again only when the look changes */
+const hudFaces = [];
+function hudFace(p, i) {
+  const key = [p.c, p.look | 0, p.osk | 0, p.wsk | 0].join();
+  let F = hudFaces[i];
+  if (!F) { F = hudFaces[i] = { cv: document.createElement('canvas') }; F.cv.width = F.cv.height = 176; }
+  if (F.key !== key) {
+    F.key = key; F.cv.hd = null;
+    const q = makePlayer(0, p.c), g = game;
+    q.look = p.look; q.osk = p.osk; q.wsk = p.wsk;
+    game = null; /* a portrait, not one of the two on the sand */
+    try { drawFace(F.cv, q, 0); } finally { game = g; }
   }
+  return F.cv;
+}
+/* the hero's own count under the bars: [label, how full, steps, colour, lit] */
+function heroMeter(p) {
+  const blink = renderFrame % 16 < 8;
+  switch (p.c) {
+    case 'drunkfei': { const f = clamp((p.drunk || 0) / DRUNK_MAX, 0, 1), on = p.drunkRage > 0; return [on ? 'PARTY TIME' : f > 0.75 ? 'WINE: HAMMERED' : f > 0.4 ? 'WINE: DRUNK' : 'WINE: TIPSY', f, 1, on && blink ? '#ff9ad2' : '#d8509c', on]; }
+    case 'matador': { const on = p.bull > 0; return [(on ? 'BULL RAGE' : `FOOLED`) + (p.rev ? `  REVENGE +${p.rev}` : ''), on ? p.bull / BULL.len : (p.fk | 0) / BULL.fakes, on ? 1 : BULL.fakes, on && blink ? '#ffb08a' : on ? '#f0622c' : '#f2b632', on, on ? '' : `DARTS ${p.brb | 0}/${BARB.n}   ${p.tor > 0 ? `BULL IN ${Math.ceil(p.tor / 48)}` : 'BULL READY'}`]; }
+    case 'zhangfei': { const n = furyOf(p); return ['FURY', n / 3, 3, n > 2 && blink ? '#ffd9a8' : '#f58a34', n > 2, p.axe ? 'ONE AXE' : '']; }
+    case 'liubei': { const on = !(p.strT > 0); return [on ? 'STRAW READY' : p.straw ? 'STRAW OUT' : 'STRAW', clamp(1 - (p.strT | 0) / STRAW.rest, 0, 1), 1, on ? '#f0d88a' : '#b08a3c', on]; }
+    case 'caocao': { const n = p.ord | 0, on = n >= WALL.max; return ['ORDERS', n / WALL.max, WALL.max, p.ordF && blink ? '#7d5a20' : '#f2b632', on, p.gd < 97 ? 'ARM' : '', p.gd < 97 ? p.gd / GUARD_MAX : null, p.gd < WALL.need ? '#f0622c' : '#b8cfdc']; }
+    case 'zhaoyun': { const on = p.sun >= SUN.full; return [on ? 'SUN DASH READY' : 'SUNS', (p.sun | 0) / SUN.full, SUN.full, on && blink ? '#ffe9a8' : '#ffb72e', on]; }
+  }
+  return null;
+}
+function drawPlayerBar(c, p, left, isMe) {
+  const dir = left ? 1 : -1, ch = CHAR[p.c] || {}, duel = !!game && game.mode !== 'story', al = c.globalAlpha;
+  const X = u => (left ? u : W - u); /* u: how far from this side of the screen */
+  const u0 = 74, u1 = 424, len = u1 - u0, by = 31, bh = 19, gy = by + bh + 4, gh = 7;
+  /* a bar with a pointed inner end, from u0, f of it filled */
+  const strip = (y, h, f, sl, grow = 0) => {
+    const e = u0 + len * f + grow;
+    c.beginPath(); c.moveTo(X(u0 - grow), y - grow); c.lineTo(X(e), y - grow); c.lineTo(X(Math.max(u0, e - sl)), y + h + grow); c.lineTo(X(u0 - grow), y + h + grow); c.closePath();
+  };
+  const shade = (id, y, h, cols) => { const g = c.createLinearGradient(0, y, 0, y + h); cols.forEach((q, i) => g.addColorStop(i / (cols.length - 1), q)); return g; };
+  c.save(); c.lineJoin = 'miter';
 
-  const frac = clamp(p.hp / p.maxHp, 0, 1), lag = clamp(p.hpLag / p.maxHp, 0, 1);
-  for (const [f, col] of [[1, empty], [lag, '#f0d98a'], [frac, frac > 0.3 ? '#bd2b23' : '#d3541c']]) { strip(by, bh, f, 8); c.fillStyle = col; c.fill(); }
-  strip(by, bh, 1, 8); c.strokeStyle = '#f6ecd0'; c.lineWidth = 2; c.lineJoin = 'miter'; c.stroke();
+  /* health */
+  const frac = clamp(p.hp / p.maxHp, 0, 1), lag = clamp(p.hpLag / p.maxHp, 0, 1), low = frac <= 0.3;
+  strip(by, bh, 1, 13, 3.4); c.fillStyle = 'rgba(18,10,7,0.95)'; c.fill();
+  strip(by, bh, 1, 12, 2); c.fillStyle = shade(0, by - 2, bh + 4, ['#ffe9a0', '#c58a28', '#6e4310']); c.fill();
+  strip(by, bh, 1, 11); c.fillStyle = shade(0, by, bh, ['#120b09', '#33241d']); c.fill();
+  if (lag > frac) { strip(by, bh, lag, 11); c.fillStyle = '#f7e3a6'; c.fill(); }
+  if (frac > 0) {
+    strip(by, bh, frac, 11);
+    c.fillStyle = shade(0, by, bh, low ? ['#ffb45c', renderFrame % 24 < 12 ? '#f0701e' : '#d9560f', '#8f2f08'] : ['#f0604a', '#c4261d', '#770f0f']); c.fill();
+    c.save(); c.clip(); c.fillStyle = 'rgba(255,255,255,0.2)'; c.fillRect(Math.min(X(u0), X(u1)), by + 1.5, len, 4); c.restore();
+  }
+  for (let i = 1; i < 4; i++) { const x = X(u0 + len * i / 4); c.fillStyle = 'rgba(18,10,7,0.45)'; c.fillRect(x - 0.75, by, 1.5, bh); }
 
   /* special gauge */
-  const my = by + bh + 3, mh = 7;
   if (p.shk > 0) p.shk--;
+  const haunt = ghostOn(p), mf = clamp(p.mp / METER_MAX, 0, 1), full = mf >= 1;
   c.save();
   if (p.shk > 0) c.translate(Math.sin(p.shk * 1.9) * 4 * p.shk / 18, 0);
-  const mfrac = clamp(p.mp / METER_MAX, 0, 1), full = mfrac >= 1;
-  strip(my, mh, 1, 3); c.fillStyle = empty; c.fill();
-  strip(my, mh, mfrac, 3); c.fillStyle = full ? `rgba(246,213,104,${0.75 + Math.sin(renderFrame * 0.25) * 0.25})` : ghostOn(p) ? MARIGOLD : p.sm > 0 ? '#9fb0cc' : '#d9ae3c'; c.fill();
-  if (p.shk > 0) { strip(my, mh, 1, 3); c.strokeStyle = '#f6ecd0'; c.lineWidth = 1.5; c.stroke(); }
+  strip(gy, gh, 1, 7, 1.5); c.fillStyle = 'rgba(18,10,7,0.95)'; c.fill();
+  strip(gy, gh, 1, 5); c.fillStyle = '#3a2c22'; c.fill();
+  if (mf > 0) { strip(gy, gh, mf, 5); c.fillStyle = haunt ? MARIGOLD : p.sm > 0 ? '#9fb0cc' : full ? shade(0, gy, gh, ['#fffbe0', renderFrame % 32 < 16 ? '#ffdf6a' : '#f6c53a', '#d08a18']) : shade(0, gy, gh, ['#f2cd6a', '#b97f1e']); c.fill(); }
+  if (p.shk > 0) { strip(gy, gh, 1, 5); c.strokeStyle = '#f6ecd0'; c.lineWidth = 1.5; c.stroke(); }
   c.restore();
-  const haunt = ghostOn(p); /* the gauge shows how long the ghost or the smoke stays */
-  if (full || haunt || p.sm > 0) {
-    c.font = `italic 800 15px ${HEAD}`; c.fillStyle = haunt ? '#ffb545' : p.sm > 0 ? '#c8d4ea' : '#f6d568'; c.textAlign = left ? 'right' : 'left';
-    c.fillText(haunt ? (p.gho.fuse > 0 ? `GHOST BLOWS UP IN ${Math.ceil(p.gho.fuse / 48)}` : 'GHOST') : p.sm > 0 ? `HIDDEN: ${p.smn} ${p.smn === 1 ? 'HIT' : 'HITS'} OR A GRAB` : duel ? 'ONE SPECIAL: READY' : 'SPECIAL READY', left ? bx + bw - 4 : bx + 4, my + mh + 14);
+
+  /* name, flag and rounds won */
+  const say = (t, x, y, font, col, right) => { c.font = font; c.textAlign = left !== !!right ? 'left' : 'right'; c.textBaseline = 'alphabetic'; c.lineJoin = 'round'; c.lineWidth = 3.4; c.strokeStyle = 'rgba(18,10,7,0.85)'; c.strokeText(t, x, y); c.fillStyle = col; c.fillText(t, x, y); return c.measureText(t).width; };
+  let u = u0 + 2;
+  u += say(fighterName(p).name.toUpperCase(), X(u), 23, `900 17px ${STONE_FONT}`, isMe ? '#ffdf7a' : '#f9f0d8') + 9;
+  if (ch.flag) { drawFlag(c, ch.flag, left ? X(u) : X(u + 20), 10.5, 20, 13); u += 28; }
+  if (p.isBoss) say('BOSS', X(u), 23, `800 14px ${HEAD}`, '#d9a8ff');
+  if (duel && !game.tut && !game.train) for (let i = 0, n = game.winRounds || WIN_ROUNDS; i < n; i++) {
+    const x = X(u1 - 11 - i * 19), y = 16, won = i < p.wins;
+    c.beginPath(); c.arc(x, y, 7.2, 0, TAU); c.fillStyle = 'rgba(18,10,7,0.9)'; c.fill();
+    c.beginPath(); c.arc(x, y, 5.6, 0, TAU); c.fillStyle = won ? shade(0, y - 6, 12, ['#fff6cf', '#f2c650', '#a86a14']) : '#40322a'; c.fill();
+    if (won) { c.strokeStyle = '#8a5510'; c.lineWidth = 1; c.beginPath(); c.arc(x, y, 3.4, 0, TAU); c.stroke(); }
+    else { c.strokeStyle = 'rgba(226,180,74,0.6)'; c.lineWidth = 1.1; c.stroke(); }
   }
-  let extraY = my + mh + 17;
-  if (revel) {
-    /* the Reveler's wine bar. Full, it is party time, and then it shows how long that lasts */
-    const df = clamp((p.drunk || 0) / DRUNK_MAX, 0, 1), dy = extraY, on = p.drunkRage > 0;
-    strip(dy, 5, 1, 2); c.fillStyle = empty; c.fill();
-    strip(dy, 5, df, 2); c.fillStyle = on ? (renderFrame % 16 < 8 ? '#ff7cc4' : '#e0449c') : '#b8428a'; c.fill();
-    c.font = `700 13px ${HEAD}`; c.fillStyle = on ? '#ff9ad2' : '#f6ecd0';
-    c.textAlign = left ? 'left' : 'right';
-    c.fillText(on ? 'PARTY TIME' : df > 0.75 ? 'WINE: HAMMERED' : df > 0.4 ? 'WINE: DRUNK' : 'WINE: TIPSY', left ? bx : bx + bw, dy + 16);
-    extraY += 18;
+
+  /* the face, in a bronze ring. It jolts with every blow */
+  const jolt = p.st === ST.HIT && p.hit > 0 ? Math.sin(renderFrame * 2.1) * 2 : 0, fx0 = X(40) + jolt, fy = 43, r = 27;
+  c.beginPath(); c.arc(fx0, fy, r + 5, 0, TAU); c.fillStyle = 'rgba(18,10,7,0.95)'; c.fill();
+  c.beginPath(); c.arc(fx0, fy, r + 3.4, 0, TAU); c.fillStyle = shade(0, fy - r, r * 2, isMe ? ['#fff3c0', '#eab93c', '#8a5510'] : ['#f4dcb0', '#b07a3c', '#5c3614']); c.fill();
+  c.save();
+  c.beginPath(); c.arc(fx0, fy, r, 0, TAU); c.clip();
+  { const g = c.createRadialGradient(fx0, fy - 6, 4, fx0, fy, r * 1.1); g.addColorStop(0, '#f2d9a2'); g.addColorStop(1, '#a5713c'); c.fillStyle = g; c.fillRect(fx0 - r, fy - r, r * 2, r * 2); }
+  c.translate(fx0, fy); c.scale(dir, 1); c.drawImage(hudFace(p, left ? 0 : 1), -r, -r, r * 2, r * 2);
+  if (p.st === ST.KO || p.fin) { c.fillStyle = 'rgba(30,12,10,0.55)'; c.fillRect(-r, -r, r * 2, r * 2); }
+  else if (jolt) { c.fillStyle = 'rgba(200,40,20,0.28)'; c.fillRect(-r, -r, r * 2, r * 2); }
+  c.restore();
+  c.beginPath(); c.arc(fx0, fy, r, 0, TAU); c.strokeStyle = 'rgba(18,10,7,0.7)'; c.lineWidth = 1.6; c.stroke();
+
+  /* one line under the bars: the hero's own count, and what the special is doing */
+  const ty = gy + gh + 15, M = duel || p.c === 'drunkfei' ? heroMeter(p) : null, F = `700 14px ${HEAD}`;
+  u = u0 + 2;
+  const pips = (f, n, col) => { const w = n > 1 ? 15 : 46; for (let i = 0; i < n; i++) { const a = left ? X(u) : X(u + w); c.fillStyle = 'rgba(18,10,7,0.9)'; c.fillRect(a - 1.2, ty - 9.2, w + 2.4, 9.4); c.fillStyle = '#4a3a30'; c.fillRect(a, ty - 8, w, 7); const k = clamp(f * n - i, 0, 1) * w; if (k > 0) { c.fillStyle = col; c.fillRect(left ? a : a + w - k, ty - 8, k, 7); } u += w + 4; } u += 5; };
+  if (M) {
+    u += say(M[0], X(u), ty, F, M[4] ? '#ffe08a' : '#f6ecd0') + 7; pips(M[1], M[2], M[3]);
+    if (M[5]) u += say(M[5], X(u), ty, F, '#f6ecd0') + 7;
+    if (M[6] != null) pips(M[6], 1, M[7]);
   }
-  if (bull) {
-    /* three fakes fill it, and then it shows how long the rage lasts */
-    const on = p.bull > 0, dy = extraY;
-    strip(dy, 5, 1, 2); c.fillStyle = empty; c.fill();
-    strip(dy, 5, clamp(on ? p.bull / BULL.len : (p.fk | 0) / BULL.fakes, 0, 1), 2); c.fillStyle = on ? (renderFrame % 16 < 8 ? '#ff8a4c' : '#e0451f') : '#c98a12'; c.fill();
-    c.font = `700 13px ${HEAD}`; c.fillStyle = on ? '#ffb08a' : '#f6ecd0'; c.textAlign = left ? 'left' : 'right';
-    c.fillText((on ? 'BULL RAGE' : `DARTS ${p.brb | 0}/${BARB.n}   FOOLED ${p.fk | 0}/${BULL.fakes}   ${p.tor > 0 ? `BULL IN ${Math.ceil(p.tor / 48)}` : 'BULL READY'}`) + (p.rev ? `   REVENGE +${p.rev}` : ''), left ? bx : bx + bw, dy + 16);
-    extraY += 18;
+  if (full || haunt || p.sm > 0) say(haunt ? (p.gho.fuse > 0 ? `GHOST BLOWS UP IN ${Math.ceil(p.gho.fuse / 48)}` : 'GHOST') : p.sm > 0 ? `HIDDEN: ${p.smn} ${p.smn === 1 ? 'HIT' : 'HITS'}` : 'SPECIAL READY', X(u1 - 8), ty, `800 14px ${HEAD}`, haunt ? '#ffb545' : p.sm > 0 ? '#c8d4ea' : '#ffdf7a', true);
+  if (p.mount || p.lootWep) {
+    const loot = p.lootWep ? LOOT_LABEL[p.lootWep] || p.lootWep : '';
+    u = u0 + 2; const y = ty + 16;
+    say(p.mount ? `HORSE ${Math.round(100 * clamp(p.mount.stam / p.mount.max, 0, 1))}%${loot ? '   ' + loot.toUpperCase() : ''}` : loot.toUpperCase(), X(u), y, F, '#f6ecd0');
   }
-  if (duel && p.c === 'zhangfei') {
-    const n = furyOf(p), dy = extraY;
-    strip(dy, 5, 1, 2); c.fillStyle = empty; c.fill();
-    strip(dy, 5, n / 3, 2); c.fillStyle = n > 2 && renderFrame % 16 < 8 ? '#ffc27a' : '#f07a24'; c.fill();
-    c.font = `700 13px ${HEAD}`; c.fillStyle = n > 2 ? '#ffc27a' : '#f6ecd0'; c.textAlign = left ? 'left' : 'right';
-    c.fillText(`FURY ${n}/3${p.axe ? '   ONE AXE' : ''}`, left ? bx : bx + bw, dy + 16);
-    extraY += 18;
-  }
-  if (duel && p.c === 'liubei') {
-    /* how soon he can leave the next straw double */
-    const on = !(p.strT > 0), dy = extraY;
-    strip(dy, 5, 1, 2); c.fillStyle = empty; c.fill();
-    strip(dy, 5, clamp(1 - (p.strT | 0) / STRAW.rest, 0, 1), 2); c.fillStyle = on ? '#f0d88a' : '#b08a3c'; c.fill();
-    c.font = `700 13px ${HEAD}`; c.fillStyle = on ? '#f0d88a' : '#f6ecd0'; c.textAlign = left ? 'left' : 'right';
-    c.fillText(on ? 'STRAW READY' : p.straw ? 'STRAW OUT' : 'STRAW', left ? bx : bx + bw, dy + 16);
-    extraY += 18;
-  }
-  if (duel && p.c === 'caocao') {
-    /* his orders, and his shield arm while it is not rested */
-    const n = p.ord | 0, on = n >= WALL.max, dy = extraY, tired = p.gd < 97;
-    strip(dy, 5, 1, 2); c.fillStyle = empty; c.fill();
-    strip(dy, 5, n / WALL.max, 2); c.fillStyle = p.ordF && renderFrame % 16 < 8 ? '#7d5a20' : on ? '#ffc93c' : '#c98a12'; c.fill();
-    c.font = `700 13px ${HEAD}`; c.fillStyle = on ? '#ffd877' : '#f6ecd0'; c.textAlign = left ? 'left' : 'right';
-    c.fillText(`ORDERS ${n}/${WALL.max}`, left ? bx : bx + bw, dy + 16);
-    if (tired) {
-      const x = edge(ax + dir * 132, 64), w = 64 * clamp(p.gd / GUARD_MAX, 0, 1);
-      c.fillText('ARM', left ? x - 34 : x + 98, dy + 16);
-      c.fillStyle = empty; c.fillRect(x, dy + 9, 64, 5);
-      c.fillStyle = p.gd < WALL.need ? '#e0451f' : '#9fb8c8'; c.fillRect(left ? x : x + 64 - w, dy + 9, w, 5);
-    }
-    extraY += 18;
-  }
-  if (duel && p.c === 'zhaoyun') {
-    /* the suns he has out */
-    const on = p.sun >= SUN.full, dy = extraY;
-    strip(dy, 5, 1, 2); c.fillStyle = empty; c.fill();
-    strip(dy, 5, (p.sun | 0) / SUN.full, 2); c.fillStyle = on ? (renderFrame % 16 < 8 ? '#ffe08a' : '#ffb01f') : '#c98a12'; c.fill();
-    c.font = `700 13px ${HEAD}`; c.fillStyle = on ? '#ffd877' : '#f6ecd0'; c.textAlign = left ? 'left' : 'right';
-    c.fillText(on ? 'SUN DASH READY' : `SUNS ${p.sun | 0}/${SUN.full}`, left ? bx : bx + bw, dy + 16);
-    extraY += 18;
-  }
-  if (p.mount) {
-    const hf = clamp(p.mount.stam / p.mount.max, 0, 1), hy = extraY;
-    c.fillStyle = 'rgba(31,26,23,0.12)'; c.fillRect(bx, hy, bw, 5);
-    c.fillStyle = hf < 0.25 ? '#d3541c' : '#8a7355';
-    c.fillRect(left ? bx : bx + bw * (1 - hf), hy, bw * hf, 5);
-    c.strokeStyle = INK; c.lineWidth = 1; c.strokeRect(bx, hy, bw, 5);
-    c.font = `700 10px ${SANS}`; c.fillStyle = INK; c.textAlign = left ? 'left' : 'right';
-    c.fillText(p.lootWep ? `Mounted · ${LOOT_LABEL[p.lootWep] || p.lootWep}` : 'Mounted', left ? bx : bx + bw, hy + 14);
-  } else if (p.lootWep) {
-    c.font = `700 11px ${SANS}`; c.fillStyle = '#3d5a80'; c.textAlign = left ? 'left' : 'right';
-    c.fillText(`Loot: ${LOOT_LABEL[p.lootWep] || p.lootWep}`, left ? bx : bx + bw, extraY + 10);
-  }
+  c.restore(); c.globalAlpha = al;
 }
 
 function drawPhaseBanner(c) {
@@ -23205,7 +23237,6 @@ function renderAll(now, k) {
     const mine = g.players[g.me], foe = g.players[1 - g.me], key = FINE_POINTER ? 'D' : 'DODGE';
     for (const q of [mine, foe]) if (q.st === ST.GRAB && q.stl === 2 && q.gp >= GP.HOLD && game.players[1 - q.idx].st === ST.HELD) drawNoEscape(ctx, q === mine ? mine.rx : (mine.rx + foe.rx) / 2, GROUND - (q === mine ? 242 : 190)); /* caught with the cape out */
     if (mine.st === ST.HELD && foe.gp === GP.HOLD && foe.gt <= techWin(foe)) drawPrompt(ctx, mine.rx, GROUND - 178, key, 'BREAK FREE', '#d9ae3c', now, 1 - foe.gt / techWin(foe));
-    else if (foe.fin && foe.st === ST.HIT) { drawPrompt(ctx, foe.rx, foe.ry - 196, key, 'EXECUTE', '#b3261e', now, foe.dz / FINISH_FRAMES); drawPrompt(ctx, foe.rx, foe.ry - 160, FINE_POINTER ? 'W' : 'SPECIAL', bareScene(false).name.toUpperCase(), '#d9ae3c', now); }
     if (mine.st === ST.GRAB && mine.gp === GP.HOLD && mine.stl !== 3) {
       /* holding them: choose a strike or a throw */
       drawPrompt(ctx, mine.rx, GROUND - 204, key, 'STRIKE', '#b3261e', now, 1 - mine.gt / HOLD_FRAMES);
@@ -23269,10 +23300,14 @@ function renderAll(now, k) {
   }
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   if (!ult) for (const t of fx.texts) {
-    ctx.globalAlpha = Math.min(1, t.life / 15);
-    ctx.font = `italic 800 ${Math.round(t.size * 1.2)}px ${HEAD}`;
-    ctx.lineWidth = 4; ctx.strokeStyle = PAPER_LIGHT; ctx.strokeText(t.txt, t.x, t.y);
-    ctx.fillStyle = t.col || RED; ctx.fillText(t.txt, t.x, t.y);
+    /* numbers and words jump out of the blow and settle. Bright letters with a dark edge read on every arena */
+    const pop = 1 + 0.5 * Math.pow(clamp(1 - (t.max - t.life) / 7, 0, 1), 2), size = Math.round(t.size * 1.16);
+    ctx.save(); ctx.globalAlpha = Math.min(1, t.life / 15);
+    ctx.translate(t.x, t.y); ctx.scale(pop, pop);
+    ctx.font = `italic 900 ${size}px ${HEAD}`; ctx.lineJoin = 'round';
+    ctx.lineWidth = Math.max(4, size * 0.2); ctx.strokeStyle = 'rgba(22,12,8,0.94)'; ctx.strokeText(t.txt, 0, size * 0.04);
+    ctx.fillStyle = POP_COL[t.col || RED] || t.col; ctx.fillText(t.txt, 0, 0);
+    ctx.restore();
     ctx.globalAlpha = 1;
   }
   /* the markers go over both fighters and the damage numbers, or the one drawn last would hide them */
@@ -23298,6 +23333,10 @@ function renderAll(now, k) {
   drawImpactFrame(ctx);
   drawCutin(ctx);
   if (!(inIntro1() && game.pt < IN_B) && !scene && !ult) drawHUD(ctx);
+  if (!game.trailer && !game.menu) {
+    if (game.mode !== 'story' && game.players.length === 2) for (const p of game.players) if (p.fin && p.st === ST.HIT) drawVerdict(ctx, p, p.idx !== game.me && !game.watch, now);
+    drawSceneTitle(ctx, k);
+  } else fx.title = null;
   if (game.tut) drawTutorial(ctx);
   if (introCanSkip(game) && game.pt < IN_B) drawKeyText(ctx, FINE_POINTER ? '{ENTER} Skip' : 'Tap to skip', W - 112, H - 16, 96);
   if (game.first && game.phase <= PHASE.FIGHT && FINE_POINTER) drawFirstKeys(ctx);
@@ -25403,7 +25442,7 @@ function drawMatchCard(g, now, k) {
 function runLoading() {
   const fill = n => { $('loadFill').style.width = Math.round(n * 100) + '%'; };
   const wait = ms => new Promise(r => setTimeout(r, ms));
-  const faces = ['italic 900', 'italic 800', 'italic 700', '800', '700', '600'].map(f => `${f} 20px "Barlow Condensed"`);
+  const faces = ['italic 900', 'italic 800', 'italic 700', '800', '700', '600'].map(f => `${f} 20px "Barlow Condensed"`).concat('900 20px Cinzel');
   const fonts = document.fonts && document.fonts.load
     ? Promise.race([Promise.all(faces.map(f => document.fonts.load(f))), wait(2500)]).catch(() => {})
     : Promise.resolve();
@@ -26252,7 +26291,7 @@ function trailerNext(T) {
     game.pending.length = 0;
     for (const p of game.players) { p.ox = p.rx = p.x; p.oy = p.ry = p.y; if (p.gol) p.gol.ox = p.gol.x; }
   }
-  fx.stains.length = 0; fx.combo = null; fx.slow = 0; fx.cine = 0; fx.exec = 0; fx.xs = null;
+  fx.stains.length = 0; fx.combo = null; fx.slow = 0; fx.cine = 0; fx.exec = 0; fx.xs = fx.title = null;
   clearFx();
   if (sc.pace) T.rate = sc.pace(T.s, ...game.players);
   const A = game.players[0];
@@ -26458,23 +26497,6 @@ function drawTrailer(c, now) {
     cover('#0c0806', 1 - (len - t) / 12);
   }
   c.restore();
-}
-
-/* ----------------------------- app icon (drawn in code) ----------------------------- */
-function makeAppleIcon() {
-  const cv = document.createElement('canvas');
-  cv.width = cv.height = 180;
-  const c = cv.getContext('2d');
-  const g = c.createLinearGradient(0, 0, 0, 180);
-  g.addColorStop(0, '#9a1f1c'); g.addColorStop(1, '#5e1010');
-  c.fillStyle = g; c.fillRect(0, 0, 180, 180);
-  c.strokeStyle = '#d9ae3c'; c.lineWidth = 6; c.beginPath(); c.arc(90, 90, 76, 0, TAU); c.stroke();
-  c.fillStyle = 'rgba(243,234,210,0.92)'; c.beginPath(); c.arc(90, 90, 70, 0, TAU); c.fill();
-  const p = makePlayer(0, 'caocao');
-  p.mv = 'n3'; p.af = 12; p.st = ST.ATK;
-  c.setTransform(1.02, 0, 0, 1.02, 92, 158);
-  drawFighter(c, p, 0, 0, 0, 1);
-  $('appleIcon').href = cv.toDataURL('image/png');
 }
 
 /* ----------------------------- start ----------------------------- */

@@ -1,7 +1,7 @@
 {
   "name": "Brawlz",
   "short_name": "Brawlz",
-  "description": "Real-time 1v1 stickman duels in the Arena of Nations: 11 heroes, a story for each, and online matches with a friend.",
+  "description": "Real-time 1v1 stickman duels in the Arena of Nations: 10 heroes, a story for each, and online matches with a friend.",
   "lang": "en",
   "start_url": "./",
   "scope": "./",
@@ -10,11 +10,8 @@
   "background_color": "#17110e",
   "theme_color": "#17110e",
   "icons": [
-    {
-      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='96' fill='%237c1614'/%3E%3Ccircle cx='256' cy='256' r='206' fill='none' stroke='%23d9ae3c' stroke-width='14'/%3E%3Cpath d='M296 262 L414 122' stroke='%23e9e2cf' stroke-width='16' stroke-linecap='round'/%3E%3Cg stroke='%23f3ead2' stroke-width='24' stroke-linecap='round' fill='none'%3E%3Ccircle cx='230' cy='160' r='42' fill='%237c1614'/%3E%3Cpath d='M230 202 L220 312 M220 312 L172 404 M220 312 L278 400 M226 232 L296 262 M226 232 L162 276'/%3E%3C/g%3E%3C/svg%3E",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any"
-    }
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-180.png", "sizes": "180x180", "type": "image/png", "purpose": "any" }
   ]
 }

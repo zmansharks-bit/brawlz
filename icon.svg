@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a0d18"/><stop offset=".5" stop-color="#a3261f"/><stop offset="1" stop-color="#f08a34"/></linearGradient>
+    <radialGradient id="sun"><stop offset="0" stop-color="#fff6cf"/><stop offset=".72" stop-color="#ffcf5c"/><stop offset="1" stop-color="#ffa436"/></radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2=".7" y2="1"><stop offset="0" stop-color="#fff3c2"/><stop offset=".45" stop-color="#f0bb40"/><stop offset="1" stop-color="#a5660f"/></linearGradient>
+    <linearGradient id="crest" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff5d42"/><stop offset="1" stop-color="#a01512"/></linearGradient>
+    <linearGradient id="steel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#d3dbe4"/><stop offset=".5" stop-color="#8d9aab"/><stop offset="1" stop-color="#a9b5c4"/></linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#sky)"/>
+  <circle cx="262" cy="256" r="216" fill="url(#sun)"/>
+  <g stroke="#1a0f0c" stroke-width="17" stroke-linejoin="round" stroke-linecap="round">
+    <!-- neck and shoulders -->
+    <path d="M28 530C40 446 112 420 190 414L276 412C352 418 408 450 424 530Z" fill="#b3221c"/>
+    <path d="M196 384H272V436Q234 460 196 436Z" fill="#1a0f0c"/>
+    <g transform="translate(-14 0)">
+    <!-- crest -->
+    <path d="M36 330C2 152 104 30 240 30C326 30 384 74 404 142L338 170C312 122 270 104 222 110C142 120 100 190 112 296Z" fill="url(#crest)"/>
+    <path d="M50 226L102 232M74 144L124 172M130 78L162 124M208 46L214 96M290 54L270 102M354 100L320 136" fill="none" stroke-width="10" stroke-opacity=".5"/>
+    <!-- the head -->
+    <circle cx="240" cy="276" r="126" fill="#f6ecd0" stroke-width="24"/>
+    <!-- helmet -->
+    <path d="M104 262C96 168 152 110 232 108C316 106 366 162 372 236L392 246Q398 264 378 266L262 262L256 318C254 366 232 398 190 410C140 388 110 336 104 262Z" fill="url(#gold)"/>
+    <path d="M106 256C190 232 290 230 374 250" fill="none" stroke-width="13"/>
+    <path d="M150 300V346M188 306V362" fill="none" stroke-width="11" stroke-opacity=".7"/>
+    <!-- an eye that has already decided -->
+    <path d="M276 274L348 296" fill="none" stroke-width="18"/>
+    <circle cx="316" cy="314" r="11" fill="#1a0f0c" stroke-width="10"/>
+    <path d="M286 368Q308 356 330 360" fill="none" stroke-width="13"/>
+    </g>
+    <g transform="translate(26 14)">
+    <!-- sword -->
+    <path d="M498 60L484 152L366 458L316 438L434 132Z" fill="url(#steel)"/>
+    <path d="M466 120L350 426" fill="none" stroke="#67758a" stroke-width="7"/>
+    <path d="M284 420L398 464" fill="none" stroke="#1a0f0c" stroke-width="42"/><path d="M284 420L398 464" fill="none" stroke="#f0bb40" stroke-width="20"/>
+    <path d="M334 452L306 526" stroke-width="40"/><path d="M334 456L306 530" stroke="#7a4a22" stroke-width="18"/>
+    </g>
+  </g>
+  <path d="M142 160C122 180 112 206 110 228" fill="none" stroke="#fffbe6" stroke-width="13" stroke-linecap="round"/>
+</svg>
