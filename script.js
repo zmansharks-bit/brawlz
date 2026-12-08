@@ -48,8 +48,9 @@ const PHASE = { INTRO: 0, FIGHT: 1, KO: 2, WIN: 3 };
 const WIN_AT = 112, WIN_UI_AT = 64;
 const ST = { IDLE: 0, WALK: 1, AIR: 2, ATK: 3, HIT: 4, DASH: 5, KO: 6, GUARD: 7, BLOCK: 8, GRAB: 9, HELD: 10, DOWN: 11 };
 /* Duel moves: grab phases. REACH = trying to grab, HOLD = got them (can be broken), FWD/BACK = throws,
- * PUNISH = lift-and-slam on a dazed opponent, EXEC/EXEC2 = executions on a beaten opponent. */
-const GP = { REACH: 1, HOLD: 2, FWD: 3, BACK: 4, PUNISH: 5, EXEC: 6, EXEC2: 7, STRIKE: 8, SHADOW: 9, CABER: 10, GOL: 11 };
+ * PUNISH = lift-and-slam on a dazed opponent, EXEC/EXEC2 = executions on a beaten opponent,
+ * BARE/BARE2 = the bare-handed finishers when a grab wins the match. */
+const GP = { REACH: 1, HOLD: 2, FWD: 3, BACK: 4, PUNISH: 5, EXEC: 6, EXEC2: 7, STRIKE: 8, SHADOW: 9, CABER: 10, GOL: 11, BARE: 12, BARE2: 13 };
 /* every match is best of 3 (first to 2 rounds); a launched fighter can be juggled a few times before dropping */
 const WIN_ROUNDS = 2, ONLINE_ROUNDS = 2, MATCH_END_FRAMES = 150, JUGGLE_MAX = 4;
 /* Air combos. A launched fighter shoots up fast (LAUNCH_V, with LAUNCH_RISE times normal gravity), then drifts down
@@ -4725,6 +4726,7 @@ function connectGrab(p, opp, down) {
   startScene(p);
   game.hitstop = 5;
   emit({ k: 'grab', p: p.idx, t: opp.idx, x: r1((p.x + opp.x) / 2), y: r1(p.y - 84), m: fin ? 2 : shadow ? 4 : dazed ? 1 : 0, c: p.c, dn: fin && down ? 1 : 0 });
+  if (p.gp === GP.PUNISH && grabWins(p, opp, 24)) bareFinish(p, opp, down);
   placeHeld(p, opp);
 }
 
@@ -7371,8 +7373,158 @@ const CLAY_TOSS = { name: 'Down the Glen', len: 72, ext: 110, back: [0, 64], sli
   v: [[0, 38, 60, 0, 60], [12, 30, 54, 0.2, 52], [20, 6, 146, 1.5, 60], [38, 48, 148, 1.6, 60], [43, 38, 138, 1.35, 60], [47, 96, 132, 1.9, 60]],
   hits: [], end: [47, 15, -9, 'dust'] };
 
+/* ----------------------------- bare hands: a grab that wins the match -----------------------------
+ * Everybody's, and no weapon in them. [0] thrown forward or struck, [1] thrown back. Same format as EXEC. A throw next to the wall still goes over it */
+Object.assign(LOSER, {
+  plank: [3, -40, -3, -39, 0, -2, 4, 0, -4, 0, 0],
+  rag:   [5, -42, -5, -42, 0, 0, 5, 2, -4, 1, 0.55],
+  rag2:  [5, -42, -5, -42, 0, 0, 8, 0, -8, 0, -0.1],
+});
+const nailFeet = t => sampleKeys([[34, 98], [54, 98], [56, 66], [68, 66], [70, 37], [82, 37], [84, 11], [132, 11], [135, 44], [138, 30], [141, 38], [144, 34]], t)[0];
+/* the loser as a wet cloth, hanging by both hands from x, y */
+function ragHang(c, s, x, y, a, k, pose) {
+  const z = sizeOf(s.q);
+  at(c, x, y, a, () => drawPiece(c, s, 'all', 0, (z < 1 ? 138 * z : 136) * k, 0, { pose, kx: k * 0.86, ky: k }));
+}
+const LINE = { x: 132, y: -142, a: 74, b: 190 };
+const BARE = [
+    /* upside down into the sand, and then they are a nail: three good knocks. The head comes up behind him. He steps on it, and the feet come back */
+    { name: 'Nailed Down', stay: 1, len: 176, ext: 118, bk: -120, away: [1, 174], gone: 1, laid: [112, -3], cut: [[34, 'none']], turn: [[114, -1]], walk: [[117, 125]],
+      m: [[6, 32, 6, 0], [12, 30, 22, 0], [24, 14, -38, 0], [30, 8, -40, 0], [34, 34, 22, 0], [40, 22, 26, 0], [48, 6, -38, 0], [53, -6, -38, 0], [56, 35, 2, 0], [60, 32, 0, 0], [66, -4, -38, 0], [70, 33, 22, 0], [74, 30, 18, 0], [80, -4, -38, 0], [84, 30, 34, 0], [90, 26, 24, 0], [95, 22, 4, 0], [98, 24, 14, 0], [101, 22, 4, 0], [104, 24, 14, 0], [110, 6, 34, 0], [126, 6, 32, 0], [130, 18, -16, 0], [135, 18, 14, 0], [148, 8, 32, 0]],
+      o: [[6, 36, 2, 0], [12, 34, 18, 0], [24, 4, -40, 0], [30, -2, -41, 0], [34, 38, 18, 0], [40, 26, 24, 0], [48, 8, -40, 0], [53, -4, -40, 0], [56, 37, 0, 0], [60, 34, -2, 0], [66, -2, -40, 0], [70, 35, 20, 0], [74, 32, 16, 0], [80, -2, -40, 0], [84, 32, 32, 0], [90, 28, 22, 0], [95, 24, 14, 0], [98, 22, 4, 0], [101, 24, 14, 0], [104, 22, 4, 0], [110, -6, 34, 0], [126, -6, 32, 0], [130, -20, -12, 0], [135, -22, 12, 0], [148, -8, 32, 0]],
+      lean: [[6, 0.1], [12, 0.34], [24, -0.16], [30, -0.2], [34, 0.5], [42, 0.12], [53, -0.2], [56, 0.34], [66, -0.2], [70, 0.46], [80, -0.18], [84, 0.72], [92, 0.1], [113, 0], [114, 0], [122, 0.26], [129, -0.1], [134, 0.2], [150, 0]],
+      ht: [[0, 0], [112, 0], [120, 0.34], [128, 0.2], [134, 0.3], [152, 0]],
+      cr: [[0, 0], [12, 14], [24, 0], [34, 14], [42, 2], [53, 0], [56, 8], [66, 0], [70, 18], [80, 0], [84, 30], [92, 0], [134, 8], [146, 0]],
+      ff: [[0, 14, 0], [126, 14, 0], [130, 26, -40], [132, 28, -42], [134, 33, -5], [150, 33, -4], [156, 14, 0]], fb: [[0, -14, 0], [176, -12, 0]],
+      ax: [[0, 0], [116, 0], [126, -38], [176, -38]],
+      v: [STAND, [12, 40, 62, 0.3, 60], [24, 18, 158, 2.2, 62], [30, 12, 160, 3.0, 62], [34, 52, 62, Math.PI, 62], [35, 52, 60, Math.PI, 60]],
+      tag: [[0, 'grab'], [12, 'flail', 5], [28, 'plank', 4]], kick: [14, 30],
+      hits: [[34, 0, 'dust', 1, 6], [56, 0, 'bonk', 0, 98], [70, 0, 'bonk', 0, 66], [84, 0, 'bonk', 1, 37]], end: [134, 0, 0, 'soft', 6],
+      draw(c, s, over) {
+        const t = s.t, z = sizeOf(s.q);
+        if (t < 34) return;
+        /* what went down at 52 comes up at -71 */
+        const H = -71, up = part01(t, 104, 107), flat = t >= 134, pop = t < 134 ? ease01(up) * (1 + Math.sin(Math.min(1, part01(t, 106, 112)) * Math.PI) * 0.25) : 0;
+        const heap = (x, k, front) => {
+          if (k <= 0) return;
+          if (!front) { blob(c, x, 1, 27 * k, 6 * k, '#8a6238', 0); blob(c, x, 1, 18 * k, 3.8 * k, '#4a3018', 0); return; }
+          c.fillStyle = '#c99b62'; c.strokeStyle = 'rgba(92,62,32,0.8)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x - 29 * k, 4);
+          for (let i = 0; i < 6; i++) c.quadraticCurveTo(x + (-24 + i * 9.6) * k, (i % 2 ? -5 : -8) * k + 3, x + (-19 + i * 9.6) * k, 2);
+          c.quadraticCurveTo(x, 13 * k, x - 29 * k, 4); c.fill(); c.stroke();
+        };
+        if (!over) {
+          pool(c, H, ease01(part01(t, 134, 152)), 46); pool(c, 52, ease01(part01(t, 70, 92)) * 0.8, 36);
+          heap(52, part01(t, 33, 36), false); heap(H, up, false);
+          const y = nailFeet(t) * (z < 1 ? 0.92 : 1), wild = t < 54 ? 1 : t < 68 ? 0.45 : t < 82 ? 0.15 : 0, a = Math.sin(t * 0.85) * 17 * wild, b = Math.cos(t * 0.85) * 12 * wild;
+          const twang = t >= 134 ? Math.sin((t - 134) * 1.3) * 0.22 * (1 - part01(t, 134, 152)) : t >= 56 && t < 84 ? Math.sin(t * 2.2) * 0.05 * (1 - part01((t - 56) % 14, 0, 7)) : 0;
+          c.save(); c.beginPath(); c.rect(-30, -260, 170, 263); c.clip();
+          at(c, 52, 3, twang, () => drawPiece(c, s, 'all', 0, -y - 3, Math.PI, { pose: [3, -40, -3, -39, 0, -2, 5 + a, -Math.max(0, b), -5 - a, -Math.max(0, -b), 0] }));
+          c.restore();
+          if (up > 0) {
+            c.save(); c.beginPath(); c.rect(H - 60, -120, 120, 122); c.clip();
+            if (flat) { const k = part01(t, 134, 136); drawPiece(c, s, 'head', H, -11 + 7 * k, 0, { f: 1, kx: 1 + 0.5 * k, ky: 1 - 0.66 * k }); }
+            /* a look at the stands, a look the other way, and then up */
+            else drawPiece(c, s, 'head', H, 14 - 25 * pop, t < 121 ? 0 : -0.45 * part01(t, 121, 124), { f: t >= 110 && t < 115 ? -1 : 1 });
+            c.restore();
+          }
+          return;
+        }
+        heap(52, part01(t, 33, 36), true); heap(H, up, true);
+        for (const [a, y, p] of [[70, -4, 0.5], [84, -6, 0.9]]) spurt(c, 52, y, 0, (t - a) * 1.3, p, 12);
+        spurt(c, H - 8, -5, -0.9, (t - 134) * 1.2, 1.1, 16); spurt(c, H + 8, -5, 0.9, (t - 134) * 1.2, 1, 14);
+        for (const [a, w, y] of [[56, 'KNOCK', -150], [70, 'KNOCK', -128], [84, 'KNOCK', -104]]) if (t >= a && t < a + 10) sceneText(c, s, w, 92, y, 24, INK, (a + 10 - t) / 4);
+        if (t >= 108 && t < 122) sceneText(c, s, '?', H - 4, -50, 28, INK, Math.min((t - 107) / 2, (122 - t) / 3));
+        if (t >= 125 && t < 134) sceneText(c, s, '!', H - 4, -46, 30, '#b3261e', (t - 124) / 2);
+      },
+      cue: [[14, () => Sound.tone(120, 230, 0.35, 'sawtooth', 0.12)], [31, whoosh], [34, s => { fx.shake = 18; sand(s, 52, 18); Sound.tone(90, 36, 0.35, 'sine', 0.6); }], [53, whoosh], [67, whoosh], [81, whoosh],
+        ...[[56, 420], [70, 330], [84, 240]].map(([t, f], i) => [t, s => { knock(f); knock(f * 2); Sound.noise(0.12, 700, 200, 0.8, 0.4); sand(s, 52, 8); fx.shake = 9 + i * 3; }]), [94, () => Sound.noise(0.06, 1800, 900, 1, 0.22)], [100, () => Sound.noise(0.06, 1800, 900, 1, 0.22)],
+        [105, s => { Sound.tone(260, 820, 0.11, 'sine', 0.36); sand(s, -71, 12); }], [121, () => Sound.tone(480, 620, 0.16, 'sine', 0.13)], [131, whoosh], [134, s => { fx.shake = 22; Sound.noise(0.3, 900, 160, 0.8, 0.8); Sound.tone(130, 45, 0.25, 'sine', 0.55); sand(s, -71, 8); sand(s, 52, 12); Crowd.cheer(1); }], [136, () => Sound.tone(180, 520, 0.3, 'triangle', 0.2)]] },
+    /* wrings them out like a wet cloth, shakes out the creases and pegs them on a line. They have shrunk. A last slap sends them round it */
+    { name: 'Laundry Day', stay: 1, len: 182, ext: 225, bk: -40, away: [1, 180], gone: 1, laid: [104, -3], cut: [[22, 'none']], walk: [[96, 108], [124, 130], [152, 162]],
+      m: [[7, 32, 8, 0], [14, 22, 24, 0], [22, 14, 10, 0], [28, 14, 10, 0], [32, 14, 2, 0], [37, 14, 14, 0], [42, 14, 2, 0], [48, 14, 14, 0], [54, 14, 0, 0], [62, 16, 12, 0], [70, 16, 8, 0], [76, 8, -34, 0], [80, 36, -2, 0], [84, 8, -34, 0], [88, 36, -2, 0], [94, 30, -14, 0], [108, 22, -32, 0], [113, 28, -32, 0], [119, 26, -32, 0], [124, 8, 28, 0], [134, 8, 28, 0], [139, -22, -22, 0], [142, -26, -20, 0], [145, 38, -10, 0], [150, 30, 14, 0], [154, 10, 28, 0]],
+      o: [[7, 36, 2, 0], [14, 34, 22, 0], [22, 41, 8, 0], [28, 41, 8, 0], [32, 39, 14, 0], [37, 38, 2, 0], [42, 37, 14, 0], [48, 36, 2, 0], [54, 34, 14, 0], [62, 35, 4, 0], [70, 34, 6, 0], [76, 12, -36, 0], [80, 39, -4, 0], [84, 12, -36, 0], [88, 39, -4, 0], [94, 33, -16, 0], [108, 25, -33, 0], [113, 22, -33, 0], [119, 36, -20, 0], [124, -6, 30, 0], [154, -6, 30, 0]],
+      lean: [[7, 0.1], [14, 0.3], [22, 0.06], [32, 0.16], [37, 0], [42, 0.18], [48, 0], [54, 0.22], [62, 0.04], [70, 0.06], [76, -0.22], [80, 0.28], [84, -0.22], [88, 0.28], [96, 0], [120, 0.04], [134, 0], [142, -0.26], [145, 0.34], [156, 0]],
+      ht: [[0, 0], [22, 0.1], [58, 0.2], [70, 0.3], [76, 0], [108, -0.14], [120, -0.14], [126, 0], [182, 0]],
+      cr: [[0, 0], [14, 12], [22, 2], [54, 8], [64, 2], [182, 0]],
+      ff: [[0, 14, 0], [182, 12, 0]], fb: [[0, -14, 0], [182, -12, 0]],
+      ax: [[0, 0], [95, 0], [108, 100], [123, 100], [130, 84], [151, 84], [162, 56], [182, 56]],
+      v: [STAND, [14, 40, 60, 0.2, 60], [22, 46, 84, 1.45, 60], [23, 46, 84, 1.57, 60]],
+      tag: [[0, 'grab'], [12, 'flail', 5], [19, 'stiff', 3]],
+      hits: [[8, 0, 'tap', 0, 84]], end: [145, 0, 0, 'soft', 84],
+      draw(c, s, over) {
+        const t = s.t, z = sizeOf(s.q), m = s.a('mh'), o = s.a('oh');
+        if (!over) {
+          pool(c, 34, ease01(part01(t, 34, 66)), 58);
+          /* two poles and a line, with the compliments of the stands */
+          for (const [x, t0] of [[LINE.a, 84], [LINE.b, 88]]) if (t >= t0) {
+            const k = part01(t, t0, t0 + 6), y = mix(-460, 0, k * k), a = Math.sin((t - t0) * 1.4) * 0.07 * (1 - part01(t, t0 + 6, t0 + 18)) * (k >= 1 ? 1 : 0);
+            at(c, x, y + 3, a, () => { strokeLine(c, 0, 0, 0, LINE.y - 12, INK, 8); strokeLine(c, 0, -1, 0, LINE.y - 11, '#9a6a3a', 5); strokeLine(c, -9, LINE.y - 2, 9, LINE.y - 2, INK, 7); strokeLine(c, -8, LINE.y - 2, 8, LINE.y - 2, '#9a6a3a', 4); if (k >= 1) blob(c, 0, 0, 10, 3, '#8a6238', 0); });
+          }
+          if (t >= 95) {
+            const sag = t >= 112 ? 5 : 0, hop = t >= 145 && t < 162 ? Math.sin(t * 1.5) * 3 : 0;
+            for (const [w, col] of [[3.4, INK], [1.7, '#f3e7c8']]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(LINE.a, LINE.y); c.quadraticCurveTo(LINE.x, LINE.y + sag * 2 + hop, LINE.b, LINE.y); c.stroke(); }
+          }
+          if (t >= 112) {
+            const spin = t >= 145 ? -(1 - (1 - part01(t, 145, 164)) ** 2) * TAU * 2 : 0, sway = t < 145 ? Math.sin(t * 0.3) * 0.05 : Math.sin((t - 164) * 0.3) * 0.12 * (t > 164 ? 1 - part01(t, 164, 182) : 0);
+            const x = LINE.x, y = LINE.y + 5;
+            blob(c, x, 3, 17, 3, 'rgba(31,26,23,0.2)', 0);
+            /* they come round for a moment. It does not help */
+            ragHang(c, s, x, y, spin + sway, 0.72, t >= 128 && t < 146 ? 'rag2' : 'rag');
+            for (const [d, t0] of [[-5, 112], [5, 118]]) if (t >= t0) shape(c, [[x + d - 2.6, y + 7], [x + d - 2.6, y - 9], [x + d + 2.6, y - 9], [x + d + 2.6, y + 7]], '#e0b36a', 1.4);
+            /* drip */
+            if (t < 145 || t > 164) { const n = (t * 1.2 + 3) % 22; if (n < 12) blob(c, x + 3, mix(-40, 0, (n / 12) ** 2), 1.8, 2.8, BLOOD, 0); }
+            pool(c, x, part01(t, 112, 150) * 0.4, 30);
+          }
+          return;
+        }
+        if (t >= 22 && t < 72) {
+          /* the twist: half a turn with every wring, and the cloth gets thinner */
+          const n = sampleKeys([[26, 0], [32, 1], [37, 1], [42, 2], [48, 2], [54, 3.2], [64, 3.2], [71, 2.8]], t)[0], thin = n / 3.2, x0 = m.x - 8, x1 = o.x + 12 - 6 * thin, ym = m.y, yo = o.y, N = 26, look = dressed(s.q), body = s.q.body || look.body, wet = t < 60 ? Math.abs(Math.sin(t * 2.1)) * thin * 1.4 : 0;
+          const px = u => mix(x0, x1, u), py = u => mix(ym, yo, u) + Math.sin(u * Math.PI) * (5 - 4 * thin) + wet * Math.sin(u * 20);
+          /* legs over one hand, head over the other: they turn with it */
+          const face = Math.cos(n * Math.PI);
+          drawPiece(c, s, 'legs', x0 + 2, py(0), 0.5 + Math.sin(t * 0.5) * 0.08, { pose: 'limp', f: face >= 0 ? -1 : 1, k: 1 - 0.14 * thin });
+          drawPiece(c, s, 'head', x1 + 14 * z, py(1) + 1, 1.45 + Math.sin(n * Math.PI) * 0.7, { f: face >= 0 ? -1 : 1, k: 1 + 0.1 * thin });
+          const strand = (ph, w, col) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); for (let i = 0; i <= N; i++) { const u = i / N; c.lineTo(px(u), py(u) + Math.sin(u * n * 7 + ph) * mix(1.5, 4.6, Math.min(1, n)) * (1 - 0.25 * thin)); } c.stroke(); };
+          const w = mix(11, 7, thin) * Math.max(z, 0.9);
+          strand(0, w + 3.4, INK); strand(Math.PI, w + 3.4, INK); strand(0, w, body); strand(Math.PI, w - 1.5, look.accent || body);
+          if (n > 0.2) for (let i = 1; i < 3 + n * 3; i++) { const u = i / (3 + n * 3); strokeLine(c, px(u) - 4, py(u) + w * 0.6, px(u) + 4, py(u) - w * 0.6, INK, 1.6); }
+          for (const h of [m, o]) { blob(c, h.x, h.y, 4.2, 5.4, INK, 0); }
+          /* what comes out of it */
+          const pour = Math.max(0, ...[[28, 10], [39, 10], [50, 13]].map(([a, l]) => Math.sin(part01(t, a, a + l) * Math.PI))), X = px(0.52), Y = py(0.52) + 6;
+          if (pour > 0.02) { for (const [q, col] of [[1, BLOOD_DARK], [0.6, BLOOD]]) { c.strokeStyle = col; c.lineWidth = 8 * pour * q; c.beginPath(); c.moveTo(X, Y); c.quadraticCurveTo(X + Math.sin(t) * 2, Y * 0.5, X + Math.sin(t * 0.7) * 2, 0); c.stroke(); } for (let i = 0; i < 6; i++) { const b = (t * 3 + i * 5) % 14; blob(c, X + (i - 2.5) * b * 0.8, -Math.sin(b / 14 * Math.PI) * 10, 2, 2.2, BLOOD, 0); } }
+          if (t >= 64 && t < 71) blob(c, X, mix(Y, 0, part01(t, 64, 70) ** 2), 2.6, 4, BLOOD, 0);
+          for (const t0 of [30, 41, 53]) if (t >= t0 && t < t0 + 9) sceneText(c, s, t0 > 50 ? 'SQUEEEEZE' : 'SQUEEZE', 44, -164, t0 > 50 ? 28 : 23, '#b3261e', (t0 + 9 - t) / 4);
+        } else if (t >= 72 && t < 112) {
+          const a = sampleKeys([[72, -0.4], [77, 1.5], [80, -1.5], [81, -1.65], [85, 1.5], [88, -1.5], [89, -1.6], [96, 0.15], [101, 0.3], [108, -0.1], [112, 0]], t)[0], k = mix(0.82, 0.72, part01(t, 72, 90));
+          ragHang(c, s, (m.x + o.x) / 2, (m.y + o.y) / 2, a, k, 'rag');
+          for (const t0 of [80, 88]) if (t >= t0 && t < t0 + 7) { sceneText(c, s, 'FLAP', 112, -150, 25, INK, (t0 + 7 - t) / 3); for (let i = 0; i < 5; i++) { const n = (t - t0) * 1.6; blob(c, 130 + n * (2 + i), -96 + i * 9 + n * n * 0.2, 2, 2, BLOOD, 0); } }
+        }
+        if (t >= 129 && t < 142) sceneText(c, s, '?', LINE.x + 34, -118, 28, INK, Math.min((t - 128) / 2, (142 - t) / 3));
+        if (t >= 145 && t < 156) sceneText(c, s, 'SLAP', LINE.x + 46, -166, 30, '#b3261e', (156 - t) / 4);
+      },
+      cue: [[14, () => Sound.tone(120, 210, 0.3, 'sawtooth', 0.12)], ...[[28, 0], [39, 1], [50, 2]].map(([t, i]) => [t, () => { Sound.noise(0.4, 500 + i * 160, 1500 + i * 400, 1.4, 0.5); Sound.tone(170 + i * 50, 380 + i * 110, 0.35, 'sawtooth', 0.1); hlSnapSound(300 + i * 60); fx.shake = 6 + i * 3; }]), [32, () => Sound.noise(0.5, 900, 380, 0.7, 0.35)], [54, () => { Sound.noise(0.7, 900, 320, 0.7, 0.45); Crowd.cheer(0.5); }],
+        [70, () => Sound.tone(900, 1300, 0.07, 'sine', 0.2)], ...[80, 88].map(t => [t, () => { Sound.noise(0.1, 3200, 800, 0.8, 0.7); whoosh(); fx.shake = 6; }]), [90, s => { knock(220); sand(s, 74, 8); }], [94, s => { knock(190); sand(s, 190, 8); }], [112, () => knock(900)], [118, () => knock(1000)], [129, () => Sound.tone(420, 560, 0.2, 'sine', 0.14)], [142, whoosh],
+        [145, () => { fx.shake = 16; Sound.noise(0.12, 2800, 500, 0.8, 0.9); Sound.hit(true); Crowd.cheer(1); }], ...[149, 153, 158].map(t => [t, () => Sound.swing(false)]), [165, () => Sound.tone(300, 210, 0.5, 'triangle', 0.08)]] },
+];
+/* does this grab take the last health they have left in the match? n: what it does. Training counts it while executions are practised */
+function grabWins(p, opp, n) {
+  const g = game;
+  if (!g || g.story || g.tut || g.trailer || g.menu || g.players.length !== 2) return false;
+  if (g.train) return trainSet.exec === 'on' && opp.idx === 1;
+  return p.wins === (g.winRounds || WIN_ROUNDS) - 1 && opp.hp <= Math.round(n * (p.dmgMul || 1));
+}
+/* how far it is to the wall they would be thrown at. The same line as in wallSide */
+const throwRoom = (p, opp, dir) => (dir < 0 ? Math.min(p.x, opp.x) - 24 : W - 24 - Math.max(p.x, opp.x)) - (WALL_NEAR - 40);
+function bareFinish(p, opp, back) {
+  p.gp = back ? GP.BARE2 : GP.BARE; p.gt = 0; p.gk = 0; p.gch = 0;
+  startScene(p);
+  emit({ k: 'bare', x: r1((p.x + opp.x) / 2), y: r1(p.y - 128), n: back ? 1 : 0 });
+}
+
 function sceneOf(att) {
   if (!att || att.st !== ST.GRAB) return null;
+  if (att.gp === GP.BARE || att.gp === GP.BARE2) return BARE[att.gp === GP.BARE2 ? 1 : 0];
   if (isExec(att)) return EXEC[att.c] ? EXEC[att.c][att.gp === GP.EXEC2 ? 1 : 0] : null;
   if (att.gp === GP.SHADOW) return SHADOWS;
   if (att.gp === GP.CABER) return CLAY_TOSS;
@@ -7381,7 +7533,7 @@ function sceneOf(att) {
 }
 
 const isThrow = p => p.gp === GP.FWD || p.gp === GP.BACK;
-const isExec = p => p.st === ST.GRAB && (p.gp === GP.EXEC || p.gp === GP.EXEC2);
+const isExec = p => p.st === ST.GRAB && (p.gp === GP.EXEC || p.gp === GP.EXEC2 || p.gp === GP.BARE || p.gp === GP.BARE2);
 /* which way a scene runs. The attacker may look the other way in it, so this is not always p.f */
 const sceneDir = (p, S) => p.f * (S ? stepAt(S.turn, p.gt) : 1);
 
@@ -7555,12 +7707,13 @@ function updateGrab(p, inp, opp, dir, down) {
     placeHeld(p, opp);
     if (t <= techWin(p) && (opp.bg > 0 || equalBreak(opp))) { techBreak(p, opp, false); return; }
     /* the grabber picks: the grab key again = their own strike, an arrow key = a throw to that side */
-    if (p.stl === 3) { p.bg = 0; if (t > techWin(p)) { tallyGrab(p, opp); p.gp = GP.CABER; p.gt = 0; startScene(p); emit({ k: 'strike', x: r1(p.x + p.f * 20), y: r1(p.y - 150), c: p.c, t: 1 }); } return; }
+    if (p.stl === 3) { p.bg = 0; if (t > techWin(p)) { tallyGrab(p, opp); if (grabWins(p, opp, CLAY.dmg) && throwRoom(p, opp, p.f) > 0) { bareFinish(p, opp, false); return; } p.gp = GP.CABER; p.gt = 0; startScene(p); emit({ k: 'strike', x: r1(p.x + p.f * 20), y: r1(p.y - 150), c: p.c, t: 1 }); } return; }
     if (p.bg > 0) { p.bg = 0; p.gch = 3; }
     else if (p.gch !== 3 && dir) p.gch = dir === p.f ? 1 : 2;
     if (t > Math.max(10, techWin(p)) && (p.gch || t >= HOLD_FRAMES)) {
       const c = p.gch || 1; p.gch = 0;
       tallyGrab(p, opp);
+      if (grabWins(p, opp, throwDmg(p, c === 3 ? 14 : 10)) && (c === 3 || throwRoom(p, opp, c === 2 ? -p.f : p.f) > 0)) { bareFinish(p, opp, c === 2); return; }
       p.gp = c === 3 ? GP.STRIKE : c === 2 ? GP.BACK : GP.FWD; p.gt = 0;
       startScene(p);
       if (c === 3 && sceneOf(p)) emit({ k: 'strike', x: r1(p.x + p.f * 20), y: r1(p.y - 150), c: p.c });
@@ -12468,6 +12621,11 @@ function handleEvent(ev) {
       if (game) { game.skin = game.skinWon = null; game.skinR = 0; }
       fx.flash = Math.max(fx.flash, 0.55); fx.parts.length = 0;
       break;
+    case 'bare': {
+      const name = BARE[ev.n ? 1 : 0].name.toUpperCase(), room = 70 + name.length * 12;
+      popText(clamp(ev.x, room, W - room), ev.y, name, 36, RED, 50); fx.cine = 200; Sound.special();
+      break;
+    }
     case 'execd':
       fx.exec = 260;
       if (BLOODLESS[ev.kd]) {
@@ -17885,6 +18043,7 @@ function drawThrower(c, x, y, ang, ink, dart) {
 }
 /* 0 = worn on his shoulders, 1 = flung out and held open on its stick. Wide open on the ground in front of him always means the bait */
 function capeFlare(p, pose) {
+  if (p.st === ST.GRAB && BARE.includes(sceneOf(p))) return 0; /* both hands are busy */
   if (pose.vic || (p.st === ST.GRAB && sceneOf(p))) return 1;
   if (p.st !== ST.ATK || p.af < 0) return 0;
   const mv = moveOf(p), C = mv.cape;
@@ -20692,7 +20851,7 @@ function renderAll(now, k) {
       /* holding them: choose a strike or a throw */
       drawPrompt(ctx, mine.rx, GROUND - 204, key, 'STRIKE', '#b3261e', now, 1 - mine.gt / HOLD_FRAMES);
       const out = wallSide(g, mine, foe);
-      drawPrompt(ctx, mine.rx, GROUND - 168, out ? (out < 0 ? '<' : '>') : FINE_POINTER ? 'arrows' : 'STICK', out ? 'OVER THE WALL' : 'THROW', '#d9ae3c', now);
+      drawPrompt(ctx, mine.rx, GROUND - 168, out ? (out < 0 ? '<' : '>') : FINE_POINTER ? 'arrows' : 'STICK', out ? 'OVER THE WALL' : grabWins(mine, foe, throwDmg(mine, 10)) ? 'FINISH' : 'THROW', '#d9ae3c', now);
     }
   }
 
