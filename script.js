@@ -21778,7 +21778,9 @@ const pickedHero = () => (surpriseOn() ? CHARACTERS[(Math.random() * CHARACTERS.
 function syncSurprise() {
   const on = surpriseOn();
   $('randBtn').classList.toggle('on', on); $('randBtn').setAttribute('aria-pressed', on);
-  $('heroes').classList.toggle('lucky', on); $('surprise').classList.toggle('hidden', !on);
+  $('heroes').classList.toggle('lucky', on);
+  $('infoName').textContent = on ? 'Random' : CHAR[selectedChar].name;
+  $('infoDesc').textContent = on ? 'You find out who when the fight starts.' : keyWords(GUIDE[selectedChar].play);
   for (const pv of previews) { const me = !on && pv.p.c === selectedChar; pv.card.classList.toggle('selected', me); pv.card.setAttribute('aria-pressed', me); }
 }
 function matchDone() { try { localStorage.removeItem('sb_new'); } catch (e) { /* private mode */ } }
@@ -21803,7 +21805,7 @@ function syncPhone() {
 }
 
 function showScreen(name) {
-  if (curScreen === 'saga' && name !== 'saga' && !game) setArena(MENU_ARENA); /* the story screen shows the place of each chapter */
+  if (!game && ((curScreen === 'saga' && name !== 'saga') || (name === 'home' && bgThemeId !== MENU_ARENA))) setArena(MENU_ARENA); /* the story and hero screens show the place of the fight */
   curScreen = name;
   document.body.classList.toggle('ingame', name === 'game');
   for (const s of SCREENS) $(s).classList.toggle('hidden', s !== name);
@@ -21849,14 +21851,43 @@ function navCtx() {
 }
 
 const heroCard = id => previews.find(pv => pv.p.c === id).card;
-const mainAction = () => [...$('heroAction').querySelectorAll('.primary')].find(shown);
+const mainAction = () => [...$('heroes').querySelectorAll('.primary')].find(shown);
+const heroTiles = () => [...previews.map(pv => pv.card), $('randBtn')].filter(shown);
+/* the hero screen from top to bottom, as rows for the arrow keys */
+function heroRows() {
+  const tiles = new Map();
+  for (const b of $('mapList').children) if (shown(b)) tiles.set(b.offsetTop, [...(tiles.get(b.offsetTop) || []), b]);
+  return [...tiles.values(), [$('colourBtn')], ...[...document.querySelectorAll('[data-skin]')].map(e => [e]), [$('movesBtn'), $('looksBtn')],
+    ...['foeStep', 'cpuLevel', 'dumStep', 'nameInput'].map(id => [$(id)]), [$('codeInput'), $('joinBtn')], [$('partyStep')],
+    heroTiles(), [...$('heroAction').children]].map(row => row.filter(el => shown(el) && !el.disabled)).filter(row => row.length);
+}
+function heroNav(el, dx, dy) {
+  const rows = heroRows(), i = rows.findIndex(row => row.includes(el));
+  if (i < 0) { focusStart(); return; } /* on BACK, reached with Tab */
+  const row = rows[i], j = row.indexOf(el);
+  if (dy) {
+    const to = rows[clamp(i + dy, 0, rows.length - 1)];
+    if (to === row) return;
+    focusStop(to.find(e => e.matches('.card.selected, #randBtn.on, .primary')) || to[el.parentNode === to[0].parentNode ? Math.min(j, to.length - 1) : 0]);
+  } else if (row.includes(previews[0].card)) {
+    const to = row[(j + dx + row.length) % row.length];
+    if (to.dataset.id) pickHero(to.dataset.id); else pickRandom(true);
+    focusStop(to);
+  } else if (el.id === 'cpuLevel') stepLevel(dx);
+  else if (el.id === 'foeStep') stepFoe(dx);
+  else if (el.id === 'dumStep') stepDummy(dx);
+  else if (el.id === 'mapBtn') stepMap(dx);
+  else if (el.dataset.skin) skinStep(el.dataset.skin, dx);
+  else if (el.id === 'colourBtn' || el.id === 'partyStep') (el.id === 'colourBtn' ? el : el.querySelector('.r')).click();
+  else focusStop(row[clamp(j + dx, 0, row.length - 1)]);
+}
 
 function navStops(ctx) {
   const all = sel => [...document.querySelectorAll(sel)];
   const list = ctx === 'loading' ? [$('enterBtn')]
     : ctx === 'home' ? all('#homeMenu button')
     : ctx === 'options' ? all($('home').dataset.sub === 'more' ? '#homeMenu button' : `#${$('home').dataset.sub} button`)
-    : ctx === 'heroes' ? [heroCard(selectedChar), $('randBtn'), $('colourBtn'), ...all('[data-skin]'), $('movesBtn'), ...all('#heroAction [data-nav]')]
+    : ctx === 'heroes' ? [...all('#mapList .on'), ...($('heroes').dataset.panel === 'looks' ? [$('colourBtn'), ...all('[data-skin]')] : []), surpriseOn() ? $('randBtn') : heroCard(selectedChar), mainAction()]
     : ctx === 'saga' ? [...all('#sagaLadder li'), $('sagaFight'), $('sagaReset'), ...all('#sagaHeroes button')]
     : ctx === 'lobby' ? [$('copyBtn'), $('cancelBtn')]
     : ctx === 'sheet' ? [$(SHEETS[topSheet()])]
@@ -21938,15 +21969,26 @@ function stepFoe(d) {
   const sel = $('cpuFoe'), n = sel.options.length;
   sel.selectedIndex = (sel.selectedIndex + d + n) % n;
   $('foeName').textContent = sel.options[sel.selectedIndex].textContent;
+  if (d) foeIn(true);
 }
-/* the map for CPU and friend matches ('' = random). Both bars show the same choice; online, the host's choice counts. */
+/* the arena for CPU and friend matches ('' = random). Online, the host's choice counts */
 let mapPick = '';
+const mapName = id => { const A = ARENAS.find(a => a.id === id); return !A ? 'Random' : PLACES[A.place].arenas.length > 1 ? A.name : A.placeName; }; /* a country's only arena goes by the country */
+function setMap(id) {
+  mapPick = id;
+  $('mapBtn').lastElementChild.textContent = mapName(id);
+  for (const b of $('mapList').children) { b.classList.toggle('on', b.dataset.map === id); b.setAttribute('aria-pressed', b.dataset.map === id); }
+  clearTimeout(HS.timer); /* a place takes a moment to paint: only the one they stop at */
+  HS.timer = setTimeout(() => { if (curScreen === 'heroes' && !game) heroArena(); }, 60);
+}
 function stepMap(d) {
   const ids = ['', ...ARENAS.map(a => a.id)], n = ids.length;
-  mapPick = ids[(Math.max(0, ids.indexOf(mapPick)) + d + n) % n];
-  const A = ARENAS.find(a => a.id === mapPick);
-  for (const b of document.querySelectorAll('.map-step .val')) b.textContent = !A ? 'Random' : PLACES[A.place].arenas.length > 1 ? A.name : A.placeName; /* a country map goes by its country */
-  if (d) setArena(mapPick || MENU_ARENA); /* the chosen place shows behind the menu */
+  setMap(ids[(Math.max(0, ids.indexOf(mapPick)) + d + n) % n]);
+}
+/* the chosen place shows behind the hero screen */
+function heroArena() {
+  const id = ['cpu', 'friend', 'party'].includes(menuMode) && mapPick || MENU_ARENA;
+  if (bgThemeId !== id) setArena(id);
 }
 /* with a full room code typed in, JOIN becomes the main action */
 function syncCode() {
@@ -22011,11 +22053,11 @@ function menuNav(e) {
   if (!shown(el)) el = null;
   if (dx || dy) document.body.classList.add('nav');
   if (!el) { focusStart(); return true; }
-  const card = el.classList.contains('card'), map = el.classList.contains('map-step'), setting = map || el.id === 'cpuLevel' || el.id === 'foeStep' || !!el.dataset.skin;
+  const card = el.classList.contains('card'), setting = !card && (el.id === 'randBtn' || el.id === 'cpuLevel' || el.classList.contains('stepper'));
 
   if (enter) {
-    if (card) selectChar(el.dataset.id);
-    if (card || setting || el.id === 'dumStep') focusStop(mainAction()); else el.click();
+    if (card) pickHero(el.dataset.id); else if (el.id === 'randBtn') pickRandom(true);
+    if (card || setting) focusStop(mainAction()); else el.click();
     return true;
   }
   if (ctx === 'saga') {
@@ -22028,20 +22070,12 @@ function menuNav(e) {
     return true;
   }
   if (ctx === 'sheet') { $(topSheet()).querySelector('.sheet-body').scrollTop += 60 * dy; return true; }
-  if (dx && card) {
-    const n = previews.length, i = previews.findIndex(pv => pv.card === el);
-    selectChar(previews[(i + dx + n) % n].p.c);
-    focusStop(heroCard(selectedChar));
-  } else if (dx && el.id === 'cpuLevel') stepLevel(dx);
-  else if (dx && el.id === 'foeStep') stepFoe(dx);
-  else if (dx && el.id === 'dumStep') stepDummy(dx);
-  else if (dx && el.dataset.tr) stepTrain(el.dataset.tr, dx);
-  else if (dx && map) stepMap(dx);
-  else if (dx && el.dataset.skin) skinStep(el.dataset.skin, dx);
-  else if (dx && (el.dataset.opt || el.id === 'colourBtn')) { if (!e.repeat) el.click(); }
+  if (ctx === 'heroes') { heroNav(el, dx, dy); return true; }
+  if (dx && el.dataset.tr) stepTrain(el.dataset.tr, dx);
+  else if (dx && el.dataset.opt) { if (!e.repeat) el.click(); }
   else {
-    const stops = navStops(ctx), n = stops.length, i = card ? 0 : stops.indexOf(el);
-    if (i < 0) { focusStart(); return true; } /* on BACK, reached with Tab */
+    const stops = navStops(ctx), n = stops.length, i = stops.indexOf(el);
+    if (i < 0) { focusStart(); return true; }
     const to = i + (dx || dy);
     focusStop(stops[ctx === 'home' || ctx === 'options' || ctx === 'win' || ctx === 'train' ? (to + n) % n : clamp(to, 0, n - 1)]);
   }
@@ -22238,6 +22272,7 @@ function stepDummy(n) {
   const i = CHARACTERS.findIndex(c => c.id === dummyHero), N = CHARACTERS.length, ch = CHARACTERS[(i + n + N) % N];
   dummyHero = ch.id;
   $('dumStep').querySelector('.val').textContent = ch.name;
+  if (n) foeIn(true);
 }
 
 function stepTrain(k, n) {
@@ -22367,13 +22402,14 @@ function flagURL(code) {
 function resetPv(pv, id) {
   pv.p = makePlayer(0, id);
   pv.p.f = 1;
-  pv.p.look = pv === homeB || pv === sagaFoe ? 0 : wearing(id);
-  skinWear(pv.p, pv === homeB || pv === sagaFoe ? 0 : skinMine(id));
+  const plain = pv === homeB || pv === sagaFoe || pv === heroFoe;
+  pv.p.look = plain ? 0 : wearing(id);
+  skinWear(pv.p, plain ? 0 : skinMine(id));
   if (CHAR[id].drunk) pv.p.drunk = 60;
   pv.t = 0; pv.step = 0;
   pv.rest = pv === guidePv ? 0 : IDLES[id].len; /* heroes show their idle first; the move sheet starts with the moves */
 }
-const stagePv = { cv: $('heroStage') }, sagaPv = {}, sagaFoe = {}, guidePv = { cv: $('guideCanvas') }, champPv = { cv: $('champCanvas') }, homeA = {}, homeB = {};
+const stagePv = {}, heroFoe = {}, sagaPv = {}, sagaFoe = {}, guidePv = { cv: $('guideCanvas') }, champPv = { cv: $('champCanvas') }, homeA = {}, homeB = {};
 
 /* ----------------------------- second colours -----------------------------
  * One number per hero, kept on this device: 1 unlocked + 2 worn + 4 the unlock has been shown + 8 the second execution is unlocked
@@ -22406,7 +22442,7 @@ function swapColour() {
 function syncColour() {
   const b = $('colourBtn'), id = selectedChar, on = wearing(id), T = tutWon(id), S = colourWon(id), need = T && S ? '' : T ? 'Win the story to unlock' : S ? 'Finish the tutorial to unlock' : 'Unlock: tutorial, story';
   b.disabled = !T && !S;
-  b.querySelector('small').textContent = need;
+  $('colourNote').textContent = need;
   b.setAttribute('aria-label', `Colour ${COLOUR_ROW.indexOf(on) + 1} of 3. ${need}`);
   b.querySelectorAll('.sw').forEach((s, i) => {
     const k = COLOUR_ROW[i], [x, y] = WEAR[id][k].sw;
@@ -22432,54 +22468,45 @@ function syncProgress() {
 
 /* how hard a hero is to play: easy, medium or hard. A hero without a rank shows no label */
 const RANK = { liubei: 'easy', caocao: 'medium', huangzhong: 'medium', guanyu: 'hard', matador: 'hard' };
-/* the roster: one card per hero, grouped by faction */
+const FAC_ONE = { heavy: 'Heavy hitter', grappler: 'Grappler', ranged: 'Ranged', skirmisher: 'Skirmisher', brawler: 'Brawler' };
+/* the roster: one face per hero, those of a class side by side, and last a random one */
 function buildRoster() {
   const list = $('roster');
-  for (const fac of FAC_ORDER) {
-    const heroes = CHARACTERS.filter(c => c.fac === fac);
-    const grp = document.createElement('div');
-    grp.className = 'fac-group n' + heroes.length;
-    const head = document.createElement('div');
-    head.className = 'fac-name'; head.textContent = FACS[fac].name;
-    const row = document.createElement('div');
-    row.className = 'fac-cards';
-    for (const ch of heroes) {
-      const card = document.createElement('div');
-      card.className = 'card'; card.dataset.id = ch.id; card.dataset.nav = ''; card.tabIndex = -1;
-      card.setAttribute('role', 'button'); card.setAttribute('aria-label', `${ch.name} of ${ch.country}${RANK[ch.id] ? ', ' + RANK[ch.id] + ' to play' : ''}`);
-      const cv = document.createElement('canvas');
-      const flag = document.createElement('img');
-      flag.className = 'flag'; flag.alt = ''; flag.src = flagURL(ch.flag);
-      const label = document.createElement('div');
-      label.className = 'label'; label.textContent = ch.name;
-      card.append(cv, flag, label);
-      if (RANK[ch.id]) { const r = document.createElement('div'); r.className = 'rank ' + RANK[ch.id]; r.textContent = RANK[ch.id]; card.append(r); }
-      if (ch.id === FIRST_HERO) { const st = document.createElement('div'); st.className = 'start-here hidden'; st.textContent = 'Start here'; card.append(st); }
-      card.addEventListener('click', () => selectChar(ch.id));
-      row.appendChild(card);
-      const pv = { card, cv };
-      resetPv(pv, ch.id);
-      previews.push(pv);
-    }
-    grp.append(head, row);
-    list.appendChild(grp);
+  for (const ch of FAC_ORDER.flatMap(fac => CHARACTERS.filter(c => c.fac === fac))) {
+    const card = document.createElement('div'), cv = document.createElement('canvas'), label = document.createElement('div');
+    card.className = 'card'; card.dataset.id = ch.id; card.dataset.nav = ''; card.tabIndex = -1;
+    card.setAttribute('role', 'button'); card.setAttribute('aria-label', `${ch.name} of ${ch.country}${RANK[ch.id] ? ', ' + RANK[ch.id] + ' to play' : ''}`);
+    label.className = 'label'; label.textContent = ch.name;
+    card.append(cv, label);
+    if (ch.id === FIRST_HERO) { const st = document.createElement('div'); st.className = 'start-here hidden'; st.textContent = 'Start here'; card.append(st); }
+    card.addEventListener('click', () => pickHero(ch.id));
+    list.append(card);
+    const pv = { card, cv };
+    resetPv(pv, ch.id);
+    previews.push(pv);
+  }
+  const rand = document.createElement('button');
+  rand.id = 'randBtn'; rand.type = 'button'; rand.dataset.nav = ''; rand.dataset.for = 'cpu friend party'; rand.setAttribute('aria-label', 'Random hero');
+  rand.innerHTML = '<b>?</b><span class="label">Random</span>';
+  list.append(rand);
+  for (const id of ['', ...ARENAS.map(a => a.id)]) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.dataset.map = id; b.dataset.nav = ''; b.textContent = mapName(id);
+    b.addEventListener('click', () => { setMap(id); setPanel(''); if (document.body.classList.contains('nav')) focusStop(mainAction()); });
+    $('mapList').append(b);
   }
   resetPv(stagePv, selectedChar);
   resetPv(sagaPv, selectedChar);
 }
 
-/* phones: the hero screen only shows the heroes. 'info' is everything about the chosen one, 'match' what can be set for the match */
-const MATCH_PAGE = { friend: 'Name and code', party: 'Game and code', cpu: 'Match', training: 'Dummy', browse: 'Play' };
+/* what is open on the hero screen: 'looks' (colours, skins, progress and stats), 'map' (the arenas) or '' */
 function setPanel(page) {
+  const was = $('heroes').dataset.panel;
   $('heroes').dataset.panel = page;
-  if (!onPhone()) return;
-  const name = MATCH_PAGE[menuMode], now = menuMode === 'cpu' ? AI_LEVELS[cpuLevel].label : menuMode === 'training' ? $('dumStep').querySelector('.val').textContent : '';
-  $('pMatch').classList.toggle('hidden', !name);
-  $('pMatch').firstChild.data = name || '';
-  $('pMatch').lastElementChild.textContent = now;
-  $('heroesTitle').textContent = page === 'info' ? 'Details' : page === 'match' ? name : MODE_NAME[menuMode];
+  for (const [id, p] of [['looksBtn', 'looks'], ['mapBtn', 'map']]) { $(id).classList.toggle('on', page === p); $(id).setAttribute('aria-expanded', page === p); }
   sizePreviews();
-  if (document.body.classList.contains('nav')) focusStart(); /* by touch there is no cursor, and the room code must not open the keyboard by itself */
+  if (!document.body.classList.contains('nav')) return; /* by touch there is no cursor */
+  if (page || !was) focusStart(); else focusStop($(was === 'map' ? 'mapBtn' : 'looksBtn'));
 }
 
 function openHeroes(mode) {
@@ -22495,6 +22522,11 @@ function refreshHeroScreen() {
   const lucky = surprise;
   selectChar(selectedChar);
   surprise = lucky; syncSurprise();
+  resetPv(stagePv, selectedChar);
+  HS.at = [0, 0]; HS.x = 0;
+  foeIn(false);
+  heroArena();
+  $('heroes').dataset.panel = '';
   setPanel('');
 }
 
@@ -22547,8 +22579,7 @@ function buildMenu() {
     showScreen('home');
     if (onPhone()) menuRow(homeLast);
   });
-  go('pInfo', () => setPanel('info'));
-  go('pMatch', () => setPanel('match'));
+  for (const [id, page] of [['looksBtn', 'looks'], ['mapBtn', 'map']]) go(id, () => setPanel($('heroes').dataset.panel === page ? '' : page));
 
   /* play a friend */
   go('hostBtn', () => { goFullscreen(); menuMsg(''); hostRoom(false); });
@@ -22578,14 +22609,11 @@ function buildMenu() {
     $('cpuFoe').appendChild(o);
   }
   stepFoe(0);
-  for (const s of document.querySelectorAll('.map-step')) {
-    s.querySelector('.l').addEventListener('click', () => stepMap(-1));
-    for (const q of ['.val', '.r']) s.querySelector(q).addEventListener('click', () => stepMap(1));
-  }
+  setMap('');
   $('foePrev').addEventListener('click', () => stepFoe(-1));
   for (const id of ['foeName', 'foeNext']) $(id).addEventListener('click', () => stepFoe(1));
   for (const b of $('partyStep').querySelectorAll('button')) b.addEventListener('click', () => { partyHill = !partyHill; $('partyStep').querySelector('.val').textContent = partyHill ? 'King of the Hill' : 'Spectate'; });
-  go('randBtn', () => { surprise = !surprise; syncSurprise(); });
+  go('randBtn', () => pickRandom(!surprise));
   go('practiceBtn', () => { goFullscreen(); startCpuMatch(); });
   const setCpu = lv => {
     cpuLevel = AI_LEVELS[lv] ? lv : 'easy';
@@ -22634,7 +22662,7 @@ function buildMenu() {
   /* heroes list */
   go('colourBtn', swapColour);
   skinSetup();
-  for (const id of ['movesBtn', 'browseMoves']) go(id, () => showCharGuide(selectedChar));
+  go('movesBtn', () => showCharGuide(selectedChar));
   go('browseStory', () => { SG.from = 'heroes'; showScreen('saga'); });
   go('browseTrain', () => { goFullscreen(); menuMsg(''); startTraining(); });
   go('browseCpu', () => { menuMode = 'cpu'; showScreen('heroes'); });
@@ -22816,11 +22844,9 @@ function selectChar(id) {
   syncSurprise();
   if (!stagePv.p || stagePv.p.c !== id) resetPv(stagePv, id);
   $('infoFlag').src = flagURL(ch.flag);
-  $('infoRank').textContent = RANK[ch.id] || ''; $('infoRank').className = 'rank ' + (RANK[ch.id] || '');
-  $('infoName').textContent = ch.name;
+  $('infoRank').textContent = RANK[ch.id] ? RANK[ch.id] + ' to play' : ''; $('infoRank').className = 'rank ' + (RANK[ch.id] || '');
   $('infoCountry').textContent = ch.country;
-  $('infoFac').textContent = FACS[ch.fac].name;
-  $('infoDesc').textContent = keyWords(GUIDE[id].play);
+  $('infoFac').textContent = FAC_ONE[ch.fac];
   const stats = $('infoStats');
   stats.innerHTML = '';
   for (const [label, v] of Object.entries(ch.stats)) {
@@ -22841,8 +22867,8 @@ function sizeCanvas(cv) {
 }
 
 function sizePreviews() {
+  if (!typing(document.activeElement)) $('heroes').classList.toggle('up', innerWidth < innerHeight * 0.8); /* a phone's keyboard changes the height, not the way it is held */
   for (const pv of previews) sizeCanvas(pv.cv);
-  sizeCanvas(stagePv.cv);
   if (curScreen === 'saga') drawFaces();
   sizeCanvas(guidePv.cv);
 }
@@ -22884,37 +22910,23 @@ function stepPreview(pv, k) {
 /* how far each hero's moves reach behind and in front of them on the hero plate. A long weapon may swing out at the back */
 const STAGE_ROOM = { liubei: [70, 98], guanyu: [94, 146], zhangfei: [72, 98], drunkfei: [60, 80], caocao: [78, 112], zhaoyun: [64, 96], lubu: [60, 158], huangzhong: [52, 100], enforcer: [70, 150], matador: [66, 112], calavera: [80, 112] };
 
-/* the same for the small cards: heroes whose weapon would be cut off by the frame */
-const CARD_ROOM = { enforcer: [28, 100], guanyu: [64, 62], zhangfei: [46, 60], liubei: [54, 54], lubu: [44, 48], matador: [30, 92], calavera: [50, 46] };
-
-/* draws one menu hero on its own canvas: `stage` is the big animated one, cards just stand ready */
-function drawHeroPreview(pv, now, k, stage) {
+/* draws one menu hero on a plate of its own, walking through their moves */
+function drawHeroPreview(pv, now, k) {
   const cv = pv.cv, p = pv.p;
   const cw = cv.width, chh = cv.height;
   if (!cw || !chh || !p) return;
   const c = cv.getContext('2d');
   c.setTransform(1, 0, 0, 1, 0, 0);
   c.clearRect(0, 0, cw, chh);
-  let oy = 0;
-  if (stage) oy = stepPreview(pv, k);
-  else { p.af = -1; p.mv = 'n'; p.st = ST.IDLE; p.g = true; }
-  let s = Math.min(chh / 150, cw / 96), x = cw * 0.42;
-  const cr = !stage && CARD_ROOM[p.c];
-  if (cr) { s = Math.min(chh / 178, cw / (cr[0] + cr[1])); x = cr[0] * s + (cw - (cr[0] + cr[1]) * s) / 2; }
-  /* the START HERE strip takes the top of the first card; on phones it sits at the bottom */
-  if (!stage && pv.card && innerHeight > 470 && !onPhone() && pv.card.querySelector('.start-here:not(.hidden)')) s *= 1 - 30 * cw / (cv.clientWidth || cw) / chh;
-  if (stage) {
-    /* as large as this hero's longest thrust allows, because the plate's right edge must not cut a weapon */
-    const [back, front] = STAGE_ROOM[p.c] || [60, 166], room = cw * 0.94;
-    drawStandard(c, CHAR[p.c].flag, cw, chh, 0.7, 0.32);
-    s = Math.min(chh / 165, room / (back + front)); x = back * s + (room - (back + front) * s) * 0.4;
-  }
-  c.setTransform(s, 0, 0, s, x, chh - (stage ? 14 : 8) * s);
+  const oy = stepPreview(pv, k);
+  /* as large as this hero's longest thrust allows, because the plate's right edge must not cut a weapon */
+  const [back, front] = STAGE_ROOM[p.c] || [60, 166], room = cw * 0.94, s = Math.min(chh / 165, room / (back + front));
+  drawStandard(c, CHAR[p.c].flag, cw, chh, 0.7, 0.32);
+  c.setTransform(s, 0, 0, s, back * s + (room - (back + front) * s) * 0.4, chh - 14 * s);
   c.fillStyle = 'rgba(31,26,23,0.16)';
   c.beginPath(); c.ellipse(0, 2, 28, 4.5, 0, 0, TAU); c.fill();
   p.rx = 0; p.ry = oy;
-  if (stage && p.hidO) { skinShade(c, q => drawFighter(q, p, now, 0, oy, 1)); return; } /* not unlocked yet: only the outline */
-  if (stage) { updateTrails(p, now); drawTrail(c, p); }
+  updateTrails(p, now); drawTrail(c, p);
   drawFighter(c, p, now, 0, oy, 1);
 }
 
@@ -22957,11 +22969,108 @@ function drawChampion(g, now) {
 
 /* called every frame while no match is running */
 function menuFrame(now, k) {
-  if (topSheet() === 'charGuide') drawHeroPreview(guidePv, now, k, true);
-  else if (curScreen === 'heroes') {
-    for (const pv of previews) drawHeroPreview(pv, now, k, false);
-    drawHeroPreview(stagePv, now, k, true);
-  }
+  if (topSheet() === 'charGuide') drawHeroPreview(guidePv, now, k);
+  else if (curScreen === 'heroes' && !topSheet()) for (const pv of previews) drawFace(pv.cv, pv.p, sceneStill ? 0 : now);
+}
+
+/* ----------------------------- the hero screen -----------------------------
+ * The chosen hero large on the sand, whoever they meet a little further back. A hero who is picked drops in from the stands, lands in a
+ * cloud of sand and shows a heavy. Somebody not known yet (a random hero, a friend) is an outline that keeps changing.
+ * HS: at when hero and opponent came in (0: they just stand there), hit which landings and swings were heard, x where the hero stands */
+const HS = { at: [0, 0], hit: [0, 0], x: 0, timer: 0, shade: {} }, HS_DROP = 260;
+function heroIn(pv, i) {
+  HS.at[i] = sceneStill ? 0 : performance.now(); HS.hit[i] = 0;
+  if (sceneStill) return;
+  pv.rest = HS_DROP + 190; pv.t = 0; pv.step = 1; pv.p.mv = 'n3';
+  if (!i) Sound.noise(0.16, 1500, 500, 0.8, 0.09);
+}
+function pickHero(id) {
+  if (id === selectedChar && !surpriseOn()) return;
+  selectChar(id);
+  resetPv(stagePv, id); skinSync();
+  heroIn(stagePv, 0);
+}
+function pickRandom(on) {
+  if (on === surprise) return;
+  surprise = on; syncSurprise();
+  if (on) { setPanel(''); focusStop($('randBtn')); sagaDrum(0.3); } else { resetPv(stagePv, selectedChar); heroIn(stagePv, 0); }
+}
+/* who stands opposite: a hero, '' for somebody not known yet, null for nobody */
+const foeNow = () => (menuMode === 'cpu' ? $('cpuFoe').value : menuMode === 'training' ? dummyHero : menuMode === 'friend' || menuMode === 'party' ? '' : null);
+function foeIn(drop) {
+  const id = foeNow();
+  if (curScreen !== 'heroes' || !id) return;
+  resetPv(heroFoe, id); heroFoe.p.f = -1;
+  if (drop) heroIn(heroFoe, 1); else HS.at[1] = 0;
+}
+/* a hero's outline, painted once for each size */
+function heroShade(id, z) {
+  const key = id + z.toFixed(2), S = HS.shade;
+  if (S.size !== z) HS.shade = { size: z };
+  if (HS.shade[key]) return HS.shade[key];
+  const cv = HS.shade[key] = document.createElement('canvas'), c = cv.getContext('2d');
+  cv.width = Math.ceil(240 * z); cv.height = Math.ceil(190 * z);
+  c.setTransform(z, 0, 0, z, 120 * z, 180 * z);
+  const p = makePlayer(0, id);
+  drawFighter(c, p, 0, 0, 0, 1);
+  c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-in'; c.fillStyle = '#140a07'; c.fillRect(0, 0, cv.width, cv.height);
+  return cv;
+}
+let heroSheet = null; /* for a look that is not unlocked yet */
+function drawHeroes(now, k) {
+  if (!stagePv.p || topSheet()) return;
+  const c = ctx, { dpr } = view, w = canvas.width / dpr, h = canvas.height / dpr, lobby = curScreen === 'lobby', panel = lobby ? '' : $('heroes').dataset.panel;
+  const up = w < h * 0.8, box = lobby ? { top: h * 0.1, bottom: h * (up ? 0.97 : 0.9), height: h * (up ? 0.3 : 0.8) } : $(up && panel === 'looks' ? 'charInfo' : 'heroStage').getBoundingClientRect(); /* upright, the looks leave room beside them */
+  const t = performance.now(), since = [0, 1].map(i => (HS.at[i] ? t - HS.at[i] - HS_DROP : 9999));
+  const jolt = since[0] > 0 && since[0] < 200 ? Math.sin(since[0] * 0.07) * 5 * (1 - since[0] / 200) : 0;
+  const y0 = box.bottom - Math.max(8, h * 0.02) + jolt, z = Math.max(0.5, Math.min(box.height / 142, w / (up ? 210 : lobby ? 420 : 330)));
+  const foe = panel ? null : foeNow(), to = lobby ? 0.18 : up ? (panel === 'looks' ? 0.82 : foe === null ? 0.5 : 0.31) : panel === 'looks' ? 0.53 : panel === 'map' ? 0.4 : foe === null ? 0.58 : 0.435;
+  HS.x = HS.x && !sceneStill ? HS.x + (to - HS.x) * (1 - 0.8 ** k) : to;
+  sandBack(y0, 1.35, z, w * (lobby ? 0.5 : HS.x + 0.06));
+  if (box.height < 70) return; /* a phone's keyboard or the list of arenas is in the way */
+  const shadow = (x, y, s) => { c.fillStyle = 'rgba(20,8,4,0.4)'; c.beginPath(); c.ellipse(x, y + 3 * s, 32 * s, 5 * s, 0, 0, TAU); c.fill(); };
+  const unknown = (x, y, s, d, n = 0, a = 0.92) => {
+    const q = sceneStill ? 0 : (now / 800 + n * 0.37 | 0) + n, cv = heroShade(CHARACTERS[(q * 3 + n) % CHARACTERS.length].id, Math.round(z * 2) / 2);
+    shadow(x, y, s);
+    c.save(); c.globalAlpha = a; c.translate(x, y); c.scale(d, 1); c.drawImage(cv, -120 * s, -180 * s, 240 * s, 190 * s); c.restore();
+  };
+  const known = (pv, i, x, y, s) => {
+    const p = pv.p, n = since[i], u = clamp(1 + n / HS_DROP, 0, 1), d = i ? 1 : -1;
+    let oy = 0, sq = 0;
+    if (u < 1) { stepPreview(pv, k); p.st = ST.AIR; p.g = false; p.vy = 9; oy = -(1 - u * u) * 170; x += d * (1 - u) * 60 * s; }
+    else {
+      if (!HS.hit[i] && HS.at[i]) { HS.hit[i] = 1; Sound.noise(0.18, 320, 90, 0.8, i ? 0.2 : 0.42); Sound.tone(92, 46, 0.18, 'sine', i ? 0.16 : 0.4); }
+      if (sceneStill) { p.af = -1; p.st = ST.IDLE; p.g = true; } else oy = stepPreview(pv, k);
+      if (!i && HS.hit[0] === 1 && p.mv === 'n3' && p.af >= Math.max(0, firstActive(moveOf(p)) - 4)) { HS.hit[0] = 2; Sound.swing(true); }
+      sq = n < 170 ? Math.sin(Math.PI * n / 170) * 0.13 : 0;
+    }
+    p.rx = 0; p.ry = oy;
+    shadow(x, y, s * (1 + oy / 400));
+    c.save(); c.translate(x, y); c.scale(s * (1 + sq), s * (1 - sq));
+    if (u < 1) drawFighter(c, p, now, 0, oy, 1);
+    else if (p.hidO || p.hidW) {
+      /* not unlocked yet: only the outline. It needs a sheet of its own, and a small one is quick */
+      const q = (heroSheet = heroSheet || document.createElement('canvas')).getContext('2d'), ww = Math.ceil(340 * s), hh = Math.ceil(220 * s);
+      if (heroSheet.width !== ww || heroSheet.height !== hh) { heroSheet.width = ww; heroSheet.height = hh; }
+      q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, ww, hh); q.setTransform(s, 0, 0, s, 160 * s, 200 * s);
+      if (p.hidO) skinShade(q, g => drawFighter(g, p, now, 0, oy, 1)); else drawFighter(q, p, now, 0, oy, 1);
+      c.drawImage(heroSheet, -160, -200, 340, 220);
+    } else { updateTrails(p, now); drawTrail(c, p); drawFighter(c, p, now, 0, oy, 1); }
+    c.restore();
+    /* sand thrown up by the landing */
+    if (n > 0 && n < 520) for (let j = 0; j < 22; j++) {
+      const e = 1 - (1 - n / 520) ** 3, side = j % 2 ? 1 : -1, far = 14 + (j * 0.618 % 1) * 62;
+      c.fillStyle = `rgba(${j % 3 ? '226,196,140' : '176,138,88'},${(0.62 * (1 - n / 520)).toFixed(3)})`;
+      c.beginPath(); c.arc(x + side * far * e * s, y - (j * 0.377 % 1) * 20 * Math.sin(Math.PI * Math.min(1, e)) * s - e * 3 * s, (2 + (j % 4) * 1.5 + 4 * e) * s, 0, TAU); c.fill();
+    }
+  };
+  const fx0 = w * (lobby ? 0.82 : up ? 0.76 : 0.835), fs = z * (lobby ? 1 : 0.84), fy = y0 - (lobby ? 0 : z * 5);
+  if (foe === '') {
+    if (menuMode === 'party') { unknown(fx0 - 46 * fs, fy - 7 * fs, fs * 0.8, -1, 3, 0.75); unknown(fx0 + 42 * fs, fy - 6 * fs, fs * 0.8, -1, 6, 0.75); }
+    unknown(fx0, fy, fs, -1, 1);
+  } else if (foe && heroFoe.p) known(heroFoe, 1, fx0, fy, fs);
+  if (surpriseOn()) unknown(w * HS.x, y0, z, 1); else known(stagePv, 0, w * HS.x, y0, z);
+  sandWind(now, y0, z);
 }
 
 /* main menu: two random heroes fight a real round, CPU against CPU, on the side the menu leaves free. New heroes every round.
@@ -23056,6 +23165,7 @@ function drawTitle(now) {
 function drawMenuScene(now, k) {
   if (curScreen === 'loading') { drawTitle(now); return; }
   if (curScreen === 'saga') { drawSaga(now, k); return; }
+  if (curScreen === 'heroes' || curScreen === 'lobby') { drawHeroes(now, k); return; }
   if (curScreen !== 'home' || topSheet()) return;
   if (!homeA.p || homeA.p.c !== selectedChar) {
     resetPv(homeA, selectedChar);
@@ -23151,7 +23261,7 @@ function drawMatchCard(g, now, k) {
   $('cardFill').style.width = (100 * (1 - g.card / CARD_STEPS)).toFixed(1) + '%';
   sizeCanvas(cardPv.cv);
   game = null; /* a menu hero, not one of the two on the sand */
-  try { drawHeroPreview(cardPv, now, k, true); } finally { game = g; }
+  try { drawHeroPreview(cardPv, now, k); } finally { game = g; }
 }
 
 /* ----------------------------- loading screen ----------------------------- */
@@ -23732,14 +23842,41 @@ function sagaGo() {
 /* the ten faces along the top */
 function drawFaces() {
   for (const b of $('sagaHeroes').children) {
-    const cv = b.firstChild, c = cv.getContext('2d'), p = makePlayer(0, b.dataset.saga);
+    const cv = b.firstChild, p = makePlayer(0, b.dataset.saga);
     sizeCanvas(cv);
-    if (!cv.width) continue;
     p.look = wearing(p.c); skinWear(p, skinMine(p.c));
-    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height);
-    const z = Math.min(cv.height / 52, cv.width / 50), hd = computePose(p, 0).hd, k = SMALL[p.c] || 1;
-    c.setTransform(z, 0, 0, z, cv.width / 2 - hd.x * k * z, cv.height * 0.56 - hd.y * k * z);
-    drawFighter(c, p, 0, 0, 0, 1);
+    drawFace(cv, p, 0);
+  }
+}
+/* head and shoulders, also on the hero screen. The head moves, the frame only follows slowly */
+function drawFace(cv, p, now) {
+  if (!cv.width) return;
+  const c = cv.getContext('2d'), z = Math.min(cv.height / 52, cv.width / 50), k = SMALL[p.c] || 1;
+  p.af = -1; p.st = ST.IDLE; p.g = true; p.rx = p.ry = 0;
+  const q = computePose(p, now).hd, hd = cv.hd = cv.hd && now ? { x: mix(cv.hd.x, q.x, 0.06), y: mix(cv.hd.y, q.y, 0.06) } : { x: q.x, y: q.y };
+  c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height);
+  c.setTransform(z, 0, 0, z, cv.width / 2 - hd.x * k * z, cv.height * 0.56 - hd.y * k * z);
+  drawFighter(c, p, now, 0, 0, 1);
+}
+/* the arena comes closer, with its sand under the fighters' feet at y0 and the light on x */
+function sandBack(y0, big, z, x) {
+  const c = ctx, { dpr } = view, w = canvas.width / dpr, h = canvas.height / dpr, gy = view.oy + GROUND * view.scale;
+  c.setTransform(dpr * big, 0, 0, dpr * big, dpr * (w / 2) * (1 - big), dpr * (y0 - gy * big));
+  c.drawImage(bgCanvas, 0, 0, w, h);
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const under = y0 + (h - gy) * big;
+  if (under < h) { c.fillStyle = '#1c130e'; c.fillRect(0, under - 1, w, h - under + 1); }
+  const glow = c.createRadialGradient(x, y0 - z * 60, z * 20, x, y0 - z * 60, Math.max(w, h) * 0.62);
+  glow.addColorStop(0, 'rgba(20,8,4,0)'); glow.addColorStop(1, 'rgba(20,8,4,0.82)');
+  c.fillStyle = glow; c.fillRect(0, 0, w, h);
+}
+function sandWind(now, y0, z) {
+  if (sceneStill) return;
+  const c = ctx, w = canvas.width / view.dpr;
+  for (let i = 0; i < 30; i++) {
+    const u = (i * 0.618 + now * (0.00003 + (i % 5) * 0.000014)) % 1;
+    c.fillStyle = i % 3 ? 'rgba(255,214,140,0.5)' : 'rgba(255,140,60,0.55)';
+    c.beginPath(); c.arc(u * (w + 40) - 20, y0 - z * 130 * (i * 0.377 % 1) + Math.sin(now * 0.0012 + i) * 10, 1 + i % 3, 0, TAU); c.fill();
   }
 }
 let sagaDark = null; /* for the outline of somebody locked */
@@ -23748,16 +23885,7 @@ function drawSaga(now, k) {
   const c = ctx, { dpr } = view, w = canvas.width / dpr, h = canvas.height / dpr, tall = h > w;
   const y0 = $('sagaLadder').getBoundingClientRect().top - Math.max(14, h * 0.035), room = y0 - (tall ? $('sagaNow').lastChild : $('sagaHook')).getBoundingClientRect().bottom;
   const z = Math.max(0.6, Math.min(room / (tall ? 150 : 138), w / (tall ? 230 : 400))), q = SG.go ? clamp((performance.now() - SG.go) / SG_GO, 0, 1) : 0;
-  /* the arena comes closer, with its sand under their feet */
-  const big = 1.35 + 0.25 * q * q, gy = view.oy + GROUND * view.scale;
-  c.setTransform(dpr * big, 0, 0, dpr * big, dpr * (w / 2) * (1 - big), dpr * (y0 - gy * big));
-  c.drawImage(bgCanvas, 0, 0, w, h);
-  c.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const under = y0 + (h - gy) * big;
-  if (under < h) { c.fillStyle = '#1c130e'; c.fillRect(0, under - 1, w, h - under + 1); }
-  const glow = c.createRadialGradient(w / 2, y0 - z * 60, z * 20, w / 2, y0 - z * 60, Math.max(w, h) * 0.62);
-  glow.addColorStop(0, 'rgba(20,8,4,0)'); glow.addColorStop(1, 'rgba(20,8,4,0.82)');
-  c.fillStyle = glow; c.fillRect(0, 0, w, h);
+  sandBack(y0, 1.35 + 0.25 * q * q, z, w / 2);
   const draw = (pv, d, locked) => {
     const p = pv.p, t = sceneStill ? 1 : clamp((performance.now() - SG.at[d < 0 ? 0 : 1]) / 300, 0, 1), away = (1 - t) ** 3 * w * 0.5;
     let y = 0;
@@ -23779,11 +23907,7 @@ function drawSaga(now, k) {
     c.restore();
   };
   draw(sagaFoe, 1, SG.i > SG.n); draw(sagaPv, -1, false);
-  if (!sceneStill) for (let i = 0; i < 30; i++) {
-    const u = (i * 0.618 + now * (0.00003 + (i % 5) * 0.000014)) % 1;
-    c.fillStyle = i % 3 ? 'rgba(255,214,140,0.5)' : 'rgba(255,140,60,0.55)';
-    c.beginPath(); c.arc(u * (w + 40) - 20, y0 - z * 130 * (i * 0.377 % 1) + Math.sin(now * 0.0012 + i) * 10, 1 + i % 3, 0, TAU); c.fill();
-  }
+  sandWind(now, y0, z);
   if (q > 0.75) { c.fillStyle = `rgba(255,246,220,${((q - 0.75) * 4).toFixed(3)})`; c.fillRect(0, 0, w, h); }
 }
 
