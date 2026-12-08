@@ -237,7 +237,7 @@ const CHARACTERS = [
   },
   {
     id: 'zhaoyun', name: 'Medjay', weapon: 'khopesh', weaponName: 'Khopesh',
-    desc: 'Fastest on foot · dashes recharge quickest · quick cuts with a short hooked sword',
+    desc: 'Fastest on foot · every hit leaves a sun on you · three suns and his dash goes through you and sets them off',
     hp: 0.98, speed: 1.28, jump: 1.2, body: '#f7f5ef', accent: '#1f8fb5', fx: '#1fa3a3',
     stats: { HP: 2, Speed: 5, Power: 2, 'Atk Spd': 5, Reach: 2 },
     idle: { main: [12, 24, -0.95], off: [29, 2, 0], lean: 0 },
@@ -1749,6 +1749,32 @@ function skyStep(p, inp, dir, ctrl) {
   }
 }
 
+/* The Medjay, duels only. Every swing that lands leaves a sun on them (p.sun, kept by him), and they all go out `fade` steps after the last one.
+ * With `full` suns a dash toward them from within `reach` is the Sun Dash: he crouches, and for the last `go` of its `len` steps he goes through them and the suns burst.
+ * A block or a parry stops the burst, a jump goes over it. Hit, blocked or missed, the suns are gone. `lag`: steps he stands there after one that did not land */
+const SUN = { full: 3, fade: 336, reach: 240, len: 20, go: 11, dmg: 13, lag: 14 };
+const sunReady = (p, opp) => p.c === 'zhaoyun' && !game.story && p.sun >= SUN.full && p.g && Math.abs(opp.x - p.x) <= SUN.reach && ![ST.KO, ST.DOWN, ST.HELD].includes(opp.st) && !opp.fin;
+function sunStep(p) {
+  if (p.df <= 0 && p.sund) p.sund = 0;
+  if (p.sun > 0 && --p.sunT <= 0 && !p.sund) p.sun = 0;
+}
+function sunDash(p, opp) {
+  if (p.df >= SUN.go) { p.vx = 0; return; }
+  p.inv = Math.max(p.inv, 2); p.thru = 1;
+  tumble(p, opp);
+  if (p.sund === 1 && (opp.x - p.x) * p.dd <= 46 + Math.abs(p.vx)) {
+    p.sund = 2;
+    if (Math.abs(opp.y - p.y) < 50 && opp.inv <= 0 && ![ST.KO, ST.DOWN, ST.HELD, ST.GRAB].includes(opp.st)) {
+      const hp = opp.hp, x = r1(opp.x), y = r1(opp.y - 80);
+      p.an++; p.hm = {};
+      applyHit(p, opp, { dmg: SUN.dmg, kb: 5, up: 4, hv: true, lv: 'm', sun: 1 }, 0, { x: opp.x - p.dd * 12, y: opp.y - 76 });
+      if (opp.hp < hp) { p.sund = 3; emit({ k: 'sunburst', p: p.idx, x, y }); }
+    }
+    p.sun = 0;
+  }
+  if (p.df === 0) { p.sun = 0; if (p.sund !== 3) p.lk = SUN.lag; }
+}
+
 /* The Enforcer, duels only.
  * The boards: a shove (toward + S) or a Body Check that lands sends them sliding (`glide`: what is left of their speed each step). If a wall stops them (p.wb) they take `dmg`,
  * which never wins a round, and bounce back to him, helpless until he has his feet back and one light has landed, with `spare` steps left over: too short for a heavy. Once a combo (p.wbn).
@@ -2635,7 +2661,7 @@ function computePose(p, now) {
         lean = -0.12 + sw * 0.2; m = wd === WEAPONS.claymore ? [20 + sw * 4, -8, 1.5] : [8 + sw * 4, 30, 1.2]; /* the claymore is too long to hang: he leans on it */ o = [-8 + sw * 4, 30, 0.3]; crouch = 6 + Math.abs(sw) * 4;
       } else { lean -= 0.4; m = [6, 24, 0.6]; o = [-18, 10, 0.3]; }
       break;
-    case ST.DASH: lean += 0.45; crouch = 8; if (p.tum) { lean = 1.25; crouch = 24; m = [12, 22, 0]; o = [4, 24, 0]; } break;
+    case ST.DASH: lean += 0.45; crouch = 8; if (p.tum) { lean = 1.25; crouch = 24; m = [12, 22, 0]; o = [4, 24, 0]; } else if (p.sund) { if (p.df >= SUN.go) { lean = 0.2; crouch = 24; m = [-20, 10, 2.9]; o = [22, 4, 0]; } else { lean = 0.7; crouch = 16; m = [36, -2, 0.1]; o = [-24, 4, 0]; } } break;
     case ST.KO: case ST.DOWN: lean -= 0.5; m = [10, 26, 0.9]; o = [-20, 6, 0.3]; break;
     case ST.HELD: {
       const hp = heldPath(game && game.players[1 - p.idx]);
@@ -2858,6 +2884,7 @@ function resetPlayer(p) {
   p.mount = null; p.lootWep = null; p.jTap = 0; p.mountHit = null; p.mountTip = 0;
   p.drunk = 0; p.drunkRage = 0; p.bnc = 0; p.spin = 0;
   p.rev = p.fk = p.fkW = p.bull = 0; /* the Matador, see BULL */
+  p.sun = p.sunT = p.sund = 0; p.sunA = -1; /* the Medjay, see SUN */
   p.wb = p.wbn = 0; /* the Enforcer's shove, see BOARDS */
   p.jmp2 = p.sto = p.goat = p.und = 0; /* David, see SKY and UNDER */
   p.tum = p.thru = p.swg = 0; /* the Reveler. tum: rolling, thru: and past them. swg: steps until the next swig */
@@ -3259,6 +3286,7 @@ function updatePlayer(p, inp, opp, ctrl) {
   if (p.mountTip > 0) p.mountTip--;
   if (ch.drunk && !game.story) revelStep(p, opp, ctrl); else if (p.drunkRage > 0) p.drunkRage--;
   if (p.c === 'matador' && !game.story) bullStep(p, opp, ctrl);
+  if (p.c === 'zhaoyun' && !game.story) sunStep(p);
   if (p.lk > 0) p.lk--;
   if (p.ccd > 0) p.ccd--;
   if (p.hb > 0 && p.bs <= 0) p.hb--;
@@ -3429,6 +3457,7 @@ function updatePlayer(p, inp, opp, ctrl) {
         if (duel && p.dbk && !p.dsl && !ch.freeDash) p.tl = 5;
       }
       if (p.tum) tumble(p, opp);
+      if (p.sund) sunDash(p, opp);
     }
 
     // 새 동작을 시작하기 전에 먼저 상대 쪽으로 돌아선다 (공격 버튼을 누르고 있어도 뒤로 돌 수 있게)
@@ -3452,7 +3481,8 @@ function updatePlayer(p, inp, opp, ctrl) {
         p.tum = 1; p.thru = (opp.x - p.x) * toward <= PARTY.reach && opp.st !== ST.KO ? 1 : 0; p.tgx = p.x + toward * PARTY.reach;
         p.df = PARTY.roll; p.inv = PARTY.inv;
       }
-      emit({ k: 'dash', p: p.idx, x: r1(p.x), y: r1(p.y) });
+      if (duel && p.dd === toward && sunReady(p, opp)) { p.sund = 1; p.df = SUN.len; p.inv = 0; emit({ k: 'sunup', p: p.idx, x: r1(p.x), y: r1(p.y - 80) }); }
+      else emit({ k: 'dash', p: p.idx, x: r1(p.x), y: r1(p.y) });
     }
     if (duel && ctrl && p.bj > 0 && p.g && p.af >= 0 && p.af <= 3 && !p.chs && p.mv !== 's' && p.mv !== 'sg') {
       /* Up right after the button: they meant the air attack. The jump goes first and the button is kept */
@@ -4015,6 +4045,8 @@ function damage(att, def, h, pt) {
         if (h.pull && def.hp > 0) { def.hit = amv.total - att.af + firstActive(CHAR[att.c].attack) + 10; if (Math.abs(def.x - att.x) > h.pull) { def.tow = 10; def.towX = att.x + dir * h.pull; } }
       }
       if (h.stun) def.hit = Math.max(def.hit, h.stun);
+      /* one sun a swing */
+      if (att.c === 'zhaoyun' && att.st === ST.ATK && !h.sun && att.sunA !== att.an) { att.sunA = att.an; att.sun = Math.min(SUN.full, (att.sun | 0) + 1); att.sunT = SUN.fade; emit({ k: 'sun', n: att.sun, x: r1(def.x), y: r1(def.y - 130) }); }
       /* shoved: they slide, and a wall throws them back */
       def.wb = att.c === 'enforcer' && !h.proj && att.st === ST.ATK && (att.mv === 'fs' || att.mv === 's') && !def.wbn && !def.lau && def.hp > 0 ? 1 : 0;
       if (def.wb) def.hit = Math.max(def.hit, att.mv === 's' ? 28 : 20);
@@ -7824,6 +7856,12 @@ function updateAI(ai, me, opp, inp) {
     if (a && a.go && n > 16 && n < 21) { a.go = false; inp.b = false; aiPress(me, opp, inp, 'a'); }
     else if (!calm && !wary && !tired && level && dist < 130 && (dir > 0 ? o.x > W - 170 : o.x < 170) && Math.random() < L.tool[0]) aiPress(me, opp, inp, 'u', 'f');
   }
+  /* the Medjay's Sun Dash, his own and somebody else's: one roll, block it or not */
+  if (sunReady(me, opp) && me.af < 0 && me.df <= 0 && me.dcd <= 0 && me.hit <= 0 && me.bs <= 0 && !calm && !wary && dist > 70 && o.st !== ST.HIT && Math.random() < L.dodge * (guarded ? 0.4 : 1.2)) { inp.l = dir < 0; inp.r = dir > 0; inp.b = false; inp.dc++; }
+  if (opp.sund === 1 && me.af < 0 && me.g) {
+    if (ai.sdn !== opp.dcd + game.frame) { ai.sdn = opp.dcd + game.frame; ai.sdb = Math.random() < L.read * 0.75; }
+    if (ai.sdb && opp.df < SUN.go + 2) { inp.l = dir > 0; inp.r = dir < 0; inp.b = false; return; }
+  }
   /* the Reveler drinks when there is room, and at a party he rolls past them now and then */
   if (CHAR[me.c].drunk && me.af < 0 && me.g && me.df <= 0 && me.hit <= 0 && me.bs <= 0 && !opp.fin) {
     if (!partying(me)) { if (me.mp < METER_MAX && me.swg <= 0 && !wary && (dist > 240 || (o.st === ST.DOWN && dist > 110)) && !game.projs.some(a => a.owner === opp) && Math.random() < L.proj * 1.5) inp.sc++; }
@@ -8007,7 +8045,7 @@ const HERO_STEPS = {
   zhangfei: [{ k: 'away', n: 1, d: 'Hold away and press {S} to hook them in. Then hit them with {A}' }, AIR_GRAB_STEP],
   drunkfei: [{ k: 'swig', t: 'Drink', n: 1, d: 'Press {F} to drink. Drinking and hitting fill your wine bar.' }, { k: 'party', t: 'Party time', n: 1, d: 'The bar is full. Dash at the dummy to roll past it.' }, { k: 'away', n: 1, d: 'Hold away and press {S} to throw a wine jar.' }, AIR_GRAB_STEP],
   caocao: [{ k: 'away', n: 1, d: 'Hold away and press {S} and arrows drop where they stand.' }, { k: 'chain', n: 1, d: 'Your chain goes high, mid, low by itself. Land it all with {A}' }],
-  zhaoyun: [{ k: 'tow', n: 1, d: 'Hold toward and press {S} to drag a blocker in close.' }, { k: 'away', n: 1, d: 'Hold away and press {S} to let a swing miss, then cut back.' }],
+  zhaoyun: [{ k: 'sund', t: 'Sun Dash', n: 1, d: 'Hit the dummy until it has three suns. Then dash at it.' }, { k: 'tow', n: 1, d: 'Hold toward and press {S} to drag a blocker in close.' }, { k: 'away', n: 1, d: 'Hold away and press {S} to let a swing miss, then cut back.' }],
   lubu: [{ k: 'awayhit', n: 1, hop: 1, d: 'Hold away and press {S} to stop a jump.' }],
   huangzhong: [{ k: 'chain', n: 1, d: 'Press {A} {A} {A} for two long pokes and a stone.' }, { k: 'away', n: 1, d: 'Get far away and press {S} to sling a stone.' }, { k: 'air', t: 'From the sky', n: 1, d: 'Jump, press {S} to sling a stone down, then {^} to jump again.', dt: 'Jump, press {S} to sling a stone down, then {JUMP} to jump again.' }],
   enforcer: [{ k: 'away', n: 1, d: 'Hold away and press {S} to shoot the puck. Only a low block stops it.' }, { k: 'slap', t: 'One-timer', n: 1, d: 'Shoot the puck. When it comes back off the wall, hit it with {A}.' }, { k: 'boards', t: 'Into the boards', n: 1, d: 'Push the dummy to a wall. Hold toward and press {S} to bounce it off.' }],
@@ -8137,6 +8175,7 @@ function tutEvent(ev) {
     case 'chase': if (hit && !HEAVY_MOVES.has(mv) && g.players[1].cdu) tutCount(g); break;
     case 'chain': if (hit && mv === CHAR[g.players[0].c].chainSeq[CHAR[g.players[0].c].chainSeq.length - 1]) tutCount(g); break;
     case 'awayhit': if (hit && mv === 'bh') tutCount(g); break;
+    case 'sund': if (ev.k === 'sunburst' && ev.p === 0) tutCount(g); break;
     case 'boards': if (ev.k === 'boards' && ev.t === 1) tutCount(g); break;
     case 'slap': if (ev.k === 'puckfx' && ev.p === 0 && ev.s) tutCount(g); break;
     case 'stand': if (ev.k === 'stand' && ev.p === 0) tutCount(g); break;
@@ -9721,13 +9760,13 @@ function startWatch(d) {
 function packPlayer(p) {
   return [r1(p.x), r1(p.y), r1(p.z || 0), r2(p.vx), r2(p.vy), r2(p.vz || 0), p.f, r1(p.hp), p.st, p.af, p.an, p.df, p.inv > 0 ? 1 : 0, p.fl, p.wins, p.g ? 1 : 0, p.kt,
     Math.max(0, MOVE_CODES.indexOf(p.mv)), Math.round(p.mp), Math.round(p.gd), p.dz,
-    Math.round(p.drunk || 0), (p.drunkRage > 0 ? 1 : 0) | (p.tum ? 2 : 0), p.gp | 0, p.gt | 0, p.cr ? 1 : 0, p.fin ? 1 : 0, p.ex ? 1 : 0, p.sig | 0, p.lau ? 1 : 0, p.stl | 0, p.abs | 0, p.hb > 0 ? 1 : 0, p.sm | 0, p.smn | 0, p.stk | 0, p.rev | 0, p.fk | 0, p.bull | 0];
+    Math.round(p.drunk || 0), (p.drunkRage > 0 ? 1 : 0) | (p.tum ? 2 : 0), p.gp | 0, p.gt | 0, p.cr ? 1 : 0, p.fin ? 1 : 0, p.ex ? 1 : 0, p.sig | 0, p.lau ? 1 : 0, p.stl | 0, p.abs | 0, p.hb > 0 ? 1 : 0, p.sm | 0, p.smn | 0, p.stk | 0, p.rev | 0, p.fk | 0, p.bull | 0, (p.sun | 0) | (p.sund ? 4 : 0)];
 }
 
 function unpackPlayer(p, a) {
   let mv, drunkOn;
   [p.x, p.y, p.z, p.vx, p.vy, p.vz, p.f, p.hp, p.st, p.af, p.an, p.df, p.inv, p.fl, p.wins, p.g, p.kt, mv, p.mp, p.gd, p.dz, p.drunk, drunkOn, p.gp, p.gt, p.cr, p.fin, p.ex] = a;
-  p.sig = a[28] | 0; p.lau = a[29] | 0; p.stl = a[30] | 0; p.abs = a[31] | 0; p.hb = a[32] | 0; p.sm = a[33] | 0; p.smn = a[34] | 0; p.stk = a[35] | 0; p.rev = a[36] | 0; p.fk = a[37] | 0; p.bull = a[38] | 0;
+  p.sig = a[28] | 0; p.lau = a[29] | 0; p.stl = a[30] | 0; p.abs = a[31] | 0; p.hb = a[32] | 0; p.sm = a[33] | 0; p.smn = a[34] | 0; p.stk = a[35] | 0; p.rev = a[36] | 0; p.fk = a[37] | 0; p.bull = a[38] | 0; p.sun = a[39] & 3; p.sund = a[39] & 4;
   p.ex = p.ex | 0; p.gp = p.gp | 0; p.gt = p.gt | 0; p.cr = p.cr | 0; p.fin = p.fin | 0;
   p.g = !!p.g;
   p.mv = MOVE_CODES[mv] || 'n';
@@ -11413,6 +11452,19 @@ function handleEvent(ev) {
     case 'puckfx':
       Sound.noise(0.09, 2600, 900, 1.6, 0.5); Sound.tone(240, 90, 0.12, 'square', 0.14);
       for (let i = 0; i < 8; i++) fx.parts.push({ x: ev.x, y: GROUND - 3, vx: (Math.random() - 0.5) * 5, vy: -Math.random() * 2.4, r: 1.5 + Math.random() * 2.5, life: 20, max: 20, col: 'rgba(235,240,245,', g: 0.1 });
+      break;
+    case 'sun':
+      Sound.tone(520 + ev.n * 130, 640 + ev.n * 130, 0.12, 'sine', 0.14);
+      break;
+    case 'sunup':
+      /* he crouches: the Sun Dash is coming */
+      Sound.tone(420, 1250, 0.2, 'sine', 0.2);
+      fx.rings.push({ x: ev.x, y: ev.y, r: 64, grow: -5, life: 10, max: 10, col: '255,205,92', w: 5 });
+      break;
+    case 'sunburst':
+      Sound.dash(); Sound.noise(0.3, 2400, 500, 0.8, 0.35);
+      fx.shake = Math.max(fx.shake, 6);
+      for (let i = 0; i < 3; i++) { const x = ev.x + (i - 1) * 26, y = ev.y - (i === 1 ? 24 : 0); fx.rings.push({ x, y, r: 8, grow: 6 + i, life: 14 + i * 3, max: 20, col: '255,196,64', w: 6 }); sparks(x, y, 9, 'rgba(255,214,102,', 6); }
       break;
     case 'puckwall':
       Sound.noise(0.07, 1800, 500, 1.4, 0.4); Sound.tone(170, 80, 0.1, 'square', 0.12);
@@ -17477,6 +17529,7 @@ function drawBody(c, p, now, ox, oy, alpha) {
   if (p.c === 'enforcer' && highPose(p, now)) { const q = Math.cos(now * 0.021 * Math.min(1, p.hk * 2)); c.scale(Math.abs(q) < 0.3 ? (q < 0 ? -0.3 : 0.3) : q, 1); }
   if (!loose && partying(p) && game && game.players[p.idx] === p) drawParty(c, p, now, alpha);
   if (!loose && game && !game.story && game.players[p.idx] === p && raging(p)) drawRage(c, p, pose, now, alpha);
+  if (!loose && game && !game.story && game.players[p.idx] === p && p.idx < 2 && p.st !== ST.KO && !p.fin) { const q = game.players[1 - p.idx]; if (q && q.c === 'zhaoyun' && q.sun > 0) drawSuns(c, pose, q.sun, now, alpha); }
   if (p.tum && p.st === ST.DASH) { c.translate(0, -38); c.rotate(TAU * (1 - p.df / PARTY.roll)); c.translate(-(pose.hip.x + pose.hd.x) / 2, -(pose.hip.y + pose.hd.y) / 2); } /* head over heels */
   const flip = airFlip(p);
   if (flip) { c.translate(0, -SK.hip); c.rotate(flip); c.translate(0, SK.hip); }
@@ -17863,7 +17916,7 @@ function drawPlayerBar(c, p, left, isMe) {
   const edge = (x, w) => (left ? x : x - w); /* left edge of something w wide that starts at x and runs towards the middle */
 
   /* night plate behind the bars, from the screen edge to a slanted inner end */
-  const bull = duel && p.c === 'matador', top = 1, ph = 83 + (revel || bull ? 22 : 0) + (p.mount ? 18 : p.lootWep ? 16 : 0), in0 = ax + dir * (bw + 14), out0 = left ? -600 : W + 600;
+  const bull = duel && p.c === 'matador', top = 1, ph = 83 + (revel || bull || (duel && p.c === 'zhaoyun') ? 22 : 0) + (p.mount ? 18 : p.lootWep ? 16 : 0), in0 = ax + dir * (bw + 14), out0 = left ? -600 : W + 600;
   c.fillStyle = 'rgba(23,17,14,0.86)';
   c.beginPath(); c.moveTo(out0, top); c.lineTo(in0, top); c.lineTo(in0 - dir * 16, top + ph); c.lineTo(out0, top + ph); c.closePath(); c.fill();
   c.fillStyle = '#d9ae3c'; c.fillRect(Math.min(out0, in0 - dir * 16), top + ph - 2, Math.abs(in0 - dir * 16 - out0), 2);
@@ -17946,6 +17999,15 @@ function drawPlayerBar(c, p, left, isMe) {
     strip(dy, 5, clamp(on ? p.bull / BULL.len : (p.fk | 0) / BULL.fakes, 0, 1), 2); c.fillStyle = on ? (renderFrame % 16 < 8 ? '#ff8a4c' : '#e0451f') : '#c98a12'; c.fill();
     c.font = `700 13px ${HEAD}`; c.fillStyle = on ? '#ffb08a' : '#f6ecd0'; c.textAlign = left ? 'left' : 'right';
     c.fillText((on ? 'BULL RAGE' : `FOOLED ${p.fk | 0}/${BULL.fakes}`) + (p.rev ? `   REVENGE +${p.rev}` : ''), left ? bx : bx + bw, dy + 16);
+    extraY += 18;
+  }
+  if (duel && p.c === 'zhaoyun') {
+    /* the suns he has out */
+    const on = p.sun >= SUN.full, dy = extraY;
+    strip(dy, 5, 1, 2); c.fillStyle = empty; c.fill();
+    strip(dy, 5, (p.sun | 0) / SUN.full, 2); c.fillStyle = on ? (renderFrame % 16 < 8 ? '#ffe08a' : '#ffb01f') : '#c98a12'; c.fill();
+    c.font = `700 13px ${HEAD}`; c.fillStyle = on ? '#ffd877' : '#f6ecd0'; c.textAlign = left ? 'left' : 'right';
+    c.fillText(on ? 'SUN DASH READY' : `SUNS ${p.sun | 0}/${SUN.full}`, left ? bx : bx + bw, dy + 16);
     extraY += 18;
   }
   if (p.mount) {
@@ -18421,6 +18483,20 @@ function drawRage(c, p, pose, now, alpha) {
   for (let i = 0; i < 5; i++) { const t = (now * 0.0018 + i / 5) % 1; c.globalAlpha = k * 0.7 * (1 - t); blob(c, -14 - t * 40, -4 - t * 16 - (i % 2) * 4, 4 + t * 7, 3 + t * 5, '#d8bd8c', 0); }
   /* steam */
   for (let i = 0; i < 2; i++) { const t = (now * 0.0016 + i / 2) % 1; c.globalAlpha = k * 0.8 * (1 - t); blob(c, pose.hd.x + 15 + t * 20, pose.hd.y + 6 + t * 5, 2.5 + t * 5, 2 + t * 4, '#fffdf4', 0); }
+  c.restore(); c.globalAlpha = alpha;
+}
+
+/* the suns the Medjay has left on somebody, round their head. All three: they burn brighter */
+function drawSuns(c, pose, n, now, alpha) {
+  const full = n >= SUN.full, beat = full ? 1 + 0.16 * Math.sin(now * 0.014) : 1;
+  c.save(); c.lineJoin = 'round';
+  for (let i = 0; i < n; i++) {
+    const a = -Math.PI / 2 + (i - 1) * 0.95, x = pose.hd.x + Math.cos(a) * 34, y = pose.hd.y + 2 + Math.sin(a) * 30, R = 6.2 * beat;
+    c.globalAlpha = alpha * (full ? 0.5 : 0.28); c.fillStyle = '#ffcf5a'; c.beginPath(); c.arc(x, y, R * 2, 0, TAU); c.fill();
+    c.globalAlpha = alpha; c.strokeStyle = '#b5680c'; c.lineWidth = 1.8;
+    for (let k = 0; k < 8; k++) { const q = k * TAU / 8 + now * 0.0012; c.beginPath(); c.moveTo(x + Math.cos(q) * R * 1.15, y + Math.sin(q) * R * 1.15); c.lineTo(x + Math.cos(q) * R * 1.65, y + Math.sin(q) * R * 1.65); c.stroke(); }
+    c.fillStyle = full ? '#ffb01f' : '#f2b632'; c.beginPath(); c.arc(x, y, R, 0, TAU); c.fill(); c.stroke();
+  }
   c.restore(); c.globalAlpha = alpha;
 }
 
@@ -20749,10 +20825,10 @@ const GUIDE = {
     tips: ['AWAY and {S} drops arrows where they stand.', 'Your chain goes high, mid, low by itself.'],
   },
   zhaoyun: {
-    play: 'Run in, cut, run out.',
+    play: 'Land three hits, then dash through them.',
     sp: 'Rushes through attacks, then three cuts',
     sig: 'Dash through 3 attacks',
-    tips: ['TOWARD and {S} drags a blocker in close.', 'AWAY and {S} lets a swing miss, then cuts back.'],
+    tips: ['Every hit leaves a sun on them. With three, dash at them: you go through and the suns burst.', 'The suns go out after seven seconds without a hit.', 'TOWARD and {S} drags a blocker in close. AWAY and {S} lets a swing miss.'],
   },
   lubu: {
     play: 'Keep them at the tip.',
@@ -21074,7 +21150,7 @@ const OWN_MOVES = {
   zhangfei: [['{Away}+{S}', 'Hook them in from far off'], ['{Jump} then {D}', 'Catch them in the air'], ['{F}', 'A red war cry. It dazes anyone near']],
   drunkfei: [['{Away}+{S}', 'Throw a wine jar'], ['{Jump} then {D}', 'Catch them in the air'], ['{F}', 'Drink. Hits and drinks start the party'], ['{F} gauge full', 'Whirling fists, then a red roar']],
   caocao: [['{Away}+{S}', 'Arrows drop where they stand'], ['{A}×3', 'One high, one in the middle, one low'], ['{F}', 'A red stone drops where they stand']],
-  zhaoyun: [['{Toward}+{S}', 'Drag a blocker in close'], ['{Away}+{S}', 'Let a swing miss, then cut back'], ['{F}', 'Rush through attacks, then three cuts']],
+  zhaoyun: [['3 hits, dash', 'Dash through them and the suns burst'], ['{Toward}+{S}', 'Drag a blocker in close'], ['{F}', 'Rush through attacks, then three cuts']],
   lubu: [['{Away}+{S}', 'Stop a jump or a charge'], ['{F}', 'Spin through their hits']],
   huangzhong: [['{A}×3', 'Two long pokes and a stone'], ['Jump, {S}', 'Sling from the air. Jump again up there'], ['{F}', 'Call Goliath. He grabs them from behind']],
   enforcer: [['{Toward}+{S}', 'Shove. Off a wall they bounce back to you'], ['{Away}+{S}', 'Shoot the puck. Hit it again when it comes back'], ['{F}', 'Charge through their hits, one big blow']],
@@ -21087,7 +21163,7 @@ const BEAT_THEM = {
   zhangfei: 'Duck the thrown axe. When he grabs you, press {D} at once.',
   drunkfei: 'Hit him while he drinks. When he glows, back off.',
   caocao: 'Step out of the ring on the sand.',
-  zhaoyun: 'Crouch to block his third hit, then hit back.',
+  zhaoyun: 'Three suns on you? Block his dash, or jump it.',
   lubu: 'Get in close.',
   huangzhong: 'Duck the stones and get close. Jump when it says JUMP.',
   enforcer: 'Stay away from the walls. Jump the puck, it comes back.',
