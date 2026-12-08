@@ -842,6 +842,8 @@ function retime(src, pre, post = 0) {
 /* David's red ender, duels only. in: the slide starts, out: he stops `past` behind them, turn: he faces their back, shot: the stone, end: the move is over.
  * Nobody caught: it jumps from `out` to `miss`, where he lies in the sand. How it catches: goUnder */
 const UNDER = { in: 32, out: 47, turn: 48, shot: 64, end: 78, miss: 84, past: 92, reach: 170 };
+/* toward + S: the same, but the stone is slung while he is still sliding (glide: how fast), and a block stops him */
+const SLIP = { in: 22, out: 33, turn: 35, shot: 43, end: 60, miss: 64, past: 64, reach: 150, glide: 9 };
 
 /* Duel kits. Every fighter has their own light chain (the same key pressed again and again walks through `chain`),
  * their own heavy (n3), and a trait; some also have a back+heavy projectile. The numbers are in MOVESET. */
@@ -1052,7 +1054,7 @@ const HEAVY_DMG = {
   zhangfei: { n3: 20, fs: 11, la: 8, as: 13, au: 12, ah: 13, ab: 13, rd: 22 }, drunkfei: { n3: 19, fs: 11, la: 8, as: 13, au: 12, ah: 13, ab: 12, rd: 22 },
   caocao: { n3: 17, fs: 10, la: 8, as: 12, au: 11, ah: 12, ab: 12, rd: 16 }, matador: { n3: 17, fs: 10, la: 8, as: 12, au: 11, ah: 12, ab: 11, rd: 16 },
   liubei: { n3: 15, fs: 12, la: 7, as: 10, au: 9, ah: 10, ab: 11, rd: 14 }, zhaoyun: { n3: 15, fs: 9, la: 7, as: 10, au: 9, ah: 10, ab: 10, rd: 14 },
-  calavera: { n3: 13, fs: 8, la: 6, as: 9, au: 9, ah: 9, rd: 13 }, huangzhong: { n3: 12, fs: 8, la: 6, as: 9, ah: 9, ab: 8, rd: 13 },
+  calavera: { n3: 13, fs: 8, la: 6, as: 9, au: 9, ah: 9, rd: 13 }, huangzhong: { n3: 12, fs: 11, la: 6, as: 9, ah: 9, ab: 8, rd: 13 },
 };
 /* Every hero's own moves, written at full length, so every number is a real step.
  * legs: [frame, front foot x, y, back foot x, y]. dip: how far the body sinks. land: the step an air move goes to when it touches the ground. */
@@ -1799,13 +1801,15 @@ const MOVESET = {
       lean: [[7, -0.16], [18, -0.28], [26, -0.36], [28, -0.06], [30, 0.36], [33, 0.5], [46, 0.38]],
       hits: [{ from: 30, to: 35, arm: 'staff', dmg: 18, kb: 10, up: 5 }],
     } },
-    /* he has watched the ram do this all his life: a scrape of the foot, head down, and in */
-    fs: { from: {
-      name: 'Ask the Ram', total: 52, noWeak: true, drive: [17, 29, 5], legBase: STANCE,
-      legs: [[5, 20, 0, -16, 0], [8, 20, -8, -16, 0], [11, 2, 0, -18, 0], [14, 20, -8, -18, 0], [17, 4, 0, -20, 0], [21, 28, -8, -24, 0], [24, 0, 0, 10, -10], [28, 26, 0, -44, 0], [42, 26, 0, -38, 0]], dip: [[7, 12], [17, 18], [28, 16], [42, 12]],
-      main: [[7, -4, 20, -2.7], [17, -16, 12, -2.9], [28, -34, -4, -3.0], [34, -34, -2, -3.0], [42, -12, 14, -2.4]], off: [[7, -14, 16, 0], [17, -24, 8, 0], [28, -36, 6, 0], [42, -20, 14, 0]],
-      lean: [[7, 0.5], [17, 0.7], [23, 0.95], [28, 1.2], [33, 1.15], [42, 0.6]],
-      hits: [{ from: 28, to: 33, arm: 'helm', dmg: 10, kb: 14, up: 0 }],
+    /* down between their legs, and the stone goes in their back while he is still sliding. Nobody to slide under, or a block: he is on his back in the sand. See SLIP */
+    fs: { lv: 'l', dmg: 11, from: {
+      name: 'Mind the Gap', total: 86, noWeak: true, under: SLIP, drive: [5, 22, 12], legBase: STANCE,
+      legs: [[4, 20, 0, -24, 0], [8, 30, 0, -22, -16], [12, -22, -16, 26, 0], [16, 34, 0, -24, -18], [20, 12, -10, -20, 0], [24, 52, -6, 14, 0], [34, 54, -5, 16, 0], [37, 52, -14, 22, 0], [48, 50, -10, 20, 0], [58, 20, 0, -20, 0], [64, 52, -4, 16, 0], [74, 48, -4, 16, 0], [82, 18, 0, -20, 0]],
+      dip: [[4, 14], [12, 8], [18, 16], [24, 40], [48, 40], [58, 14], [64, 40], [74, 38], [82, 10]],
+      main: [[4, 14, 10, -0.6], [18, 16, 10, -0.5], [24, 10, 8, 0.1], [34, 10, 8, 0.1], [38, 26, -8, -0.3], [48, 28, -8, -0.2], [58, 22, 4, -0.6], [64, 10, 8, 0.1], [82, 22, 4, -0.6]],
+      off: [[6, 22, 6, 0], [12, -20, 14, 0], [18, 22, 6, 0], [24, -26, 10, 0], [34, -26, 8, 0], [38, -18, -18, 0], [42, -24, -22, 0], [45, 36, -14, 0], [50, 34, -8, 0], [58, -8, 14, 0], [64, -26, 12, 0], [82, -8, 14, 0]],
+      lean: [[4, 0.1], [8, 0.36], [18, 0.4], [24, -0.95], [34, -0.95], [42, -0.86], [46, -0.6], [50, -0.6], [58, 0.1], [64, -0.95], [74, -0.8], [82, 0.2]],
+      hits: [{ from: 25, to: 33, arm: 'under', dmg: 11, kb: 10, up: 4 }],
     } },
     /* the crook comes up under the chin */
     la: { from: {
@@ -4931,12 +4935,13 @@ function capeCut(p, opp, C) {
 /* David slides between their legs: they are too puzzled to move until the stone comes */
 function caughtUnder(att, def) {
   if (def.st === ST.GRAB) dropGrab(def);
-  Object.assign(def, { af: -1, mv: 'n', st: ST.HIT, hit: UNDER.shot - att.af + 6, f: -att.f, vx: 0, vy: 0, df: 0, dz: 0, bs: 0, cr: 0, cw: 0, cs: -1, ch: 0, lau: 0, tl: 0, fw: 0, fq: 0, fn: '', spc: 0, inv: 0, prevSeg: null });
+  Object.assign(def, { af: -1, mv: 'n', st: ST.HIT, hit: moveOf(att).under.shot - att.af + 6, f: -att.f, vx: 0, vy: 0, df: 0, dz: 0, bs: 0, cr: 0, cw: 0, cs: -1, ch: 0, lau: 0, tl: 0, fw: 0, fq: 0, fn: '', spc: 0, inv: 0, prevSeg: null });
   att.und = att.tc = att.cl = 1; att.clT = 0;
   game.hitstop = Math.max(game.hitstop, 4);
 }
 function goUnder(p, opp, U) {
   if (p.af < U.in) { p.und = 0; return; }
+  if (U.glide && p.tc && !p.und && p.af < U.miss) { p.af = U.miss; p.vx = -p.f * 3; return; } /* blocked: no way through */
   if (p.af <= U.out) {
     const d = p.f, n = U.out - p.af + 1, near = p.und || Math.abs(opp.x - p.x) < U.reach;
     p.pas = 1; /* bodies are not solid for this step */
@@ -4947,7 +4952,7 @@ function goUnder(p, opp, U) {
     if (p.und && over > 0) opp.x -= d * over / n;
   } else if (p.af < U.miss) {
     if (!p.und) { p.af = U.miss; p.vx *= 0.4; return; }
-    p.vx = 0;
+    p.vx = U.glide ? (opp.x >= p.x ? -1 : 1) * U.glide * Math.max(0, 1 - (p.af - U.out) / (U.end - U.out - 8)) : 0;
     if (p.af >= U.turn) p.f = opp.x >= p.x ? 1 : -1;
     if (p.af === U.shot) {
       emit({ k: 'shoot', p: p.idx });
@@ -19332,7 +19337,7 @@ function slingStaff(c, tail, ink) {
 function slingState(p) {
   const mv = p.af >= 0 && p.st === ST.ATK ? moveOf(p) : null, S = p.st === ST.GRAB && !isExec(p) ? sceneOf(p) : null;
   if (S && S.sling) return { t: p.gt, from: S.sling[0], fire: S.sling[1], end: S.sling[2], in: S.sling[0], out: S.len };
-  if (mv && mv.under) { const U = mv.under; return p.af >= U.turn && p.af < U.end ? { t: p.af, from: U.turn + 4, fire: U.shot, end: U.shot + 14, in: U.turn - 4, out: U.end + 8, low: true } : null; }
+  if (mv && mv.under) { const U = mv.under; return p.af >= U.turn && p.af < U.end ? { t: p.af, from: U.turn + (U.glide ? 1 : 4), fire: U.shot, end: U.shot + 14, in: U.turn - 4, out: U.end + 8, low: true } : null; }
   if (mv && mv.ring) return { t: p.af, from: mv.ring[0], fire: mv.ring[1], end: mv.ring[1] + 12, in: 2, out: mv.total, ring: 1 };
   if (mv && mv.whip) return { t: p.af, from: mv.whip[0], fire: mv.whip[1], end: mv.lastHitEnd + 10, in: 2, out: mv.total, whip: firstActive(mv) };
   if (!mv || mv.fire == null) return null;
@@ -25327,7 +25332,7 @@ const OWN_MOVES = {
   caocao: [['{W}', 'Raise your shield. Each hit it stops is an order'], ['{W} then {A}', 'Shove. Every order adds a spear. If they jump, a spear goes up'], ['{Away}+{S}', 'Arrows drop where they stand'], ['{Toward}+{S}', 'Run in behind the shield, then shove it in their face'], ['Jump, {S}', 'Push the shield up like a roof'], ['Jump, {Down}+{S}', 'Drop on them, kneeling on the shield'], ['{F} under 30% health', 'A red stone drops where they stand']],
   zhaoyun: [['Jump, {A} {A} {A}', 'Bounce on them. Three hits, three suns'], ['3 hits, dash', 'Dash through them and the suns burst'], ['Jump, {Toward}+{S}', 'Swoop down at them and up again'], ['Jump, {Away}+{S}', 'Hook them and swing them past you'], ['{Toward}+{S}', 'Drag a blocker in close'], ['{Away}+{S}', 'Let a swing miss, then cut back'], ['{F}', 'Rush through attacks, then three cuts']],
   lubu: [['{Away}+{S}', 'Stop a jump or a charge'], ['{F}', 'Spin through their hits']],
-  huangzhong: [['{A}×3', 'Two long pokes and a stone'], ['{Toward}+{S}', 'Head down like a ram, and in'], ['Jump, {S}', 'Sling from the air. Jump again up there'], ['Jump, {Toward}+{S}', 'Fly at them feet first'], ['Jump, {Away}+{S}', 'Back off, the stone going round you'], ['Jump, {Down}+{S}', 'Come down on top of your staff'], ['{F} under 30% health', 'Call Goliath. He grabs them from behind']],
+  huangzhong: [['{A}×3', 'Two long pokes and a stone'], ['{Toward}+{S}', 'Slide between their legs and sling a stone in their back'], ['Jump, {S}', 'Sling from the air. Jump again up there'], ['Jump, {Toward}+{S}', 'Fly at them feet first'], ['Jump, {Away}+{S}', 'Back off, the stone going round you'], ['Jump, {Down}+{S}', 'Come down on top of your staff'], ['{F} under 30% health', 'Call Goliath. He grabs them from behind']],
   enforcer: [['{Toward}+{S}', 'Shove. Off a wall they bounce back to you'], ['{Away}+{S}', 'Shoot the puck. Hit it again when it comes back'], ['Jump, {S}', 'Spin the stick over his head and fly up'], ['Jump, {Toward}+{S}', 'A flying shoulder check'], ['Jump, {Away}+{S}', 'Back off, then a slap shot. They are the puck'], ['{F}', 'Charge through their hits, one big blow']],
   matador: [['Land {S} 3 times', 'Three darts in their back, and the bull goes for them'], ['{Away}+{S}', 'Hold the cape. It catches blows and shots'], ['Jump, {Down}+{S}', 'Stab two darts down at once'], ['Jump, {A} {A}', 'Hit, then spring back out of reach'], ['{S} then {D}', 'Fake. Fool them 3 times for bull rage'], ['{F}', 'Call a bull. It runs them over'], ['{F} under 30% health', 'Three spinning cuts']],
   calavera: [['{Away}+{S}', 'Throw a dart. In the air too'], ['{Toward}+{S}', 'One turn, then the hip'], ['Jump, {S}', 'Spin up, arms out on both sides'], ['Jump, {Toward}+{S}', 'Fly in, the club going round and round'], ['Jump, {Down}+{S}', 'Dance on their head'], ['{F} under 30% health', 'Call a ghost. It strikes when you attack and shoves them off you'], ['{F} again', 'The ghost creeps at them and blows up']],
