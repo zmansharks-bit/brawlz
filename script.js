@@ -14,7 +14,7 @@ const W = 960, H = 540, GROUND = 462;
 const TICK_MS = 1000 / 60;
 /* the fight runs a little slower than the screen refresh so moves are easier to read and react to */
 const GAME_SPEED = 0.8, SIM_MS = TICK_MS / GAME_SPEED;
-const PEER_PREFIX = 'brawlz-duel-v27-';
+const PEER_PREFIX = 'brawlz-duel-v28-';
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const BASE_HP = 150;
 const GRAVITY = 0.8, MOVE_SPEED = 5, JUMP_V = 15.5;
@@ -124,7 +124,7 @@ const CHARACTERS = [
     },
     /* a smoke bomb at his own feet, and he is gone (startSmoke) */
     special: {
-      name: 'Smoke Bomb', desc: 'Vanishes in smoke: two stronger hits, or one grab that calls two more shinobi',
+      name: 'Smoke Bomb', desc: 'Vanishes in smoke: two stronger hits, or W again: grab them and two more shinobi come',
       total: 30, inv: 24, bomb: { f: 16 }, noWeak: true,
       main: [[6, 10, -34, -1.6], [11, 8, -38, -1.8], [15, 22, 30, 0.9], [24, 20, 30, 0.9]],
       off: [[6, 12, -4, -1.6], [15, 14, 4, -1.6], [24, 14, 4, -1.6]],
@@ -4686,6 +4686,7 @@ function updatePlayer(p, inp, opp, ctrl) {
       : back && near ? ST.GUARD : (Math.abs(p.vx) > 0.6 || Math.abs(p.vz) > 0.6) ? ST.WALK : ST.IDLE;
     p.cr = p.af >= 0 ? (moveOf(p).crouch ? 1 : 0) : (down && p.g && p.df <= 0 && !(p.tl > 0) ? 1 : 0);
     if (duel && ctrl && p.bg > 0 && opp.fin && p.g && p.af < 0 && p.df <= 0 && !p.mount && !(p.lk > 0) && !(p.tl > 0)) { p.bg = p.bgn = 0; p.cs = -1; p.cw = 0; startGrab(p, opp, down); }
+    else if (duel && ctrl && p.bsp > 0 && p.sm > 0 && !opp.fin && p.g && p.af < 0 && p.df <= 0 && !p.mount && !(p.lk > 0) && !(p.tl > 0)) { p.bsp = 0; p.cs = -1; p.cw = 0; startGrab(p, opp, false); } /* W in the smoke: he takes hold of them for the Three Shadows */
   }
   /* a button pressed while a launcher that landed is still recovering is remembered until the fighter can move again */
   const keep = p.mv === 'la' && p.lcn && p.af >= 0;
@@ -5222,7 +5223,7 @@ function startGrab(p, opp, down, stl = 0) {
   p.st = ST.GRAB; p.gp = GP.REACH; p.gt = 0; p.af = -1; p.mv = 'n'; p.df = 0; p.cr = 0;
   p.f = opp.x >= p.x ? 1 : -1;
   p.vx = far ? p.f * 13 : 0; p.far = far ? 1 : 0;
-  if (!far) { spend(p, STA.grab); emit({ k: 'gtell', p: p.idx, x: r1(p.x), y: r1(p.y - 150), lg: stl === 4 ? 1 : 0 }); }
+  if (!far) { spend(p, STA.grab); emit({ k: 'gtell', p: p.idx, x: r1(p.x), y: r1(p.y - 150), lg: stl === 4 ? 1 : 0, sm: p.sm > 0 ? 1 : 0 }); }
   p.stl = stl; p.gn = game.frame; p.fw = 0; p.fn = '';
   p.gdn = down ? 1 : 0; p.gch = 0; /* remember crouch at the moment of the press (picks the second execution) */
   emit({ k: 'sw', p: p.idx, c: p.c, kick: 1 });
@@ -9804,7 +9805,7 @@ function grabAnim(p, style) {
 }
 
 /* ----------------------------- the Shinobi's smoke -----------------------------
- * Hidden for `life` steps. Two swings that land lift it (each does `dmg` more), or one grab: that one cannot be broken, two more shinobi come and stab,
+ * Hidden for `life` steps. Two swings that land lift it (each does `dmg` more), or one grab (W again): that one cannot be broken, two more shinobi come and stab,
  * for `grab` damage, and their swords stay in for `stuck` steps and cost 1 health every `drip`. Being hit, parried or grabbed lifts it at once.
  * His own player sees him. The other one sees only a small trail of sand at his feet, even while he swings, until a grab lands */
 /* a special in a duel does this many times its written damage: about 55 of the 150 for all of it, a little more for the Heavy Hitters. The smoke, Goliath and the ghost have numbers of their own.
@@ -10575,7 +10576,7 @@ function aiThink(ai, me, opp, inp) {
   const calm = ai.rest > 0 && me.af < 0;
   const hv = isHeavy(me) && !L.rest; /* big weapons swing less often, so a person gets a turn */
 
-  if (me.sm > 0 && me.af < 0 && me.g && !calm && opp.g && dist < 84 && Math.random() < L.grab * 1.5) { inp.gc++; return; } /* hidden: it goes for the grab */
+  if (me.sm > 0 && me.af < 0 && me.g && !calm && opp.g && dist < 84 && Math.random() < L.grab * 1.5) { inp.sc++; return; } /* hidden: it goes for the grab */
   if (ghostOn(opp) && opp.gho.fuse && aiFuse(ai, me, opp, o, inp, L, dir)) return;
   /* lights its own when they are near it and its time is short, it is nearly beaten, they have a wall behind them, or they got past it */
   if (ghostOn(me) && !me.gho.fuse && !opp.fin && me.gho.age > 90 && Math.abs(opp.x - me.gho.x) < 200 && (me.gho.left < 150 || me.gho.hp < 10 || me.gho.gs === 4 || o.x < 130 || o.x > W - 130) && Math.random() < L.light) inp.sc++;
@@ -14771,6 +14772,7 @@ function handleEvent(ev) {
     case 'gtell':
       /* warning that a grab is coming: time to hit them, jump or back off */
       Sound.tone(500, 900, 0.14, 'square', 0.1);
+      if (ev.sm) break; /* out of the smoke there is only the sound */
       if (ev.air) popText(ev.x, ev.y + 10, 'AIR GRAB', 24, RED, 30); else popText(clamp(ev.x, 70, W - 70), ev.y, ev.lg ? '! JUMP' : '!', 44, RED, ev.lg ? 34 : 24);
       break;
     case 'grab':
@@ -14780,7 +14782,7 @@ function handleEvent(ev) {
       if (ev.m === 2) {
         fx.title = { txt: EXEC[ev.c][ev.dn ? 1 : 0].name.toUpperCase(), t: 0, len: 130 }; fx.cine = 200; Sound.special();
       }
-      else if (ev.m === 4) { popText(clamp(ev.x, 130, W - 130), ev.y - 60, SHADOWS.name.toUpperCase(), 32, RED, 60); fx.cine = 90; }
+      else if (ev.m === 4) { fx.title = { txt: SHADOWS.name.toUpperCase(), t: 0, len: 90 }; fx.cine = 90; }
       else if (ev.m === 3) {
         fx.texts = fx.texts.filter(t => t.txt !== 'AIR GRAB'); /* the warning makes room for the name */
         popText(clamp(ev.x, 90, W - 90), ev.y - 44, CHAR[ev.c].airGrab.name.toUpperCase(), 28, RED, 50);
@@ -21651,7 +21653,7 @@ function drawPlayerBar(c, p, left, isMe) {
     if (M[5]) u += say(M[5], X(u), ty, F, '#f6ecd0') + 7;
     if (M[6] != null) pips(M[6], 1, M[7]);
   }
-  if (full || haunt || p.sm > 0) say(haunt ? (p.gho.fuse > 0 ? `GHOST BLOWS UP IN ${Math.ceil(p.gho.fuse / 48)}` : 'GHOST') : p.sm > 0 ? `HIDDEN: ${p.smn} ${p.smn === 1 ? 'HIT' : 'HITS'}` : 'SPECIAL READY', X(u1 - 8), ty, `800 14px ${HEAD}`, haunt ? '#ffb545' : p.sm > 0 ? '#c8d4ea' : '#ffdf7a', true);
+  if (full || haunt || p.sm > 0) say(haunt ? (p.gho.fuse > 0 ? `GHOST BLOWS UP IN ${Math.ceil(p.gho.fuse / 48)}` : 'GHOST') : p.sm > 0 ? (isMe ? `HIDDEN: ${FINE_POINTER ? 'W' : 'SPECIAL'} TO GRAB` : 'HIDDEN') : 'SPECIAL READY', X(u1 - 8), ty, `800 14px ${HEAD}`, haunt ? '#ffb545' : p.sm > 0 ? '#c8d4ea' : '#ffdf7a', true);
   if (p.mount || p.lootWep) {
     const loot = p.lootWep ? LOOT_LABEL[p.lootWep] || p.lootWep : '';
     u = u0 + 2; const y = ty + 16;
@@ -24712,9 +24714,9 @@ function setupInstallGuide() {
 const GUIDE = {
   liubei: {
     play: 'Make them hit the straw and you stab them in the back.',
-    sp: 'Vanish. Land two stronger hits',
+    sp: 'Vanish. Then grab them for three slashes',
     sig: 'Land the last chain hit 3 times',
-    tips: ['{F} leaves a straw double. If they hit it, even with a shot, you appear behind them and stab them for 15.', 'Press {F} again while it stands and you jump to it.', '{S} does something else with every arrow, on the ground and in the air. TOWARD and {S} puts the sword away, then cuts right through. AWAY and {S} flips over them.', 'In the air, {A} and {A} again flips you over them. Jump again at a wall to leap off it.'],
+    tips: ['Your special hides you. Get close and press {F} again: you grab them and three shinobi cut. Or land two stronger hits.', '{F} leaves a straw double. If they hit it, even with a shot, you appear behind them and stab them for 15.', 'Press {F} again while it stands and you jump to it.', '{S} does something else with every arrow, on the ground and in the air. TOWARD and {S} puts the sword away, then cuts right through. AWAY and {S} flips over them.', 'In the air, {A} and {A} again flips you over them. Jump again at a wall to leap off it.'],
   },
   guanyu: {
     play: 'Hold {S}, keep the sword up, make them guess.',
@@ -25366,7 +25368,7 @@ function drawMenuScene(now, k) {
  * ends it. Online the host counts and every state packet carries the number, so both screens change over together and nobody waits
  * for an answer. {H} is the heavy button held down, {W} the special; the rest is as in the tutorial. */
 const OWN_MOVES = {
-  liubei: [['{Toward}+{S}', 'Sword away, then one cut right through them'], ['Jump, {Toward}+{S}', 'Swoop at them, both blades first'], ['Jump, {Away}+{S}', 'Drop back, then roll through them'], ['{Away}+{S}', 'Flip over them and cut from behind'], ['Jump, {A} {A}', 'Hit, flip over, cut again. He can jump twice'], ['{F}', 'Leave a straw double. If they hit it, you stab them in the back for 15'], ['{F} again', 'Jump to the straw double'], ['{F} under 30% health', 'Vanish. Land two stronger hits']],
+  liubei: [['{Toward}+{S}', 'Sword away, then one cut right through them'], ['Jump, {Toward}+{S}', 'Swoop at them, both blades first'], ['Jump, {Away}+{S}', 'Drop back, then roll through them'], ['{Away}+{S}', 'Flip over them and cut from behind'], ['Jump, {A} {A}', 'Hit, flip over, cut again. He can jump twice'], ['{F}', 'Leave a straw double. If they hit it, you stab them in the back for 15'], ['{F} again', 'Jump to the straw double'], ['{F} under 30% health', 'Vanish. Then {F} up close: grab them for three slashes']],
   guanyu: [['{Toward}+{S}', 'One whole turn with the sword out'], ['Jump, {Toward}+{S}', 'A flying headbutt'], ['Jump, {Away}+{S}', 'Spin, sword out on both sides'], ['{H} then {A}', 'Raise the sword, then kick'], ['{H} let go', 'Raise the sword, then a red swing'], ['{F}', 'Swing the sword up. It knocks a jumper away'], ['{F} under 30% health', 'Spin through their hits, then cut down']],
   zhangfei: [['{Toward}+{S}', 'Roll in, then both axes'], ['{Away}+{S}', 'Hook them in. From far off: throw an axe, then go and get it'], ['Jump, {S}', 'Both axes go round like a mill'], ['Jump, {Toward}+{S}', 'Throw yourself, end over end'], ['Jump, {Away}+{S}', 'Hook them and haul them past you'], ['{F}', 'Throw an axe up. It slams a jumper down'], ['{F} under 30% health', 'A red war cry. It dazes anyone near']],
   drunkfei: [['{Toward}+{S}', 'Dance in. Three kicks'], ['{Away}+{S}', 'Throw a wine jar'], ['Jump, {S}', 'Swing the jug. It takes you along'], ['Jump, {Toward}+{S}', 'Roll at them like a barrel'], ['Jump, {Away}+{S}', 'Fall asleep. It hits on both sides'], ['{F}', 'Drink. Hits and drinks start the party'], ['{F} under 30% health', 'Whirling fists, then a red roar']],
@@ -26403,7 +26405,7 @@ function camGoliath(s, A, B, t) {
 function shotSmoke(s, A, B, ia) {
   if (s.f === 0) A.mp = METER_MAX;
   if (s.f === 2) ia.sc++;
-  if (A.sm > 0 && A.af < 0 && A.st !== ST.GRAB) { if (s.f % 3 === 0) sandPuff(A.x, 1); if (B.x - A.x > 84) ia.r = true; else if (!s.gr) { s.gr = 1; ia.gc++; } }
+  if (A.sm > 0 && A.af < 0 && A.st !== ST.GRAB) { if (s.f % 3 === 0) sandPuff(A.x, 1); if (B.x - A.x > 84) ia.r = true; else if (!s.gr) { s.gr = 1; ia.sc++; } }
 }
 function camSmoke(s, A, B, t) { return A.st === ST.GRAB ? [midX(A, B) + 20, 2] : [midX(A, B), 1.55]; }
 
