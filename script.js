@@ -883,6 +883,14 @@ const FAC_MOVES = {
   heavy:      { lp: { t: 20, dmg: 7 }, j: { t: 9, dmg: 8 }, n3: { t: 36, dmg: 22 }, la: { t: 29, dmg: 10 }, s: { t: 26 }, adv: -10,
     fa: { t: 24, dmg: 11 }, ba: { t: 22, dmg: 9 }, fs: { t: 34, dmg: 13 }, as: { t: 20, dmg: 15 }, rd: { t: 51, dmg: 26 } },
 };
+/* What the heavies do, by class and whatever the move itself says: Heavy Hitters most, then Grapplers, Brawlers, Skirmishers. The Ranged do their damage from far away, so up close they do the least */
+const HEAVY_DMG = {
+  guanyu: { n3: 26, fs: 15, la: 10, as: 15, rd: 28 }, enforcer: { n3: 23, fs: 13, la: 10, as: 14, rd: 25 },
+  zhangfei: { n3: 20, fs: 11, la: 8, as: 13, rd: 22 }, drunkfei: { n3: 19, fs: 11, la: 8, as: 13, rd: 22 },
+  caocao: { n3: 17, fs: 10, la: 8, as: 12, rd: 16 }, matador: { n3: 17, fs: 10, la: 8, as: 12, rd: 16 },
+  liubei: { n3: 15, fs: 9, la: 7, as: 10, rd: 14 }, zhaoyun: { n3: 15, fs: 9, la: 7, as: 10, rd: 14 },
+  calavera: { n3: 13, fs: 8, la: 6, as: 9, rd: 13 }, huangzhong: { n3: 12, fs: 8, la: 6, rd: 13 },
+};
 /* Every hero's own moves, written at full length, so every number is a real step.
  * legs: [frame, front foot x, y, back foot x, y]. dip: how far the body sinks. land: the step an air move goes to when it touches the ground. */
 const MOVESET = {
@@ -2386,7 +2394,7 @@ HERO_TOOL.matador = { t: 9, from: {
 } };
 /* one dart, overarm: the lever lies back along the dart, then whips over the top */
 BACK_HEAVY.calavera = {
-  name: 'Word Sent Ahead', t: 25, post: 12, total: 36, fire: 22, arrow: { kind: 'dart', dmg: 11, speed: 13, life: 88, vy: -0.3 },
+  name: 'Word Sent Ahead', t: 25, post: 12, total: 36, fire: 22, arrow: { kind: 'dart', dmg: 10, speed: 13, life: 88, vy: -0.3 },
   main: [[8, 34, -12, -0.5], [18, 36, -14, -0.5], [23, -8, 20, 0.6], [30, -6, 22, 0.6]],
   off: [[8, -22, -16, -3.2], [18, -26, -18, -3.25], [20, -8, -36, -2.6], [22, 14, -38, -1.4], [25, 38, -14, 0.2], [30, 32, 12, 0.7]],
   lean: [[8, -0.2], [18, -0.28], [22, 0.16], [25, 0.36], [30, 0.3]],
@@ -2619,7 +2627,8 @@ for (const ch of [...CHARACTERS, ...SOLDIERS]) {
       if (code === 'bh' && BACK_HEAVY[ch.id]) continue; /* their away + S is a projectile, built below */
       const H = MOVESET[ch.id][code] || (code === 'bh' && HERO_TOOL[ch.id]), red = code === 'rd' && RED_END.includes(ch.id);
       if (!H && !own[code]) continue;
-      const M = { ...F[code], ...H };
+      const M = { ...F[code], ...H }, set = HEAVY_DMG[ch.id] && HEAVY_DMG[ch.id][code];
+      if (set) M.dmg = set;
       if (code === 'n3' || code === 'fs' || code === 'x2') M.t = Math.round(M.t * 0.9); /* a heavy is on its way sooner */
       if (code === 'rd' && !red) { M.from = squeeze(M.from, M.t); delete M.from.ub; if (M.from.drive) M.from.drive[2] = 12; } /* not one of the big four: a normal blow that ends a chain */
       /* the swing of a Heavy Hitter's S or red finisher shrugs off hits for its last 10 steps */
@@ -3427,6 +3436,7 @@ function resetPlayer(p) {
   p.rev = p.fk = p.fkW = p.bull = 0; /* the Matador, see BULL */
   p.axe = p.fury = 0; /* the Berserker, see FURY */
   p.tor = p.ac = p.ach = p.acn = p.ace = p.flr = 0;
+  p.ulted = p.ultUp = 0;
   p.straw = p.strT = p.strN = p.stw = 0; p.strF = 1; /* the Shinobi, see STRAW. stw: they hit it and he is behind them */
   /* the Centurion, see WALL. wls: the shield still shakes, wlq: a press waits for that, wlk: his arm gave out and W has to be let go first, wlt: somebody is behind him, wla: the last swing it stopped */
   p.ord = p.ordT = p.ordF = p.orn = p.wls = p.wlq = p.wlk = p.wlt = 0; p.wla = -1;
@@ -3514,9 +3524,11 @@ function simStep() {
   else if (g.trailer) trailerStep(g);
   else if (g.train) trainStep(g);
   else if (g.mode === 'practice') { const q = g.inputs[1], was = [q.ac, q.uc, q.sc]; updateAI(g.ai, P[1], P[0], q); strawWary(g.ai, P[1], P[0], q, was); }
+  for (const p of P) ultStep(g, p);
   const one = equalFirst(g); /* who moves and hits first: online it takes turns, so ties are shared. Offline it is always player 1 */
   updatePlayer(P[one], g.inputs[one], P[1 - one], ctrl);
   updatePlayer(P[1 - one], g.inputs[1 - one], P[one], ctrl);
+  for (const p of P) ultStep(g, p);
   if (g.train) trainHold(g);
   if (g.phase === PHASE.INTRO && g.round === 1) introWalk(g);
   for (const p of P) {
@@ -3605,16 +3617,17 @@ function introWalk(g) {
 
 function spend() { /* stamina was removed: attacks, grabs and dashes cost nothing */ }
 
-/* signature: three of a fighter's own feats fill the special gauge at once */
-function sigGain(p, what) {
-  if (!game || game.story || !p || p.idx > 1) return;
-  const S = SIG[p.c];
-  if (game.tut) { if (p.idx === 0 && S && S.on === what && tutSteps()[game.tut.i].k === 'sig') tutCount(game); return; }
-  if (!S || S.on !== what || p.mp >= METER_MAX || game.phase !== PHASE.FIGHT || ghostOn(p) || p.sm > 0) return;
-  p.sig = (p.sig || 0) + 1;
-  if (p.sig >= 3) { p.sig = 0; p.mp = METER_MAX; emit({ k: 'sig', p: p.idx, x: r1(p.x), y: r1(p.y - 150), full: 1 }); }
-  else emit({ k: 'sig', p: p.idx, x: r1(p.x), y: r1(p.y - 150), n: p.sig });
+/* The special in a duel: one a round (p.ulted), and only once `at` of their health or less is left. The gauge shows how close they are to that */
+const LAST = { at: 0.3, freeze: 94, show: 120 };
+function ultStep(g, p) {
+  if (g.story || g.tut || g.trailer || g.menu || p.idx > 1 || ghostOn(p) || p.sm > 0) return;
+  if (g.train) { if (p.idx || trainSet.gauge === 'full') return; if (p.hp > p.maxHp * LAST.at) p.ulted = 0; }
+  const ready = !p.ulted && p.hp > 0 && p.hp <= p.maxHp * LAST.at;
+  if (ready && !p.ultUp) emit({ k: 'sig', p: p.idx, x: r1(p.x), y: r1(p.y - 150), full: 1 });
+  p.ultUp = ready ? 1 : 0;
+  p.mp = ready ? METER_MAX : p.ulted ? 0 : Math.min(94, 94 * (1 - p.hp / p.maxHp) / (1 - LAST.at));
 }
+function sigGain() { /* signature feats were removed: only health decides about the special */ }
 const isHeavy = p => CHAR[p.c].fac === 'heavy';
 const isGrappler = p => CHAR[p.c].fac === 'grappler';
 const throwDmg = (p, d) => Math.round(d * (isGrappler(p) ? 1.3 : 1));
@@ -3830,7 +3843,7 @@ function updatePlayer(p, inp, opp, ctrl) {
     if (ctrl) p.bsp = KEEP_PRESS;
     /* the special key always answers: without a full gauge it says so, once a second at most */
     if (ctrl && p.gol && !opp.fin && !(game.frame < p.nfT)) { p.nfT = game.frame + 48; emit({ k: 'nofull', p: p.idx, x: r1(p.x), y: r1(p.y - 150), go: 1 }); }
-    if (ctrl && !game.story && !ghostOn(p) && !ch.drunk && p.c !== 'liubei' && p.c !== 'matador' && p.c !== 'zhangfei' && p.c !== 'guanyu' && !wallOn(p) && p.mp < METER_MAX && !p.sm && !p.gol && !opp.fin && !p.fin && !(game.frame < p.nfT) && !(p.af >= 0 && p.mv === 's')) { p.nfT = game.frame + 48; emit({ k: 'nofull', p: p.idx, x: r1(p.x), y: r1(p.y - 150) }); }
+    if (ctrl && !game.story && !ghostOn(p) && !ch.drunk && p.c !== 'liubei' && p.c !== 'matador' && p.c !== 'zhangfei' && p.c !== 'guanyu' && !wallOn(p) && p.mp < METER_MAX && !p.sm && !p.gol && !opp.fin && !p.fin && !(game.frame < p.nfT) && !(p.af >= 0 && p.mv === 's')) { p.nfT = game.frame + 48; emit({ k: 'nofull', p: p.idx, x: r1(p.x), y: r1(p.y - 150), u: p.ulted ? 1 : 0 }); }
   }
   if ((inp.uc | 0) !== p.luc) { p.luc = inp.uc | 0; if (ctrl) { p.bu = KEEP_PRESS; if (!game.story) p.bud = readArrow(p, inp, inp.uh); p.bg = p.bgn = p.pl = 0; } }
   /* grab presses are counted, two at most: S, D, D typed fast is a feint and then a grab, even if both arrive in one step */
@@ -4090,7 +4103,7 @@ function updatePlayer(p, inp, opp, ctrl) {
     if ((hs || (free && p.g)) && ctrl && p.bsp > 0 && !(duel && opp.fin) && !p.gho && !p.sm && !p.gol) {
       p.bsp = 0;
       if (p.mp >= METER_MAX) {
-        p.mp = 0;
+        p.mp = 0; p.ulted = 1;
         if (ch.drunk) {
           if (duel) revel(p, PARTY.sip);
           else { p.drunk = Math.min(DRUNK_MAX, Math.max(p.drunk || 0, 55) + 20); p.drunkRage = Math.max(p.drunkRage || 0, 110); }
@@ -4103,7 +4116,7 @@ function updatePlayer(p, inp, opp, ctrl) {
           opp.vx = opp.dz = 0; opp.hit = Math.max(opp.hit, (next ? next.from : firstActive(S1)) - at + (S1.fire ? 18 : 6) + (S1.call ? S1.call.life : 0) + (S1.gol ? GOL.leap : 0));
         }
         p.nfT = game.frame + 48; /* pressing again while it starts is not a mistake */
-        if (duel) game.hitstop = Math.max(game.hitstop, 34); /* the fight freezes for the cut-in */
+        if (duel) game.hitstop = Math.max(game.hitstop, game.trailer ? 34 : LAST.freeze); /* the fight freezes for the cut-in */
         emit({ k: 'sp', p: p.idx, c: p.c, hs: hs ? 1 : 0 });
       } else if (ch.drunk && duel) {
         /* no full gauge: the Reveler takes a swig instead */
@@ -4531,10 +4544,11 @@ function applyHit(att, def, h, i, pt) {
   damage(att, def, wrong ? { ...h, mix: lv } : h, pt);
 }
 
-/* The special gauge fills from hits taken and hits landed.
+/* In story battles and the tutorial the special gauge fills from hits taken and hits landed. In a duel see ultStep.
  * Taken: by the share of their own health it cost, so big and small health bars fill alike, and faster the more hurt they are (up to half again).
  * Landed: by the damage done, and more for the kind of hit their class is about (FACS `fill`: [that kind of hit, any other hit], gauge per point of damage) */
 function fillTaken(p, dmg) {
+  if (!game.story && !game.tut) return;
   p.mp = Math.min(METER_MAX, p.mp + (game.story ? dmg * 1.4 : dmg * 0.6 * BASE_HP / p.maxHp * (1.5 - 0.5 * p.hp / p.maxHp)));
 }
 function ownHit(p, def, h, back) {
@@ -4547,6 +4561,7 @@ function ownHit(p, def, h, back) {
   }
 }
 function fillGiven(p, def, h, dmg, back) {
+  if (!game.story && !game.tut) return;
   const F = FACS[CHAR[p.c].fac];
   p.mp = Math.min(METER_MAX, p.mp + dmg * (game.story || !F ? 1.1 : F.fill[ownHit(p, def, h, back) ? 0 : 1]));
 }
@@ -7894,10 +7909,10 @@ function grabAnim(p, style) {
  * Hidden for `life` steps. Two swings that land lift it (each does `dmg` more), or one grab: that one cannot be broken, two more shinobi come and stab,
  * for `grab` damage, and their swords stay in for `stuck` steps and cost 1 health every `drip`. Being hit, parried or grabbed lifts it at once.
  * His own player sees him. The other one sees only a small trail of sand at his feet, even while he swings, until a grab lands */
-/* a special in a duel does this many times its written damage: about 40 of the 150 for all of it. The smoke, Goliath and the ghost have numbers of their own.
+/* a special in a duel does this many times its written damage: about 55 of the 150 for all of it, a little more for the Heavy Hitters. The smoke, Goliath and the ghost have numbers of their own.
  * At the end of a combo it keeps at least `keep` of that */
-const ULT = { guanyu: 1.55, zhangfei: 4, drunkfei: 1.45, caocao: 1.65, zhaoyun: 1.9, enforcer: 2.1, matador: 1.9, keep: 0.75 };
-const SMOKE = { life: 288, hits: 2, dmg: 9, grab: 40, stuck: 288, drip: 36 };
+const ULT = { guanyu: 2.2, zhangfei: 5.4, drunkfei: 1.95, caocao: 2.2, zhaoyun: 2.5, enforcer: 3.1, matador: 2.5, keep: 0.75 };
+const SMOKE = { life: 288, hits: 2, dmg: 14, grab: 50, stuck: 288, drip: 36 };
 /* nothing of him shows: he is not swinging, reaching or holding anybody */
 const unseenBy = p => p.sm > 0 && p.af < 0 && p.st !== ST.GRAB;
 function startSmoke(p) {
@@ -7932,7 +7947,7 @@ function updateStuck(p) {
  *   off     how far from them he stands. arm: the same with them in his hands. up: how high he holds the ankles. room: from David to the one who hangs there
  *   stones  steps of the hold in which a stone lands, dmg what each does and, last, the fall. drop: he lets go. fall, set: they are on the sand, or on their feet if the fall beats them
  *   wait    how long he holds them for a David who cannot sling. life: after this long he gives up */
-const GOL = { tell: 27, early: 5, off: 100, arm: 150, up: 320, room: 165, leap: 34, stones: [30, 44, 60], dmg: [9, 9, 10, 12], drop: 69, fall: 83, set: 91, miss: 66, wait: 90, life: 288, out: 210 };
+const GOL = { tell: 27, early: 5, off: 100, arm: 150, up: 320, room: 165, leap: 34, stones: [30, 44, 60], dmg: [12, 12, 13, 17], drop: 69, fall: 83, set: 91, miss: 66, wait: 90, life: 288, out: 210 };
 const golHolds = p => !!p && !!p.gol && p.gol.gs === 3;
 const golSpot = (opp, d) => clamp(opp.x + d * GOL.off, 30, W - 30); /* at the edge he bends right over them */
 const golSet = (G, gs) => { G.gs = gs; G.gt = 0; G.on = 0; };
@@ -8069,7 +8084,7 @@ const GHOST_BLOWS = {
  *   ring           steps before the end at which the ring shows on the sand. tick: steps left at each tick
  *   from           its age before he can light it: pressing twice by accident must not waste it
  * Beaten before that, there is no blast. Somebody on foot cannot walk through it, a dash always can */
-const FUSE = { len: 144, from: 40, r: 110, dmg: 25, chip: 8, walk: 1.2, near: 60, plant: 24, ring: 48, tick: [120, 98, 78, 61, 47, 36, 28, 21, 15, 10, 6, 3] };
+const FUSE = { len: 144, from: 40, r: 110, dmg: 40, chip: 12, walk: 1.2, near: 60, plant: 24, ring: 48, tick: [120, 98, 78, 61, 47, 36, 28, 21, 15, 10, 6, 3] };
 const ghostOn = p => !!p.gho && p.gho.gs !== 5;
 /* can be hit, and is in the way. Not while somebody is being held */
 const ghostSolid = p => !!p.gho && p.gho.gs >= 1 && p.gho.gs <= 3 && !p.gho.wait;
@@ -9014,7 +9029,7 @@ const TUT_COURSES = {
     { k: 'block', t: 'Block', n: 2, d: 'Hold the arrow that points away from the dummy.', dt: 'Hold the stick away from the dummy.' },
     { k: 'grab', t: 'Grab', n: 1, d: 'It blocks your hits. Get close and press {D}' },
     { k: 'red', t: 'Dodge', n: 1, d: 'You cannot block red. When it says DODGE, press {^}', dt: 'You cannot block red. When it says DODGE, push the stick up.' },
-    { k: 'sp', t: 'Special', n: 1, d: 'Fighting fills your gauge. It is full now: press {F}' },
+    { k: 'sp', t: 'Special', n: 1, d: 'Under 30% health you get one special a round. Try it now: press {F}' },
   ] },
   /* Advanced: everything else every hero can do, in one go. It remembers the place, so it can be done in parts */
   all: { name: 'Advanced', steps: [
@@ -9069,7 +9084,6 @@ function heroSteps(id) {
   if (red) own.push({ k: 'fin', t: 'Red finisher', n: 1, d: `The dummy blocks. Beat it with ${keys}` });
   if (red && red.long) own.push({ k: 'lgrab', t: 'Long grab', n: 1, d: `Press ${keys} and while you glow red press {D}` });
   if (id !== 'calavera') own.push({ k: 'sp', t: ch.special.name, n: 1, d: `{F} ${GUIDE[id].sp}.` });
-  own.push({ k: 'sig', t: 'Fill your gauge fast', n: 3, atk: SIG_ATTACKED.includes(SIG[id].on) ? 1 : 0, slow: SIG[id].on === 'punish', d: id === 'enforcer' ? 'Block its swing, then hit it with {A} before it recovers.' : GUIDE[id].sig + '.' }); /* the launcher recovers slowly, so there is time to hit back */
   return own;
 }
 /* some lessons need a hero who can do it: the others never see them */
@@ -12588,7 +12602,7 @@ function handleEvent(ev) {
     case 'sp': {
       Sound.special();
       const sp = CHAR[ev.c].special;
-      fx.cutin = { name: sp.name, idx: ev.p, c: ev.c, life: 46, max: 46 };
+      fx.cutin = { name: sp.name, idx: ev.p, c: ev.c, life: game && !game.trailer && !game.story ? LAST.show : 46, max: game && !game.trailer && !game.story ? LAST.show : 46 };
       const sf = game && game.players[ev.p];
       if (sf) { fx.zoom = Math.max(fx.zoom, 0.16); fx.zx = sf.rx; fx.zy = sf.ry - 80; }
       break;
@@ -12617,7 +12631,7 @@ function handleEvent(ev) {
       break;
     case 'nofull': {
       Sound.tone(150, 110, 0.16, 'triangle', 0.22);
-      popText(clamp(ev.x, 90, W - 90), ev.y, ev.go ? 'GOLIATH IS OUT' : ev.j ? (ev.j > 1 ? 'ENOUGH WINE' : 'JAR IS EMPTY') : ev.s ? 'ARM IS TIRED' : ev.b ? 'NO BULL YET' : ev.w ? 'NO STRAW YET' : ev.c ? 'CROWD NOT READY' : 'NOT FULL YET', 20, INK, 44);
+      popText(clamp(ev.x, 90, W - 90), ev.y, ev.go ? 'GOLIATH IS OUT' : ev.j ? (ev.j > 1 ? 'ENOUGH WINE' : 'JAR IS EMPTY') : ev.s ? 'ARM IS TIRED' : ev.b ? 'NO BULL YET' : ev.w ? 'NO STRAW YET' : ev.c ? 'CROWD NOT READY' : ev.u ? 'ONE SPECIAL A ROUND' : game && game.story ? 'NOT FULL YET' : 'UNDER 30% HEALTH ONLY', 20, INK, 44);
       const np = !ev.c && !ev.go && !ev.j && !ev.w && !ev.b && !ev.s && game && game.players[ev.p];
       if (np) np.shk = 18; /* the gauge shakes */
       break;
@@ -12986,7 +13000,7 @@ function updateEffects(k) {
   fx.texts = fx.texts.filter(t => t.life > 0);
   for (const r of fx.rings) { r.r += r.grow * k; r.life -= k; }
   fx.rings = fx.rings.filter(r => r.life > 0);
-  if (fx.cutin && (fx.cutin.life -= k) <= 0) fx.cutin = null;
+  if (fx.cutin) cutinStep(fx.cutin, k);
   for (const b of fx.bursts) b.life -= k;
   fx.bursts = fx.bursts.filter(b => b.life > 0);
   for (const s of fx.streaks) s.life -= k;
@@ -18943,7 +18957,7 @@ function drawnPose(p, now) {
   if (af >= 0 && p.daf >= 0 && af - p.daf < 6 && af >= p.daf) p.af = p.daf;
   if (p.mv === 's' && af >= 0 && af < 9 && !p.spc) { /* they wind up slowly in the close-up, and the move goes on from there */
     const to = Math.min(8, firstActive(moveOf(p)) * 0.6), u = ultAt();
-    p.af = Math.max(p.af, u && u.p === p ? to * ease01(u.t / 34) : to);
+    p.af = Math.max(p.af, u && u.p === p ? to * ease01(u.long ? (u.t - 14) / (FIRE - 14) : u.t / 34) : to);
   }
   let pose;
   try { pose = computePose(p, now); } finally { p.af = af; }
@@ -19517,16 +19531,7 @@ function drawPlayerBar(c, p, left, isMe) {
   const haunt = ghostOn(p); /* the gauge shows how long the ghost or the smoke stays */
   if (full || haunt || p.sm > 0) {
     c.font = `italic 800 15px ${HEAD}`; c.fillStyle = haunt ? '#ffb545' : p.sm > 0 ? '#c8d4ea' : '#f6d568'; c.textAlign = left ? 'right' : 'left';
-    c.fillText(haunt ? (p.gho.fuse > 0 ? `GHOST BLOWS UP IN ${Math.ceil(p.gho.fuse / 48)}` : 'GHOST') : p.sm > 0 ? `HIDDEN: ${p.smn} ${p.smn === 1 ? 'HIT' : 'HITS'} OR A GRAB` : 'SPECIAL READY', left ? bx + bw - 4 : bx + 4, my + mh + 14);
-  }
-  if (duel && SIG[p.c]) {
-    /* signature pips: three of these fill the special gauge at once */
-    const sy0 = my + mh + 3;
-    for (let i = 0; i < 3; i++) {
-      const px = left ? bx + 7 + i * 14 : bx + bw - 7 - i * 14;
-      c.beginPath(); c.moveTo(px, sy0); c.lineTo(px + 5, sy0 + 5); c.lineTo(px, sy0 + 10); c.lineTo(px - 5, sy0 + 5); c.closePath();
-      if (i < (p.sig | 0)) { c.fillStyle = '#d9ae3c'; c.fill(); } else { c.strokeStyle = 'rgba(246,236,208,0.7)'; c.lineWidth = 1.2; c.stroke(); }
-    }
+    c.fillText(haunt ? (p.gho.fuse > 0 ? `GHOST BLOWS UP IN ${Math.ceil(p.gho.fuse / 48)}` : 'GHOST') : p.sm > 0 ? `HIDDEN: ${p.smn} ${p.smn === 1 ? 'HIT' : 'HITS'} OR A GRAB` : duel ? 'ONE SPECIAL: READY' : 'SPECIAL READY', left ? bx + bw - 4 : bx + 4, my + mh + 14);
   }
   let extraY = my + mh + 17;
   if (revel) {
@@ -19752,10 +19757,10 @@ function drawCutin(c) {
   /* the close-up of a special: only its name, low on the empty side. ultCam and drawUlt do the rest */
   const u = ultAt();
   if (!u || game.trailer) return;
-  const ch = CHAR[u.p.c], side = u.p.f, k = ease01(clamp((u.t - 5) / 9, 0, 1)) * ease01(Math.min(1, fx.cutin.life / 6)), nm = String(fx.cutin.name).toUpperCase();
+  const ch = CHAR[u.p.c], side = u.p.f, k = ease01(clamp((u.t - (u.long ? FIRE : 5)) / 9, 0, 1)) * ease01(Math.min(1, fx.cutin.life / 6)), nm = String(fx.cutin.name).toUpperCase();
   c.save();
   c.globalAlpha = k; c.textAlign = side > 0 ? 'right' : 'left'; c.textBaseline = 'alphabetic';
-  const x = (side > 0 ? W - 48 : 48) + side * (1 - k) * 26, y = H - 72, size = fitFont(c, nm, 'italic 900', 50, W * 0.42);
+  const x = (side > 0 ? W - 48 : 48) + side * (1 - k) * 26, y = H - 72, size = fitFont(c, nm, 'italic 900', u.long ? 74 : 50, W * 0.46);
   c.fillStyle = '#fff6e2'; c.fillText(nm, x, y);
   const w = c.measureText(nm).width;
   c.fillStyle = `rgb(${rgbOf(ch.fx || '#d9ae3c')})`; c.fillRect(side > 0 ? x - w * k : x, y + 12, w * k, 3);
@@ -20893,20 +20898,33 @@ function fightCam(g, k) {
   if (!(a.sm > 0 || b.sm > 0)) C.x += ((x0 + x1) / 2 - C.x) * Math.min(1, 0.11 * k);
   return camAt(C.x, C.z, CAM_FLOOR);
 }
-/* a special: for as long as the fight stands still the camera is right in front of them */
-const ultAt = () => { const u = fx.cutin, p = u && game && game.players[u.idx]; if (!p || p.st === ST.KO) return null; const t = u.max - u.life; return { p, t, k: ease01(Math.min(t / 7, u.life / 7)) }; };
+/* A special: for as long as the fight stands still the camera is right in front of them. In a duel it has two halves. First it is dark and quiet, the drums get faster
+ * and they gather themselves. Then, at FIRE, it breaks out of them: the light, the name, the crowd */
+const FIRE = 64, DRUMS = [3, 22, 37, 48, 56];
+const ultFire = u => (u.max > 50 ? clamp((u.max - u.life - FIRE) / 10, 0, 1) : 1);
+function cutinStep(u, k) {
+  const t0 = u.max - u.life, t1 = t0 + k, at = t => t0 < t && t1 >= t;
+  if (u.max > 50 && !(game && game.menu)) {
+    DRUMS.forEach((t, i) => { if (at(t)) { Sound.tone(78 + i * 5, 40, 0.24, 'sine', 0.4 + i * 0.05); Sound.noise(0.07, 260, 110, 0.8, 0.2 + i * 0.04); fx.shake = Math.max(fx.shake, 1.5 + i * 0.6); } });
+    if (at(10)) Sound.tone(60, 230, 1, 'sawtooth', 0.06);
+    if (at(FIRE)) { Sound.special(); Sound.noise(0.6, 1800, 160, 0.7, 0.6); Sound.tone(120, 38, 0.6, 'sine', 0.5); Crowd.cheer(1); fx.shake = Math.max(fx.shake, 13); fx.flash = Math.max(fx.flash, 0.35); }
+  }
+  if ((u.life -= k) <= 0) fx.cutin = null;
+}
+
+const ultAt = () => { const u = fx.cutin, p = u && game && game.players[u.idx]; if (!p || p.st === ST.KO) return null; const t = u.max - u.life; return { p, t, long: u.max > 50, fire: ultFire(u), k: ease01(Math.min(t / (u.max > 50 ? 12 : 7), u.life / 7)) }; };
 function ultCam(cam) {
   const u = ultAt();
   if (!u) return cam;
-  const c = cam || [W / 2, H / 2, 1], z = 2.15 + u.t * 0.006, to = camAt(u.p.rx + u.p.f * 34, z, 468), q = mix(c[2], z, u.k);
+  const c = cam || [W / 2, H / 2, 1], z = u.long ? 1.75 + ease01(u.t / FIRE) * 0.6 + ease01(u.fire) * 0.3 - Math.max(0, u.t - FIRE) * 0.003 : 2.15 + u.t * 0.006, to = camAt(u.p.rx + u.p.f * 34, z, 468), q = mix(c[2], z, u.k);
   return q < 1.002 ? null : [mix(c[0] * (1 - c[2]), to[0] * (1 - z), u.k) / (1 - q), mix(c[1] * (1 - c[2]), to[1] * (1 - z), u.k) / (1 - q), q];
 }
 /* the arena goes dark and only they are lit, in their own colour */
 function drawUlt(c, u, now) {
-  const { p, t, k } = u, col = rgbOf(CHAR[p.c].fx || '#d9ae3c'), x = p.rx, y = p.ry;
-  c.fillStyle = `rgba(9,7,10,${0.84 * k})`; c.fillRect(-600, -600, W + 1200, H + 1200);
+  const { p, t, k } = u, grow = u.long ? mix(0.15 + 0.4 * ease01(t / FIRE), 1, u.fire) : 1, col = rgbOf(CHAR[p.c].fx || '#d9ae3c'), x = p.rx, y = p.ry;
+  c.fillStyle = `rgba(9,7,10,${(u.long ? mix(0.93, 0.82, u.fire) : 0.84) * k})`; c.fillRect(-600, -600, W + 1200, H + 1200);
   const G = c.createRadialGradient(x, y - 60, 8, x, y - 60, 170);
-  G.addColorStop(0, `rgba(${col},${0.5 * k})`); G.addColorStop(0.5, `rgba(${col},${0.16 * k})`); G.addColorStop(1, `rgba(${col},0)`);
+  G.addColorStop(0, `rgba(${col},${0.5 * k * grow})`); G.addColorStop(0.5, `rgba(${col},${0.16 * k * grow})`); G.addColorStop(1, `rgba(${col},0)`);
   c.fillStyle = G; c.fillRect(x - 170, y - 230, 340, 340);
   c.fillStyle = `rgba(${col},${0.3 * k})`; c.beginPath(); c.ellipse(x, GROUND + 3, 58, 9, 0, 0, TAU); c.fill();
   /* dust lifts off the ground around them */
@@ -20915,8 +20933,23 @@ function drawUlt(c, u, now) {
     c.fillStyle = `rgba(255,246,224,${(0.75 * k * Math.sin(q * Math.PI)).toFixed(3)})`;
     c.beginPath(); c.arc(x + dx + Math.sin(q * 5 + i) * 4, GROUND - q * 130, 0.8 + (i % 3) * 0.5, 0, TAU); c.fill();
   }
+  if (u.long) {
+    const n = t - FIRE;
+    if (n < 0) { /* light runs in toward them, faster and faster */
+      for (let i = 0; i < 22; i++) {
+        const q = (t * t * 0.00045 + t * 0.008 + i * 0.173) % 1, a = i * 2.399, r = 150 * (1 - q) + 26, r2 = r + 10 + 26 * q;
+        strokeLine(c, x + Math.cos(a) * r, y - 62 + Math.sin(a) * r * 0.8, x + Math.cos(a) * r2, y - 62 + Math.sin(a) * r2 * 0.8, `rgba(${col},${(0.8 * k * q * Math.min(1, t / 30)).toFixed(3)})`, 1.6);
+      }
+    } else { /* and out again */
+      for (let i = 0; i < 28; i++) {
+        const a = i * 2.399, r = 40 + n * (9 + (i % 5) * 2.5), l = 40 + (i % 4) * 26, f = Math.max(0, 1 - n / 26);
+        strokeLine(c, x + Math.cos(a) * r, y - 62 + Math.sin(a) * r, x + Math.cos(a) * (r + l), y - 62 + Math.sin(a) * (r + l), `rgba(255,246,224,${(0.9 * k * f).toFixed(3)})`, 1.5 + (i % 3));
+      }
+      for (const d of [0, 7]) if (n > d && n < d + 24) { c.strokeStyle = `rgba(${col},${(k * (1 - (n - d) / 24)).toFixed(3)})`; c.lineWidth = 5; c.beginPath(); c.ellipse(x, GROUND + 2, (n - d) * 12, (n - d) * 2, 0, 0, TAU); c.stroke(); }
+    }
+  }
   redShape(p, now, `rgb(${col})`);
-  drawGlow(c, x, y, 0.22 * k, 5); drawGlow(c, x, y, 0.9 * k, 1.6);
+  drawGlow(c, x, y, 0.22 * k * grow, 5); drawGlow(c, x, y, 0.9 * k * grow, 1.6);
 }
 function render(now, k) {
   const back = easeScene(game, k), show = introPose(game);
@@ -22320,7 +22353,7 @@ function syncProgress() {
 }
 
 /* how hard a hero is to play: easy, medium or hard. A hero without a rank shows no label */
-const RANK = { caocao: 'easy', huangzhong: 'medium', guanyu: 'hard', matador: 'hard' };
+const RANK = { liubei: 'easy', caocao: 'medium', huangzhong: 'medium', guanyu: 'hard', matador: 'hard' };
 /* the roster: one card per hero, grouped by faction */
 function buildRoster() {
   const list = $('roster');
@@ -22573,7 +22606,7 @@ const GUIDE = {
     play: 'Make them hit the straw and you stab them in the back.',
     sp: 'Vanish. Land two stronger hits, or one grab that calls two more shinobi',
     sig: 'Land the last chain hit 3 times',
-    tips: ['{F} without a full gauge leaves a straw double. If they hit it, even with a shot, you appear behind them and stab them for 15.', 'Press {F} again while it stands and you jump to it.', 'The third hit is LOW. AWAY and {S} flips over them.', 'In the air, {A} and {A} again flips you over them. Jump again at a wall to leap off it.'],
+    tips: ['{F} leaves a straw double. If they hit it, even with a shot, you appear behind them and stab them for 15.', 'Press {F} again while it stands and you jump to it.', 'The third hit is LOW. AWAY and {S} flips over them.', 'In the air, {A} and {A} again flips you over them. Jump again at a wall to leap off it.'],
   },
   guanyu: {
     play: 'Hold {S}, keep the sword up, make them guess.',
@@ -22591,13 +22624,13 @@ const GUIDE = {
     play: 'Drink, punch, start the party.',
     sp: 'Whirling fists, then a red roar that dazes',
     sig: 'Knock them down 3 times',
-    tips: ['{F} without a full gauge is a drink. Drinks and hits fill the wine bar.', 'A full bar is PARTY TIME: you are faster, and a dash at them rolls past them.', '{D} in the air catches a jumper.'],
+    tips: ['{F} is a drink. Drinks and hits fill the wine bar.', 'A full bar is PARTY TIME: you are faster, and a dash at them rolls past them.', '{D} in the air catches a jumper.'],
   },
   caocao: {
     play: 'Stop their hits, then send the spears.',
     sp: 'Red. A catapult stone lands where they stand',
     sig: 'Hit them with the crowd 3 times',
-    tips: ['Hold {F} without a full gauge to raise your shield. Every hit it stops is an order, up to 3. They last 7 seconds.', '{A} behind the shield is a shove, and every order adds a spear. Lows, grabs and red attacks get past the shield, and your arm gets tired.', 'AWAY and {S} drops arrows where they stand. Your chain goes high, mid, low by itself.'],
+    tips: ['Hold {F} to raise your shield. Every hit it stops is an order, up to 3. They last 7 seconds.', '{A} behind the shield is a shove, and every order adds a spear. Lows, grabs and red attacks get past the shield, and your arm gets tired.', 'AWAY and {S} drops arrows where they stand. Your chain goes high, mid, low by itself.'],
   },
   zhaoyun: {
     play: 'Land three hits, then dash through them.',
@@ -22639,7 +22672,7 @@ Object.assign(GUIDE, {
     play: 'Call your ghost, back up, shoot.',
     sp: 'A ghost fights for you for 7 seconds. It has 20 health',
     sig: 'Land 3 darts',
-    tips: ['With the ghost out, every {A} or {S} is a dart from you and a blow from the ghost. Hold AWAY and keep pressing.', 'While it is out, the ghost shoves back anyone who gets too close to you. It needs 2 seconds before it can do it again.', 'Press {F} again and the ghost creeps toward them. 3 seconds later it blows up for 25.'],
+    tips: ['With the ghost out, every {A} or {S} is a dart from you and a blow from the ghost. Hold AWAY and keep pressing.', 'While it is out, the ghost shoves back anyone who gets too close to you. It needs 2 seconds before it can do it again.', 'Press {F} again and the ghost creeps toward them. 3 seconds later it blows up for 40.'],
   },
 });
 LV_NAME.b = 'Bait';
@@ -22676,14 +22709,13 @@ function showCharGuide(id) {
   arrows(kbd(K.s), 'fs', 'bh', 'la', 'as');
   if (ch.feints) rows += row(kbd(K.s) + kbd(K.d), 'Feint', '', `Then ${K.d} grabs, Down + ${K.a} goes low`);
   if (ch.airGrab) rows += row(up + '+' + kbd(K.d), ch.airGrab.name, 'g');
-  if (ch.wall) rows += row(kbd(`Hold ${K.f}`), ch.wall.name, '', 'Gauge not full: shield up. Each hit it stops is an order') + row(kbd(`Hold ${K.f}`) + '+' + kbd(K.a), ch.wallSpears.name, 'm', 'Every order adds a spear');
-  if (ch.swig) rows += row(kbd(K.f), ch.swig.name, '', 'Gauge not full: drink to fill the wine bar');
+  if (ch.wall) rows += row(kbd(`Hold ${K.f}`), ch.wall.name, '', 'Shield up. Each hit it stops is an order') + row(kbd(`Hold ${K.f}`) + '+' + kbd(K.a), ch.wallSpears.name, 'm', 'Every order adds a spear');
+  if (ch.swig) rows += row(kbd(K.f), ch.swig.name, '', 'Drink to fill the wine bar');
   rows += row(kbd(K.f), ch.special.name, '', G.sp);
   $('charGuideTitle').textContent = ch.name;
   $('charGuideFlag').src = flagURL(ch.flag);
   $('charGuideLand').textContent = ch.country;
   $('charGuideText').innerHTML = `<p class="mv-play">${keyWords(G.play)}</p>` + G.tips.map(t => `<p>${keyWords(t)}</p>`).join('')
-    + (G.sig ? `<p><b>Signature</b>${G.sig} to fill the special gauge.</p>` : '')
     + `<p class="mv-key">${FINE_POINTER ? 'TOWARD is the arrow that points at your opponent. AWAY is the other one.' : 'TOWARD: stick at your opponent. AWAY: the other way. UP: jump. Flick the stick twice to dash.'}</p>`;
   $('charGuideMoves').innerHTML = rows;
   resetPv(guidePv, id);
@@ -22970,16 +23002,16 @@ function drawMenuScene(now, k) {
  * ends it. Online the host counts and every state packet carries the number, so both screens change over together and nobody waits
  * for an answer. {H} is the heavy button held down, {W} the special; the rest is as in the tutorial. */
 const OWN_MOVES = {
-  liubei: [['{A}×4', 'Four cuts. The third one is low'], ['{Away}+{S}', 'Flip over them and cut from behind'], ['Jump, {A} {A}', 'Hit, flip over, cut again. He can jump twice'], ['{F}', 'Leave a straw double. If they hit it, you stab them in the back for 15'], ['{F} again', 'Jump to the straw double'], ['{F} gauge full', 'Vanish. Two stronger hits, or one big grab']],
-  guanyu: [['{H} then {A}', 'Raise the sword, then kick'], ['{H} then {D}', 'Raise the sword, then throw them far'], ['{H} let go', 'Raise the sword, then a red swing'], ['{F}', 'Swing the sword up. It knocks a jumper away'], ['{F} gauge full', 'Spin through their hits, then cut down']],
-  zhangfei: [['{Away}+{S}', 'Hook them in. From far off: throw an axe, then go and get it'], ['{F}', 'Throw an axe up. It slams a jumper down'], ['{Jump} then {D}', 'Catch them in the air. Ends an air combo too'], ['{F} gauge full', 'A red war cry. It dazes anyone near']],
-  drunkfei: [['{Away}+{S}', 'Throw a wine jar'], ['{Jump} then {D}', 'Catch them in the air. Ends an air combo too'], ['{F}', 'Drink. Hits and drinks start the party'], ['{F} gauge full', 'Whirling fists, then a red roar']],
-  caocao: [['{W}', 'Raise your shield. Each hit it stops is an order'], ['{W} then {A}', 'Shove. Every order adds a spear. If they jump, a spear goes up'], ['{Away}+{S}', 'Arrows drop where they stand'], ['{F} gauge full', 'A red stone drops where they stand']],
+  liubei: [['{A}×4', 'Four cuts. The third one is low'], ['{Away}+{S}', 'Flip over them and cut from behind'], ['Jump, {A} {A}', 'Hit, flip over, cut again. He can jump twice'], ['{F}', 'Leave a straw double. If they hit it, you stab them in the back for 15'], ['{F} again', 'Jump to the straw double'], ['{F} under 30% health', 'Vanish. Two stronger hits, or one big grab']],
+  guanyu: [['{H} then {A}', 'Raise the sword, then kick'], ['{H} then {D}', 'Raise the sword, then throw them far'], ['{H} let go', 'Raise the sword, then a red swing'], ['{F}', 'Swing the sword up. It knocks a jumper away'], ['{F} under 30% health', 'Spin through their hits, then cut down']],
+  zhangfei: [['{Away}+{S}', 'Hook them in. From far off: throw an axe, then go and get it'], ['{F}', 'Throw an axe up. It slams a jumper down'], ['{Jump} then {D}', 'Catch them in the air. Ends an air combo too'], ['{F} under 30% health', 'A red war cry. It dazes anyone near']],
+  drunkfei: [['{Away}+{S}', 'Throw a wine jar'], ['{Jump} then {D}', 'Catch them in the air. Ends an air combo too'], ['{F}', 'Drink. Hits and drinks start the party'], ['{F} under 30% health', 'Whirling fists, then a red roar']],
+  caocao: [['{W}', 'Raise your shield. Each hit it stops is an order'], ['{W} then {A}', 'Shove. Every order adds a spear. If they jump, a spear goes up'], ['{Away}+{S}', 'Arrows drop where they stand'], ['{F} under 30% health', 'A red stone drops where they stand']],
   zhaoyun: [['Jump, {A} {A} {A}', 'Bounce on them. Three hits, three suns'], ['3 hits, dash', 'Dash through them and the suns burst'], ['{Toward}+{S}', 'Drag a blocker in close'], ['{F}', 'Rush through attacks, then three cuts']],
   lubu: [['{Away}+{S}', 'Stop a jump or a charge'], ['{F}', 'Spin through their hits']],
   huangzhong: [['{A}×3', 'Two long pokes and a stone'], ['Jump, {S}', 'Sling from the air. Jump again up there'], ['{F}', 'Call Goliath. He grabs them from behind']],
   enforcer: [['{Toward}+{S}', 'Shove. Off a wall they bounce back to you'], ['{Away}+{S}', 'Shoot the puck. Hit it again when it comes back'], ['{F}', 'Charge through their hits, one big blow']],
-  matador: [['{Away}+{S}', 'Hold the cape. It catches blows and shots'], ['Jump, {A} {A}', 'Hit, then spring back out of reach'], ['{S} then {D}', 'Fake. Fool them 3 times for bull rage'], ['{F}', 'Call a bull. It runs them over'], ['{F} gauge full', 'Three spinning cuts']],
+  matador: [['{Away}+{S}', 'Hold the cape. It catches blows and shots'], ['Jump, {A} {A}', 'Hit, then spring back out of reach'], ['{S} then {D}', 'Fake. Fool them 3 times for bull rage'], ['{F}', 'Call a bull. It runs them over'], ['{F} under 30% health', 'Three spinning cuts']],
   calavera: [['{Away}+{S}', 'Throw a dart'], ['{F}', 'Call a ghost. It strikes when you attack and shoves them off you'], ['{F} again', 'The ghost creeps at them and blows up']],
 };
 const BEAT_THEM = {
@@ -23012,7 +23044,7 @@ function openCard(g, then) {
   key.push(`<b>Chains</b> ${chains.map(C => (FINE_POINTER ? C.keys : C.keys.replace(/./g, k => (k === 'A' ? 'L' : 'H')))).join(', ')}${FINE_POINTER ? '' : ' (L light, H heavy)'}`);
   if (uses('Away')) key.push(FINE_POINTER ? '<b>Away</b> the arrow that points away from them' : '<b>Away</b> push the stick away from them');
   if (uses('Toward')) key.push(FINE_POINTER ? '<b>Toward</b> the arrow that points at them' : '<b>Toward</b> push it at them');
-  if (!CHAR[me.c].drunk && !['liubei', 'caocao'].includes(me.c)) key.push(`<b>${keyWords('{F}')}</b> needs a full gauge`); /* some have rows of their own */
+  if (!CHAR[me.c].drunk && !['liubei', 'caocao'].includes(me.c)) key.push(`<b>${keyWords('{F}')}</b> works once a round, under 30% health`); /* some have rows of their own */
   $('cardKey').innerHTML = key.map(t => `<span>${t}</span>`).join('');
   $('cardFoe').textContent = fo.name;
   $('cardFoeFlag').src = flagURL(fo.flag);
