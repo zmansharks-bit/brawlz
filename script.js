@@ -3396,7 +3396,7 @@ function updatePlayer(p, inp, opp, ctrl) {
       let zTarget = zdir * mspd * 0.92;
       if (p.af >= 0) { target *= p.mv === 'bh' || amv.air ? 0 : amv.slow || (amv.walk ? 0.55 : 0.3); zTarget *= 0.2; } /* a projectile is thrown with both feet planted */
       else if ((down && p.g) || p.tl > 0) target = 0;
-      else if (back && p.g) target *= 0.6;
+      else if (back && p.g) target *= 0.55;
       const blend = p.g ? (p.af >= 0 ? 0.15 : 0.5) : 0.16;
       p.vx += (target - p.vx) * blend;
       p.vz += (zTarget - p.vz) * blend;
@@ -15807,7 +15807,8 @@ function smokeBurst(x, n, y = GROUND - 50) {
 /* how much of somebody shows on this screen */
 function smokeAlpha(g, p) {
   if (!(p.sm > 0)) return 1;
-  if (p.idx === g.me || g.menu || g.trailer) return 0.7;
+  if (g.trailer) return p.st === ST.ATK || (p.st === ST.GRAB && p.gp !== GP.REACH) ? 1 : 0; /* filmed through the eyes of the one who cannot find him */
+  if (p.idx === g.me || g.menu) return 0.7;
   if (g.watch) return p.st === ST.GRAB && p.gp !== GP.REACH ? 1 : 0.4; /* whoever watches sees him faintly */
   return p.st === ST.GRAB && p.gp !== GP.REACH ? 1 : 0;
 }
@@ -17883,10 +17884,10 @@ function renderAll(now, k) {
   }
   /* the markers go over both fighters and the damage numbers, or the one drawn last would hide them */
   if (g.menu) return; /* behind the main menu: the fight only, no markers, banners or bars */
-  if (g.mode !== 'story' && !inIntro1()) for (const p of order) if (p.af >= 0 && p.st === ST.ATK && !unseen(p) && smokeAlpha(g, p)) drawTell(ctx, p);
+  if (g.mode !== 'story' && !g.trailer && !inIntro1()) for (const p of order) if (p.af >= 0 && p.st === ST.ATK && !unseen(p) && smokeAlpha(g, p)) drawTell(ctx, p);
   if (!xs) for (const p of g.players) if (p.gho) { drawGhostBar(ctx, p); if (p.gho.gs === 2) drawTell(ctx, p.gho); }
   if (g.mode !== 'story') drawCallsAbove(ctx, g);
-  for (const p of g.players) if (p.gol && !xs) drawGolTell(ctx, g, p);
+  if (!g.trailer) for (const p of g.players) if (p.gol && !xs) drawGolTell(ctx, g, p);
 
   ctx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * ox, dpr * oy);
   /* a scene: the intro trailer, or a story dialogue before or after the fight (wide black bars, no HUD) */
@@ -20246,18 +20247,29 @@ function showSagaResult(g, won, mw) {
 }
 
 /* ----------------------------- intro trailer -----------------------------
- * A short, skippable trailer. The fight shots run on the real engine with scripted fighters and no HUD;
- * the title cards are drawn over it. Scene lengths are in sim ticks (48 a second).
- * It ends on the cover: every hero in two groups that face each other across the sand, with the logo above them. */
-const COVER_HIT = 92;
+ * Skippable. The fight shots run on the real engine with scripted fighters and no HUD, and every cut lands on a beat of the fight music.
+ * A shot:
+ *   beats       how long it lasts. `over` instead: the shot ends on the first beat after this is true
+ *   a, b, x     who fights, and where they stand. run: the scripted presses
+ *   from        the part before this is true is played out of sight, so a shot can open on the moment of a blow
+ *   pace        how fast the fight runs, 1 = normal (leave out: 1)
+ *   cam         [x, zoom] the camera goes to, or [x, zoom, height of the sand on the screen]. ease: how fast it gets there
+ *   cap         [[words, from this step, to this step]]. say: the only words the fight itself may put on the screen */
+const BEAT = 48 * 60 / TRACKS.fight.bpm; /* steps */
 const TRAILER = [
-  { k: 'title', len: 112 },
-  { k: 'fight', len: 150, cap: 'PARRY', a: 'caocao', b: 'guanyu', arena: 'gate', x: [430, 520], run: shotParry },
-  { k: 'fight', len: 126, cap: 'LAUNCH', a: 'zhaoyun', b: 'zhangfei', arena: 'dusk', x: [430, 512], run: shotLaunch },
-  { k: 'fight', len: 138, cap: 'SPECIAL', a: 'guanyu', b: 'huangzhong', arena: 'market', x: [372, 548], run: shotSpecial },
-  { k: 'fight', len: 206, cap: 'EXECUTION', a: 'enforcer', b: 'liubei', arena: 'night', x: [450, 506], run: shotExec },
-  { k: 'cover', len: 270 },
+  { k: 'fight', beats: 1, a: 'zhangfei', b: 'caocao', arena: 'gate', x: [420, 500], run: shotHeavy, from: soon(5), cam: shotPunch },
+  { k: 'fight', beats: 1, a: 'zhaoyun', b: 'calavera', arena: 'rink', x: [420, 500], run: shotLaunch, from: soon(5), cam: camLaunch },
+  { k: 'fight', beats: 3, a: 'matador', b: 'guanyu', arena: 'glen', x: [430, 520], cap: [['PARRY', 5, 99]], run: shotParry, from: (s, A, B) => B.af >= 0 && B.af >= firstActive(moveOf(B)) - 5, pace: (s, A) => (s.pa && s.f < s.pa + 5 ? 0.4 : A.af >= 0 && A.af < firstActive(moveOf(A)) - 4 ? 1.5 : 1), cam: shotPunch },
+  { k: 'fight', beats: 7, a: 'huangzhong', b: 'enforcer', arena: 'sands', x: [330, 560], cap: [['DAVID BROUGHT GOLIATH', 18, 999]], run: shotGoliath, from: (s, A) => !!A.gol, cam: camGoliath, ease: 0.09 },
+  { k: 'fight', beats: 6, a: 'liubei', b: 'caocao', arena: 'kyoto', x: [325, 590], cap: [['WHERE DID HE GO?', 20, 72]], run: shotSmoke, from: (s, A) => A.mv === 's' && A.af >= moveOf(A).bomb.f - 8, cam: camSmoke, ease: 0.1 },
+  { k: 'fight', beats: 3, a: 'guanyu', b: 'caocao', arena: 'glen', x: [430, 530], cap: [['RED CANNOT BE BLOCKED', 8, 99]], run: shotClaymore, from: (s, A) => A.mv === 'hs' && A.af >= 14, cam: camPair },
+  { k: 'fight', beats: 5, a: 'drunkfei', b: 'zhaoyun', arena: 'gate', x: [400, 480], cap: [['SOMETIMES IT IS A BLUFF', 8, 999]], run: shotBluff, from: (s, A) => A.mv === 'rd', cam: camPair },
+  { k: 'fight', beats: 4, a: 'calavera', b: 'enforcer', arena: 'rink', x: [400, 490], cap: [['ONE LINK. FIGHT A FRIEND.', 8, 54], ['EVERYONE ELSE CAN WATCH', 55, 199]], run: shotFriend, cam: camNet, net: 1 },
+  { k: 'fight', a: 'enforcer', b: 'matador', arena: 'rink', x: [400, 456], cap: [['SOME ENDINGS ARE SILLY', 8, 199]], run: shotExec, from: (s, A) => inScene(A, S => S.end[0] - 78), over: (s, A) => inScene(A, S => S.end[0] - 8), cam: camOwl },
+  { k: 'fight', a: 'liubei', b: 'zhangfei', arena: 'kyoto', x: [400, 456], cap: [['SOME ARE NOT', 8, 199]], run: shotExec, from: (s, A) => inScene(A, S => sceneCuts(S)[0] - 16), over: (s, A) => inScene(A, S => sceneCuts(S).pop() + 24), cam: camExec },
+  { k: 'cover', beats: 6, arena: 'gate' },
 ];
+const COVER_HIT = Math.round(BEAT * 2); /* the logo lands on the third beat */
 
 /* Where everyone stands on the cover. Heroes alternate between the left group and the right group; each group
  * is two staggered rows (the front row is drawn larger and lower), and the middle of the sand stays open.
@@ -20267,7 +20279,7 @@ function coverSlots(n) {
   for (let i = 0; i < n; i++) {
     const left = i % 2 === 0, k = (i / 2) | 0, front = k % 2 === 1;
     const gap = n > 9 ? 138 : 172, dx = (front ? (n > 9 ? 124 : 150) : (n > 9 ? 56 : 66)) + (k >> 1) * gap; /* distance from that group's edge of the screen */
-    out.push({ i, left, front, x: left ? dx : W - dx, y: front ? GROUND + 26 : GROUND - 6, sc: front ? 1.4 : 1.12, t0: 6 + (front ? 30 : 0) + (k >> 1) * 8 + (left ? 0 : 4) });
+    out.push({ i, left, front, x: left ? dx : W - dx, y: front ? GROUND + 26 : GROUND - 6, sc: front ? 1.4 : 1.12, t0: (front ? 10 : -4) + (k >> 1) * 5 + (left ? 0 : 3) });
   }
   return out.sort((a, b) => a.front - b.front || a.t0 - b.t0);
 }
@@ -20280,105 +20292,182 @@ function startTrailer() {
     if (ch.drunk) p.drunk = 60;
     return p;
   });
+  for (const id of trailerArenas()) setArena(id); /* painted now, so no cut has to wait for its picture */
   createGame({ mode: 'practice', me: 0, chars: ['caocao', 'guanyu'], cpu: 'normal', arena: 'gate' });
-  const T = game.trailer = { i: -1, t: 0, s: {}, cast, slots: coverSlots(cast.length) };
+  const T = game.trailer = { i: -1, t: 0, n: 0, b: 0, s: {}, cast, slots: coverSlots(cast.length) };
   acc = 0;
   showScreen('intro');
   trailerNext(T);
 }
+/* not more than the five pictures buildBackground keeps */
+const trailerArenas = () => [...new Set(TRAILER.map(sc => sc.arena))];
 
 function endTrailer() {
   if (!game || !game.trailer) return;
+  fx.xs = null;
   leaveGame('home');
 }
 
 /* sets up the next scene */
 function trailerNext(T) {
-  T.i++; T.t = 0; T.s = { f: 0 }; T.cam = null;
+  T.i++; T.t = 0; T.s = { f: 0 }; T.cam = null; T.go = 0;
   const sc = TRAILER[T.i];
   if (!sc) { endTrailer(); return; }
-  fx.stains.length = 0; fx.combo = null; fx.slow = 0; fx.cine = 0; fx.exec = 0;
-  clearFx();
+  T.end = sc.beats ? Math.round((T.b += sc.beats) * BEAT) : 0;
   if (sc.k === 'fight') {
     createGame({ mode: 'practice', me: 0, chars: [sc.a, sc.b], cpu: 'normal', arena: sc.arena });
     game.trailer = T;
-    game.players.forEach((p, n) => { p.x = p.rx = p.ox = sc.x[n]; });
+    game.players.forEach((p, n) => { p.x = p.rx = p.ox = sc.x[n]; p.f = n ? -1 : 1; });
   } else {
-    /* title cards: nobody on the sand */
+    /* the cover: nobody on the sand */
     game.projs.length = 0;
     for (const p of game.players) { resetPlayer(p); p.x = p.rx = p.ox = -600; }
-    setArena('gate');
-    if (sc.k === 'title') { Sound.tone(98, 98, 2.4, 'triangle', 0.2); Sound.tone(147, 146, 2.4, 'sine', 0.1); }
+    setArena(sc.arena);
   }
   game.phase = PHASE.FIGHT; game.pt = FIGHT_BANNER + 1;
+  if (sc.from) {
+    /* out of sight and without a sound */
+    const snd = Sound.enabled;
+    Sound.enabled = false;
+    try { for (let i = 0; i < 600 && !sc.from(T.s, ...game.players); i++) simStep(); } finally { Sound.enabled = snd; }
+    game.pending.length = 0;
+    for (const p of game.players) { p.ox = p.rx = p.x; p.oy = p.ry = p.y; if (p.gol) p.gol.ox = p.gol.x; }
+  }
+  fx.stains.length = 0; fx.combo = null; fx.slow = 0; fx.cine = 0; fx.exec = 0; fx.xs = null;
+  clearFx();
+  const A = game.players[0];
+  if (sc.k === 'fight' && isExec(A)) fx.xs = { p: A, q: game.players[1], S: sceneOf(A), t: A.gt, marks: {} }; /* the sounds of the part nobody saw stay quiet */
+  T.s.t0 = T.s.f;
+  if (T.i) { fx.flash = 0.14; Sound.tone(120, 46, 0.22, 'sine', 0.4); } /* every cut lands like a drum */
 }
 
 /* one tick of the trailer (in place of a normal game tick) */
 function trailerTick(g) {
   const T = g.trailer, sc = TRAILER[T.i];
-  if (!sc || ++T.t >= sc.len) { trailerNext(T); return; }
+  T.t++; T.n++;
+  if (sc && !T.end && (sc.over(T.s, ...g.players) || T.t > 230)) { T.b = Math.ceil((T.n + 1) / BEAT); T.end = Math.round(T.b * BEAT); }
+  if (!sc || (T.end && T.n >= T.end)) { trailerNext(T); return; }
   if (sc.k === 'fight') {
     for (const p of g.players) { p.ox = p.x; p.oy = p.y; if (p.gho) p.gho.ox = p.gho.x; }
-    simStep();
+    for (T.go += sc.pace ? sc.pace(T.s, ...g.players) : 1; T.go > 0.999; T.go--) simStep();
     g.pending.length = 0;
+    fx.texts = fx.texts.filter(t => sc.say && sc.say.includes(t.txt)); /* no damage numbers in a film */
+    fx.cine = 0; fx.flash = Math.min(fx.flash, 0.3);
   } else if (sc.k === 'cover') {
     /* a thud as each hero runs in, then the logo lands */
-    if (T.slots.some(sl => sl.t0 + 12 === T.t)) { Sound.tone(140, 56, 0.2, 'sine', 0.34); Sound.noise(0.07, 1400, 500, 1.2, 0.16); }
+    if (T.slots.some(sl => sl.t0 + 9 === T.t)) { Sound.tone(140, 56, 0.2, 'sine', 0.34); Sound.noise(0.07, 1400, 500, 1.2, 0.16); }
+    if (T.t === COVER_HIT - 6) Sound.swing(true);
     if (T.t === COVER_HIT) {
-      fx.shake = 24; fx.flash = 0.8;
-      Sound.tone(110, 34, 1.2, 'sine', 0.6); Sound.noise(0.7, 520, 90, 0.7, 0.5);
+      fx.shake = 30; fx.flash = 0.4;
+      Sound.hit(true); Sound.tone(110, 34, 1.2, 'sine', 0.7); Sound.noise(0.7, 520, 90, 0.7, 0.6);
       Sound.tone(220, 220, 1.3, 'triangle', 0.12); Sound.tone(294, 294, 1.3, 'triangle', 0.09); /* A and D, in tune with the music */
+      Crowd.cheer(1.2);
     }
   }
 }
 
-/* fight shots are filmed closer than a normal match: the view follows the middle of the two fighters.
- * Returns [x, y, zoom] (the picture grows about the point x, y), or null for an ordinary view. */
+/* The fight shots are filmed close. Returns [x, y, zoom] (the picture grows about the point x, y), or null for an ordinary view. */
 function trailerCam(k) {
   const T = game.trailer, sc = T && TRAILER[T.i];
   if (!sc || sc.k !== 'fight') return null;
-  const P = game.players, mx = clamp((P[0].x + P[1].x) / 2, 250, W - 250);
-  if (T.cam == null) T.cam = mx;
-  T.cam += (mx - T.cam) * Math.min(1, 0.07 * k);
-  return [T.cam, GROUND + 80, sc.z || 1.4];
+  const to = sc.cam(T.s, ...game.players, T.t);
+  to[2] = to[2] || 440;
+  if (!T.cam) T.cam = to; else { const q = 1 - Math.pow(1 - (sc.ease || 0.14), k); T.cam = T.cam.map((v, i) => v + (to[i] - v) * q); }
+  fx.zoom = Math.min(fx.zoom, 0.1); /* it is close enough */
+  /* which point has to stand still so that the camera looks there. Inside the picture, or its edge would show */
+  const [x, z, gy] = T.cam;
+  return [clamp((W / 2 - x * z) / (1 - z), 0, W), clamp((gy - GROUND * z) / (1 - z), 0, H), z];
 }
+const midX = (A, B) => (A.x + B.x) / 2;
 
 /* scripted inputs for the fight shots (runs where the CPU would think) */
 function trailerStep(g) {
   const T = g.trailer, sc = TRAILER[T.i];
   if (!sc || sc.k !== 'fight') return;
   const A = g.players[0], B = g.players[1], ia = g.inputs[0], ib = g.inputs[1];
-  ia.l = ia.r = ia.b = ib.l = ib.r = ib.b = false;
+  for (const i of [ia, ib]) i.l = i.r = i.b = i.u = false;
   sc.run(T.s, A, B, ia, ib);
   T.s.f++;
 }
-
-/* the Highlander swings; the Centurion knocks the blade away at the last moment and answers with a heavy */
-function shotParry(s, A, B, ia, ib) {
-  if (s.f === 10) aiPress(B, A, ib, 'a');
-  const mv = B.af >= 0 ? moveOf(B) : null;
-  if (!s.pa && mv && mv.hits.length && B.af >= mv.hits[0].from - 4) { ia.l = true; if (!s.tap) { s.tap = 1; A.backT = 0; A.offT = 99; } }
-  if (!s.pa && B.dz > 0) s.pa = s.f;
-  if (s.pa && !s.gr && s.f > s.pa + 4 && A.af < 0 && A.st !== ST.BLOCK) { aiPress(A, B, ia, 'u'); s.gr = 1; }
+/* the shot opens this many steps before the blow */
+function soon(n) { return (s, A) => A.af >= 0 && A.af >= firstActive(moveOf(A)) - n; }
+/* has the execution got as far as this step of it? */
+function inScene(A, at) {
+  const S = sceneOf(A);
+  return S ? A.gt >= clamp(at(S), 0, S.len - 1) : game.phase === PHASE.KO;
 }
+/* the steps on which something is done to the loser, in order */
+const sceneCuts = S => [...S.hits.map(h => h[0]), ...(S.cut || []).map(h => h[0]), S.end[0]].sort((a, b) => a - b);
 
-/* the Medjay launches the Berserker and juggles */
+function shotPunch(s, A, B, t) { return [midX(A, B), t < 5 ? 1.8 : 2.2 + t * 0.003]; }
+function camPair(s, A, B, t) { return [midX(A, B), 1.75 + Math.min(t, 90) * 0.003]; }
+function camExec(s, A, B, t) { return [midX(A, B), 1.75 + Math.min(t, 140) * 0.002]; }
+function camNet(s, A, B) { return [midX(A, B), 2.2]; }
+function camOwl(s, A) { return [A.x + 80, 1.5]; }
+function camLaunch(s, A, B, t) { return [midX(A, B), t < 8 ? 2 : 1.45]; }
+
+function shotHeavy(s, A, B, ia) { if (s.f === 2) aiPress(A, B, ia, 'u'); }
+
+/* the Medjay launches the Calavera */
 function shotLaunch(s, A, B, ia) {
-  if (s.f === 9) aiPress(A, B, ia, 'u', 'd');
+  if (s.f === 2) aiPress(A, B, ia, 'u', 'd');
   if (A.lcn || s.go) { s.go = 1; if (s.f % 4 === 0) aiPress(A, B, ia, 'a'); }
 }
 
-/* the Highlander spends a full gauge while David is still winding up */
-function shotSpecial(s, A, B, ia, ib) {
-  if (s.f === 0) A.mp = METER_MAX;
-  if (s.f === 3) aiPress(B, A, ib, 'u', 'b');
-  if (s.f === 9) ia.sc++;
+/* the Highlander swings; the Matador knocks the blade away at the last moment and answers with a heavy */
+function shotParry(s, A, B, ia, ib) {
+  if (s.f === 20) aiPress(B, A, ib, 'u');
+  const mv = B.af >= 0 ? moveOf(B) : null;
+  if (!s.pa && mv && mv.hits.length && B.af >= mv.hits[0].from - 4) ia.l = true;
+  if (!s.pa && B.st === ST.HIT) s.pa = s.f;
+  if (s.pa && A.af >= 0) s.gr = 1;
+  if (s.pa && !s.gr && (s.f - s.pa) % 4 === 3) aiPress(A, B, ia, 'u');
 }
 
-/* the Enforcer finishes a beaten Shinobi */
+/* David whistles, and the Enforcer finds out why */
+function shotGoliath(s, A, B, ia) {
+  if (s.f === 0) A.mp = METER_MAX;
+  if (s.f === 2) ia.sc++;
+}
+function camGoliath(s, A, B, t) {
+  const G = A.gol;
+  return !G || G.gs === 1 && G.n > 36 ? [midX(A, B), 1.7] : [midX(A, B) + 60, 1.06, 452];
+}
+
+/* the Shinobi is gone; sand runs across the court; then three of them are there */
+function shotSmoke(s, A, B, ia) {
+  if (s.f === 0) A.mp = METER_MAX;
+  if (s.f === 2) ia.sc++;
+  if (A.sm > 0 && A.af < 0 && A.st !== ST.GRAB) { if (s.f % 3 === 0) sandPuff(A.x, 1); if (B.x - A.x > 84) ia.r = true; else if (!s.gr) { s.gr = 1; ia.gc++; } }
+}
+function camSmoke(s, A, B, t) { return A.st === ST.GRAB ? [midX(A, B) + 20, 2] : [midX(A, B), 1.55]; }
+
+/* the Centurion hides behind his shield. The claymore comes down red */
+function shotClaymore(s, A, B, ia, ib) {
+  if (s.f === 2) aiPress(A, B, ia, 'u');
+  ia.u = !(A.mv === 'hs' && A.af >= 24);
+  ib.r = true;
+}
+
+/* two heavies and a red one on the way: the Medjay waits for a blow that never comes, and gets hands instead */
+function shotBluff(s, A, B, ia, ib) {
+  if (s.f === 2) aiPress(A, B, ia, 'u');
+  if (A.tc && A.mv !== 'rd' && A.af > moveOf(A).lastHitEnd && s.f % 4 === 0) aiPress(A, B, ia, 'u');
+  if (A.mv === 'rd' && A.af === moveOf(A).flash) ia.gc++;
+  if (A.st === ST.GRAB && A.gp === GP.HOLD) ia.r = true;
+  ib.r = A.mv === 'rd' || (A.st === ST.GRAB && A.gp === GP.REACH); /* blocking will not help either */
+}
+
+/* the two of them trade blows on every screen */
+function shotFriend(s, A, B, ia, ib) {
+  if (s.f < 60 && s.f % 5 === 0) aiPress(A, B, ia, 'a');
+  if (s.f > 60 && B.st !== ST.HIT && s.f % 5 === 0) aiPress(B, A, ib, 'a', 'f');
+}
+
+/* a beaten fighter, and the end */
 function shotExec(s, A, B) {
   if (s.f === 0) { B.fin = 1; B.hp = 0; B.st = ST.HIT; B.hit = B.dz = 200; }
-  if (s.f === 14) { startGrab(A, B, false); connectGrab(A, B, false); }
+  if (s.f === 1) { startGrab(A, B, false); connectGrab(A, B, false); }
 }
 
 function fitFont(c, text, weight, size, maxW, family) {
@@ -20405,58 +20494,83 @@ function spacedText(c, txt, x, y, px) {
   if ('letterSpacing' in c) { c.letterSpacing = px + 'px'; c.fillText(txt, x + px / 2, y); c.letterSpacing = '0px'; } else c.fillText(txt, x, y);
 }
 
+/* playing online, as a picture: the fight on your screen, on your friend's, and on the phones of whoever watches. All four show the same live fight */
+const netShot = document.createElement('canvas');
+function drawNetShot(c, t) {
+  const d = view.dpr, sc = view.scale, out = ease01((t - 9) / 12), X = 105, Y = 42, WW = 750, HH = 422; /* what the black bars leave */
+  if (out <= 0) return;
+  if (netShot.width !== 600) { netShot.width = 600; netShot.height = 338; }
+  netShot.getContext('2d').drawImage(canvas, (view.ox + X * sc) * d, (view.oy + Y * sc) * d, WW * sc * d, HH * sc * d, 0, 0, 600, 338);
+  c.fillStyle = '#1a1210'; c.fillRect(-3000, -3000, W + 6000, H + 6000);
+  const pic = (x, y, w, r, k) => {
+    if (k <= 0) return;
+    const h = w * HH / WW;
+    c.save(); c.translate(x, y); c.scale(k, k);
+    c.fillStyle = '#f6ecd0'; c.beginPath(); c.roundRect(-w / 2 - r, -h / 2 - r, w + r * 2, h + r * 2, r * 1.4); c.fill();
+    c.drawImage(netShot, -w / 2, -h / 2, w, h);
+    c.restore();
+  };
+  const base = (x, y, w, k) => { if (k > 0) { c.globalAlpha = k; c.fillStyle = '#c9b98e'; c.beginPath(); c.roundRect(x - w * 0.58, y + w * 0.281 + 10, w * 1.16, 13, 6); c.fill(); c.globalAlpha = 1; } };
+  const pop = t0 => { const q = clamp((t - t0) / 8, 0, 1); return q <= 0 ? 0 : 1 + 0.18 * Math.sin(q * Math.PI) - (1 - q) * (1 - q); };
+  const k2 = pop(22), L = [238, 186], R = [722, 186];
+  if (k2 > 0) {
+    /* the link between them */
+    c.lineCap = 'round'; c.lineWidth = 7; c.strokeStyle = '#e9c04c'; c.setLineDash([2, 15]); c.lineDashOffset = -t * 1.4;
+    c.beginPath(); c.moveTo(L[0], L[1]); c.lineTo(R[0], R[1]); c.stroke();
+    for (const [i, x] of [270, 480, 690].entries()) if (t > 56 + i * 4) { c.beginPath(); c.moveTo(480, L[1]); c.lineTo(x, 396); c.stroke(); }
+    c.setLineDash([]);
+  }
+  pic(R[0], R[1], 380, 9, k2); base(R[0], R[1], 380, k2);
+  for (const [i, x] of [270, 480, 690].entries()) pic(x, 396, 150, 7, pop(56 + i * 4));
+  pic(mix(X + WW / 2, L[0], out), mix(Y + HH / 2, L[1], out), mix(WW, 380, out), 9, 1); base(L[0], L[1], 380, clamp(out * 20 - 19, 0, 1));
+}
+
 /* everything the trailer draws on top of the arena */
 function drawTrailer(c, now) {
   const T = game.trailer, sc = TRAILER[T.i];
   if (!sc) return;
-  const t = T.t + clamp(acc / SIM_MS, 0, 1), len = sc.len;
+  const t = T.t + clamp(acc / SIM_MS, 0, 1);
   const cover = (col, a) => { c.globalAlpha = clamp(a, 0, 1); c.fillStyle = col; c.fillRect(-3000, -3000, W + 6000, H + 6000); c.globalAlpha = 1; };
-  const outlined = (txt, x, y, fill) => { c.lineWidth = 8; c.strokeStyle = 'rgba(18,12,10,0.92)'; c.strokeText(txt, x, y); c.fillStyle = fill; c.fillText(txt, x, y); };
   c.save();
   c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
-  if (sc.k === 'title') {
-    cover('#0c0806', 1 - 0.45 * clamp(t / 34, 0, 1));
-    const out = clamp((len - 10 - t) / 12, 0, 1);
-    c.globalAlpha = clamp((t - 12) / 16, 0, 1) * out;
-    const size = fitFont(c, 'THE ARENA OF NATIONS', 'italic 900', 96, W - 150);
-    c.fillStyle = '#120c0a'; c.fillText('THE ARENA OF NATIONS', W / 2 + size * 0.06, H * 0.44 + size * 0.07);
-    c.fillStyle = '#b3261e'; c.fillText('THE ARENA OF NATIONS', W / 2 + size * 0.03, H * 0.44 + size * 0.035);
-    c.fillStyle = '#f6ecd0'; c.fillText('THE ARENA OF NATIONS', W / 2, H * 0.44);
-    c.globalAlpha = clamp((t - 44) / 16, 0, 1) * out;
-    c.font = `italic 700 32px ${HEAD}`; c.fillStyle = '#e9c04c';
-    spacedText(c, 'EVERY LAND SENDS ONE CHAMPION', W / 2, H * 0.6, 3);
-    c.globalAlpha = 1;
-    cover('#0c0806', 1 - (len - t) / 8);
-  } else if (sc.k === 'fight') {
-    const a = Math.min(clamp((t - 8) / 10, 0, 1), clamp((len - t - 5) / 9, 0, 1));
-    if (a > 0) {
-      c.globalAlpha = a;
-      const y = H - 39 + (1 - a) * 6;
-      fitFont(c, sc.cap, 'italic 900', 40, W - 160);
-      outlined(sc.cap, W / 2, y, '#f6ecd0');
-      c.globalAlpha = 1;
+  if (sc.k === 'fight') {
+    if (sc.net) drawNetShot(c, t);
+    /* the words are stamped on the lower black bar */
+    for (const [txt, a, b] of sc.cap || []) if (t >= a && t < b) {
+      const k = clamp((t - a) / 5, 0, 1), z = 1 + (1 - k) * (1 - k) * 0.9;
+      c.save(); c.globalAlpha = k;
+      c.translate(W / 2, H - 37); c.scale(z, z);
+      drawSlab(c, txt, 0, 0, fitFont(c, txt, 'italic 900', 60, W - 100));
+      c.restore();
     }
-    cover('#0c0806', Math.max(1 - t / 6, 1 - (len - t) / 5));
   } else if (sc.k === 'cover') {
+    const len = Math.round(sc.beats * BEAT), hit = t - COVER_HIT;
+    /* the picture jumps at the blow and then creeps closer */
+    const push = hit < 0 ? 1 : 1 + 0.09 * Math.exp(-hit * 0.16) + Math.min(hit, 110) * 0.0003;
+    c.translate(W / 2, GROUND); c.scale(push, push); c.translate(-W / 2, -GROUND);
     /* the arena behind them is dimmed a little so the fighters and the logo stand out */
     cover('#0c0806', 0.22);
     const top = c.createLinearGradient(0, 0, 0, 300);
     top.addColorStop(0, 'rgba(12,8,6,0.72)'); top.addColorStop(1, 'rgba(12,8,6,0)');
     c.fillStyle = top; c.fillRect(-3000, -3000, W + 6000, 3300);
     const sx = (Math.random() - 0.5) * fx.shake, sy = (Math.random() - 0.5) * fx.shake;
+    if (hit > 0 && hit < 26) {
+      /* rays from behind the logo */
+      c.globalAlpha = 0.5 * (1 - hit / 26); c.fillStyle = '#ffdf8a';
+      for (let i = 0; i < 18; i++) { const a = i * TAU / 18 + 0.1, w = 0.05 + (i % 3) * 0.02; c.beginPath(); c.moveTo(W / 2, 132); c.lineTo(W / 2 + Math.cos(a - w) * 1500, 132 + Math.sin(a - w) * 1500); c.lineTo(W / 2 + Math.cos(a + w) * 1500, 132 + Math.sin(a + w) * 1500); c.fill(); }
+      c.globalAlpha = 1;
+    }
     for (const sl of T.slots) {
       const p = T.cast[sl.i], ch = CHAR[p.c], lt = t - sl.t0;
       if (lt < 0) continue;
-      /* runs in from that side of the screen, stops, then readies the weapon as the logo lands */
-      const e = 1 - (1 - clamp(lt / 14, 0, 1)) ** 3, from = sl.left ? -150 : W + 150;
+      /* runs in from that side of the screen, winds up, and swings as the logo lands */
+      const e = 1 - (1 - clamp(lt / 11, 0, 1)) ** 3, from = sl.left ? -150 : W + 150;
       const x = from + (sl.x - from) * e;
       p.f = sl.left ? 1 : -1; p.g = true; p.vy = 0; p.vx = 0; p.cr = 0;
-      if (lt < 14) { p.st = ST.DASH; p.af = -1; p.mv = 'n'; }
-      else if (t < COVER_HIT - 12) { p.st = ST.IDLE; p.af = -1; p.mv = 'n'; }
-      else if (sl.front) {
-        const mv = ch.attack3;
-        p.st = ST.ATK; p.mv = 'n3'; p.af = clamp((t - (COVER_HIT - 12)) * 1.3, 0, Math.max(1, Math.min(firstActive(mv) - 5, mv.hop ? mv.hop[0] - 1 : 999)));
-      } else { p.st = ST.GUARD; p.af = -1; p.mv = 'n'; }
+      const mv = ch.attack3, at = Math.max(1, Math.min(firstActive(mv) - 5, mv.hop ? mv.hop[0] - 1 : 999));
+      if (lt < 11) { p.st = ST.DASH; p.af = -1; p.mv = 'n'; }
+      else if (sl.front) { p.st = ST.ATK; p.mv = 'n3'; p.af = hit > 0 && !mv.hop ? at + hit : clamp((lt - 11) * 1.2, 0, at); if (p.af >= mv.total) { p.st = ST.GUARD; p.af = -1; p.mv = 'n'; } }
+      else { p.st = hit < -8 ? ST.IDLE : ST.GUARD; p.af = -1; p.mv = 'n'; }
       c.save();
       c.translate(x + sx, sl.y + sy);
       c.fillStyle = 'rgba(20,16,14,0.26)';
@@ -20466,19 +20580,19 @@ function drawTrailer(c, now) {
       c.restore();
     }
     /* the logo slams down between the two groups */
-    const k = clamp((t - (COVER_HIT - 9)) / 9, 0, 1);
+    const k = clamp((hit + 7) / 7, 0, 1);
     if (k > 0) {
-      const size = fitFont(c, 'BRAWLZ', 'italic 900', 164, 500), z = 1 + (1 - k) * (1 - k) * 2.4;
+      const size = fitFont(c, 'BRAWLZ', 'italic 900', 176, 540), z = 1 + (1 - k) * (1 - k) * 3.4;
       c.save();
-      c.translate(W / 2 + sx, 132 + sy); c.scale(z, z); c.globalAlpha = k;
+      c.translate(W / 2 + sx, 136 + sy); c.scale(z, z); c.globalAlpha = k;
       drawLogo(c, 0, 0, size);
       c.restore();
-      c.globalAlpha = clamp((t - COVER_HIT - 8) / 14, 0, 1);
-      c.font = `italic 700 28px ${HEAD}`; c.fillStyle = '#e9c04c';
-      spacedText(c, 'ARENA OF NATIONS', W / 2, 132 + size * 0.57, 5);
+      c.globalAlpha = clamp((hit - BEAT + 3) / 5, 0, 1);
+      c.font = `italic 700 32px ${HEAD}`; c.fillStyle = '#e9c04c';
+      spacedText(c, 'ARENA OF NATIONS', W / 2, 136 + size * 0.57, 5);
       c.globalAlpha = 1;
     }
-    cover('#0c0806', Math.max(1 - t / 8, 1 - (len - t) / 14));
+    cover('#0c0806', 1 - (len - t) / 12);
   }
   c.restore();
 }
