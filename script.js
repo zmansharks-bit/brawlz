@@ -14430,7 +14430,7 @@ function handleEvent(ev) {
     case 'finish':
       Sound.gbreak();
       fx.flash = Math.max(fx.flash, 0.5); fx.shake = Math.max(fx.shake, 14);
-      popText(ev.x, ev.y - 30, 'BEATEN!', 34, RED, 90);
+      popText(ev.x, ev.y - 72, 'BEATEN!', 34, RED, 90);
       break;
     case 'bam':
       Sound.hit(false);
