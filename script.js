@@ -8113,6 +8113,352 @@ PLACE_FIN.canada = northReach({ name: 'Fresh Ice', stay: 1, len: 184, ext: 200, 
     ...RINK_BITS.map((b, i) => [158 + i, () => Sound.tone(1300 + i * 110, 1250 + i * 110, 0.07, 'triangle', 0.16)]), [176, () => { Sound.tone(1900, 1800, 0.1, 'triangle', 0.18); knock(900); }]] });
 
 /* --- places C: japan, greece, scotland --- */
+/* the loser's head as a prop with a face that plays along: eye = size of a popping eye (0 = their own), lx, ly where it looks, mouth 0 to 1, red = a flush. f: 1 looks forward */
+function japanFace(c, s, x, y, rot, f, k, o = {}) {
+  const id = s.q.c, e = o.eye || 0, m = o.mouth || 0;
+  drawPiece(c, s, 'head', x, y, rot, { f, k, pose: 'stiff' });
+  at(c, x, y, rot, () => {
+    const z = k * sizeOf(s.q);
+    c.scale(f * z, z);
+    if (o.red) { c.globalAlpha *= o.red; blob(c, 1, 1, 10.5, 10.5, '#d8321f', 0); c.globalAlpha /= o.red; }
+    if (m && id !== 'liubei') blob(c, 6.4, 6.2, 1.6 + 1.6 * m, 0.8 + 3.4 * m, '#6b1620', 1.1);
+    if (e) { blob(c, 5.2, -1, 3.8 * e, 4.1 * e, '#fff', 1.3); blob(c, 5.2 + (o.lx || 0) * 2 * e, -1 + (o.ly || 0) * 2.2 * e, 1.4 * Math.min(e, 1.2), 1.4 * Math.min(e, 1.2), INK, 0); }
+    if (o.dead) { blob(c, 5, -0.8, 3.4, 3.4, PAPER_LIGHT, 0); strokeLine(c, 2.8, -3, 7.2, 1.4, INK, 1.6); strokeLine(c, 7.2, -3, 2.8, 1.4, INK, 1.6); }
+  });
+}
+/* the attacker's two arms once more, in front of what they hold */
+function japanArms(c, s, which = 'mo') {
+  const sh = s.a('sh');
+  for (const [k, e, h] of [['o', 'oe', 'oh'], ['m', 'me', 'mh']]) if (which.includes(k)) hlLimb(c, { q: s.p }, 'arm', sh, s.a(e), s.a(h));
+}
+
+/* ---- Japan: the bell. B: where it hangs, top: the beam ---- */
+const JP_BELL = { x: 152, top: -206, ring: [46, 78, 126] };
+const jpHit = s => (sizeOf(s.p) < 1 ? -56 : -68); /* as high as the log is carried */
+function japanFrame(c, y, front) {
+  const { x: B, top } = JP_BELL, wood = '#a88468', dark = '#805f4c';
+  c.save(); c.translate(B, y);
+  if (!front) {
+    blob(c, 0, 3, 82, 5, 'rgba(31,26,23,0.18)', 0);
+    for (const d of [-1, 1]) { shape(c, [[d * 70, 2], [d * 59, 2], [d * 48, top], [d * 57, top]], wood, 2.4); shape(c, [[d * 76, 4], [d * 53, 4], [d * 55, -7], [d * 74, -7]], '#b5aca0', 2); strokeLine(c, d * 61, -30, d * 53, top + 40, dark, 1.6); }
+  } else {
+    shape(c, [[-72, top - 2], [72, top - 2], [76, top - 14], [-76, top - 14]], wood, 2.4); strokeLine(c, -60, top - 8, 34, top - 8, dark, 1.6);
+    /* a little tiled roof */
+    c.beginPath(); c.moveTo(-96, top - 10); c.quadraticCurveTo(-52, top - 20, -34, top - 42); c.lineTo(34, top - 42); c.quadraticCurveTo(52, top - 20, 96, top - 10); c.quadraticCurveTo(0, top - 22, -96, top - 10); c.closePath();
+    c.fillStyle = '#6b7687'; c.fill(); c.strokeStyle = INK; c.lineWidth = 2.6; c.stroke();
+    for (let i = -3; i <= 3; i++) strokeLine(c, i * 9.5, top - 39, i * 18, top - 20 + Math.abs(i) * 1.2, '#8b96a6', 2);
+    strokeLine(c, -38, top - 43, 38, top - 43, INK, 8); strokeLine(c, -37, top - 43, 37, top - 43, '#8b96a6', 4.4);
+  }
+  c.restore();
+}
+/* the bell from its hook down. hit: how far down it was struck, hole: the third time went through */
+function japanBell(c, hit, hole) {
+  const L = -JP_BELL.top - 34, body = () => { c.beginPath(); c.moveTo(-24, 24); c.quadraticCurveTo(-32, 30, -32, 60); c.lineTo(-34, L - 8); c.lineTo(-38, L); c.lineTo(38, L); c.lineTo(34, L - 8); c.lineTo(32, 60); c.quadraticCurveTo(32, 30, 24, 24); c.quadraticCurveTo(0, 14, -24, 24); c.closePath(); };
+  strokeLine(c, 0, -4, 0, 10, INK, 7); strokeLine(c, 0, -4, 0, 10, '#8a6a3c', 3.6);
+  c.strokeStyle = INK; c.lineWidth = 7; c.beginPath(); c.arc(0, 15, 8, Math.PI, 0); c.stroke(); c.strokeStyle = '#5f8274'; c.lineWidth = 3; c.stroke();
+  blob(c, 0, L, 38, 5.5, '#2c3a36', 2.2);
+  body(); c.fillStyle = '#6f9484'; c.fill();
+  c.save(); body(); c.clip();
+  c.fillStyle = '#53766a'; c.fillRect(14, 0, 40, L); c.fillStyle = '#92b3a2'; c.fillRect(-27, 24, 7, L);
+  /* bands, and rows of studs round the shoulder */
+  for (const y of [58, 86, L - 14]) { strokeLine(c, -40, y, 40, y, '#3c574d', 2); strokeLine(c, -40, y + 4, 40, y + 4, '#3c574d', 1.4); }
+  for (const x of [-13, 13]) strokeLine(c, x, 60, x, L - 14, '#3c574d', 1.6);
+  for (let r = 0; r < 3; r++) for (const x of [-25, -19, -7, 0, 7, 19, 25]) blob(c, x, 36 + r * 7, 1.9, 1.9, '#dcb455', 0.8);
+  c.restore();
+  body(); c.strokeStyle = INK; c.lineWidth = 2.8; c.stroke();
+  if (!hole) { blob(c, -32, hit, 4, 10, '#dcb455', 1.8); return; }
+  for (const d of [-1, 1]) {
+    for (const [a, l] of [[-0.95, 19], [-0.2, 11], [0.8, 21]]) { const x = d * 31, e = [x - d * Math.cos(a) * l, hit + Math.sin(a) * l]; strokeLine(c, x, hit + a * 8, e[0], e[1], '#26362f', 1.6); strokeLine(c, e[0], e[1], e[0] - d * 5, e[1] + (a > 0 ? 3 : -3), '#26362f', 1.2); }
+    blob(c, d * 31, hit, 6, 14, '#1c2624', 1.6);
+  }
+}
+/* blossom: a few for a polite ring, all of it for the last */
+function japanPetals(c, t) {
+  for (let i = 0; i < 44; i++) {
+    const t0 = i < 3 ? 48 + i * 4 : i < 10 ? 80 + (i - 3) * 2.4 : 127 + (i * 7 % 23), n = t - t0, T = 30 + i * 5 % 9;
+    if (n < 0) continue;
+    const q = Math.min(1, n / T), x = -96 + i * 73 % 330 + Math.sin(q * 7 + i) * 13, y = mix(-285, 1 + i % 4, q);
+    blob(c, x, y, 4.8, q < 1 ? 1.6 + Math.abs(Math.sin(n * 0.5 + i)) * 2.2 : 2, i % 3 ? '#f09fb2' : '#f9cfd8', 0, q < 1 ? n * 0.25 + i : i % 2 * 0.5);
+  }
+}
+/* rung with the loser's head: once politely, with a bow. Once properly. And once too hard: feet out of one side, face out of the other. He quiets the bell with a palm, and as soon as he lets go it hums again. A bow, to the face */
+PLACE_FIN.japan = { name: 'Evening Bell', stay: 1, len: 192, ext: 232, bk: -84, away: [1, 190], gone: 1, laid: [-44, -3], cut: [[22, 'none']], walk: [[26, 36], [129, 138], [160, 173]],
+  pace: [[12, 17, 0.35], [94, 120, 0.42], [126, 130, 0.22], [146, 160, 0.42]], hush: [94, 126],
+  m: [[7, 32, 8, 0], [14, 32, 10, 0], [20, 22, 28, 0], [24, 13, 30, 0], [38, 6, 30, 0], [42, 2, 29, 0], [46, 20, 29, 0], [52, 12, 30, 0], [66, 10, 30, 0], [73, -4, 28, 0], [78, 24, 28, 0], [86, 14, 30, 0], [94, 6, 30, 0], [108, -12, 26, 0], [122, -14, 26, 0], [126, 30, 22, 0], [129, 33, 16, 0], [135, 6, 33, 0], [142, 10, 28, 0], [147, 41, -8, 0], [157, 41, -8, 0], [160, 30, -6, 0], [166, 6, 33, 0], [184, 6, 33, 0]],
+  o: [[7, 36, 2, 0], [14, 36, 4, 0], [20, 34, 24, 0], [24, 30, 28, 0], [38, 24, 29, 0], [42, 20, 29, 0], [46, 36, 24, 0], [52, 30, 28, 0], [66, 28, 28, 0], [73, 16, 29, 0], [78, 38, 20, 0], [86, 31, 27, 0], [94, 24, 28, 0], [108, 10, 28, 0], [122, 8, 28, 0], [126, 39, 16, 0], [129, 38, 10, 0], [135, -5, 34, 0], [184, -5, 34, 0]],
+  lean: [[7, 0.1], [14, 0.04], [20, 0.3], [24, 0.04], [38, 0], [42, -0.06], [46, 0.12], [51, 0.02], [55, 0.02], [60, 0.46], [64, 0.46], [69, 0], [73, -0.16], [78, 0.26], [86, 0.02], [94, 0], [108, -0.3], [122, -0.36], [126, 0.5], [130, 0.44], [137, 0], [141, 0], [147, 0.18], [157, 0.18], [160, 0.06], [172, 0], [177, 0.5], [183, 0.5], [189, 0]],
+  ht: [[0, 0], [10, 0], [13, -0.3], [17, -0.3], [22, 0], [55, 0], [60, 0.3], [64, 0.3], [69, 0], [137, 0], [141, 0.2], [146, 0.1], [158, 0], [161, 0.25], [167, 0], [172, 0], [177, 0.3], [183, 0.3], [189, 0]],
+  cr: [[0, 0], [20, 12], [26, 2], [72, 4], [78, 4], [94, 2], [108, 12], [122, 15], [126, 6], [134, 0]],
+  ff: [[0, 14, 0], [90, 14, 0], [98, 12, 0], [108, 12, 0], [122, 10, -5], [126, 32, 0], [129, 28, 0], [138, 14, 0], [192, 12, 0]], fb: [[0, -14, 0], [98, -14, 0], [106, -24, 0], [122, -26, 0], [126, -24, -4], [129, -20, 0], [138, -12, 0], [192, -12, 0]],
+  ax: [[0, 0], [26, 0], [36, 22], [41, 20], [46, 38], [52, 24], [70, 22], [74, 16], [78, 38], [86, 24], [94, 20], [108, -4], [121, -8], [126, 46], [129, 48], [138, 70], [160, 70], [173, 132], [192, 132]],
+  v: [STAND, [14, 40, 60, 0, 60], [19, 28, 66, 0.9, 60], [22, 14, 66, 1.5, 60], [23, 14, 66, 1.57, 60], [44, 108, 68, 1.57, 60], [125, 108, 68, 1.57, 60], [126, 130, 68, 1.57, 60]],
+  tag: [[0, 'grab'], [11, 'look', 3], [17, 'stiff', 4]],
+  hits: [[78, 0, 'tap', 0, 68], [126, 0, 'bonk', 1, 68]], end: [161, 0, 0, 'soft', 68],
+  draw(c, s, over) {
+    const t = s.t, { x: B, top, ring } = JP_BELL, hit = jpHit(s), z = sizeOf(s.q), fall = part01(t, 3, 12), fy = mix(-520, 0, fall * fall) - Math.sin(part01(t, 12, 17) * Math.PI) * 5;
+    if (t < 3) return;
+    const hum = t >= 126 && (t < 147 || t >= 160), ago = t < ring[1] ? t - ring[0] : t < ring[2] ? t - ring[1] : t - ring[2], amp = t < ring[0] ? (t > 12 ? 0.05 * (1 - part01(t, 12, 26)) : 0) : t < ring[1] ? 0.03 : t < ring[2] ? 0.07 : t >= 147 ? 0 : 0.15;
+    const sw = t < ring[0] ? Math.sin(t) * amp : -Math.sin(ago * 0.36) * amp * Math.exp(-ago / 13), buzz = hum ? Math.sin(t * 2.6) * mix(1.4, 0.7, part01(t, 126, 180)) : 0;
+    if (!over) { japanFrame(c, fy, false); if (t >= 126) pool(c, B + 40, ease01(part01(t, 130, 172)) * 0.8, 36); if (t < 160) return; }
+    /* from here on he walks in front of it */
+    if (over && t >= 160) { japanPetals(c, t); return; }
+    /* the log */
+    if (t >= 22 && t < 126) {
+      const sh = s.a('sh'), lean = sampleKeys(this.lean, t)[0], a = Math.PI / 2 + clamp(lean, -0.05, 0.5) * 0.75 * (t < 72 ? 1 : 0.3) * (t >= 44 && t < 49 ? 0 : 1), wob = t >= 78 && t < 94 ? Math.sin(t * 2.4) * 2.4 * (1 - part01(t, 80, 94)) : t > 110 ? Math.sin(t * 2.2) * 0.8 : 0;
+      const tip = Math.min(sh.x + mix(62, 73, part01(t, 22, 26)), B - 35), hy = mix(sh.y + 26, hit, t >= 40 && t < 50 || t >= 75 && t < 84 || t > 123 ? 1 : 0.5);
+      /* the top of the head is at tip: everything else hangs back from there, so it always meets the bronze */
+      const hx = tip - 11 * z * Math.sin(a), gy = hy + (110 - 56) * z * -Math.cos(a) + wob, fx0 = hx - 110 * z * Math.sin(a), fy0 = gy + 110 * z * Math.cos(a);
+      drawPiece(c, s, 'all', fx0, fy0, a, { f: 1, pose: t >= 78 && t < 94 ? [3 + wob * 2, 42, -3 - wob * 2, 42, 0, -2, 4 + wob * 2, 0, -3 - wob * 2, 0, 0] : 'stiff' });
+      const eye = t < 44 ? 0.9 : t < 56 ? 1.15 : t < 78 ? 1 : 1.3;
+      at(c, hx, gy, a, () => { c.scale(z, z); const X = 5.2; blob(c, X, -1, 3.8 * eye, 4.1 * eye, '#fff', 1.3); const up = t >= 96 ? 1 : t < 44 ? 0.6 : Math.sin(t * 1.1); blob(c, X + (t >= 78 && t < 94 ? Math.cos(t * 1.1) * 2 : 0), -1 - up * 2 * eye, 1.4, 1.4, INK, 0); });
+      japanArms(c, s);
+    }
+    c.save(); c.translate(B + buzz, top + fy); c.rotate(sw);
+    const hy = hit - top, thru = t >= 126;
+    if (thru) {
+      /* legs out of this side: straight for a moment, then they remember gravity */
+      const d = ease01(part01(t, 131, 141)), kick = t >= 182 && t < 188 ? Math.sin(t * 2.6) * 0.25 : 0, w = Math.sin(t * 0.5) * 0.1 * (1 - part01(t, 141, 168));
+      for (const [i, o] of [[0, 4], [1, -4]]) { const a = mix(-1.57 + (i ? 0.12 : -0.1), -2.72 + i * 0.22, d) + w, b = mix(a, -3.05 + i * 0.16, d) + w + kick * (i ? -1 : 1), k = { x: -27 + Math.sin(a) * 27 * z, y: hy + o - Math.cos(a) * 27 * z }; hlLimb(c, s, 'leg', { x: -27, y: hy + o }, k, { x: k.x + Math.sin(b) * 27 * z, y: k.y - Math.cos(b) * 27 * z }); }
+    }
+    japanBell(c, hy, thru);
+    if (thru) {
+      const jol = t < 146 ? Math.sin(t * 2.9) * 1.6 : hum ? Math.sin(t * 2.9) * 0.9 : 0, out = 45 + 5 * (1 - part01(t, 126, 130));
+      strokeLine(c, 29, hy, out, hy + jol * 0.5, INK, 8);
+      japanFace(c, s, out, hy - 1 + jol, mix(1.3, 0.35, ease01(part01(t, 131, 141))), 1, 1, t < 186 ? { eye: 1.35, lx: t < 146 ? Math.cos(t) : t < 152 || t > 166 ? -0.9 : 0.4, ly: t < 146 ? Math.sin(t) : 0, mouth: 0.8 } : { dead: 1, mouth: 0.35 });
+      for (const [a, l] of [[-12, 9], [-6, 13], [7, 13], [13, 8]]) shape(c, [[30, hy + a - 4], [30, hy + a + 4], [30 + l, hy + a * 1.45]], '#92b3a2', 1.6);
+      for (const a of [-11, 10]) shape(c, [[-33, hy + a - 5], [-33, hy + a + 5], [-25, hy + a * 0.35]], '#53766a', 1.6);
+      for (const [x, l] of [[24, 24], [29, 34], [19, 13]]) strokeLine(c, x, hy + 10, x + 0.5, hy + 10 + l * ease01(part01(t, 130, 160)), BLOOD, 3);
+    }
+    /* the sound of it */
+    const waves = (n, k, N) => { for (let i = 0; i < N; i++) { const q = (n - i * 5) / 24; if (q <= 0 || q >= 1) continue; c.strokeStyle = `rgba(60,87,77,${(0.75 * (1 - q)).toFixed(3)})`; c.lineWidth = 3.4 * (1 - q) + 1; for (const d of [0, Math.PI]) { c.beginPath(); c.ellipse(0, 100, 40 + q * 70 * k, 62 + q * 60 * k, 0, d - 0.7, d + 0.7); c.stroke(); } } };
+    waves(t - ring[0], 0.5, 1); waves(t - ring[1], 0.9, 2); if (t < 147) waves(t - ring[2], 1.5, 5);
+    if (t >= 160) for (const d of [-1, 1]) for (let i = 0; i < 3; i++) { c.strokeStyle = `rgba(60,87,77,${0.7 - i * 0.18})`; c.lineWidth = 2.4; c.beginPath(); for (let j = 0; j <= 6; j++) c.lineTo(d * (43 + i * 8 + (j % 2 ? 2.4 : -2.4)), 64 + j * 7 - i * 2); c.stroke(); }
+    c.restore();
+    japanFrame(c, fy, true);
+    if (t >= 126) { spurt(c, B + 46, hit, 1.35, (t - 126) * 1.2, 1.3, 18); spurt(c, B - 34, hit, -1.1, (t - 126) * 1.2, 0.6, 8); }
+    if (t >= 138 && t < 160) japanArms(c, s, 'm');
+    if (over) japanPetals(c, t);
+    for (const [t0, w, z0] of [[ring[0], 'bong', 20], [ring[1], 'BONG', 30], [ring[2], 'BOOONG', 46]]) if (t >= t0 && t < t0 + 13) sceneText(c, s, w, B - 96, -176 - (t - t0) * 0.6, z0, t0 > 99 ? '#b3261e' : INK, (t0 + 13 - t) / 5);
+  },
+  cue: [[3, () => Sound.tone(900, 300, 0.35, 'sine', 0.08)], [12, s => { fx.shake = 12; sand(s, 88, 10); sand(s, 216, 10); knock(150); Sound.tone(80, 40, 0.3, 'sine', 0.5); }], [20, whoosh],
+    ...[[46, 0.3, 1.4], [78, 0.65, 2.2], [126, 1, 4]].flatMap(([t, v, d], i) => [[t - 2, () => { if (i) whoosh(); }], [t, () => { for (const [f, g, q] of [[98, 0.5, 1], [196, 0.3, 0.8], [233, 0.16, 0.7], [392, 0.1, 0.45], [587, 0.07, 0.25]]) Sound.tone(f * 1.01, f * 0.99, d * q, i > 1 && f < 200 ? 'triangle' : 'sine', g * v); knock(200 + i * 60); fx.shake = [3, 9, 24][i]; if (i) Crowd.cheer(i === 1 ? 0.4 : 1); }]]),
+    [127, () => { Sound.noise(0.4, 2600, 400, 0.9, 0.8); hlSnapSound(260); }], [147, () => { knock(130); Sound.noise(0.08, 500, 200, 0.8, 0.3); }], [160, () => { Sound.tone(98, 97, 2.4, 'sine', 0.26); Sound.tone(147, 146, 2, 'sine', 0.14); Sound.tone(233, 231, 1.6, 'sine', 0.06); }]] };
+
+/* ---- Greece: the wheel and the vase ---- */
+const GR_POT = { x: 58, y: -36, smash: 148, plates: [[160, 92], [166, -84], [169, 46], [172, 128], [174, -104], [177, 66]] };
+const GR_U = [0, 0.05, 0.12, 0.25, 0.42, 0.6, 0.74, 0.83, 0.9, 0.96, 1];
+const GR_LUMP = [27, 29, 29, 28, 27, 24, 20, 16, 12, 8, 3], GR_TUBE = [19, 19, 17, 16, 15, 15, 14, 14, 14, 15, 15], GR_VASE = [14, 14, 9, 18, 28, 28, 19, 11, 10, 15, 16];
+/* how far the wheel has turned: it gathers speed, runs, and stops with the face to the front */
+const greeceTurn = t => (t < 48 ? 0.035 * Math.max(0, t - 28) ** 2 : t < 92 ? 14 + (t - 48) * 1.4 : 75.6 + 12.36 * (1 - (1 - part01(t, 92, 106)) ** 2)) - TAU * 14;
+function greeceWheel(c, y, turn) {
+  const { x: X, y: Y } = GR_POT;
+  c.save(); c.translate(X, y);
+  blob(c, 0, 3, 46, 5, 'rgba(31,26,23,0.2)', 0);
+  strokeLine(c, 0, 0, 0, Y, INK, 11); strokeLine(c, 0, 0, 0, Y, '#94744f', 6.5);
+  const disc = (r, h, y0, top, side) => { c.beginPath(); c.moveTo(-r, y0); c.lineTo(-r, y0 + h); c.ellipse(0, y0 + h, r, r * 0.17, 0, Math.PI, 0, true); c.lineTo(r, y0); c.closePath(); c.fillStyle = side; c.fill(); c.strokeStyle = INK; c.lineWidth = 2.4; c.stroke(); blob(c, 0, y0, r, r * 0.17, top, 2); for (const a of [0, 2.1, 4.2]) blob(c, Math.cos(turn + a) * r * 0.75, y0 + Math.sin(turn + a) * r * 0.12, 3, 1.1, side, 0); };
+  disc(40, 7, -10, '#eadbbd', '#c9b491'); disc(31, 6, Y, '#d9905f', '#a65a38');
+  c.restore();
+}
+/* k: 0 lump, 1 tube, 2 vase. x, y: the middle of its foot. paint: how much of the painting shows */
+function greeceVase(c, s, x, y, rot, o) {
+  const { H, k, turn = 0, paint = 1, wob = 0, arms = 0, fling = 0 } = o, ch = dressed(s.q), body = s.q.body || ch.body, W0 = GR_U.map((u, i) => (k < 1 ? mix(GR_LUMP[i], GR_TUBE[i], k) : mix(GR_TUBE[i], GR_VASE[i], k - 1)));
+  const bend = u => Math.sin(u * 2.4 + turn * 0.9) * wob * u, pts = [...GR_U.map((u, i) => [-W0[i] + bend(u), -u * H]), ...GR_U.map((u, i) => [W0[i] + bend(u), -u * H]).reverse()];
+  const path = () => { c.beginPath(); c.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1]; if (i === 10 || i === 11) c.lineTo(a[0], a[1]); else c.quadraticCurveTo(a[0], a[1], (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); } c.lineTo(pts[21][0], pts[21][1]); c.closePath(); };
+  c.save(); c.translate(x, y); c.rotate(rot);
+  /* their own arms are the handles: hands on the hips. fling: they throw them up */
+  for (const d of [-1, 1]) if (arms > (d > 0 ? 0.5 : 0)) { const q = Math.min(1, (arms - (d > 0 ? 0.5 : 0)) * 2), a = { x: d * 16, y: -0.75 * H }, e = { x: d * mix(16 + 22 * q, 34, fling), y: mix(-0.7, -0.98, fling) * H }, h = { x: d * mix(mix(34, 25, q), 40, fling), y: mix(-0.44, -1.2, fling) * H }; hlLimb(c, s, 'arm', a, e, h); if (fling > 0.5) for (const g of [-0.6, 0, 0.6]) strokeLine(c, h.x, h.y, h.x + Math.sin(g) * 7, h.y - Math.cos(g) * 7, INK, 2.2); }
+  path(); c.fillStyle = '#c8754a'; c.fill();
+  c.save(); path(); c.clip();
+  c.fillStyle = '#a95a36'; c.fillRect(10, -H, 40, H);
+  if (paint < 1) {
+    /* what it is made of still shows */
+    c.globalAlpha *= 1 - paint;
+    for (let i = 0; i < 7; i++) { c.strokeStyle = [body, INK, BLOOD, ch.accent || body][i % 4]; c.lineWidth = mix(7, 2.2, Math.min(1, k)); c.beginPath(); const u = (i + 0.5) / 7; c.ellipse(0, -u * H + Math.sin(turn * 0.7 + i) * 2, 31, 6, 0, 0.1 + (i % 3) * 0.3, 2.4 + (i % 2) * 0.6); c.stroke(); }
+    c.globalAlpha /= 1 - paint;
+  }
+  if (paint > 0) {
+    c.globalAlpha *= paint; c.fillStyle = '#2a201c';
+    for (const [a, b] of [[0, 0.07], [0.11, 0.19], [0.72, 0.8], [0.93, 1]]) c.fillRect(-40, -b * H, 80, (b - a) * H);
+    /* the key pattern runs round the neck and the belly */
+    const sc = ((turn * 6) % 10 + 10) % 10; c.strokeStyle = '#2a201c'; c.lineWidth = 1.7;
+    for (let i = -4; i < 4; i++) { const X = i * 10 + sc, Y0 = -0.215 * H; c.beginPath(); c.moveTo(X, Y0); c.lineTo(X, Y0 - 6); c.lineTo(X + 7, Y0 - 6); c.lineTo(X + 7, Y0 - 2); c.lineTo(X + 4, Y0 - 2); c.stroke(); strokeLine(c, X + 2, -0.9 * H, X + 5, -0.83 * H, '#2a201c', 1.7); }
+    strokeLine(c, -40, -0.205 * H, 40, -0.205 * H, '#2a201c', 1.4);
+    strokeLine(c, -40, -0.76 * H, 40, -0.76 * H, body, 3);
+    c.globalAlpha /= paint;
+    /* and the portrait comes round with it */
+    const cs = Math.cos(turn), X = Math.sin(turn) * 24;
+    if (cs > 0.12) { c.save(); c.translate(X, -0.5 * H); c.scale(cs, 1); c.globalAlpha *= paint; blob(c, 0, 0, 20, 18.5, '#f0c08a', 2); japanFace(c, s, -1, 1.5, 0, 1, 1.12, { eye: o.eye || 1.3, lx: o.lx || 0, ly: o.ly || 0, mouth: o.mouth ?? 0.9 }); c.restore(); }
+  }
+  c.restore();
+  path(); c.strokeStyle = INK; c.lineWidth = 2.8; c.stroke();
+  if (k > 0.5) blob(c, bend(1), -H, W0[10], 3.2, '#2a201c', 1.8);
+  strokeLine(c, -W0[4] * 0.66 + bend(0.4), -0.4 * H, -W0[5] * 0.6 + bend(0.6), -0.62 * H, 'rgba(255,236,206,0.55)', 2.6);
+  c.restore();
+}
+function greeceShard(c, x, y, a, i, k = 1) { at(c, x, y, a, () => { c.scale(k, k); shape(c, [[[-11, -3], [-2, -8], [10, -4], [5, 5], [-7, 6]], [[-8, -5], [7, -7], [9, 3], [-3, 6]], [[-6, -6], [8, 0], [-5, 6]]][i % 3], i % 4 === 1 ? '#2a201c' : i % 4 === 3 ? '#a95a36' : '#c8754a', 1.8); if (i % 4 === 0) strokeLine(c, -6, 1, 5, -2, '#2a201c', 2.4); }); }
+/* thrown on the wheel, spun to a lump and drawn up into a vase with their own arms for handles. He admires it, shows it to everybody, and lets go. A moment of silence, and then the plates come flying out of the stands */
+PLACE_FIN.greece = { name: 'Pottery', stay: 1, len: 190, ext: 140, bk: -112, away: [1, 188], gone: 1, laid: [108, -3], cut: [[27, 'none']], walk: [[106, 111], [119, 130]],
+  pace: [[104, 112, 0.42], [134, 141, 0.28], [141, 148, 0.4], [148, 160, 0.45]], hush: [133, 160],
+  m: [[6, 32, 6, 0], [11, 30, 22, 0], [20, 14, -38, 0], [24, 8, -40, 0], [27, 34, 20, 0], [32, 20, 18, 0], [44, 22, 20, 0], [50, 18, 38, 0], [58, 16, 34, 0], [70, 18, 20, 0], [74, 14, 26, 0], [90, 20, 4, 0], [98, 20, 2, 0], [104, 14, 14, 0], [109, 15, -4, 0], [113, 15, -6, 0], [118, 30, 36, 0], [122, 28, 22, 0], [131, 30, -17, 0], [140, 30, -17, 0], [141.5, 18, -4, 0], [149, 18, 2, 0], [158, 8, 30, 0], [165, 8, 30, 0], [171, 12, -41, 0], [184, 12, -41, 0]],
+  o: [[6, 36, 2, 0], [11, 34, 18, 0], [20, 4, -40, 0], [24, -2, -41, 0], [27, 38, 16, 0], [32, 26, 12, 0], [44, 28, 14, 0], [50, 42, 30, 0], [58, 41, 26, 0], [70, 40, 10, 0], [74, 42, 18, 0], [90, 42, -8, 0], [98, 41, -8, 0], [104, 10, 24, 0], [113, 4, 26, 0], [118, 36, 12, 0], [122, 36, 0, 0], [131, 24, -37, 0], [140, 24, -37, 0], [141.5, 4, -42, 0], [149, 0, -40, 0], [158, -8, 30, 0], [165, -8, 30, 0], [171, -16, -39, 0], [184, -16, -39, 0]],
+  lean: [[6, 0.1], [11, 0.34], [20, -0.16], [24, -0.2], [27, 0.5], [33, 0], [40, 0], [50, 0.48], [58, 0.46], [72, 0.36], [75, 0.42], [90, 0.24], [98, 0.2], [106, -0.02], [113, -0.06], [118, 0.46], [123, 0.1], [131, -0.1], [142, -0.08], [149, 0.04], [158, 0.1], [165, 0], [171, -0.14], [184, -0.12]],
+  ht: [[0, 0], [58, 0.1], [104, 0], [109, 0.3], [114, -0.2], [118, 0], [131, -0.2], [141, -0.1], [150, 0.5], [160, 0.5], [165, 0], [171, -0.25], [190, 0]],
+  cr: [[0, 0], [11, 14], [22, 0], [27, 16], [33, 2], [44, 2], [50, 15], [58, 13], [90, 2], [106, 0], [118, 14], [124, 0], [190, 0]],
+  ff: [[0, 14, 0], [28, 14, 0], [31, 22, -12], [33, 34, -8], [36, 20, -10], [39, 34, -8], [42, 20, -10], [45, 34, -8], [49, 16, 0], [190, 12, 0]], fb: [[0, -14, 0], [190, -12, 0]],
+  ax: [[0, 0], [27, 2], [44, 6], [50, 8], [104, 8], [111, -22], [113, -22], [118, 4], [119, 4], [130, -48], [190, -48]],
+  v: [STAND, [11, 40, 60, 0.3, 60], [20, 18, 156, 1.4, 62], [24, 14, 160, 1.57, 62], [27, 58, 52, 1.2, 60], [140, 58, 60, 1.2, 60], [146, -14, 20, 1.2, 60]],
+  tag: [[0, 'grab'], [10, 'flail', 5]], kick: [12, 26],
+  hits: [[27, 0, 'dust', 1, 34], [148, 0, 'bonk', 1, 12]], end: [167, 0, 0, 'soft', 8],
+  draw(c, s, over) {
+    const t = s.t, { x: X, y: Y, smash, plates } = GR_POT, z = sizeOf(s.q), k = part01(t, 5, 13), wy = mix(-460, 0, k * k), turn = greeceTurn(t), gone = t >= smash, V = -14;
+    if (!over) {
+      if (t >= 5) greeceWheel(c, wy + (t >= 27 && t < 31 ? 2 : 0), turn);
+      if (t >= 27) pool(c, X, ease01(part01(t, 34, 70)) * 0.85, 48);
+      if (gone) pool(c, V, ease01(part01(t, smash, smash + 20)), 54);
+      return;
+    }
+    if (t >= 27 && t < 41) {
+      /* round and round: thinner, thicker, and less and less of a person */
+      const q = part01(t, 34, 42), cs = Math.cos(turn), sx = (Math.abs(cs) < 0.25 ? 0.25 * (cs < 0 ? -1 : 1) : cs) * mix(1, 1.35, q);
+      drawPiece(c, s, 'all', X, Y + 1, Math.sin(turn * 0.7) * 0.1 * (1 - q), { f: sx < 0 ? -1 : 1, kx: Math.abs(sx), ky: mix(t < 29 ? 0.6 : 0.82, 0.5, q * q), pose: 'fling' });
+      for (let i = 0; i < 4; i++) { c.strokeStyle = [s.q.body || dressed(s.q).body, INK, '#c8754a', INK][i]; c.lineWidth = 2.4; c.globalAlpha = part01(t, 31, 40) * 0.8; c.beginPath(); c.ellipse(X, Y - 8 - i * mix(20, 8, q), 30 - i * 3, 6, 0, turn + i * 1.9, turn + i * 1.9 + 2.2); c.stroke(); } c.globalAlpha = 1;
+      for (let i = 0; i < 8; i++) { const n = (t * 2 + i * 5) % 18; if (t > 36) { const f = tossed(X, Y - 16, (i % 2 ? 1 : -1) * (2 + i % 4 * 1.3), -3 - i % 3, n, 1); blob(c, f[0], f[1], 2, 2.2, i % 3 ? BLOOD : '#c8754a', 0); } }
+    }
+    const drop = part01(t, 141, smash), m = s.a('mh');
+    if (t >= 41 && !gone) {
+      const H = sampleKeys([[41, 60], [45, 46], [50, 34], [58, 38], [70, 76], [74, 58], [90, 92], [190, 92]], t)[0], kk = sampleKeys([[50, 0], [58, 0.1], [70, 1], [74, 0.7], [82, 1.2], [92, 2], [190, 2]], t)[0], wob = t < 92 ? (t < 50 ? 12 : t > 68 && t < 80 ? 9 : 3.5) * (1 - part01(t, 80, 92)) : 0;
+      const up = ease01(part01(t, 117, 121)), hx = mix(X, m.x + 4, up), hy = mix(Y, m.y + 1, up), y = drop > 0 ? mix(s.mark('top', () => m.y + 1), -2, drop * drop) : hy, x = drop > 0 ? mix(s.mark('topx', () => m.x + 4), V, drop) : hx;
+      const shy = t < 106 ? [0, 0] : t < 110 ? [-1, 0] : t < 113 ? [1, 0] : t < 117 ? [-1, -0.3] : t < 133 ? [Math.sin(t * 0.8), 0.4] : t < 138 ? [0, 1] : t < 141 ? [0.7, 0] : [0, 1];
+      greeceVase(c, s, x, y, t >= 121 && t < 131 ? Math.sin(t) * 0.04 : drop * 0.16, { H, k: kk, turn, wob, paint: part01(t, 82, 94), arms: part01(t, 84, 92), fling: ease01(part01(t, 141, 143.5)), eye: t < 106 ? 1.2 : drop > 0 ? 1.75 : t >= 133 ? 1.55 : 1.3, lx: shy[0], ly: shy[1], mouth: t < 112 ? 0.5 : drop > 0 ? 1.2 : 0.7 });
+      if (t >= 46 && t < 102) japanArms(c, s);
+      else if (t >= 116 && t < 141) japanArms(c, s, 'm');
+      if (t >= 84 && t < 98) for (const [t0, d] of [[84, -1], [88, 1]]) hlCrack(c, X + d * 34, Y - 64, t - t0);
+      if (t >= 110 && t < 116) for (const d of [-1, 1]) drawGlint(c, X + d * 20, Y - 84 + d * 8, 12 * Math.sin(Math.PI * part01(t, 110, 116)));
+    }
+    if (gone) {
+      const n = (t - smash) * 1.9;
+      for (let i = 0; i < 20; i++) { const a = (i - 9.5) / 9.5, f = tossed(V + a * 14, -12 - i * 7 % 60, a * (3.4 + i % 3), -4 - i * 5 % 7, n, 3 + i % 3); greeceShard(c, f[0], f[1], i * 1.7 + f[2] * (i % 2 ? 0.4 : -0.3) * (1 + a * a), i, 0.8 + i % 3 * 0.2); }
+      for (const d of [-1, 1]) { const f = tossed(V + d * 16, -50, d * 3.6, -5, n, 4), a = d * f[2] * 0.22; at(c, f[0], f[1], f[1] < -5 ? a : 0, () => hlLimb(c, s, 'arm', { x: -d * 18, y: 0 }, { x: 0, y: -7 }, { x: d * 18, y: 0 })); stump(c, f[0] - d * 18, f[1], 0, 3.6); }
+      /* the portrait is still in one piece, more or less. It has seen everything */
+      const f = tossed(V + 4, -46, 0.55, -9, n, 15), rest = f[1] > -15.5;
+      at(c, f[0], f[1], rest ? 0.3 : Math.sin(f[2] * 0.4) * 0.8, () => { shape(c, [[-21, -9], [-9, -20], [9, -18], [21, -6], [18, 11], [4, 18], [-14, 15]], '#c8754a', 2.4); blob(c, 0, 0, 16.5, 15.5, '#f0c08a', 1.6); japanFace(c, s, -1, 1, 0, 1, 1, t >= 182 ? { dead: 1, mouth: 0.3 } : { eye: 1.2, lx: t < 156 ? 0 : t < 164 ? (t < 160 ? -1 : 1) : Math.sin(t * 0.7), ly: t < 156 ? -0.6 : -0.3, mouth: t < 164 ? 0.15 : 0.8 }); strokeLine(c, 5, -18, 9, -8, INK, 1.8); strokeLine(c, 9, -8, 5, -3, INK, 1.8); });
+      spurt(c, V - 6, -10, -0.5, n, 1.1, 18); spurt(c, V + 6, -10, 0.5, n, 1.1, 18);
+    }
+    for (const [i, [t0, px]] of plates.entries()) {
+      if (t < t0 - 8) continue;
+      const q = part01(t, t0 - 8, t0), x = px + Math.sign(px) * 70 * (1 - q);
+      if (q < 1) at(c, x, mix(-150, -4, q) - Math.sin(q * Math.PI) * 70, t * 0.9 + i, () => { const r = mix(7, 16, q); blob(c, 0, 0, r, r * 0.72, '#fdfaf1', 1.8); blob(c, 0, 0, r * 0.7, r * 0.48, '#4f8fc0', 0); blob(c, 0, 0, r * 0.55, r * 0.36, '#fdfaf1', 0); });
+      else for (let j = 0; j < 6; j++) { const f = tossed(px, -5, (j - 2.5) * 1.5, -3 - j % 3 * 1.4, (t - t0) * 1.4, 1.5 + j % 2); at(c, f[0], f[1], j * 2 + f[2] * 0.3, () => { shape(c, [[-6, -2], [1, -4], [6, 1], [-2, 3]], '#fdfaf1', 1.4); strokeLine(c, -4, -1.2, 1, -2.4, '#4f8fc0', 1.8); }); }
+    }
+    if (t >= 166 && t < 186) sceneText(c, s, 'OPA!', V + 66, -152 - Math.sin(part01(t, 166, 170) * Math.PI) * 10, 44, '#2f6da6', (186 - t) / 5);
+  },
+  cue: [[13, s => { knock(140); Sound.tone(80, 40, 0.25, 'sine', 0.5); sand(s, 58, 12); fx.shake = 8; }], [24, whoosh], [27, () => { Sound.noise(0.25, 600, 160, 0.7, 0.7); fx.shake = 12; }], ...[33, 39, 45].map((t, i) => [t, () => { knock(160 + i * 50); Sound.noise(0.5, 200 + i * 120, 320 + i * 160, 1.2, 0.3); }]),
+    ...[49, 56, 63, 70, 77, 84].map((t, i) => [t, () => { Sound.noise(0.42, 420 + i * 60, 620 + i * 80, 2, 0.26); Sound.tone(130 + i * 26, 150 + i * 34, 0.35, 'sine', 0.12); }]), [72, () => Sound.tone(420, 190, 0.3, 'triangle', 0.16)], [84, () => Sound.tone(260, 780, 0.09, 'sine', 0.34)], [88, () => Sound.tone(300, 900, 0.09, 'sine', 0.34)], [94, () => Sound.noise(0.6, 600, 160, 1.2, 0.22)],
+    [110, () => { Sound.tone(1180, 1180, 0.4, 'sine', 0.12); Sound.tone(880, 880, 0.5, 'sine', 0.1); }], [130, () => Crowd.cheer(0.8)], [141, () => Sound.tone(900, 260, 0.5, 'sine', 0.14)],
+    [148, s => { if (!Sound.play('shatter', { gain: 1.5 })) Sound.noise(0.4, 4200, 900, 0.8, 0.8); Sound.noise(0.25, 900, 200, 0.8, 0.6); Sound.tone(140, 50, 0.25, 'sine', 0.5); fx.shake = 20; sand(s, -14, 12); }],
+    ...GR_POT.plates.map(([t], i) => [t, () => { if (!Sound.play('shatter', { rate: 1.3 })) Sound.noise(0.2, 5000, 1800, 0.9, 0.45); Sound.tone(1100 - i * 60, 900, 0.1, 'triangle', 0.1); fx.shake = 4; }]), [165, () => Crowd.cheer(1.2)],
+    ...[[166, 293], [169, 311], [171, 370], [173, 392], [175, 440], [178, 587]].map(([t, f]) => [t, () => { Sound.tone(f, f, 0.22, 'triangle', 0.2); Sound.tone(f * 2, f * 2, 0.12, 'square', 0.03); }])] };
+
+/* ---- Scotland: somebody full of air ---- */
+/* the tune: frame, pitch. It stops one note short */
+const SC_TUNE = [[68, 659], [72, 740], [75, 659], [79, 554], [83, 494], [99, 440], [102, 554], [105, 659], [108, 784], [112, 740], [115, 659], [118, 554], [121, 494]], SC_LAST = 440;
+const SC_BLOW = [[32, 38], [55, 62], [87, 95], [124, 133]], SC_POP = 143;
+/* breath 0 to 1, how full they are, and the squeeze of the note that sounds */
+const scotlandAir = t => ({ full: sampleKeys([[26, 0], [32, 0], [38, 0.26], [44, 0.26], [48, 0.12], [55, 0.12], [62, 0.5], [84, 0.42], [87, 0.42], [95, 0.76], [122, 0.66], [124, 0.66], [133, 1], [143, 1.06]], t)[0], blow: SC_BLOW.reduce((m, [a, b]) => Math.max(m, Math.sin(part01(t, a, b) * Math.PI)), 0), sq: t >= 44 && t < 49 ? 1 - part01(t, 45, 49) : SC_TUNE.reduce((m, [a]) => (t >= a ? 1 - part01(t, a + 1, a + 4) : m), 0) });
+/* The loser under the arm: the shoulders are behind the piper, with both arms up as drones and one leg too, and the other foot is the mouthpiece. x, y: the middle of the belly */
+function scotlandBag(c, s, x, y, layer, o) {
+  const { k, sq, t } = o, z = sizeOf(s.p), rx = (19 + 27 * k) * (1 - 0.1 * sq) * z, ry = (9 + 31 * k) * (1 - 0.16 * sq) * z, P = (a, b) => ({ x: a, y: b }), fat = 4.8 + 5 * k, shake = t >= 133 ? Math.sin(t * 2.7) * 1.8 : Math.sin(t * 2.2) * sq * 2.2, red = clamp(k * 1.05 - 0.3, 0, 0.72);
+  c.save(); c.translate(x + shake, y);
+  if (layer === 0) {
+    const up = ease01(part01(t, 33, 40)), st = sq * 5 + k * 6;
+    [[-0.72, -0.62, 1], [-0.4, -0.3, -1]].forEach(([bx, a0, d], i) => {
+      const a = mix(-2.3, a0, up) + Math.sin(t * 1.7 + i) * 0.05 * sq, L = 25 + st, b = P(bx * rx, -ry * 0.8), j = P(b.x + Math.sin(a) * L, b.y - Math.cos(a) * L), e = P(j.x + Math.sin(a + d * 0.06) * L, j.y - Math.cos(a + d * 0.06) * L);
+      limb(c, b, j, e, INK, fat); hlLimb(c, s, 'arm', b, j, e);
+      for (const g of [-0.7, 0, 0.7]) strokeLine(c, e.x, e.y, e.x + Math.sin(a + g) * 8, e.y - Math.cos(a + g) * 8, INK, 2.6);
+      if (sq > 0.1 && up >= 1) for (const r of [12, 19]) { c.strokeStyle = `rgba(31,26,23,${(0.6 * sq).toFixed(3)})`; c.lineWidth = 2.2; c.beginPath(); c.arc(e.x, e.y, r, a - Math.PI / 2 - 0.6, a - Math.PI / 2 + 0.6); c.stroke(); }
+    });
+  } else {
+    /* the other leg is the third pipe */
+    { const a = mix(2.7, 1.95, ease01(part01(t, 33, 40))) - sq * 0.2 + Math.sin(t * 1.7) * 0.06 * sq, L = 24 + 4 * k, b = P(rx * 0.82, ry * 0.4), j = P(b.x + Math.sin(a) * L, b.y - Math.cos(a) * L), e = P(j.x + Math.sin(a - 0.12) * L, j.y - Math.cos(a - 0.12) * L); limb(c, b, j, e, INK, fat); hlLimb(c, s, 'leg', b, j, e); if (sq > 0.1 && t > 60) for (const r of [12, 19]) { c.strokeStyle = `rgba(31,26,23,${(0.6 * sq).toFixed(3)})`; c.lineWidth = 2.2; c.beginPath(); c.arc(e.x, e.y, r, a - Math.PI / 2 - 0.6, a - Math.PI / 2 + 0.6); c.stroke(); } }
+    if (o.lip) { const b = P(rx * 0.6, -ry * 0.5), e = P(o.lip.x - x, o.lip.y - y), j = P(Math.max(b.x, e.x) + 17 - 4 * k, (b.y + e.y) / 2 + 2); strokeLine(c, b.x, b.y, j.x, j.y, INK, fat); hlLimb(c, s, 'leg', b, j, e); }
+    /* the head sticks out behind him */
+    const hx = -rx - 8, hy = -ry * 0.28;
+    strokeLine(c, -rx + 4, hy + 4, hx, hy, INK, 8 + 5 * k);
+    japanFace(c, s, hx, hy - 2, -0.5 + 0.25 * k - sq * 0.12, -1, 1 + 0.28 * k, { eye: 0.9 + k * 0.75 + (t >= 133 ? part01(t, 133, 141) * 0.55 : 0), lx: t >= 133 ? -0.5 : 0.2, ly: t >= 133 ? 0 : -sq * 0.7, mouth: t >= 124 ? 0.12 : 0.1 + sq * 1.1, red });
+    if (k > 0.15) at(c, hx, hy - 2, -0.5 + 0.25 * k, () => { blob(c, -4.5, 5.5, 2.4 + 4.6 * k * (1 - sq * 0.5), 2.2 + 4 * k * (1 - sq * 0.5), red > 0.3 ? '#df5a3e' : '#e79a7c', 1.3); });
+    /* the bag: their own clothes, with more and more in them */
+    const bag = () => { c.beginPath(); c.ellipse(0, 0, rx, ry, 0.06, 0, TAU); };
+    c.save(); bag(); c.fillStyle = s.q.body || dressed(s.q).body; c.fill(); c.clip();
+    drawPiece(c, s, 'body', 72 * (rx / 21), 0, -Math.PI / 2, { f: -1, pose: 'hlOpen', kx: (ry + 5) / 8.5, ky: rx / 21 });
+    if (red) { c.globalAlpha *= red; c.fillStyle = '#d8321f'; c.fillRect(-60, -60, 120, 120); c.globalAlpha /= red; }
+    /* veins and seams */
+    if (k > 0.7) { c.strokeStyle = 'rgba(110,18,18,0.75)'; c.lineWidth = 1.8; for (const [a, b] of [[-20, -18], [6, 14], [20, -10], [-12, 16]]) { c.beginPath(); c.moveTo(a, b); c.lineTo(a + 6, b + 5); c.lineTo(a + 4, b + 11); c.moveTo(a + 6, b + 5); c.lineTo(a + 13, b + 4); c.stroke(); } }
+    c.restore();
+    bag(); c.strokeStyle = INK; c.lineWidth = 2.8; c.stroke();
+    strokeLine(c, -rx * 0.4, -ry * 0.68, rx * 0.05, -ry * 0.78, `rgba(255,255,255,${(0.15 + 0.5 * k).toFixed(2)})`, 2 + 2.4 * k);
+    c.strokeStyle = 'rgba(31,26,23,0.7)'; c.lineWidth = 1.5;
+    if (k < 0.5) for (let i = -2; i < 3; i++) strokeLine(c, i * rx * 0.34, -ry * 0.5, i * rx * 0.34 + 3, ry * 0.4, `rgba(31,26,23,${(0.6 - k).toFixed(2)})`, 1.5);
+  }
+  c.restore();
+}
+/* tucked under an arm, blown up through one foot and played. Every breath is bigger and redder, and the last one is too many. The tune is one note short until the head comes down */
+PLACE_FIN.scotland = { name: 'Bagpipes', stay: 1, len: 186, ext: 130, bk: -90, away: [1, 184], gone: 1, laid: [84, -3], cut: [[23, 'none']],
+  pace: [[38, 44, 0.4], [124, 133, 0.42], [133, 143, 0.3], [143, 147, 0.25], [150, 166, 0.5]], hush: [131, 143],
+  m: [[7, 32, 8, 0], [13, 34, 26, 0], [20, 24, 20, 0], [25, 15, 28, 0], [38, 18, 24, 0], [43, 20, 22, 0], [45, 10, 28, 0], [50, 16, 26, 0], [62, 24, 18, 0], ...SC_TUNE.flatMap(([t]) => [[t - 1, t > 98 ? 32 : 26, 14, 0], [t + 1, t > 98 ? 22 : 17, 22, 0]]), [133, 36, 6, 0], [143, 38, 4, 0], [145, 30, -26, 0], [150, 22, -20, 0], [156, 12, 28, 0], [186, 8, 30, 0]],
+  o: [[7, 36, 2, 0], [13, 38, 20, 0], [20, 38, 6, 0], [25, 34, 4, 0], [32, 28, 2, 0], [48, 30, 6, 0], [54, 38, 22, 0], ...SC_TUNE.flatMap(([t], i) => [[t, 41 - i % 2 * 3, 20 - i % 2 * 5, 0]]), [133, 42, 12, 0], [143, 42, 12, 0], [145, 20, -10, 0], [150, 20, -10, 0], [162, 20, -8, 0], [170, 18, 2, 0], [174, 6, 32, 0]],
+  lean: [[7, 0.1], [13, 0.44], [20, 0.1], [26, 0], [31, -0.14], [37, 0.12], [43, -0.04], [45, 0.1], [50, 0.02], [54, -0.18], [61, 0.12], [67, -0.06], [84, -0.08], [86, -0.24], [94, 0.08], [99, -0.12], [121, -0.14], [124, -0.34], [132, 0.02], [136, -0.16], [143, -0.2], [145, -0.42], [151, -0.1], [160, -0.06], [168, 0], [172, 0.14], [186, 0]],
+  ht: [[0, 0], [26, 0], [31, -0.2], [37, 0.1], [40, 0.25], [48, 0.2], [54, -0.25], [61, 0.1], [84, -0.1], [86, -0.35], [94, 0.1], [121, -0.1], [124, -0.45], [132, 0.05], [143, 0], [145, -0.5], [151, 0], [156, 0], [160, -0.55], [165, -0.4], [168, 0.35], [180, 0.3], [186, 0]],
+  cr: [[0, 0], [13, 18], [20, 6], [26, 0], [45, 4], [50, 0], [143, 4], [145, 14], [152, 0], [186, 0]],
+  ff: [[0, 14, 0], [66, 14, 0], ...[68, 75, 83, 99, 105, 112, 118].flatMap(t => [[t - 2, 15, -7], [t, 14, 0], [t + 1, 14, 0]]), [143, 16, 0], [145, 20, 0], [186, 12, 0]], fb: [[0, -14, 0], [143, -14, 0], [145, -24, 0], [152, -22, 0], [160, -12, 0], [186, -12, 0]],
+  ax: [[0, 0], [143, 0], [146, -16], [186, -16]],
+  v: [STAND, [7, 36, 60, 0, 60], [13, 36, 56, -0.3, 60], [20, 24, 72, -1.2, 60], [23, 14, 66, -1.5, 60], [143, 14, 66, -1.5, 60], [166, 60, 60, -1.5, 60]],
+  tag: [[0, 'grab'], [9, 'gut', 4], [15, 'limp', 4]],
+  hits: [[143, 0, 'cut', 1, 70]], end: [167, 0, 0, 'soft', 14],
+  draw(c, s, over) {
+    const t = s.t, sh = s.a('sh'), hd = s.a('hd');
+    if (t < 23) return;
+    const { full, blow, sq } = scotlandAir(t), tuck = ease01(part01(t, 23, 28)), small = sizeOf(s.p);
+    if (t < SC_POP) {
+      const x = sh.x + mix(16, 13, tuck) + full * 8, y = sh.y + mix(34, 25, tuck) + full * 9, lipped = t >= 28 && (t < 39 || t >= 52);
+      const o = { k: full + blow * 0.04, sq, t, lip: t < 28 ? { x: mix(62, hd.x + 14, tuck), y: mix(-60, hd.y + 5, tuck) } : lipped ? { x: hd.x + 12 * small, y: hd.y + 5 } : { x: hd.x + 22, y: hd.y + 8 } };
+      if (!over) { scotlandBag(c, s, x, y, 0, o); return; }
+      scotlandBag(c, s, x, y, 1, o);
+      japanArms(c, s);
+      /* cheeks */
+      if (lipped) { const pf = Math.max(blow, t >= 64 && t < 124 ? 0.5 : 0); blob(c, hd.x + 6 * small, hd.y + 4.5, 2.4 + 4.4 * pf, 2 + 3.8 * pf, blow > 0.6 && t > 87 ? '#df5a3e' : '#e79a7c', 1.3); }
+      if (t >= 44 && t < 54) sceneText(c, s, 'honk', x - 78, y - 62, 24, INK, (54 - t) / 4);
+      SC_TUNE.forEach(([t0], i) => { const q = part01(t, t0, t0 + 24); if (q > 0 && q < 1) noteMark(c, s, -34 + (i % 3 - 1) * 26 + Math.sin(q * 7 + i) * 8 - q * 20, -176 - q * 66, (1 - q) * 2.5); });
+      /* it creaks */
+      if (t >= 133) for (let i = 0; i < 5; i++) { const q = ((t - 133) * 0.12 + i / 5) % 1, a = -2.6 + i * 1.15; blob(c, x - 66 + Math.cos(a) * (14 + q * 22), y - 16 + Math.sin(a) * (12 + q * 20), 1.8, 2.8, '#7fb6d8', 0.8, a + 1.57); }
+      return;
+    }
+    const n = t - SC_POP, body = s.q.body || dressed(s.q).body, ch = dressed(s.q);
+    if (!over) { pool(c, 10, ease01(part01(n, 3, 24)), 66); pool(c, 62, ease01(part01(t, 167, 182)) * 0.5, 30); return; }
+    if (n < 5) for (let i = 0; i < 14; i++) { const a = i * TAU / 14, r0 = 20 + n * 12, l = i % 2 ? 22 : 44; strokeLine(c, 16 + Math.cos(a) * r0, -62 + Math.sin(a) * r0, 16 + Math.cos(a) * (r0 + l), -62 + Math.sin(a) * (r0 + l), i % 2 ? '#b3261e' : INK, 4 - n * 0.6); }
+    if (n < 12) sceneText(c, s, 'POP', 60, -164, 50, '#b3261e', (12 - n) / 4);
+    for (let i = 0; i < 4; i++) spurt(c, 16, -62, -1.5 + i, n * 1.1, 1.25, 16);
+    /* rags of clothing come down slowly */
+    for (let i = 0; i < 11; i++) { const a = i / 10 * 2 - 1, T = 18 + i * 7 % 16, q = Math.min(1, n / T), x = 16 + a * 108 * (1 - (1 - q) ** 2) + Math.sin(n * 0.3 + i) * 5 * (1 - q), y = mix(-62, -2, q * q) - Math.sin(q * Math.PI) * (44 + i * 13 % 50); at(c, x, y, q < 1 ? n * 0.35 + i : i * 0.4 % 0.6, () => shape(c, [[-9, -3], [-2, -5 + i % 3], [8, -3], [5, 3], [-1, 1], [-6, 4]], i % 4 === 3 ? ch.accent || body : i % 5 === 4 ? BLOOD : body, 1.7)); }
+    /* three limbs fly. The fourth is still at his lips */
+    const loose = (kind, vx, vy, w, L) => { const f = tossed(16, -70, vx, vy, n * 1.7, 4), down = f[1] > -4.5; at(c, f[0], f[1], down ? 0 : f[2] * w, () => { hlLimb(c, s, kind, { x: -L, y: 0 }, { x: 0, y: -6 }, { x: L, y: 0 }); stump(c, -L, 0, -1.2, 3.8); }); };
+    loose('arm', -4.6, -9, -0.4, 20); loose('arm', 2.6, -12, 0.35, 20); loose('leg', 5, -8, 0.3, 24);
+    const oh = s.a('oh'), q = part01(t, 169, 175);
+    if (t < 169) { const tip = { x: hd.x + (n < 8 ? 15 : 13), y: hd.y + 6 }, k = { x: oh.x + 13, y: oh.y - 1 }; hlLimb(c, s, 'leg', { x: k.x + 8, y: k.y + 26 }, k, tip); stump(c, k.x + 8, k.y + 27, 2.9, 4); hlLimb(c, { q: s.p }, 'arm', sh, s.a('oe'), oh); }
+    else { const f = s.mark('leg', () => ({ x: oh.x + 14, y: oh.y })); at(c, f.x + q * 8, mix(f.y, -4, q * q), q * 1.57, () => { hlLimb(c, s, 'leg', { x: 0, y: -24 }, { x: 6, y: 0 }, { x: 0, y: 24 }); stump(c, 0, -25, 0, 3.8); }); }
+    /* and after a while the head */
+    if (t >= 158) {
+      const a = part01(t, 158, 167), b = part01(t, 167, 174), x = mix(56, 62, b), y = t < 167 ? mix(-420, -13, a * a) : -13 - Math.sin(b * Math.PI) * 20;
+      blob(c, 62, 2, 14, 3, 'rgba(31,26,23,0.22)', 0);
+      const toot = Math.sin(part01(t, 167, 178) * Math.PI);
+      japanFace(c, s, x, y, t < 167 ? t * 0.5 : mix(0, -0.35, b), -1, 1 + 0.15 * toot, t < 178 ? { eye: 1.2, lx: 0.6, ly: -0.4, mouth: t < 167 ? 0.6 : 0.2 + toot } : { dead: 1, mouth: 0.15 });
+      if (t >= 167) { const k = part01(t, 167, 185); if (k < 1) noteMark(c, s, 78 + Math.sin(k * 6) * 5, -36 - k * 52, (1 - k) * 2.6); }
+    }
+  },
+  cue: [[13, whoosh], [24, () => Sound.noise(0.1, 500, 200, 0.8, 0.35)], ...SC_BLOW.map(([t], i) => [t, () => { Sound.noise(0.35 + i * 0.12, 420, 1300 + i * 200, 0.8, 0.28 + i * 0.07); Sound.tone(90 + i * 20, 170 + i * 60, 0.4 + i * 0.1, 'sine', 0.16); }]),
+    [44, () => { Sound.tone(250, 170, 0.42, 'sawtooth', 0.16); Sound.tone(263, 188, 0.42, 'sawtooth', 0.1); }], [47, () => Crowd.cheer(0.3)], ...[66, 76, 97, 108, 118].map((t, i) => [t, () => { const v = i > 1 ? 1.4 : 1; Sound.tone(110, 110, i === 4 ? 0.5 : 0.9, 'sawtooth', 0.09 * v); Sound.tone(220, 221, i === 4 ? 0.5 : 0.9, 'sawtooth', 0.04 * v); }]),
+    ...SC_TUNE.map(([t, f]) => [t, () => { const v = t > 98 ? 1.5 : 1; Sound.tone(f * 1.06, f, 0.26, 'sawtooth', 0.1 * v); Sound.tone(f * 2, f * 2, 0.22, 'square', 0.02 * v); }]), [84, () => Crowd.cheer(0.6)], [112, () => Crowd.cheer(0.9)],
+    ...[134, 137, 140, 142].map((t, i) => [t, () => Sound.tone(300 + i * 90, 420 + i * 130, 0.22, 'sawtooth', 0.05)]), [143, s => { fx.shake = 26; Sound.noise(0.3, 2400, 200, 0.7, 1); Sound.thump(true); sand(s, 16, 16); }], [145, () => Sound.noise(0.5, 900, 260, 0.7, 0.4)],
+    [158, () => Sound.tone(1200, 380, 0.4, 'sine', 0.12)], [167, s => { Sound.noise(0.12, 500, 160, 0.8, 0.5); sand(s, 58, 8); fx.shake = 6; Sound.tone(SC_LAST * 1.06, SC_LAST, 0.7, 'sawtooth', 0.14); Sound.tone(SC_LAST * 2, SC_LAST * 2, 0.5, 'square', 0.025); }], [171, () => Crowd.cheer(1.1)]] };
 
 /* --- places D: switzerland, england, spain, mexico --- */
 /* The round is won a moment after the blow in these four, so the banner does not cover it.
@@ -21762,6 +22108,12 @@ function easeScene(g, k) {
 /* the same for a reach, a hold, a throw or a grab strike: the body is drawn between its last two steps, like its place. Not over a step that turns somebody round */
 function easeGrab(g) {
   if (!g || g.mode === 'client' || g.players.length !== 2) return null;
+  if (g.trailer && g.players.some(p => p.af > 0 && p.oaf === p.af - 1)) {
+    /* and every swing in the trailer, where slow motion would show the steps */
+    const L = g.players.filter(p => p.af > 0 && p.oaf === p.af - 1), was = L.map(p => p.af), al = clamp(acc / SIM_MS, 0, 1);
+    for (const p of L) p.af -= 1 - al;
+    return () => L.forEach((p, i) => { p.af = was[i]; });
+  }
   const L = g.players.filter(p => p.st === ST.GRAB && p.gt > 0 && !isExec(p) && p.gp !== GP.SHADOW && p.gp !== GP.GOL && p.ogt === p.gp * 1000 + p.gt - 1).filter(p => { const S = sceneOf(p), t = p.gt; return !S || stepAt(S.turn, t) === stepAt(S.turn, t - 1) && stepAt(S.vf, t) === stepAt(S.vf, t - 1); });
   if (!L.length) return null;
   const was = L.map(p => p.gt), al = clamp(acc / SIM_MS, 0, 1);
@@ -22558,13 +22910,13 @@ function frame(ts) {
   pollGamepad();
   if (game) {
     if (game.mode === 'client') equalDrawn(game);
-    acc += dt;
+    acc += dt * trailerRate();
     let steps = 0;
     while (acc >= SIM_MS && steps < 5 && game) { gameTick(); acc -= SIM_MS; steps++; }
     if (steps >= 5) acc = 0;
   }
   if (game && game.rival) rivalTick(game);
-  updateEffects(k); render(ts, k);
+  updateEffects(k * trailerRate()); render(ts, k);
   if (!game) menuFrame(ts, k); else if (game.card) drawMatchCard(game, ts, k);
   syncWinUi();
 }
@@ -24113,10 +24465,61 @@ function drawTitle(now) {
   }
 }
 
+/* ----------------------------- first screen -----------------------------
+ * A low sun and two heroes about to hit each other, close up and in slow motion. The blow lands, and the next two are there.
+ * [hero, move, hero, move]. len: how long one pair stays. Drawn in screen units, so it fills a phone held upright as well */
+const SUN_PAIRS = [['guanyu', 'n3', 'zhangfei', 'fa'], ['caocao', 'n3', 'zhaoyun', 'n3'], ['liubei', 'n3', 'enforcer', 'n3'], ['calavera', 'n3', 'matador', 'n3'], ['drunkfei', 'n3', 'huangzhong', 'n3']];
+const SUNSET = { len: 8000, i: -1, t0: 0, p: [] };
+function drawSunset(now) {
+  if (!$('loading').classList.contains('ready')) return;
+  const calm = sceneStill;
+  if (SUNSET.i < 0 || now - SUNSET.t0 > SUNSET.len && !calm) {
+    SUNSET.i = SUNSET.i < 0 ? 0 : (SUNSET.i + 1) % SUN_PAIRS.length; SUNSET.t0 = now;
+    const [a, am, b, bm] = SUN_PAIRS[SUNSET.i];
+    SUNSET.p = [[a, am, 1], [b, bm, -1]].map(([c, mv, f], i) => { const p = makePlayer(i, c); Object.assign(p, { st: ST.ATK, mv, f, g: true, af: 0 }); return p; });
+  }
+  const c = ctx, w = canvas.width / view.dpr, h = canvas.height / view.dpr, tall = h > w, t = now - SUNSET.t0, u = calm ? 0.5 : clamp(t / SUNSET.len, 0, 1);
+  const z = Math.min(h * 0.5 / 135, w / 300), x0 = w / 2, y0 = h * (tall ? 0.78 : 0.85), sun = z * 92, sy = y0 - z * 74;
+  c.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+  c.fillStyle = 'rgba(58,18,10,0.5)'; c.fillRect(0, 0, w, h);
+  const glow = c.createRadialGradient(x0, sy, sun * 0.6, x0, sy, sun * 2.6);
+  glow.addColorStop(0, 'rgba(255,176,64,0.75)'); glow.addColorStop(1, 'rgba(255,120,30,0)');
+  c.fillStyle = glow; c.fillRect(0, 0, w, h);
+  const disc = c.createLinearGradient(0, sy - sun, 0, sy + sun);
+  disc.addColorStop(0, '#ffe9a8'); disc.addColorStop(0.55, '#ffb545'); disc.addColorStop(1, '#e8622a');
+  c.save(); c.beginPath(); c.rect(0, 0, w, y0 - z * 4); c.clip(); c.fillStyle = disc; c.beginPath(); c.arc(x0, sy, sun, 0, TAU); c.fill(); c.restore();
+  /* the sand they stand on, dark towards the front */
+  const floor = c.createLinearGradient(0, y0 - z * 5, 0, h);
+  floor.addColorStop(0, '#7a3d1e'); floor.addColorStop(1, '#1c0f0a');
+  c.fillStyle = floor; c.fillRect(0, y0 - z * 5, w, h);
+  const top = c.createLinearGradient(0, 0, 0, h * 0.5);
+  top.addColorStop(0, 'rgba(18,8,6,0.9)'); top.addColorStop(1, 'rgba(18,8,6,0)');
+  c.fillStyle = top; c.fillRect(0, 0, w, h * 0.5);
+  /* they come in fast, hang there, and let go at the end */
+  const come = calm ? 1 : 1 - (1 - clamp(t / 900, 0, 1)) ** 3, go = calm ? 0 : clamp((t - SUNSET.len + 700) / 700, 0, 1);
+  for (const p of SUNSET.p) {
+    const first = firstActive(moveOf(p)), d = p.f, x = x0 - d * (z * (72 - 14 * u - 12 * go) + (1 - come) * w * 0.6);
+    p.af = mix(first - 13, first - 6, u) + go * 7;
+    c.save(); c.translate(x, y0); c.scale(z, z);
+    c.fillStyle = 'rgba(20,8,4,0.45)'; c.beginPath(); c.ellipse(0, 3, 34, 5, 0, 0, TAU); c.fill();
+    drawFighter(c, p, now, 0, 0, 1);
+    c.restore();
+  }
+  /* sand in the wind */
+  if (!calm) for (let i = 0; i < 46; i++) {
+    const q = (i * 0.618 + now * (0.00004 + (i % 5) * 0.000016)) % 1, r = 1 + i % 3;
+    c.fillStyle = i % 3 ? 'rgba(255,214,140,0.55)' : 'rgba(255,140,60,0.6)';
+    c.beginPath(); c.arc(q * (w + 40) - 20, h * (0.35 + (i * 0.377 % 1) * 0.62) + Math.sin(now * 0.0012 + i) * 12, r, 0, TAU); c.fill();
+  }
+  const hit = calm ? 0 : Math.max(go > 0.8 ? (go - 0.8) * 4 : 0, SUNSET.i || t < 0 ? 0.8 - t / 160 : 0);
+  if (hit > 0) { c.fillStyle = `rgba(255,246,220,${Math.min(0.8, hit).toFixed(3)})`; c.fillRect(0, 0, w, h); }
+}
+
 function drawMenuScene(now, k) {
+  if (curScreen === 'loading') { drawSunset(now); return; }
   if (curScreen === 'saga') { drawSaga(now, k); return; }
   if (curScreen === 'heroes' || curScreen === 'lobby') { drawHeroes(now, k); return; }
-  if (curScreen === 'loading' || (curScreen === 'home' && !topSheet())) drawTitle(now);
+  if (curScreen === 'home' && !topSheet()) drawTitle(now);
 }
 
 /* ----------------------------- loading screen before a match -----------------------------
@@ -24971,21 +25374,21 @@ function showSagaResult(g, won, mw) {
  *   beats       how long it lasts. `over` instead: the shot ends on the first beat after this is true
  *   a, b, x     who fights, and where they stand. run: the scripted presses
  *   from        the part before this is true is played out of sight, so a shot can open on the moment of a blow
- *   pace        how fast the fight runs, 1 = normal (leave out: 1)
+ *   pace        how fast the fight runs, 1 = normal (leave out: 1), asked again every step
  *   cam         [x, zoom] the camera goes to, or [x, zoom, height of the sand on the screen]. ease: how fast it gets there
  *   ex2         the second execution
  * No words at all until the logo */
 const BEAT = 48 * 60 / TRACKS.fight.bpm; /* steps */
 const TRAILER = [
-  { k: 'fight', beats: 1, a: 'zhangfei', b: 'caocao', arena: 'gate', x: [420, 500], run: shotHeavy, from: soon(5), cam: shotPunch },
-  { k: 'fight', beats: 1, a: 'zhaoyun', b: 'calavera', arena: 'rink', x: [420, 500], run: shotLaunch, from: soon(5), cam: camLaunch },
-  { k: 'fight', beats: 3, a: 'matador', b: 'guanyu', arena: 'glen', x: [430, 520], run: shotParry, from: (s, A, B) => B.af >= 0 && B.af >= firstActive(moveOf(B)) - 5, pace: (s, A) => (s.pa && s.f < s.pa + 5 ? 0.4 : A.af >= 0 && A.af < firstActive(moveOf(A)) - 4 ? 1.5 : 1), cam: shotPunch },
-  { k: 'fight', beats: 7, a: 'huangzhong', b: 'enforcer', arena: 'sands', x: [330, 560], run: shotGoliath, from: (s, A) => !!A.gol, cam: camGoliath, ease: 0.09 },
-  { k: 'fight', beats: 6, a: 'liubei', b: 'caocao', arena: 'kyoto', x: [325, 590], run: shotSmoke, from: (s, A) => A.mv === 's' && A.af >= moveOf(A).bomb.f - 8, cam: camSmoke, ease: 0.1 },
-  { k: 'fight', beats: 3, a: 'guanyu', b: 'caocao', arena: 'glen', x: [430, 530], run: shotClaymore, from: (s, A) => A.mv === 'hs' && A.af >= 14, cam: camPair },
-  { k: 'fight', a: 'liubei', b: 'zhangfei', arena: 'kyoto', x: [400, 456], run: shotExec, from: (s, A) => inScene(A, S => sceneCuts(S)[0] - 16), over: (s, A) => inScene(A, S => sceneCuts(S).pop() + 24), cam: camExec },
-  { k: 'fight', a: 'guanyu', b: 'matador', arena: 'glen', x: [400, 456], ex2: 1, run: shotExec, from: (s, A) => inScene(A, S => S.cut[0][0] - 22), over: (s, A) => inScene(A, S => S.cut[0][0] + 50), cam: camExec },
-  { k: 'cover', beats: 6, arena: 'gate' },
+  { k: 'fight', beats: 4, a: 'zhangfei', b: 'caocao', arena: 'gate', x: [420, 500], run: shotHeavy, from: soon(9), pace: slowBlow, cam: shotPunch },
+  { k: 'fight', beats: 5, a: 'zhaoyun', b: 'calavera', arena: 'rink', x: [420, 500], run: shotLaunch, from: soon(9), pace: slowBlow, cam: camLaunch },
+  { k: 'fight', beats: 6, a: 'matador', b: 'guanyu', arena: 'glen', x: [430, 520], run: shotParry, from: (s, A, B) => B.af >= 0 && B.af >= firstActive(moveOf(B)) - 5, pace: (s, A) => (s.pa && s.f < s.pa + 5 ? 0.25 : A.af >= 0 && A.af < firstActive(moveOf(A)) - 4 ? 0.9 : 0.5), cam: shotPunch },
+  { k: 'fight', beats: 10, pace: () => 0.72, a: 'huangzhong', b: 'enforcer', arena: 'sands', x: [330, 560], run: shotGoliath, from: (s, A) => !!A.gol, cam: camGoliath, ease: 0.09 },
+  { k: 'fight', beats: 9, pace: () => 0.68, a: 'liubei', b: 'caocao', arena: 'kyoto', x: [325, 590], run: shotSmoke, from: (s, A) => A.mv === 's' && A.af >= moveOf(A).bomb.f - 8, cam: camSmoke, ease: 0.1 },
+  { k: 'fight', beats: 6, pace: () => 0.5, a: 'guanyu', b: 'caocao', arena: 'glen', x: [430, 530], run: shotClaymore, from: (s, A) => A.mv === 'hs' && A.af >= 14, cam: camPair },
+  { k: 'fight', pace: () => 0.7, a: 'liubei', b: 'zhangfei', arena: 'kyoto', x: [400, 456], run: shotExec, from: (s, A) => inScene(A, S => sceneCuts(S)[0] - 16), over: (s, A) => inScene(A, S => sceneCuts(S).pop() + 24), cam: camExec },
+  { k: 'fight', pace: () => 0.7, a: 'guanyu', b: 'matador', arena: 'glen', x: [400, 456], ex2: 1, run: shotExec, from: (s, A) => inScene(A, S => S.cut[0][0] - 22), over: (s, A) => inScene(A, S => S.cut[0][0] + 50), cam: camExec },
+  { k: 'cover', beats: 8, arena: 'gate' },
 ];
 const COVER_HIT = Math.round(BEAT * 2); /* the logo lands on the third beat */
 
@@ -25028,7 +25431,7 @@ function endTrailer() {
 
 /* sets up the next scene */
 function trailerNext(T) {
-  T.i++; T.t = 0; T.s = { f: 0 }; T.cam = null; T.go = 0;
+  T.i++; T.t = 0; T.s = { f: 0 }; T.cam = null; T.rate = 1;
   const sc = TRAILER[T.i];
   if (!sc) { endTrailer(); return; }
   T.end = sc.beats ? Math.round((T.b += sc.beats) * BEAT) : 0;
@@ -25053,21 +25456,27 @@ function trailerNext(T) {
   }
   fx.stains.length = 0; fx.combo = null; fx.slow = 0; fx.cine = 0; fx.exec = 0; fx.xs = null;
   clearFx();
+  if (sc.pace) T.rate = sc.pace(T.s, ...game.players);
   const A = game.players[0];
   if (sc.k === 'fight' && isExec(A)) fx.xs = { p: A, q: game.players[1], S: sceneOf(A), t: A.gt, marks: {} }; /* the sounds of the part nobody saw stay quiet */
   T.s.t0 = T.s.f;
   if (T.i) { fx.flash = 0.14; Sound.tone(120, 46, 0.22, 'sine', 0.4); } /* every cut lands like a drum */
 }
 
+/* slow motion slows the clock of the shot, so it stays smooth. T.t and T.n go on in real time: the cuts keep to the music */
+const trailerRate = () => (game && game.trailer && game.trailer.rate) || 1;
 /* one tick of the trailer (in place of a normal game tick) */
 function trailerTick(g) {
   const T = g.trailer, sc = TRAILER[T.i];
-  T.t++; T.n++;
-  if (sc && !T.end && (sc.over(T.s, ...g.players) || T.t > 230)) { T.b = Math.ceil((T.n + 1) / BEAT); T.end = Math.round(T.b * BEAT); }
+  const rate = trailerRate();
+  T.t += 1 / rate; T.n += 1 / rate;
+  if (sc && !T.end && (sc.over(T.s, ...g.players) || T.t > 330)) { T.b = Math.ceil((T.n + 1) / BEAT); T.end = Math.round(T.b * BEAT); }
   if (!sc || (T.end && T.n >= T.end)) { trailerNext(T); return; }
   if (sc.k === 'fight') {
     for (const p of g.players) { p.ox = p.x; p.oy = p.y; if (p.gho) p.gho.ox = p.gho.x; }
-    for (T.go += sc.pace ? sc.pace(T.s, ...g.players) : 1; T.go > 0.999; T.go--) simStep();
+    for (const p of g.players) p.oaf = p.af;
+    simStep();
+    T.rate = sc.pace ? sc.pace(T.s, ...g.players) : 1;
     g.pending.length = 0;
     fx.texts = fx.texts.filter(t => sc.say && sc.say.includes(t.txt)); /* no damage numbers in a film */
     fx.cine = 0; fx.flash = Math.min(fx.flash, 0.3);
@@ -25122,6 +25531,8 @@ function camPair(s, A, B, t) { return [midX(A, B), 1.75 + Math.min(t, 90) * 0.00
 function camExec(s, A, B, t) { return [midX(A, B), 1.75 + Math.min(t, 140) * 0.002]; }
 function camLaunch(s, A, B, t) { return [midX(A, B), t < 8 ? 2 : 1.45]; }
 
+/* slow motion until the blow has landed, then a little faster */
+function slowBlow(s, A) { return A.af >= 0 && A.af < firstActive(moveOf(A)) + 3 ? 0.3 : 0.6; }
 function shotHeavy(s, A, B, ia) { if (s.f === 2) aiPress(A, B, ia, 'u'); }
 
 /* the Medjay launches the Calavera */
