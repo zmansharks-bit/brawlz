@@ -50,6 +50,7 @@ On every visit a short intro trailer plays after the loading screen. Skip it wit
 | More chains | mix `A` and `S`, different for every hero |
 | Long grab (Highlander, Berserker, Reveler, Enforcer) | `D` while your chain glows red |
 | Special (when the gauge is full) | `W` |
+| Drink (Reveler, when the gauge is not full) | `W` |
 | Block | hold the arrow that points away from your opponent |
 
 On phones and tablets a touch pad appears: a floating stick on the left and attack buttons on the right. The game is played in landscape.
@@ -67,6 +68,7 @@ On phones and tablets a touch pad appears: a floating stick on the left and atta
   - Enforcer, Reveler, David, Calavera and Centurion: a puck, an amphora, a stone from a sling, a dart, and archers in the crowd.
 - **The Highlander's raised sword:** hold `S` and he keeps the claymore up behind his shoulder for up to a second and a half. He walks slowly and cannot block. `A` is a quick kick that staggers, `D` is a run into a long throw, and letting go of `S` is a red swing. Away or down lowers the sword. Holding `S` after a heavy that touched does the same. Against it: hit him at once. If you are late, duck or jump the throw, block the kick, and dash or jump the red swing.
 - **The Shinobi's smoke bomb:** his special makes him invisible to the other player for 6 seconds, even while he swings. Only a small trail of sand at his feet gives him away. Two attacks that land do extra damage and end it. Or he can grab: two more shinobi stab you and leave their swords in, which costs a little more health for 6 seconds. Duck or jump the grab, because you cannot break free of it. Any hit ends the smoke at once.
+- **The Reveler's party:** `W` without a full gauge is a drink from his jar. It takes half a second, any hit stops it, and the jar needs 3 to 4 seconds before the next one. Drinks and hits fill his wine bar. When it is full it is party time for 6 seconds: he glows, walks faster, hits a little harder and lunges further, light hits do not stop his heavies, and a dash at you rolls past and ends behind you. Hit him while he drinks. When he glows, keep away, and after a roll block the other way.
 - **The Calavera's ghost:** his special calls a ghost with 20 health that fights in front of him for 7 seconds. While it is out, every `A` or `S` from range is a dart from him and a blow from the ghost. It copies the arrow you hold, too. To get past it, jump over it and stay close to him, dash through it once it has been out for a second, or hit it until it is gone. A grab or a parry takes half its health.
 - **Charge:** toward + `S`. If it is blocked, you still move first.
 - **Perfect parry:** tap away once, just before the hit. It stuns them just long enough for one light, not for a heavy or a grab.

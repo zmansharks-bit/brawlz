@@ -14,7 +14,7 @@ const W = 960, H = 540, GROUND = 462;
 const TICK_MS = 1000 / 60;
 /* the fight runs a little slower than the screen refresh so moves are easier to read and react to */
 const GAME_SPEED = 0.8, SIM_MS = TICK_MS / GAME_SPEED;
-const PEER_PREFIX = 'brawlz-duel-v14-';
+const PEER_PREFIX = 'brawlz-duel-v15-';
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const BASE_HP = 150;
 const GRAVITY = 0.8, MOVE_SPEED = 5, JUMP_V = 15.5;
@@ -180,14 +180,15 @@ const CHARACTERS = [
   },
   {
     id: 'drunkfei', name: 'Reveler', weapon: 'cestus', weaponName: 'Cestus (bound fists)',
-    desc: 'Bound fists, shortest reach · fights like a drunk thrown out of a tavern · the drunker he gets, the harder he hits',
+    desc: 'Bound fists, shortest reach · fights like a drunk thrown out of a tavern · fill the wine bar and the party starts',
     drunk: true, storyOf: 'zhangfei',
-    hp: 1.04, speed: 0.92, jump: 0.92, body: '#f2ede0', accent: '#2a5db0', fx: '#8e44ad',
-    stats: { HP: 3, Speed: 2, Power: 4, 'Atk Spd': 3, Reach: 1 },
+    hp: 1.04, speed: 1.0, jump: 0.92, body: '#8d46c4', accent: '#e8b93a', fx: '#8e44ad',
+    stats: { HP: 3, Speed: 3, Power: 4, 'Atk Spd': 4, Reach: 1 },
     idle: { main: [25, 2, 0], off: [12, 11, 0], lean: 0.06 },
     guard: { main: [17, -10, 0], off: [13, -3, 0], lean: -0.08 },
     attack: {
-      name: 'First Toast', total: 26, lunge: [5, 6.4],
+      name: 'First Toast', total: 26, lunge: [5, 6.4], legBase: STANCE,
+      legs: [[5, 8, 0, -22, 0], [10, 30, 0, -40, -30], [13, 28, 0, -36, -26], [19, 20, 0, -14, 0]], /* one foot flies up behind him */
       main: [[5, 12, -24, 0], [10, 43, -10, 0], [13, 40, -8, 0]],
       off: [[5, 16, 8, 0], [10, -8, 12, 0], [13, -6, 12, 0]],
       lean: [[5, -0.2], [10, 0.34], [13, 0.3]],
@@ -508,7 +509,8 @@ const COMBOS = {
   ],
   drunkfei: [
     {
-      name: 'Second Toast', total: 28, lunge: [[5, 7]],
+      name: 'Second Toast', total: 28, lunge: [[5, 7]], legBase: STANCE,
+      legs: [[5, 24, -16, -14, 0], [10, 36, 0, -24, 0], [15, 4, 0, -30, 0], [21, 24, 0, -8, 0]], /* big step in, then his feet cross */
       main: [[5, 18, -6, 0], [10, 4, 10, 0], [13, 6, 10, 0]],
       off: [[5, -30, -14, 0], [10, 42, 0, 0], [13, 34, 14, 0]],
       lean: [[5, -0.24], [10, 0.32], [13, 0.36]],
@@ -665,6 +667,7 @@ const MOVE_PROP = {
   fa: 'fwdLight', ba: 'backLight', fs: 'fwdHeavy', as: 'airHeavy', c3: 'chain3', c4: 'chain4', rd: 'finisher', ag: 'airGrab',
   dl: 'dartLight', dh: 'dartHeavy', /* the Calavera's A and S while his ghost is out */
   hs: 'clayStance', hk: 'clayKick', ho: 'clayOver', /* the Highlander's raised sword */
+  sg: 'swig', /* the Reveler drinks */
   x1: 'chainLight', x2: 'chainHeavy', /* only ever come out inside a chain: CHAINS */
 };
 /* fire: 프레임 숫자 | {f} | [프레임...] — 시위를 놓는 순간(들) */
@@ -1111,7 +1114,7 @@ const MOVESET = {
     la: { from: { ...LAUNCHER, name: 'Wall of the Fjord', lunge: [5, 4], dip: [[4, 16], [8, 8], [11, -2], [16, -2]], off: [[4, -14, 30, 1.1], [8, 25, 0, -0.6], [11, 14, -37, -1.3], [16, 11, -37, -1.35]] } },
   },
   drunkfei: {
-    n: { t: 17, dmg: 7 }, n2: { t: 17, dmg: 7 }, s: { t: 16 },
+    n: { t: 15, dmg: 7 }, n2: { t: 15, dmg: 7 }, s: { t: 16 },
     /* slips over backwards, and his leg takes theirs */
     c3: { t: 20, dmg: 8, lv: 'l', from: {
       name: 'Spilled Cup', total: 46, crouch: true, noWeak: true, lunge: [15, 5], legBase: STANCE,
@@ -1721,6 +1724,19 @@ const BACK_HEAVY = {
   },
 };
 
+/* The Reveler, duels only. Drinking and fighting fill his wine bar (p.drunk). A full bar starts the party: p.drunkRage counts the steps left.
+ *   sip, given, taken  what a swig, a point of damage done and a point of damage taken are worth (100 is full). rest: steps before the next swig
+ *   len    the party. pace: faster feet. step: how much further an attack carries him. dmg: damage while it lasts
+ *   roll   a dash toward them takes this long, inv: nothing hits him for this long, reach: from this far it goes past them */
+const PARTY = { sip: 25, given: 0.9, taken: 0.4, rest: 168, len: 288, pace: 1.4, step: 55, dmg: 1.1, roll: 18, inv: 14, reach: 190 };
+/* gulp: the steps he swallows on. Only the last one counts, so a hit before that spills it */
+const SWIG = {
+  name: 'House Wine', total: 30, walk: true, gulp: [10, 16, 22],
+  main: [[4, 10, 22, 0], [8, 22, -16, 0], [22, 22, -19, 0], [26, 26, 4, 0]], off: [[4, 4, 24, 0], [8, 20, -6, 0], [22, 20, -9, 0], [26, 4, 22, 0]],
+  lean: [[4, 0.14], [8, -0.24], [22, -0.36], [25, 0.2]], dip: [[4, 4], [8, 0], [10, 3], [13, 0], [16, 3], [19, 0], [22, 4], [25, 9]],
+  hits: [],
+};
+
 /* ----- the Matador and the Calavera -----
  * Kept in one block. Full-length tables: every number is a real step. The arm 'staff' is the stick of the folded cape */
 Object.assign(KITS, {
@@ -2177,6 +2193,7 @@ for (const ch of [...CHARACTERS, ...SOLDIERS]) {
     const bh = BACK_HEAVY[ch.id];
     if (bh) ch.backHeavy = buildMoveKeys(ch, retime(bh, bh.t - firstActive(bh), bh.post));
     if (ch.special.ghost) { ch.dartLight = buildMoveKeys(ch, ghostDart(18, 52, 4, 'Dart')); ch.dartHeavy = buildMoveKeys(ch, ghostDart(28, 64, 6, 'Heavy Dart')); }
+    if (ch.drunk) ch.swig = buildMoveKeys(ch, { ...SWIG });
     if (AIR_GRABS[ch.id]) ch.airGrab = buildMoveKeys(ch, AIR_GRABS[ch.id]);
     /* a trickster's heavy can be feinted (cancelled with the grab key) until just before it swings or leaps */
     if (kit.feint) for (const mv of [ch.attack3, ch.fwdHeavy, ch.backHeavy, ch.launcher, ch.chainHeavy, ch.finisher]) if (mv && !mv.evade && !mv.cape) mv.feintEnd = Math.min(firstActive(mv) - 4, mv.hop ? mv.hop[0] : 999, mv.arc ? mv.arc[0] : 999, mv.drive ? mv.drive[0] + 6 : 999);
@@ -2206,7 +2223,7 @@ const inRoster = id => CHARACTERS.some(ch => ch.id === id);
 
 const MOVES = MOVE_PROP;
 /* sent over the network by index: only ever append */
-const MOVE_CODES = ['n', 's', 'k', 'j', 'p', 'n2', 'n3', 'lp', 'sw', 'bh', 'la', 'fa', 'ba', 'fs', 'as', 'c3', 'c4', 'rd', 'ag', 'dl', 'dh', 'hs', 'hk', 'ho', 'x1', 'x2'];
+const MOVE_CODES = ['n', 's', 'k', 'j', 'p', 'n2', 'n3', 'lp', 'sw', 'bh', 'la', 'fa', 'ba', 'fs', 'as', 'c3', 'c4', 'rd', 'ag', 'dl', 'dh', 'hs', 'hk', 'ho', 'x1', 'x2', 'sg'];
 const COMBO_MOVES = new Set(['n', 'n2', 'n3', 'k']);
 
 /* 루팅 무기: 비주얼만이 아니라 공격 모션·콤보도 무기 종류에 맞춤 */
@@ -2279,6 +2296,7 @@ const AI_SP_RANGE = { liubei: 300, guanyu: 115, zhangfei: 150, drunkfei: 170, ca
 const DRUNK_MAX = 100;
 const isFei = id => id === 'zhangfei' || id === 'drunkfei';
 const drunkLevel = p => (CHAR[p.c] && CHAR[p.c].drunk ? clamp((p.drunk || 0) / DRUNK_MAX, 0, 1) : 0);
+const partying = p => p.drunkRage > 0 && !!CHAR[p.c].drunk && !(game && game.story);
 const storyIdOf = c => (CHAR[c] && CHAR[c].storyOf) || c;
 
 /* ----------------------------- 유틸 ----------------------------- */
@@ -2511,6 +2529,8 @@ function computePose(p, now) {
       const sway = Math.sin(now * 0.007 + p.idx) * (0.05 + drunkLevel(p) * 0.12);
       lean += sway;
       m[0] += Math.sin(now * 0.009 + p.idx) * (1.5 + drunkLevel(p) * 3);
+      if (p.st === ST.WALK) { lean += Math.sin(p.wp * 0.5) * 0.2; o[0] -= 16; o[1] -= 12 + Math.sin(p.wp * 0.5) * 12; } /* he only looks unsteady: his feet go where they are told */
+      if (partying(p) && p.g && (p.st === ST.IDLE || p.st === ST.WALK)) { const b = Math.sin(now * 0.016); m = [30 + b * 8, -40 - b * 8, 0]; o = [-26 + b * 8, -40 + b * 8, 0]; lean += b * 0.12; } /* dances */
     }
   }
 
@@ -2532,7 +2552,7 @@ function computePose(p, now) {
         lean = -0.12 + sw * 0.2; m = wd === WEAPONS.claymore ? [20 + sw * 4, -8, 1.5] : [8 + sw * 4, 30, 1.2]; /* the claymore is too long to hang: he leans on it */ o = [-8 + sw * 4, 30, 0.3]; crouch = 6 + Math.abs(sw) * 4;
       } else { lean -= 0.4; m = [6, 24, 0.6]; o = [-18, 10, 0.3]; }
       break;
-    case ST.DASH: lean += 0.45; crouch = 8; break;
+    case ST.DASH: lean += 0.45; crouch = 8; if (p.tum) { lean = 1.25; crouch = 24; m = [12, 22, 0]; o = [4, 24, 0]; } break;
     case ST.KO: case ST.DOWN: lean -= 0.5; m = [10, 26, 0.9]; o = [-20, 6, 0.3]; break;
     case ST.HELD: {
       const hp = heldPath(game && game.players[1 - p.idx]);
@@ -2599,7 +2619,7 @@ function computePose(p, now) {
   } else if (p.st === ST.GUARD || p.st === ST.BLOCK) {
     ff = [17, 0]; fb = [-17, 0];
   } else if (p.st === ST.DASH) {
-    ff = [16, 0]; fb = [-28, -6];
+    ff = p.tum ? [26, -8] : [16, 0]; fb = p.tum ? [16, -10] : [-28, -6];
   } else if (p.st === ST.ATK) {
     ff = A && A.wide ? [A.wide[0], 0] : [16 + lean * 30, 0]; fb = A && A.wide ? [A.wide[1], 0] : [-14 - lean * 12, 0];
   } else if (ole) {
@@ -2746,6 +2766,7 @@ function resetPlayer(p) {
   p.ad = false; p.bj = p.ba = p.bd = p.bsp = p.bu = 0; p.prevSeg = null; p.trails = {}; p.trailAf = -1; p.ghosts.length = 0;
   p.mount = null; p.lootWep = null; p.jTap = 0; p.mountHit = null; p.mountTip = 0;
   p.drunk = 0; p.drunkRage = 0; p.bnc = 0; p.spin = 0;
+  p.tum = p.thru = p.swg = 0; /* the Reveler. tum: rolling, thru: and past them. swg: steps until the next swig */
   p.gp = 0; p.gt = 0; p.bg = 0; p.cr = 0; p.fin = 0; p.rag = p.fall = null; p.hk = p.ngb = 0; p.lau = 0; p.jg = 0; p.ch = 0; p.gch = 0; p.lcn = 0; p.ex = 0; p.rg = 0; p.lk = 0; p.ox = p.x; p.oy = p.y;
   /* bad, bud: arrow of the saved A and S press. bkH, bkT: away still held since the last block, and for how long that counts.
    * airT: steps off the ground. offT: steps since away was last held. pw: parry window of the current tap, pf: free tap after block stun.
@@ -3072,6 +3093,32 @@ function clayRun(p, opp, [a, b, v]) {
   if (!p.far && p.gt >= a && p.gt <= b) p.vx = p.f * clamp(gap, 0, v);
 }
 
+/* the wine bar in a duel, and the party it starts */
+function revel(p, n) { if (!(p.drunkRage > 0)) p.drunk = Math.min(DRUNK_MAX, p.drunk + n); }
+function revelStep(p, opp, ctrl) {
+  if (p.df <= 0) p.tum = 0;
+  if (p.swg > 0) p.swg--;
+  if (p.drunkRage > 0) {
+    if (!ctrl || p.fin) { p.drunkRage = p.drunk = 0; return; } /* the round is over, and so is the party */
+    if (p.drunkRage > 1 || !p.tum) p.drunkRage--;
+    p.drunk = DRUNK_MAX * p.drunkRage / PARTY.len; /* the bar shows the time that is left */
+    if (!p.drunkRage) emit({ k: 'party', p: p.idx, x: r1(p.x), y: r1(p.y - 150), off: 1 });
+  } else if (ctrl && p.drunk >= DRUNK_MAX && !game.trailer && !opp.fin && p.hit <= 0 && p.bs <= 0 && ![ST.HIT, ST.KO, ST.DOWN, ST.GRAB, ST.HELD].includes(p.st) && !(p.af >= 0 && p.mv === 's')) {
+    /* never while he is being hit or held: that would waste it */
+    p.drunkRage = PARTY.len; p.drunk = DRUNK_MAX; p.swg = 0;
+    emit({ k: 'party', p: p.idx, x: r1(p.x), y: r1(p.y - 150) });
+  }
+}
+/* Party dash toward them: he rolls past and ends up behind them. With no room there they are shoved out of the corner. From too far away it is only a roll */
+function tumble(p, opp) {
+  const d = p.dd, n = p.df + 1, room = BODY_GAP + 4, goal = clamp(p.thru ? opp.x + d * room : Math.min(p.tgx * d, (opp.x - d * room) * d) * d, 24, W - 24);
+  p.vx = d * clamp((goal - p.x) * d * 1.5 / (n + 0.5), 0, 22);
+  if (!p.thru) return;
+  p.pas = 1; /* bodies are not solid for this step */
+  const over = (opp.x - (d > 0 ? W - 24 - room : 24 + room)) * d;
+  if (over > 0 && Math.abs(opp.x - p.x) < room + 20 && opp.st !== ST.KO && opp.st !== ST.GRAB && opp.st !== ST.HELD) opp.x -= d * over / n;
+}
+
 function updatePlayer(p, inp, opp, ctrl) {
   const ch = CHAR[p.c];
   const dir = ctrl ? (inp.r ? 1 : 0) - (inp.l ? 1 : 0) : 0;
@@ -3099,7 +3146,7 @@ function updatePlayer(p, inp, opp, ctrl) {
     if (ctrl) p.bsp = KEEP_PRESS;
     /* the special key always answers: without a full gauge it says so, once a second at most */
     if (ctrl && p.gol && !opp.fin && !(game.frame < p.nfT)) { p.nfT = game.frame + 48; emit({ k: 'nofull', p: p.idx, x: r1(p.x), y: r1(p.y - 150), go: 1 }); }
-    if (ctrl && !game.story && p.mp < METER_MAX && !p.sm && !p.gol && !opp.fin && !p.fin && !(game.frame < p.nfT) && !(p.af >= 0 && p.mv === 's')) { p.nfT = game.frame + 48; emit({ k: 'nofull', p: p.idx, x: r1(p.x), y: r1(p.y - 150), g: ghostOn(p) ? 1 : 0 }); }
+    if (ctrl && !game.story && !ch.drunk && p.mp < METER_MAX && !p.sm && !p.gol && !opp.fin && !p.fin && !(game.frame < p.nfT) && !(p.af >= 0 && p.mv === 's')) { p.nfT = game.frame + 48; emit({ k: 'nofull', p: p.idx, x: r1(p.x), y: r1(p.y - 150), g: ghostOn(p) ? 1 : 0 }); }
   }
   if ((inp.uc | 0) !== p.luc) { p.luc = inp.uc | 0; if (ctrl) { p.bu = KEEP_PRESS; if (!game.story) p.bud = readArrow(p, inp, inp.uh); p.bg = p.bgn = p.pl = 0; } }
   /* grab presses are counted, two at most: S, D, D typed fast is a feint and then a grab, even if both arrive in one step */
@@ -3114,7 +3161,7 @@ function updatePlayer(p, inp, opp, ctrl) {
   if (p.sl && p.st !== ST.HIT) { p.sl = 0; p.ngb = game.frame + 16; } /* out of a parry: a grab that was already on its way misses */
   if (p.cw > 0) p.cw--;
   if (p.mountTip > 0) p.mountTip--;
-  if (p.drunkRage > 0) p.drunkRage--;
+  if (ch.drunk && !game.story) revelStep(p, opp, ctrl); else if (p.drunkRage > 0) p.drunkRage--;
   if (p.lk > 0) p.lk--;
   if (p.ccd > 0) p.ccd--;
   if (p.hb > 0 && p.bs <= 0) p.hb--;
@@ -3128,8 +3175,8 @@ function updatePlayer(p, inp, opp, ctrl) {
     const regen = ch.drunk ? 0.22 : 0.45;
     p.gd = Math.min(GUARD_MAX, p.gd + regen);
   }
-  if (ch.drunk && p.st !== ST.KO) {
-    p.drunk = Math.min(DRUNK_MAX, (p.drunk || 0) + (game.story ? 0.035 : 0.012));
+  if (ch.drunk && p.st !== ST.KO && game.story) {
+    p.drunk = Math.min(DRUNK_MAX, (p.drunk || 0) + 0.035);
   }
 
   const duel = !game.story; /* duels are flat 2D: no walking into the screen, down = crouch */
@@ -3182,6 +3229,16 @@ function updatePlayer(p, inp, opp, ctrl) {
       if (p.mv === 'n' && p.g && !game.story && p.idx < 2 && p.af >= 3 && p.af < firstActive(mv)) {
         const gap = (opp.x - p.x) * p.f;
         if (gap > 90 && gap < 280) p.x += p.f * Math.min(gap - 90, STEP_IN / (firstActive(mv) - 3));
+      }
+      /* party: every blow on the ground carries him further */
+      if (partying(p) && p.g && p.mv !== 's' && !mv.ub && mv.hits.length && p.af >= 3 && p.af < firstActive(mv)) {
+        const gap = (opp.x - p.x) * p.f - BODY_GAP - 8;
+        if (gap > 0 && gap < 210) p.x += p.f * Math.min(gap, PARTY.step / (firstActive(mv) - 3));
+      }
+      if (mv.gulp && mv.gulp.includes(p.af)) {
+        const last = p.af === mv.gulp[mv.gulp.length - 1];
+        if (last) { revel(p, PARTY.sip); p.swg = PARTY.rest; }
+        emit({ k: 'gulp', p: p.idx, x: r1(p.x + p.f * 5), y: r1(p.y - 104), last: last ? 1 : 0 });
       }
       if (mv.roar && p.af === mv.roar.f) doRoar(p, opp);
       if (fireFrames(mv).includes(p.af)) fireArrow(p, mv.arrow);
@@ -3271,6 +3328,7 @@ function updatePlayer(p, inp, opp, ctrl) {
         /* a back dash ends in a short skid, unless it slipped through an attack */
         if (duel && p.dbk && !p.dsl && !ch.freeDash) p.tl = 5;
       }
+      if (p.tum) tumble(p, opp);
     }
 
     // 새 동작을 시작하기 전에 먼저 상대 쪽으로 돌아선다 (공격 버튼을 누르고 있어도 뒤로 돌 수 있게)
@@ -3290,16 +3348,20 @@ function updatePlayer(p, inp, opp, ctrl) {
       if (rock) { p.rdz = rock.an; p.dsl = 1; }
       if (p.mount) p.df = DASH_FRAMES + 3; /* 기마 돌격 조금 더 김 */
       if (!p.g) { p.ad = true; p.vy = 0; }
+      if (partying(p) && p.g && p.dd === toward) {
+        p.tum = 1; p.thru = (opp.x - p.x) * toward <= PARTY.reach && opp.st !== ST.KO ? 1 : 0; p.tgx = p.x + toward * PARTY.reach;
+        p.df = PARTY.roll; p.inv = PARTY.inv;
+      }
       emit({ k: 'dash', p: p.idx, x: r1(p.x), y: r1(p.y) });
     }
-    if (duel && ctrl && p.bj > 0 && p.g && p.af >= 0 && p.af <= 3 && !p.chs && p.mv !== 's') {
+    if (duel && ctrl && p.bj > 0 && p.g && p.af >= 0 && p.af <= 3 && !p.chs && p.mv !== 's' && p.mv !== 'sg') {
       /* Up right after the button: they meant the air attack. The jump goes first and the button is kept */
       if (HEAVY_MOVES.has(p.mv)) p.bu = 8; else p.ba = 8;
       p.af = -1; p.mv = 'n'; p.cs = -1; mv = ch.attack;
     }
     if (p.bj > 0 && p.g && p.af < 0 && p.df <= 0 && !(p.tl > 0)) {
       p.bj = 0;
-      const wobble = ch.drunk ? 1 + (Math.random() - 0.5) * 0.16 * (0.35 + drunkLevel(p)) : 1;
+      const wobble = ch.drunk && !duel ? 1 + (Math.random() - 0.5) * 0.16 * (0.35 + drunkLevel(p)) : 1;
       p.vy = -JUMP_V * ch.jump * (p.mount ? 1.2 : 1) * wobble;
       p.g = false; p.airT = 0; p.jh = 1;
     }
@@ -3317,8 +3379,8 @@ function updatePlayer(p, inp, opp, ctrl) {
       if (p.mp >= METER_MAX) {
         p.mp = 0;
         if (ch.drunk) {
-          p.drunk = Math.min(DRUNK_MAX, Math.max(p.drunk || 0, 55) + 20);
-          p.drunkRage = Math.max(p.drunkRage || 0, 110);
+          if (duel) revel(p, PARTY.sip);
+          else { p.drunk = Math.min(DRUNK_MAX, Math.max(p.drunk || 0, 55) + 20); p.drunkRage = Math.max(p.drunkRage || 0, 110); }
         }
         startMove(p, 's');
         if (hs) {
@@ -3330,6 +3392,10 @@ function updatePlayer(p, inp, opp, ctrl) {
         p.nfT = game.frame + 48; /* pressing again while it starts is not a mistake */
         if (duel) game.hitstop = Math.max(game.hitstop, 34); /* the fight freezes for the cut-in */
         emit({ k: 'sp', p: p.idx, c: p.c, hs: hs ? 1 : 0 });
+      } else if (ch.drunk && duel) {
+        /* no full gauge: the Reveler takes a swig instead */
+        if (!partying(p) && p.swg <= 0) startMove(p, 'sg');
+        else if (!(game.frame < p.nfT)) { p.nfT = game.frame + 48; emit({ k: 'nofull', p: p.idx, x: r1(p.x), y: r1(p.y - 150), j: partying(p) ? 2 : 1 }); }
       }
     }
     /* winded: no attacking until the stamina bar has partly refilled (finishing a helpless opponent is still allowed) */
@@ -3394,17 +3460,17 @@ function updatePlayer(p, inp, opp, ctrl) {
       const mspd = MOVE_SPEED * ch.speed * (p.mount ? 1.55 : 1);
       let target = dir * mspd;
       let zTarget = zdir * mspd * 0.92;
+      if (partying(p)) target *= PARTY.pace;
       if (p.af >= 0) { target *= p.mv === 'bh' || amv.air ? 0 : amv.slow || (amv.walk ? 0.55 : 0.3); zTarget *= 0.2; } /* a projectile is thrown with both feet planted */
       else if ((down && p.g) || p.tl > 0) target = 0;
       else if (back && p.g) target *= 0.55;
       const blend = p.g ? (p.af >= 0 ? 0.15 : 0.5) : 0.16;
       p.vx += (target - p.vx) * blend;
       p.vz += (zTarget - p.vz) * blend;
-      if (ch.drunk && p.g && p.af < 0) {
+      if (ch.drunk && !duel && p.g && p.af < 0) {
         const sway = Math.sin((game ? game.frame : 0) * 0.13 + p.idx * 2.1) * (0.18 + drunkLevel(p) * 0.55);
         p.vx += sway;
-        /* a duel is one flat line: the Reveler staggers left and right, never into the screen */
-        if (!duel) p.vz += Math.cos((game ? game.frame : 0) * 0.11 + p.idx) * (0.08 + drunkLevel(p) * 0.2);
+        p.vz += Math.cos((game ? game.frame : 0) * 0.11 + p.idx) * (0.08 + drunkLevel(p) * 0.2);
       }
     } else if (p.df > 0) {
       p.vz *= 0.85;
@@ -3707,10 +3773,10 @@ function damage(att, def, h, pt) {
   if (att.dmgMul) h = { ...h, dmg: Math.max(1, Math.round(h.dmg * att.dmgMul)) };
   if (att.mount) h = { ...h, dmg: Math.max(1, Math.round(h.dmg * 1.38)), kb: h.kb * 1.28 };
   if (CHAR[att.c] && CHAR[att.c].drunk) {
-    const lv = drunkLevel(att), rage = att.drunkRage > 0 ? (game.story ? 1.12 : 1.05) : 1;
+    const lv = game.story ? drunkLevel(att) : 0.4, rage = att.drunkRage > 0 ? (game.story ? 1.12 : PARTY.dmg) : 1; /* a duel: only the party hits harder */
     h = {
       ...h,
-      dmg: Math.max(1, Math.round(h.dmg * (game.story ? 1.08 + lv * 0.42 : 1 + lv * 0.12) * rage)),
+      dmg: Math.max(1, Math.round(h.dmg * (game.story ? 1.08 + lv * 0.42 : 1) * rage)),
       kb: h.kb * (1.12 + lv * 0.38),
       up: (h.up ?? 3) * (1.05 + lv * 0.2),
     };
@@ -3755,14 +3821,19 @@ function damage(att, def, h, pt) {
   if (h.call ? h.call !== 'stone' : att.mv !== 's' && !h.gol) fillGiven(att, def, h, dmg, hb);
   if (!g.story && att.idx !== def.idx && att.af >= 0) att.gd = Math.min(GUARD_MAX, att.gd + 5); /* landing a hit gives a little stamina back */
   fillTaken(def, dmg);
-  if (CHAR[att.c] && CHAR[att.c].drunk) att.drunk = Math.min(DRUNK_MAX, (att.drunk || 0) + 7 + dmg * 0.25);
-  if (CHAR[def.c] && CHAR[def.c].drunk && def.hp > 0) {
+  if (!g.story) {
+    if (CHAR[att.c].drunk && att !== def) revel(att, 1 + dmg * PARTY.given);
+    if (CHAR[def.c].drunk) revel(def, dmg * PARTY.taken);
+  } else if (CHAR[att.c] && CHAR[att.c].drunk) att.drunk = Math.min(DRUNK_MAX, (att.drunk || 0) + 7 + dmg * 0.25);
+  if (g.story && CHAR[def.c] && CHAR[def.c].drunk && def.hp > 0) {
     def.drunk = Math.min(DRUNK_MAX, (def.drunk || 0) + 10);
     def.drunkRage = Math.max(def.drunkRage || 0, 75);
   }
   if (att.mount) att.mount.stam = Math.max(0, att.mount.stam - 1.2);
   /* Stand Fast shrugs off one attack. A special counts hit by hit */
-  const armored = dmv && dmv.armor && def.af >= dmv.armor[0] && def.af <= dmv.armor[1] && def.hp > 0 && !(dmv.once && def.abs && (att.mv === 's' || def.absA !== att.an));
+  /* party: a light blow does not stop his heavy while it winds up. It still hurts */
+  const merry = duelHit && dmv && partying(def) && def.g && def.hp > 0 && HEAVY_MOVES.has(def.mv) && def.af < firstActive(dmv) && att.st === ST.ATK && !h.hv && !h.proj && !h.ub;
+  const armored = merry || dmv && dmv.armor && def.af >= dmv.armor[0] && def.af <= dmv.armor[1] && def.hp > 0 && !(dmv.once && def.abs && (att.mv === 's' || def.absA !== att.an));
   if (att.af >= 0 && !h.proj) { att.tc = 1; if (!armored) { att.cl = 1; att.clT = 0; att.kk = h.keepKb ? 1 : 0; } }
   if (armored) {
     def.vx += dir * 1.2;
@@ -7605,6 +7676,11 @@ function updateAI(ai, me, opp, inp) {
       if (dist > 180 && o.st !== ST.DOWN && me.ccd <= 0 && !(game.frame < ai.call) && Math.random() < L.proj) { inp.b = false; aiPress(me, opp, inp, 'u', 'b'); ai.mode = 'approach'; ai.t = 80; ai.call = game.frame + (L.rest ? 288 : 0); }
     } else if (dist > (lob ? 270 : 210) && dist < (lob || me.c === 'calavera' ? 420 : 600) && Math.random() < L.proj * (me.c === 'calavera' ? 2 : 1)) { inp.b = false; aiPress(me, opp, inp, 'u', 'b'); }
   }
+  /* the Reveler drinks when there is room, and at a party he rolls past them now and then */
+  if (CHAR[me.c].drunk && me.af < 0 && me.g && me.df <= 0 && me.hit <= 0 && me.bs <= 0 && !opp.fin) {
+    if (!partying(me)) { if (me.mp < METER_MAX && me.swg <= 0 && !wary && (dist > 240 || (o.st === ST.DOWN && dist > 110)) && !game.projs.some(a => a.owner === opp) && Math.random() < L.proj * 1.5) inp.sc++; }
+    else if (!calm && !wary && me.dcd <= 0 && dist > 85 && dist < PARTY.reach && o.st !== ST.HIT && o.st !== ST.DOWN && Math.random() < L.dodge * 0.6) { inp.l = dir < 0; inp.r = dir > 0; inp.b = false; inp.dc++; }
+  }
   /* the other heroes' away + S, when it fits. The Easy one tries it once in six seconds at most */
   if (HERO_TOOL[me.c] && me.af < 0 && me.g && me.df <= 0 && !tired && !calm && !wary && !(game.frame < ai.call) && Math.random() < L.tool[0] && aiTool(me, o, dist, guarded, ai)) {
     inp.b = false; aiPress(me, opp, inp, 'u', 'b'); ai.call = game.frame + (L.rest ? 288 : 48);
@@ -7779,7 +7855,7 @@ const HERO_STEPS = {
   liubei: [{ k: 'chain', n: 1, d: 'Your chain has 4 hits and the third is LOW. Land them all with {A}' }, { k: 'away', n: 1, d: 'Hold away and press {S} to flip over them and cut from behind.' }],
   guanyu: [{ k: 'clay', t: 'Sword up', n: 1, d: 'Hold {S} until the sword is up. Let go for a red swing.' }, { k: 'clayk', t: 'Kick and throw', n: 2, d: 'Keep holding {S} and press {A} to kick. Then again with {D} to throw.' }, { k: 'stand', n: 1, atk: 1, d: 'When it swings, hold away and press {S} to take the hit and hit back.' }],
   zhangfei: [{ k: 'away', n: 1, d: 'Hold away and press {S} to hook them in. Then hit them with {A}' }, AIR_GRAB_STEP],
-  drunkfei: [{ k: 'light', t: 'Drunk', n: 3, d: 'Fighting makes you drunker. Drunker hits harder. Press {A}' }, { k: 'away', n: 1, d: 'Hold away and press {S} to throw a wine jar.' }, AIR_GRAB_STEP],
+  drunkfei: [{ k: 'swig', t: 'Drink', n: 1, d: 'Press {F} to drink. Drinking and hitting fill your wine bar.' }, { k: 'party', t: 'Party time', n: 1, d: 'The bar is full. Dash at the dummy to roll past it.' }, { k: 'away', n: 1, d: 'Hold away and press {S} to throw a wine jar.' }, AIR_GRAB_STEP],
   caocao: [{ k: 'away', n: 1, d: 'Hold away and press {S} and arrows drop where they stand.' }, { k: 'chain', n: 1, d: 'Your chain goes high, mid, low by itself. Land it all with {A}' }],
   zhaoyun: [{ k: 'tow', n: 1, d: 'Hold toward and press {S} to drag a blocker in close.' }, { k: 'away', n: 1, d: 'Hold away and press {S} to let a swing miss, then cut back.' }],
   lubu: [{ k: 'awayhit', n: 1, hop: 1, d: 'Hold away and press {S} to stop a jump.' }],
@@ -7896,6 +7972,7 @@ function tutEvent(ev) {
     case 'launch': if (hit && (T.c ? !ev.la && !g.players[1].g : ev.la)) tutCount(g); break; /* the launch, then one hit while they are up */
     case 'block': case 'over': case 'low': if ((ev.k === 'block' || ev.k === 'parry') && ev.t === 0) tutCount(g); break;
     case 'grab': if (ev.k === 'grab' && ev.p === 0) tutCount(g); break;
+    case 'swig': if (ev.k === 'gulp' && ev.p === 0 && ev.last) tutCount(g); break;
     case 'tech': if (ev.k === 'tech') tutCount(g); break;
     case 'duck': if (T.c && ev.k === 'duck' && ev.gr && ev.t === 0) tutCount(g); break;
     case 'red': if (ev.k === 'dodge' && ev.t === 0 && ev.red) tutCount(g); break;
@@ -7924,7 +8001,9 @@ function tutorialStep(g) {
   me.hp = me.maxHp; d.mp = 0; d.gd = GUARD_MAX; d.ex = 0;
   if (S.k !== 'exec') d.hp = d.maxHp;
   if ((S.k === 'spc' || S.k === 'sp' || S.k === 'ghost') && me.af < 0 && !me.gho && !me.sm && !me.gol) me.mp = METER_MAX;
-  if (S.k === 'sig') me.mp = Math.min(me.mp, METER_MAX - 1);
+  if (S.k === 'sig' || S.k === 'swig' || S.k === 'party') me.mp = Math.min(me.mp, METER_MAX - 1);
+  if (S.k === 'swig' && !T.ok && !T.c && !me.drunkRage) me.drunk = Math.min(me.drunk, DRUNK_MAX - PARTY.sip - 1); /* not full yet: the party is the next lesson */
+  if (S.k === 'party' && !T.ok && !T.c) { if (me.drunkRage > 0) me.drunkRage = PARTY.len; else me.drunk = DRUNK_MAX; }
   if (T.ok > 0) { if (--T.ok === 0) tutNext(g); return; }
   if (T.cd > 0) T.cd--;
   const dist = Math.abs(me.x - d.x), dir = me.x >= d.x ? 1 : -1;
@@ -7937,6 +8016,7 @@ function tutorialStep(g) {
       break;
     case 'jump': if (me.y < GROUND - 200) tutCount(g); break;
     case 'dash': if (me.df > 0) tutCount(g); break;
+    case 'party': if (me.tum && me.thru && me.df <= 2) tutCount(g); break;
     case 'throw': if (me.st === ST.GRAB && me.gp === GP.HOLD && (me.gch === 1 || me.gch === 2)) tutCount(g); break;
     case 'gstr': if (me.st === ST.GRAB && me.gp === GP.STRIKE) tutCount(g); break;
     case 'sp': if (me.af >= 12 && me.mv === 's') tutCount(g); break;
@@ -9480,7 +9560,7 @@ function startWatch(d) {
 function packPlayer(p) {
   return [r1(p.x), r1(p.y), r1(p.z || 0), r2(p.vx), r2(p.vy), r2(p.vz || 0), p.f, r1(p.hp), p.st, p.af, p.an, p.df, p.inv > 0 ? 1 : 0, p.fl, p.wins, p.g ? 1 : 0, p.kt,
     Math.max(0, MOVE_CODES.indexOf(p.mv)), Math.round(p.mp), Math.round(p.gd), p.dz,
-    Math.round(p.drunk || 0), p.drunkRage > 0 ? 1 : 0, p.gp | 0, p.gt | 0, p.cr ? 1 : 0, p.fin ? 1 : 0, p.ex ? 1 : 0, p.sig | 0, p.lau ? 1 : 0, p.stl | 0, p.abs | 0, p.hb > 0 ? 1 : 0, p.sm | 0, p.smn | 0, p.stk | 0];
+    Math.round(p.drunk || 0), (p.drunkRage > 0 ? 1 : 0) | (p.tum ? 2 : 0), p.gp | 0, p.gt | 0, p.cr ? 1 : 0, p.fin ? 1 : 0, p.ex ? 1 : 0, p.sig | 0, p.lau ? 1 : 0, p.stl | 0, p.abs | 0, p.hb > 0 ? 1 : 0, p.sm | 0, p.smn | 0, p.stk | 0];
 }
 
 function unpackPlayer(p, a) {
@@ -9491,7 +9571,8 @@ function unpackPlayer(p, a) {
   p.g = !!p.g;
   p.mv = MOVE_CODES[mv] || 'n';
   p.drunk = p.drunk || 0;
-  if (drunkOn) p.drunkRage = Math.max(p.drunkRage || 0, 1);
+  p.tum = drunkOn & 2;
+  if (drunkOn & 1) p.drunkRage = Math.max(p.drunkRage || 0, 1);
   else p.drunkRage = 0;
 }
 
@@ -10850,6 +10931,11 @@ function addStains(ev) {
   if (fx.stains.length > 80) fx.stains.splice(0, fx.stains.length - 80);
 }
 
+/* drops of red wine */
+const WINE = '#8e2464';
+function wineSplash(x, y, n, v) {
+  for (let i = 0; i < n; i++) fx.parts.push({ x: x + (Math.random() - 0.5) * 12, y: y + (Math.random() - 0.5) * 12, vx: (Math.random() - 0.5) * v * 1.6, vy: -Math.random() * v, r: 2 + Math.random() * 3, life: 30, max: 30, col: i % 3 ? 'rgba(128,24,72,' : 'rgba(176,60,120,', g: 0.3 });
+}
 function popText(x, y, txt, size, col, life = 50) {
   fx.texts.push({ x, y, txt, life, max: life, size, col });
 }
@@ -11036,11 +11122,30 @@ function handleEvent(ev) {
       break;
     case 'nofull': {
       Sound.tone(150, 110, 0.16, 'triangle', 0.22);
-      popText(clamp(ev.x, 90, W - 90), ev.y, ev.go ? 'GOLIATH IS OUT' : ev.c ? 'CROWD NOT READY' : ev.g ? 'GHOST IS OUT' : 'NOT FULL YET', 20, INK, 44);
-      const np = !ev.c && !ev.go && game && game.players[ev.p];
+      popText(clamp(ev.x, 90, W - 90), ev.y, ev.go ? 'GOLIATH IS OUT' : ev.j ? (ev.j > 1 ? 'ENOUGH WINE' : 'JAR IS EMPTY') : ev.c ? 'CROWD NOT READY' : ev.g ? 'GHOST IS OUT' : 'NOT FULL YET', 20, INK, 44);
+      const np = !ev.c && !ev.go && !ev.j && game && game.players[ev.p];
       if (np) np.shk = 18; /* the gauge shakes */
       break;
     }
+    case 'gulp':
+      /* the Reveler drinks: gulp, gulp, gulp, and then it comes back up */
+      Sound.tone(ev.last ? 150 : 210, ev.last ? 330 : 390, 0.09, 'sine', 0.3);
+      wineSplash(ev.x, ev.y, ev.last ? 12 : 4, ev.last ? 3.4 : 2);
+      if (ev.last) { Sound.tone(112, 58, 0.36, 'sawtooth', 0.22); Sound.noise(0.3, 260, 110, 1.2, 0.3); popText(clamp(ev.x, 60, W - 60), ev.y - 42, 'BURP', 30, WINE, 44); }
+      break;
+    case 'party':
+      if (ev.off) {
+        Sound.tone(380, 640, 0.08, 'sine', 0.3);
+        popText(clamp(ev.x, 60, W - 60), ev.y, 'HIC', 28, WINE, 50);
+        break;
+      }
+      for (const [f, v] of [[392, 0.14], [494, 0.12], [587, 0.12], [784, 0.1]]) Sound.tone(f, f * 1.02, 0.4, 'triangle', v);
+      Sound.tone(300, 900, 0.09, 'sine', 0.3); /* a cork */
+      wineSplash(ev.x, ev.y + 60, 30, 8);
+      fx.rings.push({ x: ev.x, y: ev.y + 70, r: 14, grow: 8, life: 20, max: 20, col: '142,36,100', w: 7 });
+      popText(clamp(ev.x, 150, W - 150), ev.y - 48, 'PARTY TIME!', 46, WINE, 72);
+      fx.shake = Math.max(fx.shake, 5);
+      break;
     case 'raise':
       /* the claymore goes up and stays up */
       Sound.tone(120, 210, 0.22, 'triangle', 0.2); Sound.noise(0.18, 500, 1400, 0.8, 0.14);
@@ -15424,7 +15529,7 @@ function tassel(c, x, now, col, len = 12) {
   }
 }
 
-function drawWeapon(c, type, hx, hy, ang, s, now, ink, grip = 0) {
+function drawWeapon(c, type, hx, hy, ang, s, now, ink, grip = 0, wear) {
   c.save();
   c.translate(hx, hy); c.rotate(ang); c.scale(s, s);
   if (grip) c.translate(-grip / s, 0);
@@ -15460,15 +15565,15 @@ function drawWeapon(c, type, hx, hy, ang, s, now, ink, grip = 0) {
       break;
     }
     case 'cestus': {
-      /* leather straps wound round the forearm and fist, bronze studs over the knuckles */
-      strokeLine(c, -15, 0, -2, 0, ink, 8.4);
-      strokeLine(c, -15, 0, -2, 0, '#c08a58', 6);
-      c.strokeStyle = '#6b3d1e'; c.lineWidth = 1.3;
+      /* leather straps wound round the forearm and fist, big bronze studs over the knuckles */
+      const w = wear && wear.stud ? wear : CHAR.drunkfei.wear;
+      strokeLine(c, -15, 0, -2, 0, ink, 9); strokeLine(c, -15, 0, -2, 0, w.strap, 6.4);
+      c.strokeStyle = w.strapLine; c.lineWidth = 1.5;
       for (const x of [-14, -10, -6]) { c.beginPath(); c.moveTo(x, -3); c.lineTo(x + 2.6, 3); c.stroke(); }
-      c.fillStyle = '#c08a58'; c.strokeStyle = ink; c.lineWidth = 1.3;
-      c.beginPath(); c.roundRect(-4, -6.4, 12.4, 12.8, 5); c.fill(); c.stroke();
-      c.fillStyle = '#e8c15a';
-      for (const y of [-3.6, 0, 3.6]) { c.beginPath(); c.arc(7.4, y, 1.7, 0, TAU); c.fill(); c.lineWidth = 0.7; c.stroke(); }
+      c.fillStyle = w.strap; c.strokeStyle = ink; c.lineWidth = 1.5;
+      c.beginPath(); c.roundRect(-4.5, -7.2, 13.4, 14.4, 5.4); c.fill(); c.stroke();
+      c.fillStyle = w.stud;
+      for (const y of [-4.6, 0, 4.6]) { c.beginPath(); c.arc(8, y, 2.3, 0, TAU); c.fill(); c.lineWidth = 0.9; c.stroke(); }
       break;
     }
     case 'twin': {
@@ -15779,6 +15884,18 @@ function davidSleeve(c, ch, a, b, ink) {
   const x = mix(a.x, b.x, 0.42), y = mix(a.y, b.y, 0.42);
   strokeLine(c, a.x, a.y, x, y, ink, 9); strokeLine(c, a.x, a.y, x, y, ch.wear.tunic, 6.6);
 }
+/* the Reveler: one sandal laced up the shin, the other foot bare (he is still looking for it). The robe covers one shoulder only */
+function revelFeet(c, ch, pose, ink) {
+  const w = ch.wear, K = pose.kf, F = pose.ff, B = pose.fb;
+  blob(c, B.x + 2.4, B.y - 0.6, 5.4, 2.9, w.skin, 1.3);
+  for (const q of [0.5, 0.66, 0.82]) { const x = mix(K.x, F.x, q), y = mix(K.y, F.y, q); strokeLine(c, x - 3, y + 1.4, x + 3, y - 1.4, w.sandal, 2); }
+  strokeLine(c, F.x - 2.5, F.y, F.x + 7, F.y, ink, 5); strokeLine(c, F.x - 2.5, F.y, F.x + 7, F.y, w.sandal, 2.8);
+}
+function revelSleeve(c, ch, a, b, ink) {
+  const x = mix(a.x, b.x, 0.7), y = mix(a.y, b.y, 0.7), d = Math.hypot(b.x - a.x, b.y - a.y) || 1, ux = (b.x - a.x) / d, uy = (b.y - a.y) / d;
+  strokeLine(c, a.x, a.y, x, y, ink, 12); strokeLine(c, a.x, a.y, x, y, ch.wear.robe, 9.4);
+  strokeLine(c, x - uy * 4 + ux * 2, y + ux * 4 + uy * 2, x + uy * 4 + ux * 2, y - ux * 4 + uy * 2, ch.wear.trim, 2.6);
+}
 /* sandals: a sole and two straps up the shin */
 function davidSandal(c, knee, foot) {
   for (const q of [0.72, 0.86]) { const x = mix(knee.x, foot.x, q), y = mix(knee.y, foot.y, q); strokeLine(c, x - 2.6, y + 1, x + 2.6, y - 1, '#b8793e', 1.8); }
@@ -15934,16 +16051,19 @@ function drawHead(c, ch, p, pose, now, ink) {
       strokeLine(c, -R - 0.5, -5, R + 0.5, -6.6, ink, 5.6); strokeLine(c, -R - 0.5, -5, R + 0.5, -6.6, wear.brim, 3.4);
       break;
     case 'drunkfei': {
-      /* dark curls, an ivy wreath and a few grapes */
-      c.fillStyle = '#3a2a20';
-      for (let i = 0; i < 7; i++) { const a = -Math.PI * 1.02 + i * 0.36; c.beginPath(); c.arc(Math.cos(a) * (R - 0.5), Math.sin(a) * (R - 0.5), 3.1, 0, TAU); c.fill(); }
-      for (let i = 0; i < 8; i++) {
-        const a = -Math.PI * 1.06 + i * 0.34, lx = Math.cos(a) * (R + 1.6), ly = Math.sin(a) * (R + 1.6);
-        c.fillStyle = i % 2 ? '#4f9a3f' : '#2f7a34';
-        c.beginPath(); c.ellipse(lx, ly, 4, 2.1, a + (i % 2 ? 1.1 : -1.1), 0, TAU); c.fill(); outline(0.8);
+      /* a mop of curls under a vine wreath that is too big for him, with grapes hanging by his ear */
+      c.save(); c.beginPath(); c.arc(0, 0, R - 1.4, 0, TAU); c.clip(); c.fillStyle = wear.skin; c.fillRect(-R, -R, R * 2, R * 2); c.restore();
+      for (let i = 0; i < 7; i++) { const a = 2.5 + i * 0.44; blob(c, Math.cos(a) * (R - 0.5), Math.sin(a) * (R - 0.5), 4.2, 4.2, wear.hair, 1.1); }
+      for (let i = 0; i < 9; i++) {
+        const a = -3.5 + i * 0.38, d = R + 2.6 + (i % 2) * 1.8, x = Math.cos(a) * d, y = Math.sin(a) * d - 1;
+        c.fillStyle = i % 2 ? wear.leaf : wear.leaf2;
+        c.beginPath(); c.ellipse(x, y, 6.4, 3.3, a + (i % 2 ? 0.75 : -0.75), 0, TAU); c.fill(); outline(1.1);
       }
-      c.fillStyle = '#7a3fa0';
-      for (const [gx, gy] of [[-9.4, -6.4], [-11.4, -3.6], [-8.6, -3.2]]) { c.beginPath(); c.arc(gx, gy, 1.7, 0, TAU); c.fill(); }
+      const gs = Math.sin(now * 0.006 + p.idx) * 0.8 - drag * 0.35;
+      for (const [x, y] of [[-15, -2], [-10.4, -2.4], [-12.8, 1.6], [-16.6, 1.8], [-14.6, 5.2], [5, -17], [9.6, -15.4], [7.6, -12.4]]) {
+        const q = x < 0 ? gs * (y + 4) / 8 : 0;
+        blob(c, x + q, y, 2.7, 2.7, wear.grape, 1); c.fillStyle = wear.shine; c.beginPath(); c.arc(x + q - 0.8, y - 0.9, 0.8, 0, TAU); c.fill();
+      }
       break;
     }
     case 'caocao': {
@@ -16048,12 +16168,11 @@ function drawHead(c, ch, p, pose, now, ink) {
   if (ch.drunk) {
     const lv = drunkLevel(p);
     const blush = 0.28 + lv * 0.45 + (p.drunkRage > 0 ? 0.12 : 0);
-    c.fillStyle = `rgba(196, 60, 48, ${blush.toFixed(2)})`;
-    c.beginPath(); c.ellipse(6.5, 3.5, 3.2 + lv, 2.2 + lv * 0.6, 0, 0, TAU); c.fill();
-    /* a plaster from the last tavern, and a hiccup every few seconds */
-    c.save(); c.translate(2.5, 7.6); c.rotate(-0.5); c.fillStyle = '#e8c08a'; c.strokeStyle = ink; c.lineWidth = 0.9; c.beginPath(); c.rect(-4, -1.6, 8, 3.2); c.fill(); c.stroke(); c.restore();
+    c.save(); c.globalAlpha *= Math.min(1, blush + 0.15); blob(c, 3.4, 4, 3.4 + lv, 2.4 + lv * 0.6, wear.flush, 0); c.restore();
+    blob(c, R + 0.6, 1.4, 3.6 + lv * 0.5, 3.3 + lv * 0.5, wear.flush, 1.2); /* the nose of a man who never misses a party */
+    /* a hiccup every few seconds */
     const hic = (now + p.idx * 1700) % (4200 - lv * 2000) / 800;
-    if (hic < 1 && p.st !== ST.KO && p.st !== ST.HELD) {
+    if (hic < 1 && !p.tum && p.st !== ST.KO && p.st !== ST.HELD) {
       c.save(); c.translate(R + 15 + hic * 4, -13 - hic * 13); c.scale(p.f < 0 ? -1 : 1, 1); c.globalAlpha *= Math.min(1, (1 - hic) * 2.5);
       c.font = `italic 800 15px ${HEAD}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = 3.5; c.strokeStyle = INK; c.strokeText('HIC', 0, 0); c.fillStyle = '#f6ecd0'; c.fillText('HIC', 0, 0);
       c.restore();
@@ -16078,8 +16197,12 @@ function drawHead(c, ch, p, pose, now, ink) {
     c.quadraticCurveTo(0, 10.5, 4.5, 7); c.closePath();
     c.fillStyle = '#e0bf62'; c.fill(); outline(1.1);
   } else if (id === 'drunkfei') {
-    c.fillStyle = '#3a2a20';
-    for (let i = 0; i < 5; i++) { const a = 0.4 + i * 0.3; c.beginPath(); c.arc(Math.cos(a) * (R - 0.4), Math.sin(a) * (R - 0.4), 2.7, 0, TAU); c.fill(); }
+    /* a round curly beard, wine in the middle of it */
+    for (const [x, y, q] of [[-8, 7.4, 3.6], [-4.4, 11.6, 4.2], [7.8, 9.4, 3.8], [4.4, 14.6, 4.2], [-0.6, 15.6, 4.2], [1.6, 10.2, 4.6]]) blob(c, x + bs * (y - 6) / 16, y, q, q, wear.hair, 1.1);
+    c.strokeStyle = wear.curl; c.lineWidth = 1;
+    for (const [x, y] of [[-4.4, 11.6], [7.8, 9.4], [-0.6, 15.6]]) { c.beginPath(); c.arc(x + bs * (y - 6) / 16, y, 1.9, 0.4, 4.4); c.stroke(); }
+    for (const [x, y, q] of [[3.4, 13.4, 2], [5.4, 16.2, 1.4], [-0.6, 17, 1.2]]) blob(c, x + bs * (y - 6) / 16, y, q, q * 1.3, wear.stain, 0);
+    c.strokeStyle = ink; c.lineWidth = 1.5; c.beginPath(); c.moveTo(3.2, 7); c.quadraticCurveTo(7, 9.4, 9.8, 6); c.stroke(); /* a grin above it */
   }
   c.restore();
 }
@@ -16367,7 +16490,13 @@ const WEAR = {
     { sw: ['#b9ab8e', '#2f5d7c'], strap: '#5a3a22', cap: '#2f5d7c', brim: '#8fb8d8' },
     { sw: ['#243c78', '#c0283a'], body: '#243c78', accent: '#f4f4f0', strap: '#b98a56', cap: '#c0283a', brim: '#3a5cae' },
   ],
-  drunkfei: [{ sw: ['#f2ede0', '#2a5db0'], chiton: '#f2ede0', hem: '#2a5db0' }, { sw: ['#2f6cc4', '#f2ede0'], body: '#2f6cc4', accent: '#f2ede0', chiton: '#2f6cc4', hem: '#f2ede0' }],
+  /* everything the Reveler wears and carries is listed here, so a new set only needs new colours */
+  drunkfei: [
+    { sw: ['#8d46c4', '#e8b93a'], robe: '#8d46c4', fold: '#5f2790', trim: '#e8b93a', skin: '#f4cf9f', flush: '#e0503c', hair: '#8a4a26', curl: '#5c2c16', stain: '#a3226e', leaf: '#58a83e', leaf2: '#2f7a34', grape: '#6d2f9c', shine: '#d9b3f0',
+      strap: '#b9763f', strapLine: '#6b3d1e', stud: '#e8b93a', sandal: '#9a5a2c', jar: '#b5652f', jarBand: '#2a1c14', skinBag: '#7a4a26' },
+    { sw: ['#2f74cf', '#f2ede0'], body: '#2f74cf', accent: '#f2ede0', robe: '#2f74cf', fold: '#1b4a91', trim: '#f2ede0', skin: '#f4cf9f', flush: '#e0503c', hair: '#4a3a34', curl: '#241a18', stain: '#a3226e', leaf: '#b5b04a', leaf2: '#7d8434', grape: '#b3243c', shine: '#f5b5b0',
+      strap: '#8f5a34', strapLine: '#4a2a18', stud: '#dfe3e6', sandal: '#6b3d1e', jar: '#b5652f', jarBand: '#2a1c14', skinBag: '#7a4a26' },
+  ],
   caocao: [
     { sw: ['#b22222', '#c9a227'], tunic: '#8a2a22', cape: '#b22222', capeEdge: '#6e1212', crest: '#c0392b', crestLine: 'rgba(110,18,18,0.7)' },
     { sw: ['#1f8a4c', '#f4f4f0'], body: '#1f8a4c', tunic: '#8a2a22', cape: '#1f8a4c', capeEdge: '#0e4a28', crest: '#f4f4f0', crestLine: 'rgba(90,84,74,0.7)' },
@@ -16860,7 +16989,7 @@ function drawOutfit(c, ch, p, pose, now, ink) {
       });
       break;
     case 'drunkfei':
-      skirt(19, 6.5, 10.5, wear.chiton, (len, w) => { lines(wear.hem, 2, [[-w, len - 3.4, w, len - 3.4]]); lines('rgba(31,26,23,0.25)', 1, [[-3, 0, -4.5, len], [2, 0, 3, len]]); });
+      skirt(24, 10.5, 14, wear.robe, (len, w) => { lines(wear.fold, 1.5, [[-6, 0, -9, len], [-1, 0, -2, len], [5, 0, 6, len]]); lines(wear.trim, 3.6, [[-w, len - 2.2, w, len - 2.2]]); });
       break;
     case 'caocao':
       skirt(15, 6.5, 9.5, wear.tunic, (len, w) => {
@@ -16904,17 +17033,23 @@ function drawOutfit(c, ch, p, pose, now, ink) {
       c.fillStyle = gold; c.beginPath(); c.arc(1.2, 34.2, 2.3, 0, TAU); c.fill();
       break;
     case 'drunkfei': {
-      /* blue sash, rope belt, an amphora swinging at the hip */
-      lines(ch.accent, 2.8, [[-3, 2.5, 3.4, 24]]);
-      lines('#8a6a3c', 2.6, [[-5, 33.5, 5, 32.8]]);
+      /* a bare round belly, the robe hanging open from his back shoulder and rolled up under the belly, an amphora at the hip */
+      const jig = clamp((p.vy || 0) * 0.35, -2.5, 2.5) + Math.sin(now * 0.005 + p.idx) * 0.5, hot = p.drunkRage > 0;
+      c.fillStyle = wear.skin; c.beginPath(); c.moveTo(-5, 0); c.quadraticCurveTo(7, -1, 8, 9); c.bezierCurveTo(25, 13 + jig, 28, 37 + jig, 9, 39); c.lineTo(-9, 37); c.lineTo(-9, 8); c.closePath(); c.fill(); outline(1.8);
+      c.save(); c.globalAlpha *= hot ? 0.5 : 0.2; blob(c, 13, 24 + jig, 5.5, 6.5, wear.flush, 0); c.restore();
+      c.strokeStyle = ink; c.lineWidth = 1.5; c.beginPath(); c.arc(16, 27 + jig, 1.6, 0.2, 3.4); c.stroke();
+      c.lineWidth = 1.2; c.beginPath(); c.moveTo(7.6, 9.6); c.quadraticCurveTo(4.5, 12.4, 1.5, 11); c.stroke();
+      /* the open robe, gold along the edge */
+      c.fillStyle = wear.robe; c.beginPath(); c.moveTo(2.5, -2.5); c.quadraticCurveTo(-8, -5, -10.5, 5); c.quadraticCurveTo(-15.5, 20, -12.5, 38); c.lineTo(1, 38); c.quadraticCurveTo(-4.5, 20, 2.5, -2.5); c.closePath(); c.fill(); outline(1.6);
+      lines(wear.fold, 1.3, [[-6, 4, -9, 33], [-3.4, 9, -5, 33]]);
+      c.strokeStyle = wear.trim; c.lineWidth = 2.6; c.beginPath(); c.moveTo(2, -1); c.quadraticCurveTo(-4.6, 20, 0.2, 35); c.stroke();
+      lines(ink, 7.6, [[-11, 35.5, 11, 39]]); lines(wear.trim, 4.8, [[-11, 35.5, 11, 39]]);
+      lines(wear.fold, 1.1, [[-7, 34.4, -5.4, 37.6], [-1, 35, 0.6, 38.4], [5, 35.6, 6.6, 39]]);
       const jm = p.af >= 0 && p.st === ST.ATK ? moveOf(p) : null;
-      if ((jm && (jm.jar || jm.toss)) || (fx.xs && fx.xs.p === p && fx.xs.S.jug)) break; /* the jar is in his hands, or broken */
+      if ((jm && (jm.jar || jm.toss || jm.gulp)) || (fx.xs && fx.xs.p === p && fx.xs.S.jug)) break; /* the jar is in his hands, or broken */
       const sw = Math.sin(now * 0.015 + p.idx) * 2;
-      c.fillStyle = '#b5643a';
-      c.beginPath(); c.ellipse(-13, 45 + sw, 5.6, 7.4, 0.2, 0, TAU); c.fill(); outline(1.3);
-      c.beginPath(); c.rect(-15.2, 35.6 + sw, 4.6, 4.2); c.fill(); outline(1.1);
-      lines('#2a1a14', 1.6, [[-17.6, 44 + sw, -8.4, 46 + sw]]);
-      lines('#8a6a3c', 1.2, [[-5, 33.4, -13, 36 + sw]]);
+      lines(wear.sandal, 1.6, [[-10, 36, -15, 39 + sw]]);
+      drawJar(c, { x: -16, y: 48 + sw, a: 0.2 }, 0.85, wear);
       break;
     }
     case 'caocao':
@@ -17134,6 +17269,8 @@ function drawFighter(c, p, now, ox, oy, alpha) {
   if (amv && amv.turn) { const q = Math.cos(TAU * ease01(part01(p.af, amv.turn[0], amv.turn[1]))); c.scale(Math.abs(q) < 0.14 ? (q < 0 ? -0.14 : 0.14) : q, 1); } /* a full turn on the spot */
   if (pose.twirl) { const q = Math.cos(TAU * ease01(pose.twirl)); c.scale(Math.abs(q) < 0.14 ? (q < 0 ? -0.14 : 0.14) : q, 1); }
   if (p.c === 'enforcer' && highPose(p, now)) { const q = Math.cos(now * 0.021 * Math.min(1, p.hk * 2)); c.scale(Math.abs(q) < 0.3 ? (q < 0 ? -0.3 : 0.3) : q, 1); }
+  if (!loose && partying(p) && game && game.players[p.idx] === p) drawParty(c, p, now, alpha);
+  if (p.tum && p.st === ST.DASH) { c.translate(0, -38); c.rotate(TAU * (1 - p.df / PARTY.roll)); c.translate(-(pose.hip.x + pose.hd.x) / 2, -(pose.hip.y + pose.hd.y) / 2); } /* head over heels */
   const flip = airFlip(p);
   if (flip) { c.translate(0, -SK.hip); c.rotate(flip); c.translate(0, SK.hip); }
   c.globalAlpha = alpha * (p.inv && p.st === ST.DASH ? 0.7 : 1);
@@ -17149,7 +17286,7 @@ function drawFighter(c, p, now, ox, oy, alpha) {
   trunk(() => drawBackGear(c, ch, p, pose, now, ink));
 
   /* things about to be thrown or shot: the jar in the throwing hand, the puck waiting on the sand */
-  if (amv && amv.toss && p.af < amv.toss.f) drawJar(c, { x: pose.oh.x, y: pose.oh.y - 8 });
+  if (amv && amv.toss && p.af < amv.toss.f) drawJar(c, { x: pose.oh.x, y: pose.oh.y - 8 }, 1, ch.wear);
   if (amv && amv.shoots && p.af >= amv.hits[0].from && p.af <= amv.hits[0].from + 3) slingShot(c, { x: pose.mh.x + 60 + (p.af - amv.hits[0].from) * 56, y: pose.mh.y, vx: 1, vy: 0 });
   if (amv && amv.puck && p.af < amv.puck.f) { c.fillStyle = '#17171a'; c.beginPath(); c.ellipse(52, -5, 8, 3.6, 0, 0, TAU); c.fill(); }
 
@@ -17166,7 +17303,8 @@ function drawFighter(c, p, now, ox, oy, alpha) {
   if (arms) limb(c, pose.sh, pose.oe, pose.oh, softInk, 4.2);
   if (OFF_GEAR[ch.id] && arms) drawSleeve(c, ch, pose.sh, pose.oe, pose.oh, ink);
   if (ch.id === 'huangzhong' && arms) { if (wid === 'sling' && held && !pose.drop) drawDavidStaff(c, p, pose, ink, now, true); davidSleeve(c, ch, pose.sh, pose.oe, ink); }
-  if (wd.fist && held) drawWeapon(c, wid, pose.oh.x, pose.oh.y, pose.ow, p.ws, now, ink);
+  if (ch.id === 'drunkfei' && arms) revelSleeve(c, ch, pose.sh, pose.oe, ink);
+  if (wd.fist && held && arms) drawWeapon(c, wid, pose.oh.x, pose.oh.y, pose.ow, p.ws, now, ink, 0, ch.wear);
   const line = amv && amv.cord && cordEnd(p, pose); /* the Berserker's thrown axe */
   if (wid === 'haxe' && held) {
     /* a tarred ship's cord joins the two axe handles */
@@ -17180,6 +17318,7 @@ function drawFighter(c, p, now, ox, oy, alpha) {
     limb(c, pose.hip, pose.kf, pose.ff, ink, 4.6);
     if (ch.id === 'enforcer') { drawSkate(c, pose.kb, pose.fb, softInk); drawSkate(c, pose.kf, pose.ff, ink); }
     if (ch.id === 'huangzhong') { davidSandal(c, pose.kb, pose.fb); davidSandal(c, pose.kf, pose.ff); }
+    if (ch.id === 'drunkfei') revelFeet(c, ch, pose, ink);
     if (OFF_GEAR[ch.id]) { drawTrouser(c, ch, pose.hip, pose.kb, pose.fb, ink, true); drawTrouser(c, ch, pose.hip, pose.kf, pose.ff, ink); }
   }
 
@@ -17189,7 +17328,7 @@ function drawFighter(c, p, now, ox, oy, alpha) {
     strokeLine(c, pose.hip.x, pose.hip.y, pose.sh.x, pose.sh.y, p.body || ch.body, 6);
     drawOutfit(c, ch, p, pose, now, ink);
   });
-  if (half) { const w = waist(pose); stump(c, w.x, w.y, w.a + (part === 'top' ? Math.PI : 0), 5.4); }
+  if (half) { const w = waist(pose), fat = ch.id === 'drunkfei' ? 3 : 0; stump(c, w.x + Math.cos(w.a) * fat, w.y + Math.sin(w.a) * fat, w.a + (part === 'top' ? Math.PI : 0), fat ? 15 : 5.4); } /* the Reveler's belly leaves a wide cut */
 
   if (p.stk > 0) drawStuck(c, p, pose, now, ink, alpha);
 
@@ -17224,13 +17363,18 @@ function drawFighter(c, p, now, ox, oy, alpha) {
   if (amv && amv.jar) {
     /* held by the neck, so the belly of the jar leads the swing */
     const hx = (pose.mh.x + pose.oh.x) / 2, hy = (pose.mh.y + pose.oh.y) / 2, a = Math.atan2(hy - pose.sh.y, hx - pose.sh.x);
-    drawJar(c, { x: hx + Math.cos(a) * 13, y: hy + Math.sin(a) * 13, a: a - Math.PI / 2 }, 1.4);
+    drawJar(c, { x: hx + Math.cos(a) * 13, y: hy + Math.sin(a) * 13, a: a - Math.PI / 2 }, 1.4, ch.wear);
+  }
+  if (amv && amv.gulp) {
+    /* up to his mouth and upside down, then back to his belt */
+    const k = ease01(Math.min(part01(p.af, 3, 9), 1 - part01(p.af, 23, 28)));
+    drawJar(c, { x: mix(pose.mh.x, pose.hd.x + 20, k), y: mix(pose.mh.y, pose.hd.y - 2, k), a: -2.05 * k }, 1.25, ch.wear);
   }
   limb(c, pose.sh, pose.me, pose.mh, ink, 4.6);
   if (OFF_GEAR[ch.id]) drawSleeve(c, ch, pose.sh, pose.me, pose.mh, ink, true);
   if (ch.id === 'huangzhong') davidSleeve(c, ch, pose.sh, pose.me, ink);
   if (candleOut(p, pose)) drawCandle(c, pose.mh.x, pose.mh.y - 1, pose.vic ? part01(game.pt, 28, 32) : 1, now);
-  if (wd.fist && held) drawWeapon(c, wid, pose.mh.x, pose.mh.y, pose.w, p.ws, now, ink);
+  if (wd.fist && held) drawWeapon(c, wid, pose.mh.x, pose.mh.y, pose.w, p.ws, now, ink, 0, ch.wear);
 
   const glove = ch.id === 'enforcer' && !pose.drop;
   c.fillStyle = glove ? ch.wear.glove : ink;
@@ -17273,7 +17417,7 @@ function drawFighter(c, p, now, ox, oy, alpha) {
     c.globalAlpha = alpha;
   }
   if (amv && amv.nap && p.af > amv.nap[0] && p.af < amv.nap[1]) napMarks(c, pose.hd.x, pose.hd.y, p.af - amv.nap[0], p.f);
-  if (pose.vic && pose.vic.cup) drawWineskin(c, pose.oh.x, pose.oh.y, pose.vic.tilt, ink);
+  if (pose.vic && pose.vic.cup) drawWineskin(c, pose.oh.x, pose.oh.y, pose.vic.tilt, ink, ch.wear);
   if (pose.idl && pose.idl.iw > 0.5) drawIdleBits(c, p, pose, ink);
 
   c.restore();
@@ -17575,13 +17719,13 @@ function drawPlayerBar(c, p, left, isMe) {
   }
   let extraY = my + mh + 17;
   if (revel) {
-    /* the Reveler's own meter: the fuller it is, the harder the hits */
-    const df = clamp((p.drunk || 0) / DRUNK_MAX, 0, 1), dy = extraY;
+    /* the Reveler's wine bar. Full, it is party time, and then it shows how long that lasts */
+    const df = clamp((p.drunk || 0) / DRUNK_MAX, 0, 1), dy = extraY, on = p.drunkRage > 0;
     strip(dy, 5, 1, 2); c.fillStyle = empty; c.fill();
-    strip(dy, 5, df, 2); c.fillStyle = p.drunkRage > 0 || df > 0.7 ? '#b3261e' : '#ecdcae'; c.fill();
-    c.font = `700 13px ${HEAD}`; c.fillStyle = '#f6ecd0';
+    strip(dy, 5, df, 2); c.fillStyle = on ? (renderFrame % 16 < 8 ? '#ff7cc4' : '#e0449c') : '#b8428a'; c.fill();
+    c.font = `700 13px ${HEAD}`; c.fillStyle = on ? '#ff9ad2' : '#f6ecd0';
     c.textAlign = left ? 'left' : 'right';
-    c.fillText(df >= 1 ? 'HAMMERED' : df > 0.5 ? 'DRUNK' : 'TIPSY', left ? bx : bx + bw, dy + 16);
+    c.fillText(on ? 'PARTY TIME' : df > 0.75 ? 'WINE: HAMMERED' : df > 0.4 ? 'WINE: DRUNK' : 'WINE: TIPSY', left ? bx : bx + bw, dy + 16);
     extraY += 18;
   }
   if (p.mount) {
@@ -18068,17 +18212,34 @@ function drawTrail(c, p) {
 }
 
 /* the Reveler's wine amphora, mouth up, painted band. There is only one kind, at every size */
-function drawAmphora(c, lw = 1.8) {
-  c.fillStyle = '#b5652f'; c.strokeStyle = INK; c.lineWidth = lw; c.lineJoin = 'round';
+function drawAmphora(c, lw = 1.8, wear) {
+  if (!wear || !wear.jar) wear = CHAR.drunkfei.wear; /* somebody else has it */
+  c.fillStyle = wear.jar; c.strokeStyle = INK; c.lineWidth = lw; c.lineJoin = 'round';
   c.beginPath(); c.moveTo(-7, -20); c.lineTo(7, -20); c.lineTo(6, -13); c.bezierCurveTo(21, -8, 20, 14, 7, 21); c.lineTo(-7, 21); c.bezierCurveTo(-20, 14, -21, -8, -6, -13); c.closePath(); c.fill(); c.stroke();
-  c.fillStyle = '#2a1c14'; c.fillRect(-15.6, -3, 31.2, 5); c.fillRect(-14, 6, 28, 2);
+  c.fillStyle = wear.jarBand; c.fillRect(-15.6, -3, 31.2, 5); c.fillRect(-14, 6, 28, 2);
   for (const q of [-1, 1]) { c.lineWidth = 3; c.beginPath(); c.moveTo(q * 6, -18); c.quadraticCurveTo(q * 20, -20, q * 15, -6); c.stroke(); }
 }
 
-function drawJar(c, a, s = 1) {
+/* the Reveler's party, behind him: a wine-red glow and drops flying off him. The last second flickers */
+function drawParty(c, p, now, alpha) {
+  const left = p.drunk / DRUNK_MAX * PARTY.len, k = left < 48 && Math.sin(now * 0.03) < 0 ? 0.35 : 1, R = 74 + Math.sin(now * 0.016) * 5;
+  c.save(); c.translate(0, -58); c.scale(0.8, 1);
+  const gl = c.createRadialGradient(0, 0, 8, 0, 0, R);
+  gl.addColorStop(0, 'rgba(214,52,140,0.75)'); gl.addColorStop(0.6, 'rgba(160,30,110,0.42)'); gl.addColorStop(1, 'rgba(142,36,100,0)');
+  c.globalAlpha = alpha * k; c.fillStyle = gl; c.beginPath(); c.arc(0, 0, R, 0, TAU); c.fill();
+  c.restore();
+  for (let i = 0; i < 9; i++) {
+    const t = (now * 0.0014 + i / 9) % 1, s = i % 2 ? 1 : -1, x = s * (8 + t * (26 + i * 4)), y = -96 + (i % 3) * 22 - 60 * t + 110 * t * t;
+    c.globalAlpha = alpha * k * Math.min(1, (1 - t) * 3);
+    blob(c, x, y, 3.2, 4.4, i % 3 ? '#a3226e' : '#d5489a', 1);
+  }
+  c.globalAlpha = alpha;
+}
+
+function drawJar(c, a, s = 1, wear) {
   c.save();
   c.translate(a.x, a.y); c.scale(s * 0.6, s * 0.6); c.rotate(a.a ?? (a.life || 0) * -0.3 * Math.sign(a.vx || 1));
-  drawAmphora(c, 2.8);
+  drawAmphora(c, 2.8, wear);
   c.restore();
 }
 
@@ -19000,7 +19161,7 @@ function renderAll(now, k) {
   if (g.players.length === 2) for (const p of g.players) if (p.st === ST.GRAB) drawJersey(ctx, p, g.players[1 - p.idx], now);
   if (!xs && !wall) drawGols(ctx, g, now, true);
   if (!g.menu) drawParryWord(ctx, g, k);
-  if (g.projs) for (const a of g.projs) { if (CALL[a.kind]) continue; if (a.kind === 'jar') drawJar(ctx, a); else if (a.kind === 'puck') drawPuck(ctx, a); else if (a.owner.c === 'calavera') drawDart(ctx, a); else if (a.owner.c === 'huangzhong') slingShot(ctx, a); else drawArrow(ctx, a); }
+  if (g.projs) for (const a of g.projs) { if (CALL[a.kind]) continue; if (a.kind === 'jar') drawJar(ctx, a, 1, dressed(a.owner).wear); else if (a.kind === 'puck') drawPuck(ctx, a); else if (a.owner.c === 'calavera') drawDart(ctx, a); else if (a.owner.c === 'huangzhong') slingShot(ctx, a); else drawArrow(ctx, a); }
 
   if (g.mode !== 'story' && g.players.length === 2 && g.players[g.me] && !g.trailer && !g.menu) {
     /* duel prompts: break a grab, punish a dazed opponent, execute a beaten one */
@@ -19350,11 +19511,11 @@ function winFx(g, k) {
 }
 
 /* the Reveler's wineskin, in his off hand on the win screen (tipped up while he drinks) */
-function drawWineskin(c, x, y, tilt, ink) {
+function drawWineskin(c, x, y, tilt, ink, wear) {
   c.save(); c.translate(x, y); c.rotate(tilt || 0);
-  c.fillStyle = '#7a4a26'; c.strokeStyle = ink; c.lineWidth = 1.4;
+  c.fillStyle = wear.skinBag; c.strokeStyle = ink; c.lineWidth = 1.4;
   c.beginPath(); c.moveTo(-2.4, -9); c.lineTo(2.4, -9); c.lineTo(3, -4); c.bezierCurveTo(10, 0, 9, 12, 0, 12); c.bezierCurveTo(-9, 12, -10, 0, -3, -4); c.closePath(); c.fill(); c.stroke();
-  c.fillStyle = '#d9ae3c'; c.fillRect(-3, -10.6, 6, 2.4);
+  c.fillStyle = wear.trim; c.fillRect(-3, -10.6, 6, 2.4);
   c.restore();
 }
 
@@ -20303,10 +20464,10 @@ const GUIDE = {
     tips: ['AWAY and {S} hooks them in from far off and stuns them. Then press {A}.', '{D} in the air catches a jumper.'],
   },
   drunkfei: {
-    play: 'Drunk bar fighter. Stumble in, punch, throw.',
+    play: 'Drink, punch, start the party.',
     sp: 'Whirling fists, then a red roar that dazes',
     sig: 'Knock them down 3 times',
-    tips: ['The drunker you get, the harder you hit. Fighting makes you drunker.', '{D} in the air catches a jumper.'],
+    tips: ['{F} without a full gauge is a drink. Drinks and hits fill the wine bar.', 'A full bar is PARTY TIME: you are faster, and a dash at them rolls past them.', '{D} in the air catches a jumper.'],
   },
   caocao: {
     play: 'Call the crowd, then walk in.',
@@ -20391,6 +20552,7 @@ function showCharGuide(id) {
   arrows(kbd(K.s), 'fs', 'bh', 'la', 'as');
   if (ch.feints) rows += row(kbd(K.s) + kbd(K.d), 'Feint', '', `Then ${K.d} grabs, Down + ${K.a} goes low`);
   if (ch.airGrab) rows += row(kbd('Jump') + '+' + kbd(K.d), ch.airGrab.name, 'g');
+  if (ch.swig) rows += row(kbd(K.f), ch.swig.name, '', 'Gauge not full: drink to fill the wine bar');
   rows += row(kbd(K.f), ch.special.name, '', G.sp);
   $('charGuideTitle').textContent = ch.name;
   $('charGuideFlag').src = flagURL(ch.flag);
@@ -20636,7 +20798,7 @@ const OWN_MOVES = {
   liubei: [['{A}×4', 'Four cuts. The third one is low'], ['{Away}+{S}', 'Flip over them and cut from behind'], ['{F}', 'Vanish. Your next two hits are stronger'], ['{F} then {D}', 'A grab with two more shinobi']],
   guanyu: [['{H} then {A}', 'Raise the sword, then kick'], ['{H} then {D}', 'Raise the sword, then throw them far'], ['{H} let go', 'Raise the sword, then a red swing'], ['{F}', 'Spin through their hits, then cut down']],
   zhangfei: [['{Away}+{S}', 'Hook them in from far off'], ['{Jump} then {D}', 'Catch them in the air'], ['{F}', 'A red war cry. It dazes anyone near']],
-  drunkfei: [['{Away}+{S}', 'Throw a wine jar'], ['{Jump} then {D}', 'Catch them in the air'], ['{A} {S}', 'Fighting makes you drunk. Drunk hits harder'], ['{F}', 'Whirling fists, then a red roar']],
+  drunkfei: [['{Away}+{S}', 'Throw a wine jar'], ['{Jump} then {D}', 'Catch them in the air'], ['{F}', 'Drink. Hits and drinks start the party'], ['{F} gauge full', 'Whirling fists, then a red roar']],
   caocao: [['{Away}+{S}', 'Arrows drop where they stand'], ['{A}×3', 'One high, one in the middle, one low'], ['{F}', 'A red stone drops where they stand']],
   zhaoyun: [['{Toward}+{S}', 'Drag a blocker in close'], ['{Away}+{S}', 'Let a swing miss, then cut back'], ['{F}', 'Rush through attacks, then three cuts']],
   lubu: [['{Away}+{S}', 'Stop a jump or a charge'], ['{F}', 'Spin through their hits']],
@@ -20649,7 +20811,7 @@ const BEAT_THEM = {
   liubei: 'When he vanishes, watch the sand. One hit clears the smoke.',
   guanyu: 'Sword held up? Hit him at once. He cannot block.',
   zhangfei: 'Duck the thrown axe. When he grabs you, press {D} at once.',
-  drunkfei: 'Keep your distance. Block the jar standing up.',
+  drunkfei: 'Hit him while he drinks. When he glows, back off.',
   caocao: 'Step out of the ring on the sand.',
   zhaoyun: 'Crouch to block his third hit, then hit back.',
   lubu: 'Get in close.',
@@ -20675,7 +20837,7 @@ function openCard(g, then) {
   key.push(`<b>Chains</b> ${chains.map(C => (FINE_POINTER ? C.keys : C.keys.replace(/./g, k => (k === 'A' ? 'L' : 'H')))).join(', ')}${FINE_POINTER ? '' : ' (L light, H heavy)'}`);
   if (uses('Away')) key.push(FINE_POINTER ? '<b>Away</b> the arrow that points away from them' : '<b>Away</b> push the stick away from them');
   if (uses('Toward')) key.push(FINE_POINTER ? '<b>Toward</b> the arrow that points at them' : '<b>Toward</b> push it at them');
-  key.push(`<b>${keyWords('{F}')}</b> needs a full gauge`);
+  if (!CHAR[me.c].drunk) key.push(`<b>${keyWords('{F}')}</b> needs a full gauge`); /* the Reveler's has two rows of its own */
   $('cardKey').innerHTML = key.map(t => `<span>${t}</span>`).join('');
   $('cardFoe').textContent = fo.name;
   $('cardFoeFlag').src = flagURL(fo.flag);
@@ -21264,7 +21426,7 @@ const LOSS_TIPS = {
   liubei: 'When the Shinobi vanishes, watch the sand. One hit and the smoke is gone.',
   guanyu: 'When the Highlander keeps his sword up, hit him at once. He cannot block.',
   zhangfei: 'Duck the thrown axe. When grabbed, press {D} at once.',
-  drunkfei: 'Keep your distance. Block the amphora standing up.',
+  drunkfei: 'Hit the Reveler while he drinks. At party time, back off until it ends.',
   caocao: 'Step out of the ring. Grab the Centurion when the thumb is out.',
   zhaoyun: 'The third hit of his chain is low. Crouch and block it.',
   lubu: 'Get inside. Up close the first two chain hits are weak.',
