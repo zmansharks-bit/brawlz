@@ -7805,6 +7805,393 @@ const BARE = [
 /* Every place but the Colosseum has one of its own, whichever way they are thrown: PLACE_FIN[place id] */
 const PLACE_FIN = {};
 /* --- places A: harbour, forum, desert --- */
+/* the harbour. A fish nobody would order. It looks forward, 0, 0 is its middle and the quay is 38 below. o: how far the mouth is open, belly: [where, how big] something is on its way down, lid: how sleepy, inside: what is drawn in the mouth */
+function harbourFish(c, o, belly, lid, inside) {
+  const U = -6 - 20 * o, L = 5 + 13 * o, skin = '#6f8052', pale = '#d3c894', b = belly[1];
+  shape(c, [[-66, -6], [-90, -36], [-97, -30], [-91, -16], [-100, -8], [-91, 1], [-99, 12], [-90, 26], [-64, 5]], '#54643f', 2.2);
+  for (const y of [-20, -6, 10]) strokeLine(c, -72, -2, -89, y, INK, 1.2);
+  shape(c, [[-50, -30], [-46, -54], [-36, -40], [-28, -63], [-17, -46], [-6, -64], [3, -46], [14, -57], [18, -38]], '#54643f', 2.2);
+  blob(c, 34, (U + L) / 2, 27, 5 + 14 * o, '#4a1020', 0); blob(c, 30, L - 1, 17, 4 + 3 * o, '#b5485a', 0);
+  if (inside) inside();
+  const path = () => {
+    c.beginPath(); c.moveTo(62, U); c.quadraticCurveTo(54, U - 24, 30, -43); c.quadraticCurveTo(-16, -62, -50, -28); c.quadraticCurveTo(-62, -14, -74, -6);
+    c.quadraticCurveTo(-62, 20, -38, 34); c.quadraticCurveTo(belly[0], 42 + b * 5, 34, 37); c.quadraticCurveTo(66, 32, 71, L); c.quadraticCurveTo(42, L + 7, 19, 0); c.quadraticCurveTo(38, U + 8, 62, U); c.closePath();
+  };
+  path(); c.fillStyle = skin; c.fill();
+  c.save(); path(); c.clip(); blob(c, 6, 42, 74, 23, pale, 0); blob(c, -30, -42, 34, 12, '#5f7046', 0); c.restore();
+  if (b > 0) { blob(c, belly[0], 18, 25 * b, 20 * b, '#8b9668', 0); c.strokeStyle = INK; c.lineWidth = 1.5; c.beginPath(); c.ellipse(belly[0], 18, 25 * b, 20 * b, 0, 0.4, 2.9); c.stroke(); }
+  path(); c.strokeStyle = INK; c.lineWidth = 2.6; c.stroke();
+  /* a bite that has seen better days */
+  for (const [x, h] of [[58, 9], [50, 6], [43, 10], [34, 5]]) shape(c, [[x - 3.4, U + (62 - x) * 0.24], [x + 2.6, U + (60 - x) * 0.2], [x - 0.6, U + h + (62 - x) * 0.25]], '#f6edcf', 1.3);
+  for (const [x, h] of [[67, 12], [57, 7], [48, 12], [37, 6]]) shape(c, [[x - 3.6, L + 3], [x + 2.8, L + 2.4], [x + 0.6, L + 2 - h]], '#f6edcf', 1.3);
+  c.strokeStyle = INK; c.lineWidth = 2; c.beginPath(); c.arc(-4, -4, 25, -0.95, 1.0); c.stroke(); c.beginPath(); c.arc(-11, -4, 23, -0.7, 0.75); c.stroke();
+  shape(c, [[-14, 6], [-42, 2], [-38, 10], [-46, 14], [-36, 19], [-38, 26], [-14, 17]], '#54643f', 2);
+  for (const [x, y, r] of [[8, -44, 3], [-26, -34, 3.6], [-38, -18, 2.6], [46, -30, 2.4], [-18, -22, 2], [20, 22, 2.4]]) blob(c, x, y, r, r * 0.9, '#94a36a', 1.1);
+  blob(c, 27, -36, 12, 12, '#f2e3a0', 2.2); blob(c, 31, -35, 3.4, 4.4, INK, 0);
+  c.fillStyle = '#5f7046'; c.beginPath(); c.arc(27, -36, 11.6, Math.PI + 0.25 - lid, TAU + 0.25 + lid); c.closePath(); c.fill(); c.strokeStyle = INK; c.lineWidth = 2; c.stroke();
+}
+const harbourX = 134, HARBOUR_SEA = { tide: ['#6b5a86', '#a884a4', '#ffd9b0', '#dcb69a', '#8f6a64'] };
+/* the way down to the water: a gap in the paving, x from 70 to 198 */
+const harbourGap = (c, k, g = 0) => { c.beginPath(); c.moveTo(harbourX - (58 + g) * k, -9 - g * 0.6); c.lineTo(harbourX + (58 + g) * k, -9 - g * 0.6); c.lineTo(harbourX + (66 + g) * k, 30 + g * 0.7); c.lineTo(harbourX - (66 + g) * k, 30 + g * 0.7); c.closePath(); };
+const harbourRod = t => sampleKeys([[12, -1.57], [17, -1.35], [27, -1.2], [32, -1.0], [38, -0.86], [44, -0.66], [104, -0.64], [108, -0.2], [114, -0.42], [119, -0.3], [124, -0.5], [128, -0.4], [133, -1.6], [139, -2.5], [143, -2.7]], t)[0];
+/* both hands on the rod: the second one sits behind the first */
+const harbourHands = [[31, 24, -8], [38, 26, -16], [44, 27, -2], [60, 27, 0], [104, 27, 0], [108, 40, 2], [114, 25, 4], [119, 34, 4], [124, 24, 2], [128, 30, 6], [133, 10, -36], [139, -18, -30], [143, -22, -26]];
+PLACE_FIN.harbour = {
+  /* the loser goes on the hook and over the side. Nothing bites for a long time. Then something does */
+  name: 'Catch of the Day', stay: 1, len: 190, ext: 265, bk: -235, away: [1, 188], gone: 1, laid: [240, -3], cut: [[27, 'none']], turn: [[147, -1]], walk: [[165, 172]],
+  pace: [[19, 25, 0.35], [62, 67, 0.3], [75, 104, 0.45], [109, 114, 0.4], [143, 147, 0.3]], hush: [75, 105],
+  m: [[6, 30, 8, 0], [10, 14, -38, 0], [13, 14, -40, 0], [17, 14, -20, 0], [27, 12, -14, 0], ...harbourHands.map(k => [...k, 0]), [148, 10, 30, 0], [164, 10, 30, 0], [172, 8, 32, 0]],
+  o: [[6, 40, -4, 0], [16, 38, -6, 0], [20, 4, 16, 0], [24, -6, 12, 0], [26, 35, -2, 0], [28, 34, -4, 0], ...harbourHands.map(([t, x, y]) => [t, x - 19 * Math.cos(harbourRod(t)), y - 19 * Math.sin(harbourRod(t)), 0]), [148, -10, 30, 0], [172, -8, 32, 0]],
+  lean: [[6, 0.06], [13, -0.08], [20, -0.04], [24, -0.16], [26, 0.26], [32, 0.16], [38, -0.22], [44, -0.1], [60, 0.02], [74, 0], [104, 0.02], [108, 0.6], [114, -0.34], [119, 0.16], [124, -0.4], [128, 0.1], [133, -0.3], [139, -0.46], [143, -0.2], [147, 0], [152, 0.2], [160, 0.16], [171, -0.22], [178, 0]],
+  ht: [[0, 0], [76, 0], [80, -0.3], [88, -0.3], [91, 0.16], [103, 0.16], [106, 0], [148, 0], [154, 0.2], [166, 0.2], [171, -0.2], [180, 0]],
+  cr: [[0, 0], [24, 4], [32, 8], [38, 0], [104, 0], [108, 12], [114, 20], [119, 12], [124, 22], [128, 20], [133, 0], [143, 4], [150, 0], [190, 0]],
+  ax: [[0, 0], [104, 0], [109, 34], [114, 30], [119, 40], [124, 34], [128, 38], [134, 24], [143, 18], [164, 18], [172, 34], [190, 34]],
+  /* waiting: the foot gets bored first */
+  ff: [[0, 14, 0], [78, 14, 0], [79, 14, -5], [80, 14, 0], [83, 14, 0], [84, 14, -5], [85, 14, 0], [104, 14, 0], [110, 22, 0], [132, 22, 0], [143, 14, 0]], fb: [[0, -14, 0], [104, -14, 0], [109, -20, -3], [128, -22, 0], [143, -14, 0]],
+  v: [STAND, [16, 46, 60, 0, 60], [26, 48, 60, 0, 60], [30, 50, 70, 0, 60], [40, harbourX, 110, 0, 60], [62, harbourX, 90, 0, 60], [74, harbourX, 60, 0, 60], [130, harbourX, 60, 0, 60], [143, -80, 60, 0, 60]], vf: [[15, -1]],
+  tag: [[0, 'grab'], [14, 'look', 4], [26, 'flail', 2]],
+  hits: [[26, 0, 'tap', 0, 84]], end: [143, 0, 0, 'dust', 20],
+  draw(c, s, over) {
+    const t = s.t, z = sizeOf(s.q), X = harbourX, m = s.a('mh'), A = harbourRod(t), N = 132, sea = HARBOUR_SEA[currentArena().id] || ['#2f7186', '#5ea6b6', '#e6f6f4', '#d9c9a6', '#8d7a5c'];
+    /* where the collar hangs, and how far below it is already under */
+    const P = sampleKeys([[26, 46, -90], [31, 54, -97], [37, 104, -140], [43, X + 12, -134], [48, X - 8, -130], [53, X + 4, -130], [57, X, -128], [62, X, -84], [67, X, -82], [71, X, 20], [74, X, 70]], t);
+    const bite = t >= 104, bent = t < 14 ? 0 : sampleKeys([[26, 0], [30, 24], [38, 14], [70, 14], [74, 2], [104, 2], [108, 62], [114, 44], [119, 64], [124, 46], [128, 66], [131, 30], [137, -22], [143, 0]], t)[0];
+    const tip = { x: m.x + Math.cos(A) * N + (bite && t < 131 ? -bent * 0.2 : 0), y: m.y + Math.sin(A) * N + bent };
+    /* the fish: up out of the water, over his head in one somersault, and down on the quay */
+    const u = part01(t, 130, 143), F = { x: mix(X, -112, part01(u, 0.2, 1)), y: t < 130 ? 90 : mix(70, -38, u) - Math.sin(u * Math.PI) * 205, a: -Math.PI / 2 - ease01(part01(u, 0.1, 1)) * Math.PI * 1.5 };
+    const legs = (x, k) => () => drawPiece(c, s, 'legs', x, -2, -Math.PI / 2 + Math.sin(t * 0.7) * 0.08 * k, { f: 1, k: 1.18 / z, pose: [8, 34, -6, 36, 0, 0, 9 + Math.sin(t * 1.1) * 17 * k, -4 - Math.max(0, Math.cos(t * 1.1)) * 9 * k, -7 - Math.sin(t * 1.1) * 15 * k, -4 - Math.max(0, -Math.cos(t * 1.1)) * 9 * k, 0] });
+    const cord = (x0, y0, x1, y1, sag) => { for (const [w, col] of [[2.6, INK], [1.1, '#f3ead2']]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(x0, y0); c.quadraticCurveTo((x0 + x1) / 2, (y0 + y1) / 2 + sag, x1, y1); c.stroke(); } };
+    const hook = (x, y, a) => at(c, x, y, a, () => { for (const [w, col] of [[5, INK], [2.4, '#b9c0c4']]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(0, -13); c.lineTo(0, -3); c.arc(-6, -2, 6, 0, Math.PI * 0.95); c.lineTo(-9, -5); c.stroke(); } });
+    const rod = (x, y, a, b) => {
+      const ex = Math.cos(a), ey = Math.sin(a), tx = x + ex * N + (tip.x - m.x - Math.cos(A) * N) * (b ? 1 : 0), ty = y + ey * N + b;
+      for (const [w, col] of [[7.4, INK], [4.4, '#a8713c']]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(x - ex * 34, y - ey * 34); c.lineTo(x + ex * 34, y + ey * 34); c.stroke(); }
+      for (const [w, col] of [[5, INK], [2.4, '#cf9a5c']]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(x + ex * 34, y + ey * 34); c.quadraticCurveTo(x + ex * N * 0.72, y + ey * N * 0.72, tx, ty); c.stroke(); }
+      strokeLine(c, x - ex * 34, y - ey * 34, x - ex * 26, y - ey * 26, '#b8342a', 4.6); strokeLine(c, x + ex * 32, y + ey * 32, x + ex * 36, y + ey * 36, '#efe3c0', 5);
+    };
+    if (!over) {
+      const k = ease01(part01(t, 3, 14)), red = ease01(part01(t, 107, 122));
+      if (k > 0) {
+        harbourGap(c, k, 9); c.fillStyle = sea[3]; c.fill(); c.strokeStyle = 'rgba(60,42,28,0.75)'; c.lineWidth = 2; c.stroke();
+        for (const d of [-50, -18, 14, 46]) { strokeLine(c, X + d * k, 30, X + d * 1.03 * k, 36, sea[4], 1.5); strokeLine(c, X + (d + 8) * k, -9, X + (d + 8) * k, -14, sea[4], 1.5); }
+        c.save(); harbourGap(c, k); c.fillStyle = sea[4]; c.fill(); c.strokeStyle = INK; c.lineWidth = 2.2; c.stroke(); c.clip();
+        c.fillStyle = sea[0]; c.fillRect(X - 80, -1, 160, 34);
+        if (red > 0) { c.globalAlpha = red * 0.85; c.fillStyle = BLOOD; c.fillRect(X - 80, -1, 160, 34); c.globalAlpha = 1; }
+        /* something very large goes by underneath */
+        const go = sampleKeys([[84, 150], [93, 10], [97, -20], [104, 0]], t)[0];
+        if (t >= 84 && t < 112) { c.globalAlpha = 0.62; blob(c, X + go, 15, 52, 12, '#0e2530', 0); shape(c, [[X + go + 42, 15], [X + go + 76, 4], [X + go + 70, 15], [X + go + 76, 26]], '#0e2530', 0); c.globalAlpha = 1; }
+        for (let i = 0; i < 6; i++) { const w = (i * 41 + t * (t > 104 && t < 134 ? 1.6 : 0.35)) % 130 - 65; strokeLine(c, X + w, 4 + i * 5, X + w + 13, 4 + i * 5, i % 2 ? sea[1] : sea[2], 1.5); }
+        for (const [a, n] of [[70, 12], [86, 9], [104, 16], [130, 18]]) if (t >= a && t < a + n) { c.strokeStyle = sea[2]; c.lineWidth = 2; c.globalAlpha = 1 - (t - a) / n; for (const r of [1, 0.6]) { c.beginPath(); c.ellipse(X, 10, (10 + (t - a) * 5) * r, (3 + (t - a)) * r, 0, 0, TAU); c.stroke(); } c.globalAlpha = 1; }
+        c.restore();
+      }
+      pool(c, -50, ease01(part01(t, 144, 168)) * 0.9, 40);
+      if (t >= 27 && t < 74) {
+        /* feet first, and the feet would rather not */
+        const tuck = ease01(part01(t, 59, 62)) * (1 - part01(t, 67, 69)), w = Math.sin(t * 0.8) * (1 - tuck * 0.8), a = t < 58 ? clamp((sampleKeys([[26, 0], [34, 0.3], [40, 0.42], [46, -0.3], [51, 0.16], [56, 0]], t)[0]), -0.5, 0.5) : 0;
+        c.save(); c.beginPath(); c.rect(-200, -400, 600, 408); c.clip();
+        at(c, P[0], P[1], a, () => drawPiece(c, s, 'all', 0, 86 * z, 0, { f: 1, pose: [26 + w * 9, t > 66 ? -34 : -14 - w * 10, -24 + w * 8, t > 66 ? -34 : -10 + w * 10, 0.16, 0, 8 + w * 10 + tuck * 10, -Math.max(0, w) * 9 - tuck * 30, -8 - w * 10 + tuck * 10, Math.min(0, w) * 9 - tuck * 26, tuck * 0.4] }));
+        c.restore();
+      }
+      /* up for air. It looks one way, and the other, and then down */
+      if (t >= 86 && t < 109) {
+        const y = mix(26, -5, ease01(part01(t, 86, 89))) + Math.sin(t * 0.5) * 1.4 + (t >= 106 ? (t - 105) * 14 : 0);
+        c.save(); c.beginPath(); c.rect(0, -200, 300, 209); c.clip();
+        const head = () => drawPiece(c, s, 'head', X + 6, y, t > 99 ? 0.4 : 0, { f: t < 94 ? -1 : 1 });
+        if (t >= 103) at(c, X, sampleKeys([[102, 92], [105, 50], [107, 44], [111, 120]], t)[0], -Math.PI / 2, () => harbourFish(c, t < 105 ? 1.5 : t < 106 ? 0.9 : 0, [0, 0], 0));
+        if (t < 106) head();
+        c.restore();
+        if (t >= 89 && t < 95) for (let i = 0; i < 7; i++) { const n = (t - 89) * 1.5 - i * 0.6; if (n > 0) { const q = tossed(X - 6, -2, -4.4, -4, n, -8); if (q[1] < 7) blob(c, q[0], q[1], 2.2, 2.2, sea[2], 0.8); } }
+      }
+      if (t >= 130 && t < 143) { c.save(); c.beginPath(); c.rect(-400, -600, 900, u < 0.3 ? 608 : 900); c.clip(); at(c, F.x, F.y, F.a, () => harbourFish(c, 0.8, [0, 0], 0, legs(40, 1))); c.restore(); }
+      if (t >= 143) {
+        /* legs out, legs in, and the rest of the way down. Manners come last */
+        const sq = 1 - Math.sin(part01(t, 143, 149) * Math.PI) * 0.16 + Math.sin(part01(t, 170, 174) * Math.PI) * 0.06, open = sampleKeys([[143, 0.9], [153, 0.8], [155, 1], [157, 0.5], [160, 0.95], [163, 0], [170, 0], [171, 1.1], [174, 1], [179, 0]], t)[0];
+        blob(c, -116, 2, 74, 6, 'rgba(31,26,23,0.24)', 0);
+        c.save(); c.translate(-112, 0); c.scale(2 - sq, sq); c.translate(0, -38);
+        harbourFish(c, open, [sampleKeys([[160, 20], [167, -14], [190, -14]], t)[0], ease01(part01(t, 160, 164)) * (t < 171 ? 1 : 0.86)], t > 163 && t < 170 ? 0.1 : t >= 175 ? 0.5 : -0.15, t < 163 ? legs(sampleKeys([[143, 40], [154, 40], [157, 16], [160, 16], [163, -46]], t)[0], t < 160 ? 1 : 0.2) : null);
+        c.restore();
+      }
+      if (t >= 171) {
+        /* what it could not use */
+        const n = (t - 171) * 1.5, q = tossed(-44, -38, 1.5, -8, n, 2), b = tossed(-44, -36, 0.5, -6, n, 2), look = dressed(s.q), body = s.q.body || look.body;
+        at(c, b[0], b[1], b[2] * 0.5, () => { strokeLine(c, -9, 0, 9, 0, INK, 5.4); for (const d of [-9, 9]) for (const e of [-2.4, 2.4]) blob(c, d, e, 3.4, 3.2, INK, 0); strokeLine(c, -9, 0, 9, 0, '#f3ead2', 3); for (const d of [-9, 9]) for (const e of [-2.2, 2.2]) blob(c, d, e, 2.1, 2, '#f3ead2', 0); });
+        const f = q[1] < -2.5 ? 1 : 0;
+        at(c, q[0], q[1], f * Math.sin(n) * 0.8, () => { shape(c, f ? [[-11, -7], [0, -10], [11, -5], [9, 2], [13, 8], [3, 5], [-3, 10], [-12, 5]] : [[-15, 1], [-12, -4], [-4, -3], [2, -7], [8, -3], [15, -2], [16, 3], [4, 2], [-2, 5]], body, 1.8); blob(c, 2, -1, 4, 1.8, BLOOD, 0); });
+        if (t < 180) puffs(c, -32 + (t - 171) * 3, -40, part01(t, 170, 180), 16, '150,168,104');
+      }
+      return;
+    }
+    if (t < 143) {
+      const fall = t < 13 ? mix(-420, 0, part01(t, 6, 13) ** 2) : 0;
+      if (t >= 6) {
+        if (t < 13) rod(14, -132 + fall, -1.57, 0); else rod(m.x, m.y, A, bent);
+        if (t >= 13) for (const h of [m].concat(t >= 31 ? [s.a('oh')] : [])) blob(c, h.x, h.y, 4.6, 4.6, INK, 0);
+      }
+      if (t >= 14 && t < 27) { const h = s.a('oh'), on = t >= 20, x = on ? h.x + 7 : tip.x + 4, y = on ? h.y + 2 : mix(tip.y + 20, -90, part01(t, 14, 20)); cord(tip.x, tip.y, x, y - 12, on ? 10 : 2); hook(x, y, on ? -1.2 : 0); }
+      else if (t >= 27 && t < 70) { cord(tip.x, tip.y, P[0], P[1] - 10, t < 34 ? 6 : 0); hook(P[0], P[1] + 2, 0); }
+      else if (t >= 70 && t < 130) {
+        /* the float */
+        const dip = t >= 108 ? 14 : Math.sin(t * 0.45) * 1.6 + (t >= 104 ? (t - 104) * 4 : 0), fx0 = X - 24 + (t >= 108 ? Math.sin(t * 1.3) * 16 : 0), fy = 8 + dip;
+        cord(tip.x, tip.y, t >= 106 ? fx0 + 18 : fx0, t >= 106 ? 8 : fy - 12, t < 104 ? 16 : 0);
+        if (t < 106) { c.save(); c.beginPath(); c.rect(0, -60, 300, 68 + 2); c.clip(); strokeLine(c, fx0, fy, fx0, fy - 14, INK, 2.6); blob(c, fx0, fy - 2, 6.4, 7.4, '#f3ead2', 1.8); c.fillStyle = '#c8342a'; c.beginPath(); c.ellipse(fx0, fy - 2, 5.6, 6.6, 0, Math.PI, 0); c.fill(); c.restore(); }
+      } else if (t >= 130) { const q = F.a; cord(tip.x, tip.y, F.x + Math.cos(q) * 52, F.y + Math.sin(q) * 52, 0); }
+      if (t >= 26) spurt(c, 48, -86, 0.9, (t - 26) * 1.3, 0.45, 7);
+    } else { const k = part01(t, 143, 148); at(c, mix(0, 6, k), mix(-118, 12, k * k), mix(-2.7, 0.04 - TAU, ease01(k)), () => rod(0, 0, 0, 0)); }
+    /* water where it belongs, and where it does not */
+    for (const [a, n, p] of [[70, 12, 0.8], [104, 22, 1.2], [112, 12, 0.7], [120, 12, 0.8], [130, 26, 1.5]]) for (let i = 0; i < n; i++) {
+      const q = t - a - (i % 3) * 0.6; if (q < 0 || q > 26) continue;
+      const d = tossed(X + Math.sin(i * 4.1) * 26, 4, Math.sin(i * 2.4) * 4.4 * p, (-4 - i * 2.63 % 6.4) * p, q * 1.2, -6);
+      if (d[1] < 3) blob(c, d[0], d[1], 2.4 + i % 3, 3.4 + i % 3, a > 105 && i % 2 ? BLOOD : i % 3 ? sea[1] : sea[2], 1);
+    }
+    for (const a of [155, 161]) spurt(c, -46, -36, 1.1, (t - a) * 1.5, 0.75, 12);
+    if (t >= 97 && t < 104) sceneText(c, s, '!', X + 8, -44, 30, '#b3261e', (t - 96) / 2);
+    if (t >= 171 && t < 182) sceneText(c, s, 'BURP', -42, -104, 27, INK, Math.min((t - 170) / 2, (182 - t) / 4));
+  },
+  cue: [[4, () => { Sound.noise(0.45, 300, 180, 0.8, 0.5); fx.shake = 5; }], [13, () => knock(300)], [25, whoosh], [26, () => { Sound.noise(0.06, 2600, 900, 1, 0.5); Sound.tone(420, 900, 0.22, 'sawtooth', 0.12); }], [33, () => Sound.tone(150, 260, 0.35, 'triangle', 0.16)], ...[40, 46, 52].map(t => [t, () => Sound.tone(330, 290, 0.12, 'triangle', 0.07)]), [56, () => Sound.noise(0.3, 2200, 1900, 4, 0.08)],
+    [71, () => { Sound.noise(0.35, 900, 300, 0.8, 0.55); Sound.tone(260, 90, 0.16, 'sine', 0.35); }], ...[79, 84].map(t => [t, () => knock(150)]), [87, () => Sound.tone(220, 520, 0.12, 'sine', 0.25)], [90, () => Sound.noise(0.3, 3200, 2400, 2, 0.16)], [94, () => Sound.tone(62, 48, 0.9, 'sine', 0.5)],
+    [103, () => Sound.noise(0.2, 400, 900, 0.8, 0.6)], [106, () => { fx.shake = 20; hlSnapSound(190); Sound.noise(0.4, 900, 200, 0.8, 0.9); Sound.tone(110, 40, 0.3, 'sine', 0.6); Crowd.cheer(0.7); }], ...[113, 122].map(t => [t, () => { Sound.tone(130, 240, 0.3, 'sawtooth', 0.12); Sound.noise(0.3, 700, 400, 0.8, 0.3); fx.shake = 6; }]),
+    [130, () => { whoosh(); fx.shake = 10; Sound.noise(0.6, 1200, 300, 0.7, 0.8); Sound.tone(220, 700, 0.4, 'triangle', 0.18); }], [143, s => { fx.shake = 24; Sound.noise(0.3, 500, 110, 0.7, 0.9); Sound.tone(80, 34, 0.4, 'sine', 0.7); sand(s, -112, 22); Crowd.cheer(1); }], [148, () => knock(260)],
+    ...[156, 162].map((t, i) => [t, () => { hlSnapSound(230 - i * 50); Sound.tone(190, 70, 0.22, 'sine', 0.5); }]), [171, () => { Sound.tone(105, 62, 0.5, 'sawtooth', 0.36); Sound.tone(112, 58, 0.5, 'square', 0.14); fx.shake = 6; }], [182, () => { Sound.noise(0.06, 900, 400, 1, 0.2); Crowd.cheer(0.5); }]],
+};
+
+/* the forum. The loser in plaster: painted once into a small picture and kept until the pose changes. crack: how far the cracks have run, 0 to 1 */
+const forumCast = {}, FORUM_PX = 2.5;
+function forumStatue(s, part, pose, crack) {
+  const q = s.q, key = [q.c, q.look, q.osk, q.body, pose.map(v => Math.round(v * 50)).join(), Math.round(crack * 12)].join('|');
+  const m = forumCast[part] || (forumCast[part] = { pics: [0, 1, 2].map(() => { const v = document.createElement('canvas'); v.width = 200 * FORUM_PX; v.height = 220 * FORUM_PX; return v; }) });
+  if (m.key === key) return m.pics[2];
+  m.key = key;
+  const [a, b, d] = m.pics.map(v => { const x = v.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.clearRect(0, 0, v.width, v.height); return x; });
+  a.setTransform(FORUM_PX, 0, 0, FORUM_PX, 100 * FORUM_PX, 180 * FORUM_PX); a.lineCap = a.lineJoin = 'round';
+  a.save(); drawPiece(a, s, part, 0, part === 'head' ? -60 : 0, 0, { pose, f: -1 }); a.restore();
+  a.globalCompositeOperation = 'source-atop';
+  a.globalAlpha = part === 'head' ? 0.84 : 0.88; a.fillStyle = '#fbf8ef'; a.fillRect(-100, -180, 200, 220);
+  if (crack > 0) {
+    a.globalAlpha = 1; const r = crack * 190;
+    for (const L of FORUM_CRACKS) { a.beginPath(); let n = 0; L.forEach(([x, y], i) => { if (i) n += Math.hypot(x - L[i - 1][0], y - L[i - 1][1]); if (Math.hypot(x + 10, y + 108) < r) a.lineTo(x, y); }); a.strokeStyle = '#4a2420'; a.lineWidth = 2; a.stroke(); }
+  }
+  b.drawImage(a.canvas, 0, 0); b.globalCompositeOperation = 'source-in'; b.fillStyle = '#4b433b'; b.fillRect(0, 0, b.canvas.width, b.canvas.height);
+  for (let i = 0; i < 8; i++) d.drawImage(b.canvas, Math.cos(i * 0.785) * 4.2, Math.sin(i * 0.785) * 4.2);
+  d.drawImage(a.canvas, 0, 0);
+  return d.canvas;
+}
+/* from the nose down, through everything */
+const FORUM_CRACKS = [[[-10, -108], [-4, -112], [1, -104], [8, -110], [14, -102]], [[-10, -108], [-3, -100], [3, -92], [-5, -84], [4, -74], [-4, -66], [5, -58], [-2, -50], [8, -38], [3, -28], [12, -16], [6, -4]], [[3, -92], [-8, -98], [-14, -108], [-22, -112], [-24, -124], [-32, -128]], [[-5, -84], [6, -82], [12, -76], [20, -72], [26, -62]], [[-2, -50], [-10, -42], [-6, -30], [-14, -20], [-9, -10], [-16, -2]], [[4, -74], [-8, -72], [-14, -64]], [[-4, -66], [8, -62], [14, -54]]];
+const forumPut = (c, pic, x, y, a, z = 1) => at(c, x, y, a, () => c.drawImage(pic, -100 * z, -180 * z, 200 * z, 220 * z));
+/* the pieces it falls into: middle of each, and its corners */
+const FORUM_BITS = [];
+for (let r = 0; r < 4; r++) for (let k = 0; k < 3; k++) { const g = (i, j) => [-57 + i * 38 + (i % 3 ? Math.sin(i * 5 + j * 3.1) * 7 : 0), -154 + j * 40 + (j % 4 ? Math.cos(i * 3.7 + j * 2.3) * 9 : 0)], q = [g(k, r), g(k + 1, r), g(k + 1, r + 1), g(k, r + 1)]; FORUM_BITS.push([-38 + k * 38, -134 + r * 40, q]); }
+const FORUM = { x: 184, h: 26 };
+/* cowering, one arm up, the other on the hip, chest out and chin up */
+const FORUM_POSE = [[-70, 14, -6, 8, -14, 0.34, 14, 10, 0, -10, 0, 0.4], [76, 14, -6, 8, -14, 0.34, 14, 10, 0, -10, 0, 0.4], [79, 24, -36, 8, -14, 0.2, 10, 10, 0, -10, 0, 0.3], [84, 24, -36, 8, -14, 0.2, 10, 10, 0, -10, 0, 0.3], [87, 24, -36, -8, 30, 0.1, 5, 14, 0, -10, 0, 0.3], [92, 24, -36, -8, 30, 0.1, 5, 14, 0, -10, 0, 0.3], [95, 24, -37, -10, 28, -0.14, 0, 17, 0, -10, 0, -0.22]];
+PLACE_FIN.forum = {
+  /* into the plaster, up on the plinth, bent into something heroic. Only the nose is not quite right yet */
+  name: 'Work of Art', stay: 1, len: 190, ext: 225, bk: -110, away: [1, 188], gone: 1, laid: [-112, 5], cut: [[34, 'none']], walk: [[15, 27], [55, 67], [98, 108], [128, 136]],
+  pace: [[112, 126, 0.42], [139, 147, 0.25], [148, 165, 0.42], [172, 184, 0.45]], hush: [136, 165],
+  m: [[6, 32, 6, 0], [12, 30, 22, 0], [22, 14, -38, 0], [30, 8, -40, 0], [34, 36, 12, 0], [40, 36, -4, 0], [44, 37, 14, 0], [49, 36, 12, 0], [56, 22, -36, 0], [63, 24, -36, 0], [68, 40, -10, 0], [72, 20, 6, 0], [75, 36, -18, 0], [80, 38, -34, 0], [83, 22, 0, 0], [92, 14, 8, 0], [93, 36, -30, 0], [96, 34, -34, 0], [100, 10, 28, 0], [108, 10, 26, 0], [113, 41, -14, 0], [126, 41, -14, 0], [130, 8, 28, 0], [136, 16, -4, 0], [142, 18, -24, 0], [146, 20, -27, 0], [147, 33, -32, 0], [149, 33, -32, 0], [153, 22, -18, 0], [163, 20, -14, 0], [166, 4, -20, 0], [172, 12, 10, 0], [176, 38, -20, 0], [184, 38, -20, 0]],
+  o: [[6, 36, 2, 0], [12, 34, 18, 0], [22, 4, -40, 0], [30, -2, -41, 0], [34, 41, 10, 0], [40, 41, -6, 0], [44, 42, 12, 0], [49, 41, 10, 0], [56, 28, -34, 0], [63, 30, -32, 0], [68, 42, 0, 0], [72, 14, 14, 0], [82, 14, 14, 0], [84, 40, -4, 0], [88, 40, 10, 0], [92, 30, 0, 0], [93, 40, -8, 0], [96, 42, -6, 0], [100, -10, 28, 0], [113, -14, 30, 0], [147, -12, 28, 0], [153, 8, -8, 0], [164, 8, -10, 0], [166, 6, -24, 0], [174, -10, 30, 0]],
+  lean: [[6, 0.1], [12, 0.34], [22, -0.16], [30, -0.2], [34, 0.5], [40, 0.2], [44, 0.5], [49, 0.4], [56, -0.12], [66, 0], [68, 0.3], [72, 0], [75, 0.2], [80, 0.28], [84, 0.1], [88, 0.3], [92, 0.06], [95, 0.3], [100, 0], [110, -0.1], [115, -0.2], [119, -0.04], [124, -0.2], [130, 0], [142, 0.06], [146, 0.04], [147, 0.24], [149, 0.24], [153, -0.04], [164, -0.08], [167, -0.26], [174, 0], [178, -0.1], [186, 0]],
+  ht: [[0, 0], [112, 0], [114, 0.32], [118, 0.32], [120, -0.26], [125, -0.26], [128, 0.12], [140, 0], [150, 0], [154, 0.14], [164, 0.14], [170, 0], [178, 0], [180, 0.22], [182, 0], [184, 0.22], [187, 0]],
+  cr: [[0, 0], [12, 14], [22, 0], [34, 16], [40, 4], [44, 18], [50, 12], [56, 0], [72, 0], [80, -5], [84, 2], [88, 6], [95, -4], [100, 0], [142, -2], [149, -4], [154, 2], [164, 6], [168, 10], [176, 0], [190, 0]],
+  ff: [[0, 14, 0], [190, 12, 0]], fb: [[0, -14, 0], [190, -12, 0]],
+  ax: [[0, 0], [14, 0], [28, 46], [54, 46], [68, 140], [97, 140], [109, 88], [127, 88], [137, 140], [164, 140], [167, 126], [190, 126]],
+  v: [STAND, [12, 40, 62, 0.3, 60], [22, 44, 158, 2.2, 62], [30, 60, 164, 3.0, 62], [34, 92, 70, Math.PI, 62], [54, 92, 70, Math.PI, 62], [68, FORUM.x, 86, Math.PI, 62]],
+  tag: [[0, 'grab'], [12, 'flail', 5], [28, 'plank', 4]], kick: [14, 30],
+  hits: [[34, 0, 'soft', 0, 50]], end: [165, 0, 0, 'soft', 70],
+  draw(c, s, over) {
+    const t = s.t, z = sizeOf(s.q), T = 92, X = FORUM.x, H = -FORUM.h, drop = (t0, n) => { const k = part01(t, t0, t0 + n); return mix(-470, 0, k * k); }, pose = sampleKeys(FORUM_POSE, t);
+    const tub = front => {
+      if (t < 5) return;
+      at(c, T, drop(5, 7), 0, () => {
+        if (!front) { blob(c, 0, 4, 40, 6, 'rgba(31,26,23,0.22)', 0); blob(c, 0, -44, 33, 8, '#6b4426', 2.2); blob(c, 0, -41 + (t >= 34 ? 1 : 0), 29, 6, '#f1ece0', 1.2); return; }
+        c.beginPath(); c.moveTo(-33, -44); c.quadraticCurveTo(0, -27, 33, -44); c.lineTo(28, 3); c.quadraticCurveTo(0, 12, -28, 3); c.closePath(); c.fillStyle = '#a87444'; c.fill(); c.strokeStyle = INK; c.lineWidth = 2.4; c.stroke();
+        for (const x of [-18, -6, 7, 19]) strokeLine(c, x * 1.1, -35 + Math.abs(x) * -0.2, x * 0.94, 6, 'rgba(70,40,20,0.7)', 1.5);
+        for (const y of [-26, -5]) { c.strokeStyle = INK; c.lineWidth = 5; c.beginPath(); c.moveTo(-31 + (y + 26) * 0.1, y); c.quadraticCurveTo(0, y + 14, 31 - (y + 26) * 0.1, y); c.stroke(); c.strokeStyle = '#8f979b'; c.lineWidth = 2.6; c.stroke(); }
+        /* plaster over the edge */
+        if (t >= 34) { const k = part01(t, 34, 48); c.fillStyle = '#f1ece0'; c.strokeStyle = '#8a8274'; c.lineWidth = 1.2; for (const [x, w, l] of [[-22, 7, 24], [-5, 9, 34], [14, 6, 18], [25, 5, 27]]) { const y = -43 + (33 - Math.abs(x)) * 0.24; c.beginPath(); c.moveTo(x - w, y); c.lineTo(x - w * 0.5, y + l * k); c.arc(x, y + l * k, w * 0.5, Math.PI, 0, true); c.lineTo(x + w, y); c.closePath(); c.fill(); c.stroke(); } }
+      });
+    };
+    if (!over) {
+      if (t >= 8) at(c, X, drop(8, 7), 0, () => {
+        blob(c, 0, 4, 44, 6, 'rgba(31,26,23,0.22)', 0);
+        shape(c, [[-34, 3], [34, 3], [34, -5], [-34, -5]], '#d9ccb0', 2.2); shape(c, [[-27, -5], [27, -5], [27, H + 7], [-27, H + 7]], '#ece2cb', 2.2); shape(c, [[-33, H + 7], [33, H + 7], [33, H], [-33, H]], '#f6eeda', 2.2);
+        c.fillStyle = '#d9ccb0'; c.fillRect(15, -17, 11, 11); c.strokeStyle = '#b8342a'; c.lineWidth = 1.8; c.strokeRect(-17, -16, 34, 8); strokeLine(c, -11, -12, 11, -12, '#b8342a', 1.6);
+      });
+      pool(c, X + 2, ease01(part01(t, 166, 186)) * 0.9, 66);
+      tub(false); if (t >= 54) tub(true);
+      if (t >= 34 && t < 54) {
+        const y = sampleKeys([[34, 0], [38, 0], [41, -22], [45, 3], [49, 3], [54, -54]], t)[0], w = t < 47 ? Math.sin(t * 1.1) : 0, P = [3, -40, -3, -39, 0, -2, 5 + w * 14, -Math.max(0, w) * 10, -5 - w * 14, -Math.max(0, -w) * 10, 0];
+        c.save(); c.beginPath(); c.rect(T - 70, -320, 140, 280); c.clip();
+        /* it goes in in colour and comes out white */
+        if (t < 41) drawPiece(c, s, 'all', T, -84 * z + y + 2, Math.PI, { pose: P }); else forumPut(c, forumStatue(s, 'whole', P, 0), T, -84 * z + y + 2, Math.PI);
+        c.restore();
+      }
+      if (t >= 54 && t < 68) { /* upside down out of the tub, right way up on the plinth */
+        const k = part01(t, 54, 68), M = [mix(T, X, ease01(k)), mix(-80, H - 60 * z, k) - Math.sin(k * Math.PI) * 62], a = Math.PI + Math.PI * ease01(part01(t, 57, 67)); /* round its middle */
+        at(c, M[0], M[1], a, () => forumPut(c, forumStatue(s, 'whole', [9, -20, 6, -18, 0.1, 4, 8, 0, -8, 0, 0.2], 0), 0, 60 * z, 0));
+      }
+      const shiver = t >= 68 && t < 96 ? Math.sin(t * 2.2) * 0.8 : t >= 139 && t < 147 ? Math.sin(t * 2.5) * 0.7 : t >= 158 && t < 165 ? Math.sin(t * 2.4) * 1.2 : 0;
+      if (t >= 68 && t < 165) {
+        const jolt = [76, 84, 92].some(a => t > a && t < a + 3) ? 1 : 0, crack = t < 147 ? 0 : sampleKeys([[147, 0.08], [150, 0.16], [156, 0.7], [160, 1]], t)[0];
+        forumPut(c, forumStatue(s, 'whole', pose, crack), X + shiver - jolt, H, 0);
+        if (t < 80) for (let i = 0; i < 3; i++) { const n = (t * 1.2 + i * 7) % 16; blob(c, X - 10 + i * 10, H - 40 + n * 2.4, 1.8, 2.6, '#f6f2e8', 0.8); }
+      }
+      if (t >= 165) {
+        const n = (t - 165) * 1.4, pic = forumStatue(s, 'body', FORUM_POSE[6].slice(1), 1);
+        FORUM_BITS.forEach(([bx, by, q], i) => {
+          const late = Math.max(0, n - (by + 150) * -0.004 - (i % 3) * 0.5), side = Math.sin(i * 4.7), far = side < 0 ? -1 : 1, p = tossed(bx * z, by * z + H, (bx * 0.05 + side * 2.6), -1.5 - i % 4, late, 5), on = p[1] >= -5.1, x = on && Math.abs(p[0]) < 38 ? far * (38 + (i * 13) % 16) : p[0], a = side * p[2] * 0.28;
+          at(c, X + mix(p[0], x, on ? 1 : clamp(p[2] / 14, 0, 1)), p[1] + (i % 4) * 2, a, () => {
+            c.save(); c.beginPath(); q.forEach(v => c.lineTo((v[0] - bx) * z, (v[1] - by) * z)); c.closePath(); c.clip(); c.drawImage(pic, (-100 - bx) * z, (-180 - by) * z, 200 * z, 220 * z); c.restore();
+          });
+        });
+        /* rubble: white outside, red inside */
+        for (let i = 0; i < 16; i++) { const p = tossed(Math.sin(i * 2.1) * 14, H - 16 - i * 7 % 17 * 5, Math.sin(i * 3.3) * 4 + (i % 2 ? 1.6 : -1.6), -2 - i % 4, n, 3), x = p[1] > -4 && Math.abs(p[0]) < 36 ? Math.sign(p[0] || 1) * (37 + i % 5 * 3) : p[0]; at(c, X + x, p[1] + i % 3 * 2, p[2] * 0.3 + i, () => { const k = 0.5 + i * 5 % 7 * 0.1; c.scale(k, k); shape(c, [[-9, -2], [0, -6], [7, -2], [2, 5], [-5, 3]], '#fbf8ef', 1.9); if (i % 2) blob(c, 0, 1, 2.8, 2, BLOOD, 0); }); }
+        /* and the head comes straight down. It is a bust now */
+        const hy = sampleKeys([[165, H - 108 * z], [166, H - 106 * z], [171, H - 15], [173, H - 20], [175, H - 15]], t)[0];
+        if (t >= 171) { for (const [x, l] of [[-9, 12], [-2, 20], [7, 15]]) { const k = part01(t, 171, 186); strokeLine(c, X + x, H, X + x, H + l * k, BLOOD, 3.4); } blob(c, X, H, 15 * part01(t, 170, 176), 2.6, BLOOD, 0); }
+        forumPut(c, forumStatue(s, 'head', FORUM_POSE[6].slice(1), 0), X, hy + 60, 0);
+      }
+      return;
+    }
+    if (t < 54) tub(true); /* later he walks past in front of it */
+    for (const [a, n] of [[34, 18], [45, 12]]) for (let i = 0; i < n; i++) { const q = t - a; if (q < 0 || q > 24) continue; const p = tossed(T + Math.sin(i * 4) * 20, -44, Math.sin(i * 2.4) * 3.8, -4 - i * 7 % 6, q * 1.2, 1); if (p[1] < -1.5) blob(c, p[0], p[1], 2.4 + i % 3, 3 + i % 3, '#f6f2e8', 1.1); }
+    if ((t >= 111 && t < 127) || (t >= 174 && t < 185)) { const h = s.a('mh'); at(c, h.x, h.y, 0, () => { c.scale(0.62, 0.62); drawThumb(c, 0, 0, -Math.PI / 2, 1); }); }
+    for (const a of [78, 86, 94]) if (t >= a && t < a + 8) for (let i = 0; i < 6; i++) { const p = tossed(X - 12 + i * 3, H - (a === 86 ? 60 : 96), (i - 3) * 1.3, -3 - i % 3, (t - a) * 1.3, 0); blob(c, p[0], p[1], 2, 2, '#f6f2e8', 0.9); }
+    if (t >= 165) { spurt(c, X - 6, H - 40, -0.8, (t - 165) * 1.8, 1, 16); spurt(c, X + 6, H - 40, 0.8, (t - 165) * 1.8, 1, 16); puffs(c, X, -8, part01(t, 164, 175), 32, '238,230,214'); }
+    if (t >= 147 && t < 157) sceneText(c, s, 'tock', X - 48, H - 122, 22, INK, (157 - t) / 4);
+  },
+  cue: [[12, s => { knock(160); fx.shake = 5; sand(s, 92, 6); }], [15, s => { knock(120); Sound.noise(0.15, 400, 160, 0.8, 0.5); fx.shake = 7; sand(s, FORUM.x, 8); }], [31, whoosh], ...[34, 45].map(t => [t, () => { fx.shake = 8; Sound.noise(0.35, 700, 180, 0.8, 0.65); Sound.tone(180, 70, 0.2, 'sine', 0.4); }]), [53, () => Sound.noise(0.3, 500, 1100, 0.9, 0.4)], [68, () => { knock(130); fx.shake = 6; }],
+    ...[77, 85, 93].map((t, i) => [t, () => { hlSnapSound(300 - i * 50); fx.shake = 5; }]), [112, () => Sound.tone(500, 640, 0.1, 'sine', 0.1)], [119, () => Sound.tone(420, 360, 0.16, 'sine', 0.12)], [125, () => Sound.tone(220, 170, 0.22, 'triangle', 0.16)], [147, () => { Sound.tone(1250, 900, 0.07, 'sine', 0.3); }],
+    ...[150, 152, 154, 155, 157, 159].map((t, i) => [t, () => { Sound.noise(0.05, 4200 - i * 300, 1500, 2, 0.28); Sound.tone(900 - i * 90, 400, 0.04, 'square', 0.05); }]), [165, s => { fx.shake = 20; Sound.noise(0.7, 1500, 160, 0.7, 0.95); Sound.tone(110, 40, 0.35, 'sine', 0.55); sand(s, FORUM.x, 16); Crowd.cheer(0.8); }], ...[168, 170].map(t => [t, () => knock(500)]), [171, () => { knock(170); fx.shake = 5; }], [177, () => { Sound.tone(660, 990, 0.16, 'triangle', 0.16); Crowd.cheer(0.8); }]],
+};
+
+/* the desert. Somebody wrapped from top to toe, feet at 0, 0. b: how far the knees are bent out towards the winner. up: how far the linen has come. turn: where in the spin */
+const DESERT_LINEN = '#efe2c0', DESERT = { x: 112, y: -98 };
+function desertMummy(c, s, b, up = 1, turn = 0, eyes = 0) {
+  const z = sizeOf(s.q), K = [[0, -5], [-25 * b, -27], [7 * b, -48 + 5 * b], [0, -86 + 22 * b]], hd = [-4 * b, -108 + 25 * b];
+  c.save(); c.scale(z, z);
+  if (up >= 1) drawPiece(c, s, 'head', hd[0], hd[1], 0, { f: -1, k: 1 / z * (z < 1 ? z : 1) });
+  c.save(); c.beginPath(); c.rect(-70, -125 * up, 140, 140); c.clip();
+  const path = () => { c.beginPath(); c.moveTo(K[0][0], K[0][1]); if (b > 0.03) { c.quadraticCurveTo(K[1][0] * 1.5, K[1][1], K[2][0], K[2][1]); c.quadraticCurveTo(K[2][0] + 6 * b, K[2][1] - 16, K[3][0], K[3][1]); } else c.lineTo(K[3][0], K[3][1]); };
+  path(); c.strokeStyle = INK; c.lineWidth = 25; c.stroke(); blob(c, hd[0], hd[1], 13.4, 13.6, INK, 0); path(); c.strokeStyle = DESERT_LINEN; c.lineWidth = 20.5; c.stroke();
+  strokeLine(c, -5, -2, -12, -3, INK, 11); strokeLine(c, -5, -2, -12, -3, DESERT_LINEN, 7);
+  blob(c, hd[0], hd[1], 11.4, 11.6, DESERT_LINEN, 0);
+  /* the turns of the cloth */
+  for (let i = 0; i < 11; i++) {
+    const v = (i + (turn * 3) % 1) / 11, n = v * 3, j = Math.min(2, n | 0), q = n - j, e = K[Math.min(3, j + 1)], x = mix(K[j][0], e[0], q) + (j === 1 || j === 0 ? -4 * b * Math.sin(v * 5) : 0), y = mix(K[j][1], e[1], q), a = (b > 0.03 ? Math.atan2(e[0] - K[j][0], K[j][1] - e[1]) * 0.8 : 0) + (i % 2 ? 0.28 : -0.2);
+    at(c, x, y, a, () => { strokeLine(c, -9.4, 0, 9.4, 0, '#a88f5c', 1.6); });
+  }
+  for (const [y, a] of [[-7, 0.25], [4.6, -0.2], [8.6, 0.12]]) at(c, hd[0], hd[1] + y, a, () => strokeLine(c, -9 + Math.abs(y) * 0.3, 0, 9 - Math.abs(y) * 0.3, 0, '#a88f5c', 1.5));
+  if (up >= 1) { c.fillStyle = INK; c.beginPath(); c.ellipse(hd[0] - 3, hd[1] - 1.4, 8, 3.4, 0, 0, TAU); c.fill(); for (const x of [-7, 0]) { blob(c, hd[0] + x, hd[1] - 1.4, 2.7, eyes === 2 ? 0.8 : 2.9, '#fffdf6', 0); if (eyes !== 2) blob(c, hd[0] + x - 0.8, hd[1] - 1.4 + (eyes === 1 ? 1 : eyes === 3 ? -1 : 0), 1.1, 1.2, INK, 0); } }
+  c.restore(); c.restore();
+}
+/* the coffin from the side. 0, 0 is on the sand at its opening. The lid looks at the winner */
+function desertShell(c) {
+  const p = () => { c.beginPath(); c.moveTo(-1, 2); c.lineTo(22, 2); c.lineTo(22, -18); c.quadraticCurveTo(30, -48, 27, -72); c.quadraticCurveTo(26, -94, 12, DESERT.y); c.lineTo(-1, DESERT.y); c.closePath(); };
+  p(); c.fillStyle = '#d9a336'; c.fill(); c.save(); p(); c.clip();
+  for (const [y, col] of [[-92, '#256b86'], [-80, '#b8402c'], [-58, '#256b86'], [-34, '#b8402c'], [-12, '#256b86']]) { c.fillStyle = col; c.fillRect(-4, y, 40, 6); strokeLine(c, -4, y, 36, y, INK, 1); strokeLine(c, -4, y + 6, 36, y + 6, INK, 1); }
+  for (const y of [-68, -46, -22]) { c.strokeStyle = INK; c.lineWidth = 1.3; c.beginPath(); c.arc(10, y, 4, 0, TAU); c.stroke(); strokeLine(c, 18, y - 4, 18, y + 4, INK, 1.4); }
+  c.restore(); p(); c.strokeStyle = INK; c.lineWidth = 2.6; c.stroke(); strokeLine(c, 1.5, 0, 1.5, DESERT.y + 1, '#f2cf72', 2);
+}
+function desertLid(c) {
+  const p = () => { c.beginPath(); c.moveTo(0, 2); c.lineTo(-18, 2); c.lineTo(-17, -10); c.quadraticCurveTo(-8, -20, -9, -44); c.quadraticCurveTo(-15, -56, -10, -70); c.lineTo(-15, -73); c.lineTo(-13, -80); c.lineTo(-18, -83); c.lineTo(-13, -91); c.quadraticCurveTo(-12, -100, 0, -101); c.closePath(); };
+  p(); c.fillStyle = '#e8b743'; c.fill(); c.save(); p(); c.clip();
+  for (const [y, col] of [[-110, '#256b86'], [-64, '#b8402c'], [-36, '#256b86'], [-14, '#b8402c']]) { c.fillStyle = col; c.fillRect(-20, y, 24, y < -100 ? 18 : 6); strokeLine(c, -20, y + (y < -100 ? 18 : 6), 4, y + (y < -100 ? 18 : 6), INK, 1); }
+  c.fillStyle = '#256b86'; c.fillRect(-7, -94, 8, 30); blob(c, -12, -86, 1.5, 1.8, INK, 0); c.restore(); p(); c.strokeStyle = INK; c.lineWidth = 2.4; c.stroke();
+}
+/* and from the front, shut: somebody on it has no worries at all. 0, 0 is the middle of its foot */
+function desertFront(c) {
+  const p = () => { c.beginPath(); c.moveTo(-17, 2); c.lineTo(17, 2); c.lineTo(19, -14); c.quadraticCurveTo(25, -44, 28, -62); c.quadraticCurveTo(27, -70, 18, -74); c.quadraticCurveTo(22, -100, 0, -102); c.quadraticCurveTo(-22, -100, -18, -74); c.quadraticCurveTo(-27, -70, -28, -62); c.quadraticCurveTo(-25, -44, -19, -14); c.closePath(); };
+  p(); c.fillStyle = '#e8b743'; c.fill(); c.save(); p(); c.clip();
+  c.fillStyle = '#256b86'; c.fillRect(-30, -104, 60, 40); for (let i = 0; i < 6; i++) { strokeLine(c, -30, -97 + i * 6, 30, -97 + i * 6, '#f2cf72', 2); }
+  for (const [y, col] of [[-64, '#b8402c'], [-30, '#256b86'], [-9, '#b8402c']]) { c.fillStyle = col; c.fillRect(-30, y, 60, 6); strokeLine(c, -30, y, 30, y, INK, 1); strokeLine(c, -30, y + 6, 30, y + 6, INK, 1); }
+  /* wings, and a row of signs */
+  for (const d of [-1, 1]) { c.save(); c.scale(d, 1); for (const [r, col] of [[17, '#256b86'], [12, '#f2cf72'], [7, '#b8402c']]) { c.beginPath(); c.moveTo(0, -22); c.lineTo(r * 1.35, -25); c.quadraticCurveTo(r, -22 + r * 0.6, 0, -22 + r * 0.45); c.closePath(); c.fillStyle = col; c.fill(); c.strokeStyle = INK; c.lineWidth = 1; c.stroke(); } c.restore(); }
+  c.restore();
+  blob(c, 0, -84, 11.4, 12.4, '#e2a45c', 2);
+  for (const d of [-1, 1]) { blob(c, d * 4.8, -86, 2.6, 1.4, '#fffdf6', 1.1); blob(c, d * 4.8, -86, 1, 1.2, INK, 0); strokeLine(c, d * 7, -86, d * 9.4, -84.6, INK, 1.5); strokeLine(c, d * 2, -90, d * 7.6, -90.4, INK, 1.5); }
+  strokeLine(c, 0, -85, 0, -81.4, INK, 1.2); c.strokeStyle = INK; c.lineWidth = 1.4; c.beginPath(); c.arc(0, -80.6, 4, 0.5, Math.PI - 0.5); c.stroke();
+  shape(c, [[-2.4, -72], [2.4, -72], [3, -60], [0, -57], [-3, -60]], '#256b86', 1.4);
+  for (const d of [-1, 1]) { strokeLine(c, d * 20, -54, -d * 7, -42, INK, 8); strokeLine(c, d * 20, -54, -d * 7, -42, '#f2cf72', 5); blob(c, -d * 8, -42, 4, 3.6, '#e2a45c', 1.4); }
+  p(); c.strokeStyle = INK; c.lineWidth = 2.8; c.stroke();
+}
+PLACE_FIN.desert = {
+  /* one pull, and they are wrapped for the long journey. The coffin is a size too small: head in, knees out, knees in, head out. A shoulder settles it */
+  name: 'Wrapped Up', stay: 1, len: 192, ext: 165, bk: -110, away: [1, 190], gone: 1, laid: [-112, 5], cut: [[25, 'none']], walk: [[61, 71], [138, 146], [153, 159], [174, 181]],
+  pace: [[19, 24, 0.3], [49, 58, 0.45], [106, 112, 0.4], [126, 136, 0.42], [146, 153, 0.26]], hush: [144, 159],
+  m: [[5, 34, 8, 0], [9, 14, 22, 0], [13, 20, 12, 0], [17, 38, 4, 0], [20, 38, 4, 0], [22, 40, 4, 0], [25, -26, -4, 0], [30, -22, 4, 0], [36, 18, 8, 0], [48, 22, -12, 0], [50, 18, -8, 0], [54, 10, 28, 0], [57, 12, 4, 0], [59, 12, 2, 0], [61, 44, -2, 0], [66, 40, 6, 0], [71, 30, 8, 0], [74, 28, -38, 0], [76, 30, -34, 0], [79, 40, -8, 0], [86, 38, -8, 0], [89, 20, 4, 0], [94, 28, -38, 0], [96, 40, -8, 0], [101, 38, -8, 0], [104, 18, 4, 0], [108, 12, 12, 0], [111, 22, -34, 0], [114, 24, -24, 0], [118, 26, -4, 0], [122, 39, -8, 0], [126, 28, -4, 0], [130, 41, -8, 0], [136, 40, -8, 0], [138, 18, -26, 0], [143, 10, 28, 0], [148, 8, 26, 0], [152, 4, 20, 0], [158, 8, 22, 0], [164, 12, 24, 0], [174, 10, 28, 0], [178, 18, 0, 0], [180, 20, 14, 0], [182, 18, 0, 0], [184, 20, 14, 0], [188, 10, 26, 0]],
+  o: [[4, 38, -4, 0], [9, 6, 26, 0], [13, 12, 20, 0], [22, 14, 18, 0], [25, 18, 14, 0], [30, 20, 10, 0], [50, 16, 4, 0], [54, -8, 28, 0], [59, 0, 24, 0], [61, 42, 8, 0], [66, 40, 14, 0], [72, 8, 24, 0], [108, 4, 24, 0], [111, 26, -30, 0], [114, 28, -10, 0], [118, 28, 14, 0], [122, 40, 12, 0], [126, 30, 14, 0], [130, 41, 12, 0], [136, 40, 12, 0], [138, -18, -22, 0], [143, -10, 28, 0], [147, 4, -2, 0], [152, 2, 0, 0], [158, 12, 14, 0], [164, -8, 26, 0], [174, -8, 28, 0], [178, 20, 14, 0], [180, 18, 0, 0], [182, 20, 14, 0], [184, 18, 0, 0], [188, -8, 28, 0]],
+  lean: [[5, 0.1], [13, 0.02], [18, 0.2], [22, 0.28], [25, -0.36], [32, -0.12], [48, 0.02], [58, -0.12], [61, 0.3], [71, 0.1], [75, 0], [79, 0.34], [86, 0.3], [88, -0.14], [90, -0.1], [94, 0], [96, 0.36], [101, 0.32], [103, -0.16], [105, -0.1], [109, -0.06], [112, -0.14], [118, 0.06], [122, 0.42], [126, 0.1], [130, 0.56], [136, 0.6], [138, -0.4], [143, 0], [152, -0.14], [154, 0.5], [159, 0.74], [163, 0.5], [170, 0], [192, 0]],
+  ht: [[0, 0], [107, 0], [109, 0.26], [111, -0.4], [114, 0], [145, 0], [148, 0.3], [152, 0], [176, 0], [192, 0]],
+  cr: [[0, 0], [18, 4], [22, 8], [25, 12], [32, 2], [60, 4], [74, -4], [79, 4], [86, 4], [94, -4], [97, 4], [110, 0], [113, 10], [118, 2], [122, 10], [126, 4], [130, 18], [136, 20], [138, 2], [152, 12], [158, 14], [164, 12], [172, 0], [192, 0]],
+  ff: [[0, 14, 0], [86, 14, 0], [88, 16, -30], [90, 31, -27], [92, 26, -24], [94, 14, 0], [101, 14, 0], [103, 16, -30], [105, 32, -27], [107, 24, -22], [109, 14, 0], [192, 12, 0]], fb: [[0, -14, 0], [118, -14, 0], [130, -28, 0], [136, -32, 0], [138, -16, 0], [192, -12, 0]],
+  ax: [[0, 0], [60, 0], [72, 62], [115, 62], [119, 48], [137, 48], [147, -20], [152, -26], [159, 60], [173, 60], [182, 34], [192, 34]],
+  v: [STAND, [13, 50, 60, 0, 60], [22, 52, 60, 0, 60], [60, 52, 60, 0, 60], [72, DESERT.x, 60, 0, 60]],
+  tag: [[0, 'grab'], [12, 'look', 4], [20, 'stiff', 3]],
+  hits: [[78, 0, 'tap', 0, 100]], end: [159, 0, 0, 'bonk', 60],
+  draw(c, s, over) {
+    const t = s.t, z = sizeOf(s.q), M = 52, X = DESERT.x, m = s.a('mh'), o = s.a('oh');
+    const band = (x0, y0, x1, y1, sag, w = 6) => { for (const [q, col] of [[w + 3, INK], [w, DESERT_LINEN]]) { c.strokeStyle = col; c.lineWidth = q; c.beginPath(); c.moveTo(x0, y0); c.quadraticCurveTo((x0 + x1) / 2, (y0 + y1) / 2 + sag, x1, y1); c.stroke(); } };
+    const spin = t < 25 ? 0 : (1 - (1 - part01(t, 23, 51)) ** 2) * 9, up = t < 25 ? 0 : clamp(part01(t, 25, 48), 0, 1), done = t >= 48;
+    if (!over) {
+      const rise = t < 34 ? 1 : 1 - ease01(part01(t, 34, 50)), shake = t >= 34 && t < 50 ? Math.sin(t * 2.4) * 1.4 : 0, shut = t >= 159;
+      const lidX = sampleKeys([[117, 34], [119, 20], [122, 11], [126, 20], [130, 9], [133, 8], [136, 9], [138, 21], [140, 18], [157, 18], [159, 0]], t)[0], push = t >= 128 && t < 137 ? Math.sin(t * 2.6) : 0;
+      /* how much of them does not fit */
+      const b = sampleKeys([[74, 0], [76, 0], [79, 1], [88, 1], [90, -0.02], [94, 0], [96, 1.05], [103, 1.05], [105, -0.02], [109, 0], [114, 0.05], [118, 0.62], [122, 0.45], [126, 0.62], [130, 0.4], [136, 0.4], [138, 0.7], [157, 0.62], [159, 1]], t)[0];
+      if (t >= 34 && t < 192.5) blob(c, X + 10, 4, 34 * (1 - rise), 6, 'rgba(31,26,23,0.24)', 0);
+      pool(c, X + 10, ease01(part01(t, 162, 190)), 46);
+      c.save(); if (t < 51) { c.beginPath(); c.rect(X - 40, -200, 110, 204); c.clip(); }
+      if (t >= 34 && !shut) {
+        /* the inside, then whoever is in it, then the side wall. David gets a small one, and it is still too short */
+        at(c, X - 12 + shake, rise * 104, 0, () => { c.scale(z, z); c.fillStyle = '#4a2c1c'; c.fillRect(-1, DESERT.y + 1, 20, -DESERT.y); });
+        if (t >= 60) { const e = part01(t, 60, 65), f = ease01(part01(t, 67, 72)), a = t < 67 ? 0.56 * e * e : 0.56 * (1 - f), tock = t >= 72 && t < 75 ? (75 - t) * 0.02 : 0; c.save(); c.beginPath(); c.rect(X - 150, -300, 300, 300 + DESERT.y * z); c.rect(X - 150, DESERT.y * z, t < 72 ? 300 : 160, 20 - DESERT.y * z); c.clip(); at(c, mix(M, X, f), 0, a + tock, () => desertMummy(c, s, b, 1, 0, t >= 76 && t < 79 ? 3 : (t >= 88 && t < 91) || (t >= 103 && t < 106) || t >= 130 && t < 138 ? 2 : 0)); c.restore(); }
+        at(c, X - 12 + shake, rise * 104, 0, () => { c.scale(z, z); c.beginPath(); c.rect(4, -200, 60, 220); c.save(); c.clip(); desertShell(c); c.restore(); strokeLine(c, 4, 2, 4, DESERT.y, INK, 2.4); strokeLine(c, -1, 2, 5, 2, INK, 3); });
+      }
+      c.restore();
+      if (t >= 106 && t < 159) {
+        const k = part01(t, 106, 112), h = t < 112 ? mix(-520, -34, k * k) : sampleKeys([[112, -34], [115, -26], [118, 0]], t)[0];
+        at(c, X - 12 - lidX + push, h, t >= 138 ? 0.05 : 0, () => { c.scale(z, z); desertLid(c); });
+      }
+      if (shut) {
+        /* the shoulder sends it round twice, and it stops with a smile */
+        const q = (1 - (1 - part01(t, 160, 175)) ** 2) * (TAU + Math.PI / 2), side = Math.cos(q), front = Math.sin(q), tilt = t < 162 ? 0.1 * (162 - t) / 3 : Math.sin((t - 160) * 0.9) * 0.06 * (1 - part01(t, 162, 180));
+        at(c, X, 0, tilt, () => {
+          c.scale(z, z);
+          if (Math.abs(front) > Math.abs(side)) { c.save(); c.scale(Math.max(0.5, Math.abs(front)), 1); if (front > 0) desertFront(c); else { c.beginPath(); c.roundRect(-25, DESERT.y - 2, 50, 100, 14); c.fillStyle = '#d9a336'; c.fill(); c.strokeStyle = INK; c.lineWidth = 2.6; c.stroke(); for (const y of [-80, -50, -20]) strokeLine(c, -23, y, 23, y, '#256b86', 6); } c.restore(); }
+          else { c.save(); c.scale(side < 0 ? -Math.max(0.6, -side) : Math.max(0.6, side), 1); c.translate(-6, 0); desertShell(c); desertLid(c); c.restore(); }
+        });
+        if (t >= 173) {
+          /* out of the seam, all the way round */
+          c.save(); c.translate(X - X * z, 0); c.scale(z, z);
+          for (const [x, y, l, t0] of [[-27, -60, 22, 172], [27, -58, 30, 173], [-23, -34, 30, 174], [23, -30, 27, 175], [-18, -78, 12, 175], [18, -76, 10, 177], [-11, 1, 5, 173], [4, 1, 5, 175], [13, 1, 5, 177]]) { const k = ease01(part01(t, t0, t0 + 12)); if (k > 0) { strokeLine(c, X + x, y, X + x * (y < -20 ? 0.93 : 1), y + l * k, BLOOD_DARK, 4.6); strokeLine(c, X + x, y, X + x * (y < -20 ? 0.93 : 1), y + l * k, BLOOD, 2.8); } }
+          c.restore();
+          const w = Math.sin(t * 0.5) * 2 * (1 - part01(t, 176, 190)); band(X + 25 * z, -46 * z, X + 37 * z + w, -24 * z, -8, 4.5); /* a bit of linen did not make it */
+        }
+      }
+      if (t >= 25 && t < 60) {
+        const f = Math.cos(spin * TAU), wob = done ? Math.sin((t - 48) * 0.85) * 0.13 * (1 - part01(t, 50, 60)) : Math.sin(t * 1.7) * 0.05;
+        at(c, M, 0, wob, () => { if (!done) drawPiece(c, s, 'all', 0, 0, 0, { f: f < 0 ? -1 : 1, kx: Math.max(0.35, Math.abs(f)), ky: 1, pose: t < 30 ? [34, -8, -30, -6, 0, 0, 5, 0, -4, 0, 0] : 'stiff' }); if (up > 0) desertMummy(c, s, 0, done ? 1 : up * 0.97, spin, done ? t < 54 ? 1 : 0 : 0); });
+        if (t < 50) for (let i = 0; i < 4; i++) { c.strokeStyle = 'rgba(120,88,48,0.55)'; c.lineWidth = 2; c.beginPath(); c.ellipse(M, 2 - i * 26, 27 + i % 2 * 5, 6, 0, t * 2.1 + i * 2, t * 2.1 + i * 2 + 1.8); c.stroke(); }
+      }
+      return;
+    }
+    /* the linen: the end tucked in at the chest, the roll in his other hand */
+    if (t >= 8 && t < 52) {
+      const r = mix(12, 4.5, up), y = -8 - 104 * up * z;
+      if (t >= 14 && t < 25) { band(o.x, o.y, m.x, m.y, 12); if (t >= 17) band(M - 9, -68, M + 8, -62, 3); }
+      if (t >= 25 && t < 49) band(o.x, o.y, M - 9, y, 4 + Math.sin(t * 2) * 2);
+      if (t >= 25 && t < 34) { const k = part01(t, 25, 34); band(m.x, m.y, m.x - 14 - k * 8, m.y + 12 + k * 16, 5, 4.5); } /* what is left of the pull */
+            blob(c, o.x, o.y, r, r, DESERT_LINEN, 2); c.strokeStyle = '#a88f5c'; c.lineWidth = 1.5; for (const q of [0.66, 0.33]) { c.beginPath(); c.arc(o.x, o.y, r * q, 0, TAU); c.stroke(); }
+      blob(c, o.x, o.y, 3.8, 3.8, INK, 0); blob(c, m.x, m.y, 4, 4, INK, 0);
+    }
+    if (t >= 34 && t < 52) for (let i = 0; i < 7; i++) { const n = (t * 1.3 + i * 4) % 12; blob(c, X - 18 + i * 9, -Math.sin(n / 12 * Math.PI) * (7 + i % 3 * 4), 3, 2.4, '#d9b878', 0.8); }
+    spurt(c, X - 12, -70, -1, (t - 159) * 1.45, 1, 16); spurt(c, X - 10, -98, 0.2, (t - 159) * 1.45, 0.9, 12);
+    if (t >= 159 && t < 170) sceneText(c, s, 'CRUNCH', X + 6, -150, 32, '#b3261e', (170 - t) / 4);
+  },
+  cue: [[9, () => Sound.noise(0.12, 2600, 1400, 1, 0.2)], [17, () => Sound.noise(0.1, 2200, 1200, 1, 0.2)], [23, s => { whoosh(); Sound.noise(0.2, 2600, 700, 0.8, 0.6); fx.shake = 9; sand(s, 52, 10); }], ...[27, 31, 35, 39, 43, 47].map((t, i) => [t, () => { Sound.noise(0.14, 900 + i * 260, 1500 + i * 260, 1, 0.26); Sound.swing(false); }]), [35, s => { Sound.noise(0.9, 180, 120, 0.8, 0.6); fx.shake = 6; sand(s, DESERT.x, 10); }], [49, s => { Sound.noise(0.1, 3600, 900, 0.9, 0.4); knock(150); sand(s, DESERT.x, 8); }], [52, () => Sound.tone(520, 340, 0.4, 'sine', 0.1)],
+    [61, () => Sound.tone(700, 520, 0.06, 'sine', 0.2)], [65, () => knock(200)], [72, () => { knock(260); fx.shake = 4; }], ...[[78, 1], [89, 0], [96, 1], [104, 0]].map(([t, d]) => [t, () => { Sound.tone(d ? 420 : 170, d ? 150 : 620, 0.16, 'triangle', 0.26); Sound.noise(0.06, 1200, 500, 1, 0.3); fx.shake = 4; }]),
+    [109, () => Sound.tone(1100, 500, 0.2, 'sine', 0.1)], [112, () => { knock(180); fx.shake = 6; }], [118, () => knock(230)], [121, () => Sound.tone(110, 190, 0.2, 'sawtooth', 0.12)], [129, () => { Sound.tone(110, 280, 0.6, 'sawtooth', 0.13); Sound.noise(0.6, 500, 900, 3, 0.18); }], [138, () => { Sound.tone(180, 640, 0.16, 'triangle', 0.28); fx.shake = 6; }], [148, () => hlSnapSound(420)], [154, whoosh],
+    [159, s => { fx.shake = 24; hlSnapSound(150); hlSnapSound(240); Sound.noise(0.35, 900, 160, 0.8, 0.95); Sound.tone(100, 38, 0.35, 'sine', 0.65); sand(s, DESERT.x, 16); Crowd.cheer(1); }], ...[163, 166, 170].map((t, i) => [t, () => Sound.noise(0.12, 500 - i * 80, 260, 0.9, 0.35)]), [175, () => knock(150)], ...[179, 183].map(t => [t, () => Sound.noise(0.05, 1800, 900, 1, 0.22)])],
+};
 
 /* --- places B: north, norway, canada --- */
 /* hands for the three below: a key [t, x, y] in M or O is a spot in the scene, [t, x, y, 0] is measured from the shoulder as usual */
