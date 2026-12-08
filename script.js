@@ -468,14 +468,15 @@ const COMBOS = {
       hits: [{ from: 14, to: 17, arm: 'off', dmg: 6, kb: 4, up: 2 }],
     },
     {
-      /* both points raised, brought straight down */
-      name: 'Twin Rain', total: 36, fin: true, lunge: [[9, 2.2]],
-      main: [[6, 4, -41, -1.7], [10, 2, -42, -1.9], [14, 35, -4, 0.5], [17, 29, 22, 1.2], [24, 29, 22, 1.2]],
-      off: [[6, -4, -40, -1.6], [10, -6, -40, -1.8], [14, 30, -8, 0.4], [17, 24, 24, 1.1], [24, 24, 24, 1.1]],
-      lean: [[6, -0.12], [10, -0.2], [14, 0.32], [17, 0.42], [24, 0.36]],
+      /* down low with both blades at one hip, then a tight somersault (ACRO) with the blades out like a wheel */
+      name: 'Pinwheel', total: 53, fin: true, lunge: [[17, 2.2]], legBase: STANCE,
+      legs: [[5, 24, 0, -22, 0], [13, 26, 0, -28, 0], [16, 16, -28, -2, -26], [20, 18, -30, 2, -26], [23, 28, 0, -24, 0], [42, 26, 0, -24, 0]], dip: [[5, 20], [13, 30], [16, 4], [20, 4], [23, 18], [26, 32], [40, 28]],
+      main: [[6, -22, 20, 2.7], [13, -30, 16, 3.0], [16, 14, -34, 5.0], [20, 28, -26, 5.5], [23, 38, -12, 6.1], [26, 34, 14, 6.9], [42, 30, 18, 7.0]],
+      off: [[6, -26, 16, 2.6], [13, -34, 10, 2.8], [16, -34, 4, 3.0], [20, -30, -20, 3.9], [23, 33, -18, 6.0], [26, 27, 20, 6.9], [42, 24, 22, 7.0]],
+      lean: [[6, 0.34], [13, 0.5], [16, 0.5], [20, 0.4], [23, 0.34], [26, 0.5], [42, 0.4]],
       hits: [
-        { from: 13, to: 17, arm: 'main', dmg: 8, kb: 8, up: 4 },
-        { from: 13, to: 17, arm: 'off', dmg: 8, kb: 9, up: 5 },
+        { from: 23, to: 27, arm: 'main', dmg: 8, kb: 8, up: 4 },
+        { from: 23, to: 27, arm: 'off', dmg: 8, kb: 9, up: 5 },
       ],
     },
   ],
@@ -498,13 +499,15 @@ const COMBOS = {
       hits: [{ from: 6, to: 10, arm: 'off', dmg: 7, kb: 4, up: 2 }],
     },
     {
-      name: 'Twin Timber', total: 40, fin: true, lunge: [[12, 3.2]],
-      main: [[7, -4, -38, -2.5], [12, -8, -37, -2.9], [16, 32, -10, -0.3], [20, 30, 20, 0.9], [28, 30, 20, 0.9]],
-      off: [[7, -12, -36, -2.6], [12, -15, -34, -3.0], [16, 28, -14, -0.4], [20, 25, 23, 1.0], [28, 25, 23, 1.0]],
-      lean: [[7, -0.2], [12, -0.26], [16, 0.3], [20, 0.42], [28, 0.36]],
+      /* once round on the heel with both arms flung out, and the axes come in from the side, one just behind the other */
+      name: 'Twin Timber', total: 59, fin: true, lunge: [[24, 3.2]], turn: [9, 23], legBase: STANCE,
+      legs: [[8, 20, 0, -24, 0], [12, 8, 0, -12, -6], [17, 4, 0, -16, -16], [22, 12, -6, -16, 0], [27, 38, 0, -32, 0], [48, 34, 0, -28, 0]], dip: [[8, 18], [13, 6], [21, 8], [27, 14], [33, 22], [48, 16]],
+      main: [[8, -34, 8, 2.9], [13, -42, -4, 3.1], [21, -42, -8, 3.3], [24, -30, -24, 3.9], [27, 36, -16, 6.0], [31, 34, 16, 6.9], [48, 28, 20, 7.1]],
+      off: [[8, -28, 18, -3.4], [13, -41, 10, -3.2], [22, -42, 6, -3.1], [26, -28, -24, -2.3], [29, 36, -12, -0.2], [33, 28, 22, 0.8], [48, 22, 24, 0.9]],
+      lean: [[8, -0.2], [13, 0.2], [21, 0.24], [24, 0], [27, 0.34], [33, 0.5], [48, 0.36]],
       hits: [
-        { from: 15, to: 20, arm: 'main', dmg: 9, kb: 8, up: 4 },
-        { from: 15, to: 20, arm: 'off', dmg: 9, kb: 9, up: 5 },
+        { from: 27, to: 31, arm: 'main', dmg: 9, kb: 8, up: 4 },
+        { from: 29, to: 33, arm: 'off', dmg: 9, kb: 9, up: 5 },
       ],
     },
   ],
@@ -640,8 +643,8 @@ const CLAY = { at: 20, again: 6, held: 12, mid: 10, ready: 16, loop: [30, 58], e
 const CLAY_UP = [-10, -31, -2.42];
 const CLAY_MOVES = {
   clayStance: { name: 'Storm on the Hill', total: 84, noWeak: true, walk: true, slow: 0.6, wide: [22, -28],
-    main: [[4, 24, -24, -0.9], [10, -24, -20, -3.3], [16, ...CLAY_UP], [30, -11, -29, -2.5], [44, -10, -31, -2.4], [58, -12, -28, -2.54], [70, -11, -28, -2.5], [77, 6, -12, -2.0]],
-    lean: [[4, 0.1], [10, -0.28], [16, -0.1], [30, -0.14], [44, -0.1], [58, -0.16], [70, -0.14]], dip: [[4, 12], [10, 12], [16, 9], [30, 12], [44, 9], [58, 13], [70, 12]], hits: [] },
+    main: [[4, 24, -24, -0.9], [10, -28, 2, -3.65], [13, -24, -20, -3.2], [16, ...CLAY_UP], [30, -11, -29, -2.5], [44, -10, -31, -2.4], [58, -12, -28, -2.54], [70, -11, -28, -2.5], [77, 6, -12, -2.0]],
+    lean: [[4, 0.1], [10, 0.1], [13, -0.26], [16, -0.1], [30, -0.14], [44, -0.1], [58, -0.16], [70, -0.14]], dip: [[4, 12], [10, 18], [13, 13], [16, 9], [30, 12], [44, 9], [58, 13], [70, 12]], hits: [] },
   /* a boot in the belly, the sword still up. It counts as the first hit of the chain */
   clayKick: { name: 'Mind the Step', total: 36, noWeak: true, chase: true, drive: [5, 13, 8], legBase: [22, 0, -28, 0],
     legs: [[4, 14, -18, -16, 0], [9, 14, -46, -10, 0], [14, 53, -50, -14, 0], [19, 51, -48, -14, 0], [25, 26, 0, -16, 0]], dip: [[4, 4], [9, 0], [14, 0], [25, 8]],
@@ -1013,12 +1016,12 @@ const MOVESET = {
       lean: [[5, 0.12], [8, 0.1], [10, -0.36], [28, -0.36]],
       hits: [{ from: 9, to: 28, arm: 'foot', dmg: 8, kb: 8, up: 5 }],
     } },
-    /* leans back until the point touches the sand behind him, then brings the mountain over */
+    /* bent double, the point dragging through the sand behind him, then his whole back heaves the mountain over */
     n3: { t: 38, dmg: 25, from: {
       name: 'The Falling Ben', total: 80, fin: true, noWeak: true, lunge: [34, 6], legBase: STANCE,
-      legs: [[10, 14, 0, -26, 0], [24, 24, -12, -26, 0], [33, 26, -14, -26, 0], [38, 40, 0, -34, 0], [66, 38, 0, -34, 0]], dip: [[10, 4], [24, 14], [33, 16], [38, 12], [43, 20], [66, 18]],
-      main: [[10, 0, -38, -1.9], [18, -24, -24, -3.2], [25, -32, -4, -4.0], [33, -31, -2, -4.05], [36, -4, -42, -2.3], [38, 32, -24, -0.5], [42, 33, 12, 0.62], [66, 30, 14, 0.64]],
-      lean: [[10, -0.14], [25, -0.5], [33, -0.56], [38, 0.22], [42, 0.5], [66, 0.42]],
+      legs: [[10, 26, 0, -22, 0], [15, 20, -8, -22, 0], [21, 34, 0, -24, 0], [28, 30, 0, -36, 0], [33, 24, -16, -34, 0], [38, 44, 0, -38, 0], [66, 40, 0, -36, 0]], dip: [[10, 16], [20, 20], [28, 26], [33, 14], [38, 12], [43, 24], [66, 18]],
+      main: [[5, 4, 0, -2.3], [11, -24, 18, -3.8], [20, -30, 20, -3.9], [28, -35, 18, -3.84], [32, -30, -10, -3.5], [35, -12, -36, -2.6], [38, 32, -24, -0.5], [42, 33, 12, 0.62], [66, 30, 14, 0.64]],
+      lean: [[5, 0.02], [11, 0.24], [20, 0.32], [28, 0.44], [32, -0.16], [35, -0.34], [38, 0.24], [42, 0.54], [66, 0.42]],
       hits: [{ from: 38, to: 43, arm: 'main', dmg: 25, kb: 11, up: 5 }],
     } },
     /* one hand on the grip, one on the blade, the point in front like a spear. He walks, they move */
@@ -1768,9 +1771,9 @@ const BACK_HEAVY = {
 };
 
 /* Heavies that come down on the sand, duels only. If one meets nothing at all the weapon sticks there for `stuck` steps more, and that is the time to punish it.
- * Who has what: everybody's overhead but the Reveler's jar, every plunge but David's stone, the Highlander's red swing, and the red or last heavies that end on the ground */
+ * Who has what: everybody's overhead but the Shinobi's, the Berserker's and the Reveler's, every plunge but David's stone, the Highlander's red swing, and the red or last heavies that end on the ground */
 const SLAM = { stuck: 16, rd: ['guanyu', 'zhangfei', 'enforcer', 'zhaoyun', 'calavera'] };
-const slams = p => (p.mv === 'n3' ? p.c !== 'drunkfei' : p.mv === 'as' ? p.c !== 'huangzhong' : p.mv === 'ho' || (p.mv === 'rd' && SLAM.rd.includes(p.c)));
+const slams = p => (p.mv === 'n3' ? !['liubei', 'zhangfei', 'drunkfei'].includes(p.c) : p.mv === 'as' ? p.c !== 'huangzhong' : p.mv === 'ho' || (p.mv === 'rd' && SLAM.rd.includes(p.c)));
 function slamStuck(p, mv) {
   if (p.af < 0 || p.tc || !p.g || !slams(p) || p.flr >= SLAM.stuck || p.af !== (p.mv === 'as' ? mv.land + 1 : mv.lastHitEnd + 3)) return false;
   if (!p.flr && p.mv !== 'as') emit({ k: 'land', x: r1(p.x + p.f * 60), y: GROUND, z: 0, hv: 1 });
@@ -2991,6 +2994,8 @@ const ACRO = {
     /* a tucked somersault, both blades out of it */
     c4: { leap: [5, 17, 46], roll: [5, 16.5, 1], dip: [[4, 18], [8, 4], [13, 6]], lean: [[4, 0.24], [9, 0.5], [13, 0.4]], legs: [[4, 18, 0, -18, 0], [8, 16, -30, 4, -28], [13, 18, -28, 4, -26], [15, 26, -10, -12, -10]],
       main: [[4, -10, 18, -2.2], [9, 22, 22, -1.4], [13, 10, -20, -1.4]], off: [[4, -14, 22, 2.2], [9, 16, 26, 2.4], [13, -4, 26, 1.6]] },
+    /* round once, and the blades come out of it */
+    n3: { leap: [14, 23.5, 42], roll: [14, 22.6, 1] },
     x2: { leap: [13, 25, 32], legs: [[12, 20, 0, -24, 0], [16, 10, -4, -12, -26], [21, 10, -6, -12, -24], [24, 24, -4, -22, -6]] },
   },
   guanyu: {
@@ -3010,7 +3015,6 @@ const ACRO = {
     /* off the back foot, knee first. He is still up there when it lands */
     x1: { air: [12, 24], dip: [[5, 8], [11, 18], [14, 0], [17, -18], [20, -14], [24, 10]], legs: [[5, 18, 0, -18, 0], [11, 8, 0, -22, 0], [14, 24, -22, -20, -12], [17, 44, -42, -22, -24], [21, 42, -42, -20, -18], [24, 24, 0, -18, 0]] },
     rd: { leap: [37, 44, 30], stomp: 44, dip: [[36, 24], [40, 4]], legs: [[36, 24, 0, -26, 0], [40, 24, -28, -22, -16], [42, 34, -12, -30, -8]] },
-    n3: { leap: [22, 30, 18], stomp: 30, dip: [[21, 14], [26, 0]], legs: [[21, 18, 0, -18, 0], [26, 22, -18, -18, -14]] },
   },
   drunkfei: {
     /* a pirouette nobody asked for, on one leg */
@@ -17794,7 +17798,8 @@ function drawHead(c, ch, p, pose, now, ink) {
     c.quadraticCurveTo(-2, 10, 4, 6.5); c.closePath();
     c.fillStyle = '#c96a1e'; c.fill(); outline(1.2);
   } else if (id === 'zhangfei') {
-    c.beginPath(); c.moveTo(4.5, 7); c.quadraticCurveTo(9.5, 13, 5 + bs, 21); c.quadraticCurveTo(0, 14, -5, 8);
+    const T = p.af >= 0 && p.st === ST.ATK && p.mv === 'n3' && moveOf(p).turn, w = T ? Math.sin(Math.PI * part01(p.af, T[0] - 2, T[1] + 4)) : 0; /* it flies out when he whirls round */
+    c.beginPath(); c.moveTo(4.5, 7); c.quadraticCurveTo(9.5, 13 - 2 * w, 5 + bs + 17 * w, 21 - 9 * w); c.quadraticCurveTo(0, 14, -5, 8);
     c.quadraticCurveTo(0, 10.5, 4.5, 7); c.closePath();
     c.fillStyle = '#e0bf62'; c.fill(); outline(1.1);
   } else if (id === 'drunkfei') {
@@ -19667,7 +19672,7 @@ const introMoves = {};
 function introShow(id) {
   if (introMoves[id]) return introMoves[id];
   const ch = CHAR[id], a = ch[MOVES[ch.chainSeq[0]]], first = [ch.chainSeq[0], 0, Math.min(a.total, a.lastHitEnd + 6)];
-  return (introMoves[id] = id === 'guanyu' ? [['n3', 0, CLAY.at], ['hs', CLAY.mid, CLAY.mid + 22], ['n3', CLAY.at, ch.attack3.total]] /* holds the sword up for a moment */
+  return (introMoves[id] = id === 'guanyu' ? [['n3', 0, CLAY.at], ['hs', CLAY.mid, CLAY.mid + 22], ['n3', 35, ch.attack3.total]] /* holds the sword up for a moment */
     : id === 'caocao' ? [first, ['la', 0, ch.launcher.total]] : [first, ['n3', 0, ch.attack3.total]]);
 }
 /* who is showing off right now, and how far in: [fighter, part, its first step, steps into it] */
@@ -22895,7 +22900,7 @@ function menuBout(dt) {
 /* ----------------------------- title screen -----------------------------
  * A low sun over the arena and two heroes about to hit each other, close up and in slow motion. The blow lands, and the next two are there.
  * [hero, move, hero, move]. Drawn in screen units, so it fills a phone held upright as well */
-const TITLE_PAIRS = [['guanyu', 'n3', 'zhangfei', 'n3'], ['caocao', 'n3', 'zhaoyun', 'n3'], ['liubei', 'n3', 'enforcer', 'n3'], ['calavera', 'n3', 'matador', 'n3'], ['drunkfei', 'n3', 'huangzhong', 'n3']];
+const TITLE_PAIRS = [['guanyu', 'n3', 'zhangfei', 'fa'], ['caocao', 'n3', 'zhaoyun', 'n3'], ['liubei', 'n3', 'enforcer', 'n3'], ['calavera', 'n3', 'matador', 'n3'], ['drunkfei', 'n3', 'huangzhong', 'n3']];
 const TITLE = { len: 4200, i: -1, t0: 0, p: [] };
 function drawTitle(now) {
   if (!$('loading').classList.contains('ready')) return;
