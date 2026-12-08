@@ -81,6 +81,10 @@ On phones and tablets a touch pad appears: a floating stick on the left, Light, 
 - **Combos:** if a light lands, the heavy or launcher after it lands too, twice a combo. `A` with each arrow fits in once. After a heavy you can dash at them once and go on. In the air up to 6 hits connect. Later hits do less damage.
 - **Chains:** every hero has four or five of their own, made of plain `A` and `S` presses. `A`, `A`, `A` works for everybody. Some start with a heavy; those only go on if the last blow touched, hit or block. The Moves screen lists them.
 - **Feints:** only the Shinobi and the Matador have them. `D` during the wind-up of a heavy calls it off. Then `D` again grabs at once and `↓` + `A` goes low at once. A feinted low that lands can be followed with `A`.
+- **The Matador's bull:** `W` without a full gauge and he whistles for a bull. It runs across the arena from behind him, does 10 damage and stuns. Jump it, dash through it or block it. Hit it and it runs away. Ten seconds between bulls.
+- **The Berserker's Gull Catcher:** `W` without a full gauge throws an axe up at a slant. It only catches somebody in the air, and slams them down in front of him.
+- **Air chain:** an air `A` that hits somebody off the ground keeps you both up there. `A`, `A`, and the third `A` knocks them away. `S` slams them down at any point. Grapplers can press `D` to ride them down and are back on their feet first. After a launcher, `A` leaps up after them. The last hit always ends the juggle.
+- **Missed slams:** a heavy that comes down on the sand and hits nothing sticks there for a third of a second longer. Punish it.
 - **Red attacks** cannot be blocked or parried. The attacker glows, then flashes red while a ring closes in: jump or dash, you have half a second. The Highlander, the Berserker, the Reveler and the Enforcer end their heavy chains with one. David ends `A`, `A`, `S` with one: he runs in, slides under your legs and slings a stone into your back. The Berserker's and the Reveler's roars and the Centurion's catapult are red too.
 - **The long grab:** while one of the first four glows red at the end of a chain, `D` drops the swing and he runs in to grab from far away. Blocking and crouching do not help. Jump it, or press `D` early to break free. If he misses, hit him.
 - **Markers:** one dark arrow is a light attack, two amber arrows a heavy.
@@ -100,7 +104,7 @@ On phones and tablets a touch pad appears: a floating stick on the left, Light, 
 | Enforcer | Canada | Hockey Stick | Heavy Hitters | Wall bully |
 | Berserker | Norway | Twin Hand Axes | Grapplers | Fury |
 | Reveler | Greece | Cestus (bound fists) | Grapplers | Drunk bar fighter |
-| Centurion | Italy | Gladius | Ranged | Tactician |
+| Centurion | Italy | Gladius | Brawlers | Tactician |
 | David | Judea | Sling | Ranged | Slinger |
 | Calavera | Mexico | Darts and Club | Ranged | Ghost caller |
 | Shinobi | Japan | Twin Ninjato | Skirmishers | Tricks and rushdown |
@@ -111,9 +115,9 @@ Factions share a perk:
 
 - **Heavy Hitters:** slow on their feet, the slowest attacks and the biggest hits. A hit does not stop the end of a big swing.
 - **Grapplers:** faster, longer grabs that are harder to break, and throws and grab strikes that hurt more. The only ones who can grab in the air.
-- **Ranged:** away + heavy reaches across the arena. David slings a stone, the Calavera throws a dart, the Centurion has archers in the crowd do it.
+- **Ranged:** away + heavy reaches across the arena. David slings a stone, the Calavera throws a dart.
 - **Skirmishers:** the quickest attacks, short reach, and dashes that recharge fast.
-- **Brawlers:** after they block a hit, their own next hit does more damage.
+- **Brawlers:** well rounded. They fight up close and have one attack from far away: the Centurion's archers in the crowd, the Matador's bull. After they block a hit, their own next hit does more damage.
 
 ## Playing online
 
