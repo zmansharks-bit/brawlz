@@ -17859,11 +17859,14 @@ function drawTrail(c, p) {
       c.fillStyle = `rgba(${col},${(k * k * (big ? 0.6 : 0.42)).toFixed(3)})`;
       c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(a[2], a[3]); c.lineTo(b[2], b[3]); c.lineTo(b[0], b[1]); c.closePath(); c.fill();
     }
-    c.lineCap = 'round'; c.lineJoin = 'round';
-    c.beginPath(); c.moveTo(t[0][2], t[0][3]);
-    for (let i = 1; i < n; i++) c.lineTo(t[i][2], t[i][3]);
-    c.strokeStyle = `rgba(${col},0.7)`; c.lineWidth = big ? 5 : 3.5; c.stroke();
-    c.strokeStyle = 'rgba(255,253,240,0.85)'; c.lineWidth = big ? 2 : 1.3; c.stroke();
+    /* the bright edge is only there near the blade and thins out: one even line looked like a piece of string */
+    c.lineCap = 'butt';
+    for (let i = Math.max(1, n >> 1); i < n; i++) {
+      const a = t[i - 1], b = t[i], k = (i - n / 2) / (n / 2);
+      if (Math.hypot(b[2] - a[2], b[3] - a[3]) < 2.5) continue; /* the blade has stopped */
+      c.strokeStyle = `rgba(255,253,240,${(k * 0.7).toFixed(3)})`; c.lineWidth = (big ? 3 : 2) * k;
+      c.beginPath(); c.moveTo(a[2], a[3]); c.lineTo(b[2], b[3]); c.stroke();
+    }
   }
 }
 
