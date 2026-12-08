@@ -3582,9 +3582,10 @@ function simStep() {
   for (const p of P) { if (p.sm > 0) updateSmoke(p, P[1 - p.idx]); if (p.stk > 0) updateStuck(p); }
 
   if (g.phase === PHASE.KO) {
+    if (P.some(isExec)) g.xpt = g.pt + EXEC_REST; /* an execution plays to its end first, and then there is a breath */
     /* a round ends after the knockout banner; a finished match goes to the win screen sooner (a story chapter keeps its longer banner) */
     const mw = matchWinner(g), end = mw === -2 ? KO_FRAMES : g.onMatchEnd ? KO_FRAMES + MATCH_END_FRAMES : WIN_AT;
-    if (g.pt >= end) { if (g.tut) g.tut.exit = 1; else if (!g.trailer && !g.train) nextRound(); }
+    if (g.pt >= end && g.pt >= (g.xpt || 0) + (g.xpt && mw === -2 ? 42 : 0)) { if (g.tut) g.tut.exit = 1; else if (!g.trailer && !g.train) nextRound(); }
   } else if (g.phase === PHASE.WIN && g.again) { g.again = 0; rematch(g); }
 }
 
@@ -4756,7 +4757,7 @@ function knockOut(att, def, vx, vy) {
   def.hp = 0; def.fin = 0; def.lau = 0; def.st = ST.KO; def.af = -1; def.mv = 'n'; def.df = 0; def.hit = 0; def.kt = 0; def.dz = 0; def.bnc = 0; def.gp = 0; def.cr = 0;
   def.vx = vx; def.vy = vy; def.g = false; def.y = Math.min(def.y, GROUND);
   att.wins++;
-  g.phase = PHASE.KO; g.pt = 0; g.hitstop = 18;
+  g.phase = PHASE.KO; g.pt = 0; g.xpt = 0; g.hitstop = 18;
   g.winner = att.st === ST.KO ? -1 : att.idx;
   emit({ k: 'ko', t: def.idx, vx: r1(vx), vy: r1(vy) });
 }
@@ -5205,7 +5206,7 @@ function loserPose(S, t) {
   const q = cur.slice();
   if (S.loose) drag(S, t, q);
   if (S.tug) { const a = Math.sin(t * 0.42), b = Math.sin(t * 0.84), j = Math.exp(-t / 4); /* the first moment: yanked in, the head comes after */ q[4] += j * 0.26; q[10] -= j * 0.6; q[7] -= j * 12; q[4] -= a * 0.1; q[5] += b * 2; q[6] += a * 4; q[7] -= Math.max(0, b) * 5; q[10] += b * 0.16; }
-  if (inSpan(S.quake, t)) { q[0] += Math.sin(t * 2.6) * 1.6; q[2] += Math.cos(t * 2.9) * 1.6; q[10] += Math.sin(t * 2.2) * 0.05; }
+  if (inSpan(S.quake, t)) { const n = S.pace && !(game && game.trailer) ? performance.now() * 0.024 : t; /* slow motion does not slow the shivers */ q[0] += Math.sin(n * 2.6) * 1.6; q[2] += Math.cos(n * 2.9) * 1.6; q[10] += Math.sin(n * 2.2) * 0.05; }
   if (inSpan(S.kick, t)) { q[0] += Math.sin(t * 0.9) * 5; q[1] += Math.cos(t * 1.1) * 4; q[3] += Math.sin(t * 1.2) * 4; q[6] += Math.sin(t * 0.8) * 9; q[7] -= 4 + Math.cos(t * 0.8) * 4; q[8] -= Math.sin(t * 0.8) * 9; q[9] -= 4 - Math.cos(t * 0.8) * 4; q[10] += Math.sin(t * 0.7) * 0.12; }
   if (inSpan(S.shake, t)) q[10] += Math.sin(t * 0.75) * 0.34;
   if (inSpan(S.vw, t)) { const l = sceneLegs(sampleKeys(S.v, t)[0] * -stepAt(S.vf, t)); q[6] = l[0][0]; q[7] = l[0][1]; q[8] = l[1][0]; q[9] = l[1][1]; }
@@ -5506,6 +5507,7 @@ function davidPrint(c, s, t) {
 const GOL_EXEC = [
   /* one whistle. Goliath picks them up by the wrists, takes the ankles in his other hand, and pulls until there are two of them. Then a fist bump */
   { name: 'David and Goliath', stay: 1, len: 138, ext: 380, high: 1, away: [0, 137], laid: [60, -3], walk: [[106, 118]],
+      pace: [[1, 8, 0.3], [33, 38, 0.35], [38, 43, 0.2], [50, 62, 0.42], [79, 85, 0.2], [88, 98, 0.4]], hush: [62, 86],
     m: [[8, 14, 10, 0], [16, 12, 30, 0], [62, 12, 30, 0], [68, 20, 4, 0], [72, 16, 12, 0], [76, 22, 0, 0], [85, 16, 8, 0], [88, 8, -22, 0], [98, 8, -22, 0], [106, 10, 34, 0], [134, 10, 34, 0]],
     o: [[6, 8, 4, 0], [16, 12, -12, 0], [26, 12, -12, 0], [34, 6, 22, 0], [62, 6, 22, 0], [68, 16, 2, 0], [72, 12, 12, 0], [76, 18, -2, 0], [85, 14, 8, 0], [88, 15, -18, 0], [98, 15, -18, 0], [106, 10, 22, 0], [116, 10, 20, 0], [121, 22, 10, 0], [125, 39, -8, 0], [128, 39, -8, 0], [132, 12, 24, 0]],
     lean: [[6, 0.1], [9, -0.25], [16, 0], [46, 0], [58, -0.12], [68, 0.06], [72, -0.06], [76, 0.1], [85, 0.02], [88, -0.34], [98, -0.28], [106, 0.04], [120, 0], [125, 0.18], [132, 0]],
@@ -5572,6 +5574,7 @@ const GOL_EXEC = [
 
   /* they swing, he jumps it, and a stone from the air puts them on their knees. Goliath steps on them, and looks under his foot */
   { name: 'Footprint', stay: 1, len: 128, ext: 300, bk: -165, high: 1, away: [0, 127], air: 1, laid: FAR_OFF, walk: [[106, 116]],
+      pace: [[1, 8, 0.3], [18, 25, 0.3], [50, 60, 0.42], [66, 75, 0.22], [80, 88, 0.35], [104, 114, 0.35]], hush: [63, 78],
     m: [[6, 34, 2, 0], [9, 38, 0, 0], [14, 14, 12, 0], [24, 12, 24, 0], [28, 24, -16, 0], [34, 32, 6, 0], [37, 30, 10, 0], [48, 12, 24, 0], [108, 12, 30, 0], [116, 14, 26, 0]],
     o: [[6, 34, 6, 0], [9, 38, 4, 0], [14, 8, 16, 0], [24, 6, 22, 0], [28, -2, -32, 0], [35, -6, -34, 0], [37, 34, 16, 0], [40, 28, 26, 0], [48, 8, 22, 0], [60, 10, 18, 0], [108, 8, 24, 0], [116, 14, 24, 0]],
     lean: [[6, 0.2], [9, 0.34], [14, -0.16], [18, -0.1], [22, 0.3], [26, -0.06], [35, -0.14], [37, 0.5], [42, 0.3], [47, 0.3], [54, 0], [106, 0.06], [116, 0.42], [122, 0.42]],
@@ -6320,6 +6323,7 @@ const EXEC = {
   liubei: [
     /* one cut. He puts the blades away. Nothing happens. Then a thin red line, and the top half slides off */
     { name: 'Quiet Ink', stay: 1, len: 148, ext: 205, bk: -80, away: [3, 148],
+      pace: [[14, 26, 0.25], [26, 28, 0.1], [32, 46, 0.35], [72, 88, 0.35], [88, 98, 0.36]], hush: [14, 100],
       m: [[4, 22, 6, 0], [12, 18, 22, 0], [27, 17, 24, 0], [31, -24, 8, 0], [52, -24, 8, 0], [62, 8, 34, 0], [74, 4, 36, 0], [140, 5, 37, 0]],
       o: [[4, 24, 2, 0], [9, 8, -24, 0], [13, -5, -22, 0], [27, -5, -22, 0], [28.5, 12, -22, 0], [31, 42, 8, 0], [52, 42, 8, 0], [57, 24, -8, 0], [62, 4, -30, 0], [67, -7, -18, 0], [71, -7, -18, 0], [78, -4, 37, 0], [140, -4, 37, 0]],
       lean: [[4, 0.12], [14, 0.4], [27, 0.46], [31, 0.5], [52, 0.46], [62, 0.08], [74, 0], [140, 0]], ht: [[0, 0], [14, 0.1], [52, 0], [72, 0.1], [82, 0.3], [140, 0.3], [148, 0]],
@@ -6380,6 +6384,7 @@ const EXEC = {
         [103, shinobiWet], [114, s => { Sound.hit(false); sand(s, 0, 9); }], [123.5, s => { knock(200); Sound.noise(0.12, 260, 100, 0.7, 0.5); sand(s, 50, 6); }]] },
     /* he is gone. His red sash comes in from the side, and they are gone too. Their weapon comes back. So does their head */
     { name: 'Red Thread', stay: 1, len: 148, ext: 120, bk: -60, hide: [10, 121], away: [4, 148], laid: FAR_OFF, air: 1,
+      pace: [[14, 38, 0.36], [47, 55, 0.16], [55, 60, 0.6], [60, 72, 0.3]], hush: [8, 97],
       m: [[5, 20, 8, 0], [8, 15, -2, 0], [121, 10, 30, 0], [127, 22, 28, 0], [131, 22, 28, 0], [140, 4, 34, 0]], o: [[5, 20, 10, 0], [8, 16, 1, 0], [121, -24, -18, 0], [127, -26, -8, 0], [131, -26, -8, 0], [140, -4, 34, 0]],
       lean: [[6, 0], [9, 0.06], [121, 0.1], [127, 0.5], [131, 0.46], [140, 0]], ht: [[0, 0], [132, 0], [138, 0.35], [145, 0.35], [148, 0]],
       cr: [[0, 0], [9, 8], [121, 4], [126, 4], [128, 26], [132, 25], [140, 0]], ff: [[0, 14, 0], [121, 12, -18], [127, 26, 0], [132, 24, 0], [140, 12, 0]], fb: [[0, -14, 0], [121, -10, -8], [127, -26, 0], [132, -24, 0], [140, -10, 0]],
@@ -6436,6 +6441,7 @@ const EXEC = {
   zhaoyun: [
     /* three taps on the sand call something up. It comes in under the sand, waits until they think it has gone, swallows them whole, dives over his head and returns the skull */
     { name: 'Feeding Time', len: 152, ext: 360, bk: -190, high: 1, gone: 1, stay: 1, laid: [264, -3],
+      pace: [[1, 8, 0.3], [74, 80, 0.35], [80, 88, 0.28], [97, 101, 0.16], [141, 152, 0.4]], hush: [74, 89],
       m: [[5, 6, 10, -0.6], [10, 14, 20, 0.2], [22, 18, -22, -1.0], [27, 14, -30, -1.2], [30, 34, 34, 1.15], [34, 28, 14, 0.7], [38, 34, 34, 1.15], [42, 28, 14, 0.7], [46, 34, 34, 1.15], [52, 33, 33, 1.15], [60, 10, 30, 1.0], [96, 10, 30, 1.0], [146, 10, 30, 1.0]],
       o: [[5, 12, 4, 0], [9, 43, -4, 0], [14, 34, 4, 0], [22, 4, 22, 0], [52, 12, 24, 0], [60, 2, 26, 0], [88, 2, 26, 0], [126, 2, 26, 0], [131, -6, 2, 0], [134, 5, 5, 0], [137, -6, 2, 0], [140, 5, 5, 0], [145, 4, 26, 0]],
       lean: [[5, -0.16], [9, 0.36], [16, 0.06], [26, -0.14], [30, 0.5], [34, 0.36], [38, 0.5], [42, 0.36], [46, 0.5], [52, 0.46], [60, -0.02], [150, 0]],
@@ -6486,6 +6492,7 @@ const EXEC = {
         [142, s => { Sound.tone(120, 70, 0.4, 'sawtooth', 0.3); Sound.tone(88, 130, 0.34, 'square', 0.1); sand(s, -96, 6); }], [151, () => knock(700)]] },
     /* kicks them into a coffin. It wobbles, they see it, they crawl; it is faster. Somebody inside wants quiet */
     { name: 'Heavy Sleeper', len: 144, ext: 340, bk: -140, gone: 1, stay: 1, laid: [234, -3], walk: [[50, 64]],
+      pace: [[26, 32, 0.25], [58, 70, 0.35], [92, 97, 0.2], [104, 112, 0.35], [112, 130, 0.42]], hush: [84, 99],
       m: [[6, -10, 12, -2.2], [26, -12, 12, -2.2], [32, -18, 8, -2.4], [42, 4, 24, 0.8], [66, 4, 24, 0.9], [74, 8, 30, 1.1], [138, 8, 30, 1.1]],
       o: [[6, 38, -10, 0], [26, 38, -10, 0], [30, 24, 2, 0], [33, -6, 16, 0], [42, 8, 24, 0], [66, 6, 24, 0], [72, 20, -2, 0], [76, 18, -6, 0], [80, 20, -2, 0], [84, 18, -6, 0], [90, 8, 24, 0], [114, 6, 24, 0], [119, 12, -17, 0], [128, 12, -17, 0], [134, 6, 24, 0]],
       lean: [[6, 0.12], [26, 0.08], [30, -0.1], [33, -0.42], [40, -0.02], [66, 0], [144, 0]], ht: [[0, 0], [66, 0], [72, 0.28], [86, 0.28], [92, 0], [112, 0], [118, 0.16], [130, 0.1], [144, 0]],
@@ -6539,6 +6546,7 @@ const EXEC = {
   caocao: [
     /* turns his back, holds out a thumb, turns it down. The people send their arrows one at a time. He never looks round */
     { name: 'Ask the People', len: 164, ext: 340, bk: -60, arrows: 1, stay: 1, laid: [240, -3], turn: [[22, -1]], walk: [[22, 34]],
+      pace: [[1, 10, 0.3], [12, 32, 0.6], [40, 51, 0.38], [51, 55, 0.16], [104, 111, 0.3], [117, 119, 0.15], [140, 160, 0.65]], hush: [38, 55],
       m: [[8, 10, 24, 1.1], [26, -6, 34, 1.5], [156, -6, 34, 1.5]],
       o: [[5, 30, 4, 0], [8, 14, 2, 0], [12, 43, -4, 0], [17, 36, 4, 0], [22, 6, 26, 0], [34, 43, -3, 0], [142, 43, -3, 0], [152, 6, 26, 0]],
       lean: [[8, -0.12], [12, 0.34], [22, 0.05], [34, -0.04], [156, -0.04]], ht: [[0, 0], [34, -0.14], [150, -0.14], [164, 0]], cr: [[0, 0], [30, -3], [154, -3], [164, 0]],
@@ -6568,6 +6576,7 @@ const EXEC = {
         ...CENT_ARROWS.map(g => [g.t - 9, () => { Sound.tone(210, 120, 0.09, 'triangle', 0.22); Sound.noise(0.34, 1500, 4200, 1.6, 0.2); }]), [93, s => { knock(150); sand(s, 106, 8); }], [106, () => Sound.tone(62, 54, 0.2, 'sine', 0.5)], [112, () => Sound.tone(62, 54, 0.2, 'sine', 0.5)], [120, () => { knock(420); Crowd.cheer(1.1); }]] },
     /* straightens them up, finds the right spot, steps well clear. Then the delivery comes: it takes them along, and is signed for */
     { name: 'Special Delivery', len: 136, ext: 420, bk: -100, stay: 1, away: [3, 126], staff: [4, 92], walk: [[54, 70]],
+      pace: [[1, 8, 0.25], [30, 44, 0.4], [72, 76, 0.15], [79, 82, 0.2], [116, 128, 0.35]], hush: [70, 84],
       m: [[8, 10, 28, 0], [36, 12, 24, 0], [42, 13, -10, 0], [54, 13, -10, 0], [60, 6, 28, 0], [102, 22, 8, 0], [107, 25, 10, 0], [110, 20, 13, 0], [114, 29, 3, 0], [120, 24, 6, 0]],
       o: [[8, 26, 8, 0.9], [13, 22, 10, 0.2], [16, 28, 12, 0.35], [21, 10, 4, -0.5], [25, 12, 2, -0.35], [30, 20, 20, 1.2], [42, 4, 24, 1.8], [45, 12, 12, 0.05], [48, 22, 12, 0.05], [54, 10, 22, 1.5], [94, 6, 24, 1.9], [102, 26, 12, 0], [124, 26, 12, 0]],
       lean: [[8, 0.1], [16, 0.12], [30, 0], [42, -0.08], [45, 0.1], [49, 0.22], [56, 0], [94, 0], [102, 0.06]], ht: [[0, 0], [34, 0], [40, 0.18], [44, -0.14], [58, 0], [98, 0], [104, 0.38], [122, 0.38], [136, 0]],
@@ -6619,7 +6628,7 @@ const EXEC = {
           strokeLine(c, m.x - 3, m.y - 7, m.x + 3, m.y + 5, '#c9a227', 2.2);
         }
       },
-      cue: [[48, s => sand(s, 60, 4)], [60, () => { Sound.noise(0.2, 300, 900, 0.8, 0.4); Sound.tone(110, 70, 0.14, 'square', 0.14); }], [67, () => Sound.tone(1500, 260, 0.6, 'sine', 0.18)], [84, s => { Sound.noise(0.25, 900, 90, 0.6, 1); Sound.tone(110, 36, 0.4, 'sine', 0.8); [900, 1300, 700].forEach((f, i) => Sound.tone(f, f * 0.5, 0.04 + i * 0.02, 'square', 0.12)); fx.shake = Math.max(fx.shake, 24); sand(s, 70, 12); }],
+      cue: [[48, s => sand(s, 60, 4)], [60, () => { Sound.noise(0.2, 300, 900, 0.8, 0.4); Sound.tone(110, 70, 0.14, 'square', 0.14); }], [67, s => Sound.tone(1500, 260, game.trailer ? 0.6 : sceneSecs(s.S, 67, 83), 'sine', 0.18)], [84, s => { Sound.noise(0.25, 900, 90, 0.6, 1); Sound.tone(110, 36, 0.4, 'sine', 0.8); [900, 1300, 700].forEach((f, i) => Sound.tone(f, f * 0.5, 0.04 + i * 0.02, 'square', 0.12)); fx.shake = Math.max(fx.shake, 24); sand(s, 70, 12); }],
         [92, s => { Sound.noise(0.6, 420, 60, 0.5, 1); Sound.tone(70, 28, 0.5, 'sine', 0.8); fx.shake = Math.max(fx.shake, 24); sand(s, 176, 14); sand(s, 206, 14); Crowd.cheer(1.2); }], [97, s => { Sound.noise(0.5, 260, 110, 0.6, 0.4); sand(s, 214, 8); }], [110, () => Sound.tone(1300, 1500, 0.05, 'triangle', 0.16)], [115, () => Sound.tone(1568, 1568, 0.3, 'sine', 0.14)]] },
   ],
 
@@ -6628,6 +6637,7 @@ const EXEC = {
   zhangfei: [
     /* boots them flat and climbs aboard. The arena floods, a longship comes up under them, and he rows it until the water runs out */
     { name: 'Longship', len: 134, ext: 392, air: 1, stay: 1, laid: [20, -3],
+      pace: [[1, 7, 0.2], [19, 22, 0.25], [26, 32, 0.35], [88, 93, 0.16], [110, 130, 0.35]], hush: [88, 94],
       m: [[6, 12, 0, -1.2], [20, 18, 4, 0.6], [28, 34, 0, 1.0], [36, 30, 34, 1.35], [42, -6, 34, 1.9], [46, 0, 2, 1.4], [50, 34, 0, 1.0], [55, 30, 34, 1.35], [61, -6, 34, 1.9], [65, 0, 2, 1.4], [69, 34, 0, 1.0], [74, 30, 34, 1.35], [80, -6, 34, 1.9], [86, 10, -20, -0.8], [98, 14, 22, 0.4], [124, 14, 22, 0.4]],
       o: [[6, 24, 0, -1.2], [20, 12, 4, 0.6], [28, 36, 4, 1.1], [36, 26, 36, 1.45], [42, -12, 34, 2.0], [46, -4, 4, 1.4], [50, 36, 4, 1.1], [55, 26, 36, 1.45], [61, -12, 34, 2.0], [65, -4, 4, 1.4], [69, 36, 4, 1.1], [74, 26, 36, 1.45], [80, -12, 34, 2.0], [86, -18, -20, -2.2], [98, 8, -10, -1.4], [106, 22, -36, -0.9], [110, 8, -38, -2.0], [114, 22, -36, -0.9], [118, 8, -38, -2.0], [122, 22, -36, -0.9], [128, 12, 10, -1]],
       lean: [[6, -0.1], [9, -0.3], [16, 0.1], [24, 0.06], [30, 0.4], [36, 0.46], [42, -0.36], [50, 0.42], [55, 0.46], [61, -0.36], [69, 0.42], [74, 0.46], [80, -0.4], [88, 0.1], [93, 0.3], [100, -0.04]],
@@ -6675,6 +6685,7 @@ const EXEC = {
         [88, () => Sound.noise(1.3, 1100, 160, 0.6, 0.5)], [92, () => Sound.noise(0.3, 1500, 400, 0.7, 0.45)], [94, s => { fx.shake = 20; Sound.noise(0.3, 300, 90, 0.8, 0.8); Sound.tone(110, 50, 0.3, 'square', 0.14); sand(s, 330, 12); sand(s, 280, 10); }], ...[100, 107, 114].map(t => [t, () => Sound.noise(0.05, 1300, 700, 1.4, 0.2)]), [106, () => Sound.tone(392, 523, 0.2, 'triangle', 0.14)]] },
     /* a long run-up, both boots, and they are a star over the stands. One boot comes back */
     { name: 'Out of Sight', len: 158, ext: 215, bk: -100, air: 1, gone: 1, stay: 1, away: [10, 150], turn: [[18, -1], [33, 1]], walk: [[18, 32], [49, 65]], laid: [186, -3],
+      pace: [[1, 8, 0.25], [30, 36, 0.3], [67, 71, 0.14]], hush: [62, 71],
       m: [[5, 10, 4, 0], [9, 38, 0, 0], [14, 20, 14, 0], [20, 8, 30, 0], [34, 8, 28, 0], [38, 16, -6, 0], [43, 24, 8, 0], [48, 12, 14, 0], [52, 22, 2, 0], [56, -14, 18, 0], [60, 22, 2, 0], [64, -14, 18, 0], [68, -22, -30, 0], [78, -8, -40, 0], [86, 7, -38, 0], [104, 7, -38, 0], [112, -14, 30, 0], [122, 10, 28, 0], [128, 16, 4, 0], [132, 12, 12, 0], [136, 9, -14, 0], [150, 9, -14, 0]],
       o: [[5, 12, 4, 0], [9, 40, -4, 0], [14, 22, 12, 0], [20, -8, 28, 0], [34, -8, 28, 0], [38, 22, 4, 0], [43, 14, -4, 0], [48, -8, 16, 0], [52, -14, 18, 0], [56, 22, 2, 0], [60, -14, 18, 0], [64, 22, 2, 0], [68, 20, -32, 0], [78, 26, -28, 0], [86, 12, 34, 0], [104, 12, 34, 0], [112, -18, 30, 0], [122, -6, 30, 0], [128, 14, 14, 0], [132, 17, 6, 0], [138, -8, 28, 0], [150, -8, 28, 0]],
       lean: [[6, -0.1], [9, 0.36], [16, 0.04], [32, 0.06], [38, 0.3], [47, 0.42], [52, 0.36], [64, 0.36], [67, 0.1], [71, 0], [78, 0], [86, 0], [104, 0], [109, 0.5], [114, 0.6], [124, 0.04], [140, -0.06]],
@@ -6716,6 +6727,7 @@ const EXEC = {
   drunkfei: [
     /* somebody in the stands lends him a chair. It goes over their head, they see stars, and he takes them over backwards */
     { name: 'Tavern Rules', len: 158, ext: 120, bk: -108, stay: 1, turn: [[11, -1], [33, 1]], walk: [[78, 86]], laid: [104, -3],
+      pace: [[1, 5, 0.25], [40, 50, 0.25], [90, 95, 0.25], [95, 98, 0.15], [104, 108, 0.3], [140, 158, 0.6]], hush: [40, 53],
       m: [[5, 34, 2, 0], [10, 14, 14, 0], [18, 26, 32, 0], [22, 26, 34, 0], [29, 14, -34, 0], [33, 2, -42, 0], [38, -4, -40, 0], [46, -20, -34, 0], [50, -22, -33, 0], [53, 38, -14, 0], [57, 36, -8, 0], [63, 22, -8, 0], [71, 22, -8, 0], [75, -24, 10, 0], [79, 10, 14, 0], [86, 26, 14, 0], [112, -10, -18, 0], [124, 10, 22, 0], [134, 8, 28, 0], [140, 30, -14, 0], [148, 32, -10, 0]],
       o: [[5, 38, -4, 0], [10, 10, 10, 0], [18, 30, 30, 0], [22, 30, 32, 0], [29, 20, -30, 0], [33, 8, -42, 0], [38, 4, -42, 0], [46, -14, -38, 0], [50, -15, -38, 0], [53, 40, -8, 0], [57, 36, 0, 0], [63, -6, 24, 0], [75, 16, 12, 0], [79, 20, 8, 0], [86, 28, 10, 0], [112, -14, -14, 0], [124, -10, 22, 0], [134, -8, 26, 0], [140, -30, -10, 0], [148, -30, -6, 0]],
       gm: [[84, 107, 'mid']], go: [[84, 107, 'mid']],
@@ -6758,6 +6770,7 @@ const EXEC = {
         [103, s => { fx.shake = 30; sand(s, -40, 18); sand(s, -80, 12); sand(s, 0, 10); Sound.tone(80, 32, 0.45, 'sine', 0.7); Sound.noise(0.3, 240, 70, 0.7, 0.8); Crowd.cheer(0.9); }], [142, () => Crowd.cheer(0.4)]] },
     /* drinks the whole bottle first, breaks it over their head, and then the sharp end. It pours again, but not wine */
     { name: 'Last Call', len: 190, ext: 215, bk: -36, stay: 1, jug: [-1, -1],
+      pace: [[16, 49, 0.6], [72, 84, 0.35], [100, 108, 0.22], [111, 116, 0.3], [125, 158, 0.6]], hush: [100, 110],
       m: [[6, 18, -8, 0], [11, 9, -18, 0], ...REV_GULPS.flatMap((t, i) => [[t, 9 - i * 0.8, -18, 0], [t + 2, 8.6 - i * 0.8, -20.5, 0]]), [53, 4, -18, 0], [57, 24, 0, 0], [64, 26, 2, 0], [70, 24, -4, 0], [77, -6, -38, 0], [83, -14, -36, 0], [86, 32, -27, 0], [91, 31, -22, 0], [95, 24, -8, 0], [101, 24, -8, 0], [106, -20, 16, 0], [110, 25, 24, 0], [118, 25, 24, 0], [125, 16, 4, 0], [128, 20, 12, 0], [131, 16, 4, 0], [134, 20, 12, 0], [142, 8, 26, 0], [168, 8, 26, 0], [176, 22, -32, 0], [185, 22, -32, 0]],
       o: [[8, 12, 22, 0], [24, -10, 20, 0], [54, -10, 20, 0], [58, 8, -8, 0], [61, 17, -9, 0], [65, 8, -8, 0], [70, 12, 10, 0], [78, 30, 4, 0], [86, -10, 18, 0], [95, 6, 26, 0], [106, 34, 4, 0], [110, -14, 14, 0], [118, -6, 20, 0], [125, 20, 12, 0], [128, 16, 4, 0], [131, 20, 12, 0], [134, 16, 4, 0], [142, -4, 26, 0]],
       lean: [[7, -0.1], [12, -0.24], [30, -0.34], [46, -0.46], [53, -0.46], [57, 0.02], [66, 0.06], [77, -0.12], [83, -0.28], [86, 0.36], [91, 0.28], [96, 0], [101, 0], [106, -0.24], [110, 0.42], [118, 0.38], [125, 0], [138, -0.05], [146, 0.08], [156, -0.08], [166, 0.06], [176, -0.06]], ht: [[0, 0], [10, -0.4], [46, -0.55], [53, -0.5], [57, 0.05], [72, 0], [92, 0.1], [96, 0.3], [101, 0.3], [105, 0], [146, 0], [154, 0.25], [164, 0], [190, 0]],
@@ -6807,6 +6820,7 @@ const EXEC = {
   guanyu: [
     /* three cracks and they are a set of bagpipes: the body is the bag, the limbs stick out of it and the head does the singing. He plays them up the sand until the air runs out */
     { name: 'Pipe Tune', len: 188, ext: 180, bk: -40, gone: 1, stay: 1, back: [3, 182], walk: [[75, 124]], laid: [-70, -3],
+      pace: [[4, 13, 0.22], [16, 23, 0.3], [26, 32, 0.35], [75, 124, 0.58]], hush: [4, 14],
       m: [[7, 33, 0, 0], [11, 32, -4, 0], [14, 30, 20, 0], [20, 30, -8, 0], [24, 30, 26, 0], [29, 28, 18, 0], [33, 40, 4, 0], [37, 38, 10, 0], [44, 30, 18, 0], [50, 21, 19, 0], [56, 22, 17, 0], [66, 22, 16, 0], [69, 14, 24, 0], ...HL_TUNE.flatMap(([t]) => [[t - 1, 22, 17, 0], [t + 1.5, 13, 25, 0]]), [127, 23, 15, 0], [132, 18, 20, 0], [142, 10, 27, 0], [149, 12, 26, 0], [152, 24, 24, 0], [157, 10, 26, 0], [164, 10, 30, 0]],
       o: [[7, 36, -4, 0], [11, 34, -8, 0], [14, 22, 30, 0], [20, 36, -12, 0], [24, 36, 22, 0], [29, 34, 22, 0], [33, 16, 26, 0], [37, 18, 24, 0], [44, 34, 22, 0], [50, 41, 18, 0], ...[60, 68, 76, 84, 92, 100, 108, 116, 124].flatMap((t, i) => [[t, 42 - i % 2 * 4, 18 - i % 2 * 2, 0]]), [142, 40, 24, 0], [151, 38, 24, 0], [156, -10, 24, 0], [164, -8, 14, 0], [182, -8, 14, 0]],
       lean: [[7, 0.2], [11, 0.02], [14, 0.44], [20, -0.04], [24, 0.46], [29, 0.3], [33, -0.1], [38, 0], [50, -0.04], [53, 0.1], [57, -0.14], [61, 0.1], [66, -0.16], [69, 0.06], [76, -0.08], [124, -0.08], [129, -0.14], [142, 0.4], [149, 0.34], [156, 0], [162, 0.22], [168, 0.1], [180, 0.04]],
@@ -6844,6 +6858,7 @@ const EXEC = {
         [130, () => { Sound.tone(560, 50, 1.1, 'sawtooth', 0.13); Sound.tone(117, 36, 1.1, 'sawtooth', 0.11); }], [157, s => { Sound.noise(0.16, 300, 100, 0.7, 0.5); Sound.tone(260, 120, 0.14, 'sawtooth', 0.08); sand(s, 116, 10); }], [172, () => Sound.tone(520, 610, 0.13, 'sawtooth', 0.1)]] },
     /* one slow wind-up, one swing. The body has a feel for what is missing, the head comes down by the hair into his fist, and then it hangs from his belt */
     { name: 'Heads Up', len: 158, ext: 190, bk: -70, stay: 1, two: [9, 62], away: [49.3, 53], turn: [[102, -1], [114, 1]], laid: [122, -3],
+      pace: [[1, 7, 0.25], [32, 44, 0.3], [44, 49, 0.13], [53, 57, 0.2], [142, 158, 0.7]], hush: [32, 52],
       m: [[5, 18, 6, -1.4], [8, 36, 4, -1.4], [12, 28, 8, -1.3], [20, 16, 6, -1.3], [30, 0, -6, -1.9], [40, -18, -10, -2.7], [47, -26, -5, -3.05], [49.3, -28, -4, -3.12], [53, 40, -3, 0.06], [57, 38, 4, 0.2], [61, 26, 14, 0.1], [68, 14, 16, -2.2], [150, 14, 16, -2.2]],
       o: [[8, 34, 8, 0], [62, 16, 20, 0], [70, 14, 4, 0], [77, 31, -31, 0], [80, 33, -29, 0], [83, 36, -10, 0], [89, 33, -29, 0], [93, 36, -22, 0], [97, 33, -29, 0], [102, 3, -43, 0], [105, 33, -29, 0], [108, 36, -22, 0], [111, 33, -29, 0], [114, 3, -43, 0], [117, 33, -29, 0], [121, 36, -22, 0], [125, 33, -29, 0], [129, 33, -29, 0], [136, 15, 22, 0], [140, 9, 36, 0], [144, 10, 33, 0], [147, 10, 38, 0], [152, 4, 30, 0]],
       lean: [[5, -0.06], [8, 0.3], [14, 0.1], [22, 0.02], [32, -0.16], [42, -0.32], [49.3, -0.4], [53, 0.42], [58, 0.36], [66, 0], [78, -0.06], [83, 0.1], [90, -0.06], [128, -0.06], [138, 0.12], [150, 0.04]],
@@ -6962,6 +6977,7 @@ const EXEC = {
   enforcer: [
     /* he makes one call. A rap star from back home strolls in and calls somebody bigger: an owl, who takes them away */
     { name: 'Friends in the North', len: 160, ext: 190, gone: 1,
+      pace: [[70, 82, 0.35], [88, 94, 0.35], [95, 98, 0.2]], hush: [70, 84],
       m: [[8, 4, 26, 0.9], [136, 4, 26, 0.9], [152, 4, 26, 0.9]],
       o: [[6, 10, -20, 0], [26, 10, -20, 0], [34, 8, 18, 0], [126, 8, 18, 0], [132, 26, -30, 0], [137, 22, -22, 0], [142, 26, -30, 0], [147, 22, -22, 0], [154, 8, 18, 0]],
       lean: [[6, -0.08], [28, -0.08], [36, 0], [126, -0.1], [132, 0.02], [138, -0.1], [144, 0.02], [152, 0]], ht: [[0, 0], [8, 0.16], [26, 0.16], [34, 0], [106, 0], [118, -0.4], [130, -0.3], [136, 0.1], [142, -0.05], [148, 0.1], [160, 0]],
@@ -6989,6 +7005,7 @@ const EXEC = {
         [85, () => { Sound.tone(330, 300, 0.2, 'sine', 0.34); setTimeout(() => Sound.tone(310, 250, 0.45, 'sine', 0.38), 260); }], [94, whoosh], [100, s => { whoosh(); sand(s, 40, 12); sand(s, 90, 12); }], [108, whoosh], [116, whoosh], [136, () => knock(300)]] },
     /* a cross-check, the biggest slapshot of his life, and only the head goes in the net. Red light, horn. The rest of them takes a moment to notice */
     { name: 'Empty Net', stay: 1, len: 114, ext: 322, bk: -40, laid: [152, -3], two: [0, 86],
+      pace: [[1, 4, 0.15], [34, 44, 0.3], [44, 50, 0.35], [50, 58, 0.16], [75, 90, 0.38], [98, 112, 0.35]], hush: [44, 62],
       m: [[3, 12, 0, -1.5], [6, 32, -2, -1.5], [10, 34, 0, -1.5], [18, 16, 20, 0.75], [24, 20, 14, 0.5], [27, 20, 21, 0.72], [31, 20, 13, 0.45], [34, 20, 21, 0.72], [38, 14, 20, 1.2], [48, -18, -22, 3.9], [56, -22, -26, 4.15], [58.5, -6, 12, 2.5], [60.3, 14, 18, 1.15], [62, 37, -4, -0.02], [63.5, 38, -8, -0.2], [67, 26, -30, -1.3], [72, 4, -36, -2.4], [80, 0, -38, -2.5], [86, 12, -42, -1.2], [91, 14, -32, -1.2], [96, 12, -42, -1.2], [101, 14, -32, -1.2], [106, 12, -40, -1.2]],
       o: [[6, 30, 10, 0], [84, -8, -30, 0], [91, 10, -2, 0], [96, -14, -40, 0], [101, 10, -2, 0], [106, -14, -40, 0]],
       lean: [[3, -0.1], [6, 0.42], [10, 0.36], [18, 0.2], [34, 0.22], [48, -0.26], [56, -0.38], [59, 0.1], [62, 0.44], [66, 0.3], [74, 0.06], [86, -0.14], [108, -0.12]], ht: [[0, 0], [84, 0], [90, -0.3], [108, -0.3], [114, 0]],
@@ -7052,6 +7069,7 @@ const EXEC = {
   matador: [
     /* steps aside, shakes the cape, and lets a real bull past him. They are standing right behind it */
     { name: 'Wrong Cape', stay: 1, len: 178, ext: 235, bk: -290, gone: 1, laid: [214, -3], cut: [[90, 'none']],
+      pace: [[1, 9, 0.3], [66, 73, 0.25], [86, 89, 0.2], [117, 139, 0.75]], hush: [66, 90],
       m: [[6, 30, 2, 1.2], [12, 38, 4, 1.2], [20, -14, 18, 2.2], [78, -14, 18, 2.2], [88, -18, 12, 2.4], [104, -12, 20, 2.2], [140, -12, 20, 2.2], [148, -20, 10, 2.5], [162, -20, 10, 2.5], [172, -12, 18, 2.2]],
       o: [[6, 36, -2, 0], [11, 42, 2, 0], [20, 14, 20, 0.3], [27, 34, -10, -0.1], [46, 36, -6, 0], ...[50, 56, 62, 68].flatMap(t => [[t, 42, -12, -0.14], [t + 3, 33, 0, 0.14]]), [76, 40, -4, 0], [82, 40, -6, 0], [85, 30, -28, -0.7], [87, 2, -43, -1.5], [89, 24, -35, -1.0], [95, 38, -14, -0.2], [106, 26, 12, 0.3], [136, 24, 14, 0.3], [146, 32, -20, -0.5], [152, 12, 24, 0.5], [164, 12, 24, 0.5], [172, 24, 8, 0.1]],
       lean: [[6, 0.1], [12, 0.34], [20, 0], [30, -0.1], [72, -0.12], [82, -0.2], [88, -0.3], [96, -0.12], [110, -0.04], [138, -0.06], [146, -0.12], [153, 0.62], [163, 0.62], [172, 0]],
@@ -7094,6 +7112,7 @@ const EXEC = {
         [91, s => { Sound.tone(130, 60, 0.5, 'sawtooth', 0.24); sand(s, 192, 14); }], [97, whoosh], [101, () => Sound.tone(210, 90, 0.6, 'sawtooth', 0.2)], ...[107, 110, 113, 115, 118, 120, 123, 125, 128, 130, 133, 136].map((t, i) => [t, () => { Sound.tone(96, 40, 0.1, 'sine', 0.6 - i * 0.04); fx.shake = Math.max(fx.shake, 5 - i * 0.3); }]), [146, whoosh], [153, () => Crowd.cheer(1)]] },
     /* holds the cape open like a door. They go in whole */
     { name: 'The Door', stay: 1, len: 146, ext: 225, bk: -245, gone: 1, laid: [176, -3], cut: [[61, 'none']],
+      pace: [[1, 9, 0.3], [30, 40, 0.35], [40, 46, 0.25], [55, 58, 0.25], [86, 95, 0.3]], hush: [84, 96],
       m: [[6, 30, 2, 1.2], [12, 38, 4, 1.2], [20, -14, 18, 2.2], [28, 26, 16, 0.5], [40, 26, 16, 0.5], [47, -14, 20, 2.2], [72, -14, 20, 2.2], [84, -14, 18, 2.2], [92, 10, -14, -1.2], [104, 10, -14, -1.2], [116, -12, 20, 2.2]],
       o: [[6, 36, -2, 0], [11, 42, 2, 0], [20, 14, 20, 0.3], [27, 34, -22, -0.06], [76, 34, -22, -0.06], [83, 20, 8, 0.4], [104, 18, 12, 0.5], [120, 18, 12, 0.5], [124, 34, -18, -0.4], [128, 16, 18, 0.5]],
       lean: [[6, 0.1], [12, 0.34], [20, 0], [28, 0.2], [40, 0.2], [48, -0.12], [76, -0.12], [86, 0.02], [106, -0.06], [122, -0.1], [128, 0.06], [140, 0]],
@@ -7138,6 +7157,7 @@ const EXEC = {
   calavera: [
     /* lights a candle, snaps his fingers, and the whole family comes up to meet them. Grandmother has the last word */
     { name: 'Meet the Family', stay: 1, len: 172, ext: 245, bk: -165, away: [6, 167.5], gone: 1, laid: [232, -3], cut: [[DEAD_END, 'none']], walk: [[26, 48]],
+      pace: [[44, 51, 0.3], [114, 121, 0.25], [132, 146, 0.65], [146, 170, 0.7]], hush: [110, 124],
       m: [[6, 34, 4, 0], [9, 42, 2, 0], [16, 20, 2, 0], [20, 22, -14, 0], [134, 20, -8, 0], [168, 20, -8, 0]],
       o: [[6, 36, -2, 0], [9, 42, 6, 0], [16, 24, -2, 0], [19, 30, -22, 0], [21, 34, -26, 0], [28, 8, 24, 0], ...[60, 72, 84, 96].flatMap(t => [[t, 10, 16, 0], [t + 6, 14, 10, 0]]), [112, 8, 26, 0], [144, 8, 26, 0], [152, 12, 12, 0], [160, 8, 26, 0]],
       lean: [[6, 0.14], [9, 0.36], [16, 0], [46, 0], [112, -0.02], [123, -0.02], [125, -0.16], [134, 0], [148, 0], [153, 0.4], [160, 0.4], [168, 0]], ht: [[0, 0], [50, 0], [60, 0.08], [72, -0.08], [84, 0.08], [96, -0.08], [108, 0], [123, 0], [125, -0.2], [134, 0], [172, 0]],
@@ -7175,6 +7195,7 @@ const EXEC = {
         [114, whoosh], [DEAD_END, () => { for (const f of [311, 466, 740]) Sound.tone(f, f * 0.98, 0.9, 'triangle', 0.18); fx.shake = 20; Crowd.cheer(0.8); }], ...[133, 136, 139, 142].map(t => [t, () => Sound.noise(0.05, 2200, 1200, 1.2, 0.2)]), [144, () => Sound.tone(660, 620, 0.2, 'sine', 0.14)], [159, s => { Sound.noise(0.4, 420, 130, 0.8, 0.4); for (const x of [30, 90, 160]) petalBurst(s.wx(x), GROUND - 14, 7); }]] },
     /* knocks on the sand. Somebody is in. They take them down a piece at a time and leave a flower */
     { name: 'Six Feet Under', stay: 1, len: 190, ext: 170, bk: -100, away: [6, 186], gone: 1, laid: [150, -3], cut: [[22, 'none']], walk: [[26, 40]],
+      pace: [[1, 8, 0.35], [21, 24, 0.15], [60, 65, 0.3], [84, 89, 0.3], [100, 117, 0.65], [125, 150, 0.65], [168, 190, 0.6]], hush: [19, 24],
       m: [[6, 34, 4, 0], [9, 42, 2, 0], [13, 26, 34, 0], [15, 24, 28, 0], [16.5, 27, 35, 0], [18, 24, 28, 0], [19.5, 27, 35, 0], [26, 10, 24, 0], [104, 10, 24, 0], [108, 22, -14, 0], [111, 29, -14, 0], [114, 20, -14, 0], [117, 29, -14, 0], [121, 10, 22, 0], [168, 10, 22, 0], [174, 12, 10, 0], [184, 10, 22, 0]],
       o: [[6, 36, -2, 0], [9, 42, 6, 0], [14, 0, 30, 0], [26, 4, 28, 0], [170, 4, 28, 0], [176, 12, 12, 0], [184, 4, 26, 0]],
       lean: [[6, 0.14], [9, 0.36], [13, 1.05], [20, 1.05], [26, 0], [60, 0], [66, -0.16], [74, 0], [88, 0], [92, -0.18], [102, 0.04], [120, 0.04], [170, 0], [176, 0.42], [183, 0.42], [188, 0]], cr: [[0, 0], [9, 0], [13, 24], [20, 24], [26, 0], [190, 0]],
@@ -7578,6 +7599,7 @@ const LINE = { x: 132, y: -142, a: 74, b: 190 };
 const BARE = [
     /* upside down into the sand, and then they are a nail: three good knocks. The head comes up behind him. He steps on it, and the feet come back */
     { name: 'Nailed Down', stay: 1, len: 176, ext: 118, bk: -120, away: [1, 174], gone: 1, laid: [112, -3], cut: [[34, 'none']], turn: [[114, -1]], walk: [[117, 125]],
+      pace: [[28, 31, 0.18], [76, 81, 0.25], [88, 104, 0.65], [126, 131, 0.3]], hush: [121, 134],
       m: [[6, 32, 6, 0], [12, 30, 22, 0], [24, 14, -38, 0], [30, 8, -40, 0], [34, 34, 22, 0], [40, 22, 26, 0], [48, 6, -38, 0], [53, -6, -38, 0], [56, 35, 2, 0], [60, 32, 0, 0], [66, -4, -38, 0], [70, 33, 22, 0], [74, 30, 18, 0], [80, -4, -38, 0], [84, 30, 34, 0], [90, 26, 24, 0], [95, 22, 4, 0], [98, 24, 14, 0], [101, 22, 4, 0], [104, 24, 14, 0], [110, 6, 34, 0], [126, 6, 32, 0], [130, 18, -16, 0], [135, 18, 14, 0], [148, 8, 32, 0]],
       o: [[6, 36, 2, 0], [12, 34, 18, 0], [24, 4, -40, 0], [30, -2, -41, 0], [34, 38, 18, 0], [40, 26, 24, 0], [48, 8, -40, 0], [53, -4, -40, 0], [56, 37, 0, 0], [60, 34, -2, 0], [66, -2, -40, 0], [70, 35, 20, 0], [74, 32, 16, 0], [80, -2, -40, 0], [84, 32, 32, 0], [90, 28, 22, 0], [95, 24, 14, 0], [98, 22, 4, 0], [101, 24, 14, 0], [104, 22, 4, 0], [110, -6, 34, 0], [126, -6, 32, 0], [130, -20, -12, 0], [135, -22, 12, 0], [148, -8, 32, 0]],
       lean: [[6, 0.1], [12, 0.34], [24, -0.16], [30, -0.2], [34, 0.5], [42, 0.12], [53, -0.2], [56, 0.34], [66, -0.2], [70, 0.46], [80, -0.18], [84, 0.72], [92, 0.1], [113, 0], [114, 0], [122, 0.26], [129, -0.1], [134, 0.2], [150, 0]],
@@ -7629,6 +7651,7 @@ const BARE = [
         [105, s => { Sound.tone(260, 820, 0.11, 'sine', 0.36); sand(s, -71, 12); }], [121, () => Sound.tone(480, 620, 0.16, 'sine', 0.13)], [131, whoosh], [134, s => { fx.shake = 22; Sound.noise(0.3, 900, 160, 0.8, 0.8); Sound.tone(130, 45, 0.25, 'sine', 0.55); sand(s, -71, 8); sand(s, 52, 12); Crowd.cheer(1); }], [136, () => Sound.tone(180, 520, 0.3, 'triangle', 0.2)]] },
     /* wrings them out like a wet cloth, shakes out the creases and pegs them on a line. They have shrunk. A last slap sends them round it */
     { name: 'Laundry Day', stay: 1, len: 182, ext: 225, bk: -40, away: [1, 180], gone: 1, laid: [104, -3], cut: [[22, 'none']], walk: [[96, 108], [124, 130], [152, 162]],
+      pace: [[1, 7, 0.25], [96, 112, 0.6], [130, 138, 0.42], [138, 142, 0.2]], hush: [129, 145],
       m: [[7, 32, 8, 0], [14, 22, 24, 0], [22, 14, 10, 0], [28, 14, 10, 0], [32, 14, 2, 0], [37, 14, 14, 0], [42, 14, 2, 0], [48, 14, 14, 0], [54, 14, 0, 0], [62, 16, 12, 0], [70, 16, 8, 0], [76, 8, -34, 0], [80, 36, -2, 0], [84, 8, -34, 0], [88, 36, -2, 0], [94, 30, -14, 0], [108, 22, -32, 0], [113, 28, -32, 0], [119, 26, -32, 0], [124, 8, 28, 0], [134, 8, 28, 0], [139, -22, -22, 0], [142, -26, -20, 0], [145, 38, -10, 0], [150, 30, 14, 0], [154, 10, 28, 0]],
       o: [[7, 36, 2, 0], [14, 34, 22, 0], [22, 41, 8, 0], [28, 41, 8, 0], [32, 39, 14, 0], [37, 38, 2, 0], [42, 37, 14, 0], [48, 36, 2, 0], [54, 34, 14, 0], [62, 35, 4, 0], [70, 34, 6, 0], [76, 12, -36, 0], [80, 39, -4, 0], [84, 12, -36, 0], [88, 39, -4, 0], [94, 33, -16, 0], [108, 25, -33, 0], [113, 22, -33, 0], [119, 36, -20, 0], [124, -6, 30, 0], [154, -6, 30, 0]],
       lean: [[7, 0.1], [14, 0.3], [22, 0.06], [32, 0.16], [37, 0], [42, 0.18], [48, 0], [54, 0.22], [62, 0.04], [70, 0.06], [76, -0.22], [80, 0.28], [84, -0.22], [88, 0.28], [96, 0], [120, 0.04], [134, 0], [142, -0.26], [145, 0.34], [156, 0]],
@@ -7855,11 +7878,16 @@ function jab(att, def, dmg, x, y) {
 
 /* executions are little jokes: they play slower than the fight, so everybody can follow them */
 const EXEC_PACE = 0.5;
+/* and each at its own pace: pace = [from, to, scene steps per fight step]. The waiting is slow, the blows are not. The trailer has its own timing */
+const paceAt = (S, t) => { if (S && S.pace) for (const [a, b, v] of S.pace) if (t >= a && t < b) return v; return EXEC_PACE; };
+/* how long the scene takes from step a to step b, in seconds */
+const sceneSecs = (S, a, b) => { let n = 0; for (let t = a; t < b; t++) n += SIM_MS / 1000 / paceAt(S, t); return n; };
+const EXEC_REST = 30; /* steps of quiet after a scene before the win screen. Before the next round there is the score to read too */
 function updateGrab(p, inp, opp, dir, down) {
   const gp = p.gp;
   if (gp === GP.GOL) { p.vx = 0; if (!golHolds(p)) endGrab(p); return; } /* Goliath has them: updateGol runs it */
   if (isExec(p) && !game.trailer) {
-    p.gk = (p.gk || 0) + EXEC_PACE;
+    p.gk = (p.gk || 0) + paceAt(sceneOf(p), p.gt);
     if (p.gk < 1) {
       /* in between: both stay exactly where they are */
       const S = sceneOf(p);
@@ -13129,8 +13157,9 @@ function updateEffects(k) {
     if (t >= IN_B + 4 && !game.saluted) { game.saluted = 1; Sound.special(); Sound.swing(true); }
   }
   if (fx.cine > 0) {
-    /* punish / execution: cinematic bars and a push-in on the two fighters */
-    fx.cine -= k;
+    /* punish / execution: cinematic bars and a push-in on the two fighters. In slow motion the camera waits too */
+    const x = game && game.players.find(isExec);
+    fx.cine -= x ? k * Math.min(1, paceAt(sceneOf(x), x.gt) / EXEC_PACE) : k;
     if (game && fx.slow <= 0) {
       const a = game.players[0], b = game.players[1];
       fx.zoom = Math.max(fx.zoom, 0.16 * Math.min(1, fx.cine / 10));
@@ -19768,21 +19797,24 @@ function drawPhaseBanner(c) {
   } else if (g.phase === PHASE.FIGHT && g.pt < FIGHT_BANNER) {
     drawBanner(c, 'Fight!', null, 70, '#e8b04a', g.pt / 8);
   } else if (g.phase === PHASE.KO) {
-    const mw = matchWinner(g), high = !!fx.xs && !!fx.xs.S.high; /* a tall scene: the banner is smaller and goes over the attacker, or behind the giant if there is no room */
+    const run = P.some(isExec), ex = fx.exec > 0 ? 14 : 0; /* after an execution: a moment to see it before the word, and the score waits for its end */
+    if (run || g.pt < (g.xb || 0)) g.xb = run ? g.pt : 0;
+    const said = Math.max(80 + ex, (g.xb || -12) + 12), mw = matchWinner(g), high = !!fx.xs && !!fx.xs.S.high; /* a tall scene: the banner is smaller and goes over the attacker, or behind the giant if there is no room */
     c.save();
     if (high) { const x = fx.xs.S.stay ? clamp(fx.xs.wx(-40), 240, W - 240) : fx.xs.wx(-40); c.translate(x > 184 && x < W - 184 ? x : fx.xs.wx(560), 132); c.scale(0.6, 0.6); c.translate(-W / 2, -212); }
     if (fx.wf && g.pt < 150) wallBanner(c, fx.wf);
-    else if (g.pt < 80) drawBanner(c, fx.exec > 0 ? 'EXECUTED' : 'K.O.', null, fx.exec > 0 ? 66 : 86, '#e0463a', g.pt / 10);
+    else if (g.pt < 80 + ex) { if (g.pt >= ex) drawBanner(c, fx.exec > 0 ? 'EXECUTED' : 'K.O.', null, fx.exec > 0 ? 66 : 86, '#e0463a', (g.pt - ex) / 10); }
+    else if (g.pt < said) { /* the scene still has something to show */ }
     else if (g.train) { /* no rounds: they are about to get up again */ }
     else if (g.tut) { /* the tutorial's own panel has the last word */ }
     else if (mw !== -2 && !g.onMatchEnd) { /* the match is over: the win screen is about to say so */ }
     else if (mw !== -2 && g.pt >= 150) {
       const txt = mw < 0 ? 'Draw' : `${CHAR[P[mw].c].name} wins`, sub = `${P[0].wins} – ${P[1].wins}`;
-      drawBanner(c, txt, sub, 50, '#e8b04a', (g.pt - 150) / 10);
+      drawBanner(c, txt, sub, 50, '#e8b04a', (g.pt - Math.max(150, said)) / 10);
     } else {
       const txt = g.winner < 0 ? 'Draw' : `${CHAR[P[g.winner].c].name} takes the round`;
       const sub = `${P[0].wins} – ${P[1].wins}`;
-      drawBanner(c, txt, sub, 50, '#e8b04a', (g.pt - 80) / 10);
+      drawBanner(c, txt, sub, 50, '#e8b04a', (g.pt - said) / 10);
     }
     c.restore();
   }
@@ -20799,6 +20831,7 @@ function trackScene(g, now) {
     s.t = p.gt; s.dir = sceneDir(p, S); s.org = p.x - s.dir * (S.ax ? sampleKeys(S.ax, p.gt)[0] : 0);
     s.wx = x => s.org + s.dir * x;
     for (const [t, fn] of S.cue) if (was < t && s.t >= t) fn(s);
+    if (S.hush && !g.trailer && was < S.hush[0] && s.t >= S.hush[0]) shinobiHush(sceneSecs(S, ...S.hush)); /* the music holds its breath until the blow */
   } else if (s) {
     if (!(g.phase === PHASE.KO || (g.phase === PHASE.WIN && s.S.stay)) || g.players[s.p.idx] !== s.p) { fx.xs = null; return null; }
     s.t = s.S.len;
@@ -20998,7 +21031,7 @@ function easeScene(g, k) {
   if (!S) return null;
   const q = g.players[1 - p.idx], was = [p.gt, p.x, p.ox, p.y, p.oy, q.x, q.ox, q.y, q.oy], t = was[0];
   if (p.xdS !== S || !(p.xd >= t)) p.xd = t;
-  p.xdS = S; p.xd = Math.min(t + 0.98, S.len, p.xd + EXEC_PACE * TICK_MS / SIM_MS * k);
+  p.xdS = S; p.xd = Math.min(t + 0.98, S.len, p.xd + paceAt(S, t) * (g.phase === PHASE.KO && g.pt < KO_SLOW ? 0.5 : 1) * TICK_MS / SIM_MS * k);
   const dx = S.ax ? (p.sd || p.f) * (sampleKeys(S.ax, p.xd)[0] - sampleKeys(S.ax, t)[0]) : 0, dy = S.ay ? sampleKeys(S.ay, t)[0] - sampleKeys(S.ay, p.xd)[0] : 0;
   p.gt = p.xd; p.x += dx; p.y += dy; p.ox = p.x; p.oy = p.y;
   if (q.st === ST.HELD && p.xd < S.end[0]) { placeHeld(p, q); q.ox = q.x; q.oy = q.y; }
@@ -21384,7 +21417,7 @@ function renderAll(now, k) {
   /* no touch buttons and no EXIT over a story scene or the win screen */
   const hide = game.card ? 1 : scene ? 2 : wall ? 1 : 0; /* an arena finish happens right behind the touch buttons, but EXIT (and Esc) stay */
   if (hide !== padScene) { padScene = hide; $('pad').classList.toggle('off', hide > 0); $('exitBtn').classList.toggle('off', hide === 2); }
-  fx.bars += ((scene || ult ? 42 : fx.slow > 8 || fx.cine > 8 || (inIntro1() && game.pt < IN_B) ? 30 : 0) - fx.bars) * Math.min(1, 0.22 * k);
+  fx.bars += ((scene || ult ? 42 : fx.slow > 8 || fx.cine > 8 || game.players.some(isExec) || (inIntro1() && game.pt < IN_B) ? 30 : 0) - fx.bars) * Math.min(1, 0.22 * k);
   if (fx.bars > 0.5) {
     const bh = fx.bars, bb = bh;
     ctx.fillStyle = 'rgba(20,16,14,0.92)';
