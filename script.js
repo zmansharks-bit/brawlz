@@ -628,17 +628,17 @@ const COMBOS = {
 const CHAR = {};
 /* ----------------------------- the Highlander's raised sword -----------------------------
  * Keep S down during the wind-up of a plain heavy, or after a heavy that has touched them, and the sword goes up behind the shoulder and stays there.
- * He walks slowly and cannot block. A kicks, D runs in for a long throw, letting go of S is a red overhead. Away or down leaves it.
+ * It stays up for as long as S is down, and he walks both ways with it, but he cannot block. A kicks, D runs in for a long throw, letting go of S is a red overhead. Down leaves it.
  * Everything runs on the held S (inp.u) that every screen already sends. Moves: hs the raised sword, hk the kick, ho the red overhead; the throw is a grab with stl 3.
  *   at     the step of the heavy on which S still down means this. again: steps after a heavy's last active one
  *   held   S has to be down this long for the second kind
- *   mid    the step of `hs` a wind-up joins. ready: from here on the buttons work. end: his arms give out and he swings. From `end` on he lowers it
+ *   mid    the step of `hs` a wind-up joins. ready: from here on the buttons work. loop: he holds it, over and over. From `end` on he lowers it
  *   slip   a thumb sliding from S to A or D lets go of S for a moment: this many steps into the swing they still count, and a jump or dash button on the way does not
- *   run    [from, to, speed] of the run before the throw. dmg: the throw */
-const CLAY = { at: 20, again: 6, held: 12, mid: 10, ready: 16, end: 72, slip: 6, run: [7, 21, 9], dmg: 16 };
+ *   run    [from, to, speed] of the run before the throw, which comes `late` steps later than a plain grab, as does the red overhead. dmg: the throw */
+const CLAY = { at: 20, again: 6, held: 12, mid: 10, ready: 16, loop: [30, 58], end: 72, slip: 6, late: 8, run: [14, 29, 11], dmg: 16 };
 const CLAY_UP = [-10, -31, -2.42];
 const CLAY_MOVES = {
-  clayStance: { name: 'Storm on the Hill', total: 84, noWeak: true, walk: true, slow: 0.38, wide: [22, -28],
+  clayStance: { name: 'Storm on the Hill', total: 84, noWeak: true, walk: true, slow: 0.6, wide: [22, -28],
     main: [[4, 24, -24, -0.9], [10, -24, -20, -3.3], [16, ...CLAY_UP], [30, -11, -29, -2.5], [44, -10, -31, -2.4], [58, -12, -28, -2.54], [70, -11, -28, -2.5], [77, 6, -12, -2.0]],
     lean: [[4, 0.1], [10, -0.28], [16, -0.1], [30, -0.14], [44, -0.1], [58, -0.16], [70, -0.14]], dip: [[4, 12], [10, 12], [16, 9], [30, 12], [44, 9], [58, 13], [70, 12]], hits: [] },
   /* a boot in the belly, the sword still up. It counts as the first hit of the chain */
@@ -647,7 +647,7 @@ const CLAY_MOVES = {
     main: [[9, -12, -28, -2.5], [14, -18, -26, -2.75], [19, -17, -26, -2.7], [28, 4, -16, -2.1]],
     lean: [[4, -0.06], [9, -0.12], [14, -0.36], [19, -0.32], [26, 0]],
     hits: [{ from: 14, to: 18, arm: 'foot', dmg: 6, kb: 6, up: 0, lv: 'm' }] },
-  clayOver: { name: 'The Sky Falls', total: 69, fin: true, noWeak: true, ub: true, chase: true, armor: [20, 30], red: 30, flash: 6, drive: [23, 30, 14], legBase: [22, 0, -28, 0],
+  clayOver: { name: 'The Sky Falls', total: 69, fin: true, noWeak: true, ub: true, chase: true, armor: [20, 30], red: 30, flash: 6, drive: [23, 30, 20], legBase: [22, 0, -28, 0],
     legs: [[8, 18, 0, -30, 0], [20, 24, -16, -32, 0], [25, 26, -20, -34, 0], [30, 44, 0, -38, 0], [56, 42, 0, -36, 0]], dip: [[8, 14], [20, 16], [25, 8], [30, 12], [35, 24], [56, 20]],
     main: [[8, -16, -28, -2.8], [20, -24, -24, -3.3], [24, -24, -25, -3.35], [27, -6, -42, -2.2], [30, 32, -22, -0.45], [33, 36, 10, 0.5], [36, 34, 16, 0.62], [56, 32, 16, 0.62]],
     lean: [[8, -0.22], [20, -0.44], [24, -0.48], [27, -0.1], [30, 0.26], [35, 0.54], [56, 0.44]],
@@ -655,7 +655,8 @@ const CLAY_MOVES = {
 };
 function clayMoves(ch) {
   for (const k in CLAY_MOVES) {
-    const mv = ch[k] = buildMoveKeys(ch, CLAY_MOVES[k]);
+    const over = k === 'clayOver', mv = ch[k] = buildMoveKeys(ch, over ? retime(CLAY_MOVES[k], CLAY.late) : CLAY_MOVES[k]);
+    if (over) { mv.red += CLAY.late; mv.flash += CLAY.late; }
     if (k === 'clayStance') mv.mainK[0] = [0, 28, 14, 0.7, 0]; else mv.mainK[0] = [0, ...CLAY_UP, 0];
     mv.leanK[0] = [0, k === 'clayStance' ? 0.4 : -0.1]; mv.dipK[0] = [0, k === 'clayStance' ? 16 : 9];
   }
@@ -3227,7 +3228,7 @@ function resetPlayer(p) {
   p.ord = p.ordT = p.ordF = p.orn = p.wls = p.wlq = p.wlk = p.wlt = 0; p.wla = -1;
   p.sun = p.sunT = p.sund = 0; p.sunA = -1; /* the Medjay, see SUN */
   p.wb = p.wbn = 0; /* the Enforcer's shove, see BOARDS */
-  p.rsh = p.far = p.hom = p.slm = 0; p.dfw = -99; /* lunges, see STRIDE */
+  p.rsh = p.str = p.hom = p.slm = 0; p.dfw = -99; /* lunges, see STRIDE */
   p.jmp2 = p.sto = p.goat = p.und = 0; /* David, see SKY and UNDER */
   p.tum = p.thru = p.swg = 0; /* the Reveler. tum: rolling, thru: and past them. swg: steps until the next swig */
   p.gp = 0; p.gt = 0; p.bg = 0; p.cr = 0; p.fin = 0; p.rag = p.fall = null; p.hk = p.ngb = 0; p.lau = 0; p.jg = 0; p.ch = 0; p.gch = 0; p.lcn = 0; p.ex = 0; p.rg = 0; p.lk = 0; p.ox = p.x; p.oy = p.y;
@@ -3453,7 +3454,7 @@ function startMove(p, kind) {
   const mv = CHAR[p.c][MOVES[kind]] || CHAR[p.c].attack;
   p.mv = kind; p.af = 0; p.an++; p.hm = {}; p.ba = 0; p.prevSeg = null; p.tc = p.cl = p.clT = p.chs = p.kk = p.lnk = 0;
   p.fq = p.fw = p.nfe = p.cfl = p.ffl = p.spc = p.abs = 0; p.fn = '';
-  p.rsh = RUSH[kind] && p.g && game && game.frame - (p.dfw ?? -99) <= RUSH.keep ? 1 : 0; p.far = 0;
+  p.rsh = RUSH[kind] && p.g && game && game.frame - (p.dfw ?? -99) <= RUSH.keep ? 1 : 0; p.str = 0;
   if (mv.inv) p.inv = Math.max(p.inv, mv.inv);
 }
 
@@ -3546,7 +3547,7 @@ function clayStep(p, inp, opp, back, down, ctrl) {
   if (p.af < 0 || !p.g) return false;
   const ask = p.bg > 0 ? 'g' : p.ba > 0 ? 'a' : '';
   if (p.mv === 'n3' || p.mv === 'fs') {
-    const first = p.mv === 'n3' && p.af === CLAY.at && inp.u && ctrl, q = p.fq ? 'g' : ask;
+    const first = (p.mv === 'n3' || p.ck === '') && p.af === CLAY.at && inp.u && ctrl, q = p.fq ? 'g' : ask;
     if (first) { clayGo(p, opp, 'hs', CLAY.mid); p.bg = p.bgn = p.ba = 0; p.clq = q; emit({ k: 'raise', p: p.idx, x: r1(p.x) }); }
     else if (p.tc && p.af === moveOf(p).lastHitEnd + CLAY.again && p.clh >= CLAY.held && ctrl && !opp.fin) { clayGo(p, opp, 'hs'); emit({ k: 'raise', p: p.idx, x: r1(p.x) }); }
     return false;
@@ -3559,8 +3560,10 @@ function clayStep(p, inp, opp, back, down, ctrl) {
   if (p.clq === 'g') { p.clq = ''; startGrab(p, opp, false, 3); return true; }
   if (p.clq === 'a') { clayGo(p, opp, 'hk'); setChain(p, 'A'); emit({ k: 'sw', p: p.idx, c: p.c, kick: 1 }); return false; }
   if (p.mv === 'ho') return false;
-  if (!ctrl || back || down) p.af = CLAY.end;
-  else if (!inp.u || p.af >= CLAY.end - 1) { clayGo(p, opp, 'ho'); emit({ k: 'ember', p: p.idx }); }
+  p.f = opp.x >= p.x ? 1 : -1;
+  if (p.af >= CLAY.loop[1]) p.af = CLAY.loop[0];
+  if (!ctrl || down) p.af = CLAY.end;
+  else if (!inp.u) { clayGo(p, opp, 'ho'); emit({ k: 'ember', p: p.idx }); }
   return false;
 }
 /* the run before his throw, and before a long grab: as far as it has to be, and never through them */
@@ -3991,7 +3994,7 @@ function updatePlayer(p, inp, opp, ctrl) {
       if (p.af >= at - n && p.af < at) {
         const v = opp.g && room > -BODY_GAP ? Math.min(far / n, Math.max(0, room)) : far / n;
         if (p.af === at - n && room > 60) emit({ k: 'lunge', p: p.idx, x: r1(p.x), f: p.f, b: far > 200 ? 1 : 0 });
-        p.far += v;
+        p.str += v;
         if (v > Math.abs(p.vx) || v === Math.max(0, room)) p.vx = p.f * v;
       } else if (p.af === at) p.vx = p.f * Math.min(5, Math.abs(p.vx));
     }
@@ -7367,7 +7370,7 @@ function updateGrab(p, inp, opp, dir, down) {
   p.vx *= gp === GP.REACH && p.far ? 0.86 : 0.8; p.vz = 0;
   const t = p.gt;
   if (gp === GP.REACH) {
-    const gq = isGrappler(p) && !p.stl ? 3 : 0, long = p.stl === 4 && !p.far, from = p.far ? 3 : long ? LONG_GRAB.from : GRAB_FROM - gq, to = p.far ? 16 : long ? LONG_GRAB.to : GRAB_TO;
+    const gq = p.stl === 3 ? -CLAY.late : isGrappler(p) && !p.stl ? 3 : 0, long = p.stl === 4 && !p.far, from = p.far ? 3 : long ? LONG_GRAB.from : GRAB_FROM - gq, to = p.far ? 16 : long ? LONG_GRAB.to : GRAB_TO - Math.min(0, gq);
     if (!p.far && t >= from && t <= to && ghostSolid(opp)) {
       /* the hand closes on the ghost: half of it is gone, and the grab goes on as a miss */
       const G = opp.gho, dx = (G.x - p.x) * p.f;
@@ -7380,7 +7383,7 @@ function updateGrab(p, inp, opp, dir, down) {
       return;
     }
     if (p.stl === 3) clayRun(p, opp, CLAY.run); else if (long) clayRun(p, opp, LONG_GRAB.run); else if (!p.far && t === 11 - gq) p.vx = p.f * 7; /* slow wind-up first, then the lunge */
-    if (t >= (long ? LONG_GRAB.total : GRAB_TOTAL)) endGrab(p);
+    if (t >= (long ? LONG_GRAB.total : GRAB_TOTAL - Math.min(0, gq))) endGrab(p);
     return;
   }
   if (opp.st !== ST.HELD && opp.st !== ST.KO && opp.st !== ST.DOWN && opp.st !== ST.HIT) { endGrab(p); return; }
@@ -7464,7 +7467,7 @@ function grabAnim(p, style) {
   const S = sceneOf(p);
   if (S) return sceneAnim(p, style, S);
   if (p.stl === 3 && (p.gp === GP.REACH && !p.far || p.gp === GP.HOLD)) {
-    const a = GRAB_ANIM[p.gp], t = p.gt, go = p.gp === GP.REACH && t > 5 && t < 22;
+    const a = GRAB_ANIM[p.gp], t = p.gp === GP.REACH ? Math.max(p.gt / 2, p.gt - CLAY.late) : p.gt, go = p.gp === GP.REACH && t > 5 && t < 22;
     return { m: p.gp === GP.HOLD ? [-26, 6, -3.2] : sampleKeys(CLAY_REACH, t), o: sampleKeys(a.off, t), lean: sampleKeys(a.lean, t)[0] + (go ? 0.14 : 0), cr: 6, ff: go ? sceneLegs(t * 9)[0] : [20, 0], fb: go ? sceneLegs(t * 9)[1] : [-24, 0] };
   }
   if (p.stl === 4 && p.gp === GP.REACH && !p.far) {
@@ -7887,7 +7890,7 @@ function chipOf(att, h) {
   return att.mv === 's' && !h.call ? Math.round(h.dmg * 0.25) : h.chip ? h.chip : crush ? Math.max(1, Math.round(h.dmg * 0.22)) : 0;
 }
 /* a long charge or a rush that is blocked gives up the turn */
-const stunOf = (att, h) => (h.adv != null && att.af >= 0 ? clamp(moveOf(att).total - att.af + h.adv - (att.far > 90 ? 9 : 0), 4, 40) : blockStun(h));
+const stunOf = (att, h) => (h.adv != null && att.af >= 0 ? clamp(moveOf(att).total - att.af + h.adv - (att.str > 90 ? 9 : 0), 4, 40) : blockStun(h));
 function block(att, def, h, pt) {
   const dir = att.x <= def.x ? 1 : -1, chip = chipOf(att, h);
   if (chip) def.hp = Math.max(1, def.hp - Math.max(1, Math.round(chip * (att.dmgMul || 1))));
@@ -7979,7 +7982,7 @@ function clayAI(ai, me, opp, inp, past, dist, dir, saga) {
         if (ai.clr !== me.an) { ai.clr = me.an; ai.clk = Math.random() < K.more; ai.cly = 0; }
         inp.u = ai.clk;
       }
-      const busy = clayHold(ai, me, inp, () => (K.dumb ? clayPick(K.mix) : me.af > 60 && dist > 220 ? 'x' : o.st === ST.DOWN || o.st === ST.HIT || dist > 190 ? '' : !o.g ? (dist < 130 ? 'a' : '') : o.af >= 0 && dist < 150 ? 'a' : o.cr ? (Math.random() < 0.5 ? 'a' : 'u') : clayPick(K.mix)));
+      const busy = clayHold(ai, me, inp, () => (K.dumb ? clayPick(K.mix) : me.af > 52 && dist > 220 ? 'x' : o.st === ST.DOWN || o.st === ST.HIT || dist > 190 ? '' : !o.g ? (dist < 130 ? 'a' : '') : o.af >= 0 && dist < 150 ? 'a' : o.cr ? (Math.random() < 0.5 ? 'a' : 'u') : clayPick(K.mix)));
       if (busy && me.mv === 'hs' && !inp.b && dist > 110) { inp.l = dir < 0; inp.r = dir > 0; }
       return busy;
     }
@@ -20312,6 +20315,9 @@ function renderAll(now, k) {
       if (hot) drawGlow(ctx, scr.sx, scr.sy, 0.16, 11);
       drawGlow(ctx, scr.sx, scr.sy, hot ? 1 : 0.35 + 0.45 * p.af / rmv.flash, hot ? 5 : 1.5 + 2.5 * p.af / rmv.flash);
     }
+    /* the Highlander's throw is on its way: he glows gold, brightest just before the hand closes */
+    const gold = !ult && g.mode !== 'story' && p.st === ST.GRAB && p.stl === 3 && p.gp === GP.REACH && !p.far && p.gt <= GRAB_TO + CLAY.late ? Math.min(1, p.gt / (GRAB_FROM + CLAY.late)) : 0;
+    if (gold) { redShape(p, now, AMBER_WORD); drawGlow(ctx, scr.sx, scr.sy, 0.2 * gold, 11); drawGlow(ctx, scr.sx, scr.sy, 0.4 + 0.6 * gold, 2 + 3 * gold); }
     const shim = rmv && rmv.evade && p.af >= 4 && p.af <= rmv.evade[1] + 2; /* Mirage: the air ripples and nobody is quite there */
     if (shim) for (const d of [-1, 1, -2, 2]) drawFighter(ctx, p, now, scr.sx + d * (9 + 5 * Math.sin(p.af * 0.9 + d)), scr.sy, Math.abs(d) > 1 ? 0.12 : 0.26);
     skFxOff.on = glow; /* a red warning stays pure red: no light from a skin on top of it */
@@ -21696,7 +21702,7 @@ const GUIDE = {
     play: 'Hold {S}, keep the sword up, make them guess.',
     sp: 'Armoured spin, then a cut down',
     sig: 'Take 3 hits during armoured swings',
-    tips: ['Hold {S} and the sword stays up: {A} kicks, {D} throws, let go for a red swing. AWAY or DOWN lowers it.', 'With the sword up you cannot block, and any hit stops you.', 'AWAY and {S} takes one hit, then hits back harder.'],
+    tips: ['Hold {S} and the sword stays up: {A} kicks, {D} throws, let go for a red swing. Walk with it as long as you like. DOWN lowers it.', 'With the sword up you cannot block, and any hit stops you.', 'AWAY and {S} takes one hit, then hits back harder.'],
   },
   zhangfei: {
     play: 'Get hurt, get angry, get faster.',
